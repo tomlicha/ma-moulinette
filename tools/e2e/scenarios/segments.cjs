@@ -112,6 +112,8 @@ module.exports = async function segments({ browser, url }) {
   if (!(await until(() => seen(/^approach : Tour du vélodrome · 503 m \| Départ dans \d+ m$/), LAP_MS))) steps.fail('le tour ne s’annonce pas');
   const holders = (r) => r.length === 2 && /Marie C/.test(r[0]) && /Paul D/.test(r[1]);
   await until(() => page.evaluate(() => document.querySelectorAll('#near .seg-records li').length === 2), 10_000);
+  // La carte se redessine à son rythme (HudPresenter, toutes les 125 ms), après le bandeau : ses repères sont attendus.
+  await until(() => page.evaluate(() => matchMedia('(pointer: coarse) and (orientation: landscape) and (max-height: 600px)').matches || !!document.querySelector('#near [data-mark]')), 10_000);
   await steps.mark('annonce avant la ligne', { inView: true, aside: true, records: holders, smallest: (px) => px >= 12, mapMarks: (n) => n === null || n >= 1 });
   await capture('annonce');
 
