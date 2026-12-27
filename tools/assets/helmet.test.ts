@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { FIGURE } from './figure.ts';
 import { hairCover, hairPoints } from './head.ts';
-import { AERO, CHRONO, CLIMB, helmetShell } from './helmet.ts';
+import { AERO, CHRONO, CLIMB, SCREEN, helmetShell } from './helmet.ts';
+import { REGION } from '../../src/render/core/asset-contract.ts';
 
 // Les cheveux des modèles sont tassés pour l'aéro : toute autre coque portée par-dessus doit les couvrir de même.
 describe('les autres coques de casque', () => {
@@ -23,6 +24,38 @@ describe('les autres coques de casque', () => {
       expect(under.filter((p) => chrono.cover(...p) >= 0)).toEqual([]);
     });
   }
+
+  const screen = helmetShell(SCREEN);
+  for (const [name, face] of Object.entries(FIGURE)) {
+    it(`le chrono à écran couvre les cheveux tassés sous l’aéro (${name})`, () => {
+      const under = hairPoints(face.face, hairCover).filter((p) => aero.cover(...p) < 0);
+      expect(under.filter((p) => screen.cover(...p) >= 0)).toEqual([]);
+    });
+  }
+
+  it('le chrono à écran a une visière de 2 mm, droite de haut en bas, du front jusque sous le nez', () => {
+    const { points } = screen.visor!;
+    const half = points.length / 2;
+    const gaps = points.slice(0, half).map((p, i) => Math.hypot(...p.map((v, k) => v - points[half + i]![k]!)));
+    expect(Math.max(...gaps)).toBeLessThan(0.0021);
+    // La colonne du milieu : une seule droite, sans bombé, de son bas sous le nez à son haut sur le front.
+    const column = points.slice(0, half).filter((p) => Math.abs(p[0]) < 1e-6);
+    const [a, b] = [column[0]!, column.at(-1)!];
+    const [dy, dz] = [b[1] - a[1], b[2] - a[2]];
+    for (const [, y, z] of column) expect(Math.abs((y - a[1]) * dz - (z - a[2]) * dy) / Math.hypot(dy, dz)).toBeLessThan(1e-4);
+    expect(b[1]).toBeGreaterThan(0.045); // au-dessus des sourcils
+    expect(a[1]).toBeLessThan(-0.04); // sous le bout du nez
+    expect(a[1]).toBeGreaterThan(-0.062); // au-dessus de la bouche
+    // Son bord arrière descend vers l'arrière et s'arrête devant l'oreille.
+    const rearAt = (low: boolean) => Math.min(...points.filter((p) => (low ? p[1] < -0.05 : p[1] > 0.02)).map((p) => p[2]));
+    expect(rearAt(true)).toBeLessThan(rearAt(false) - 0.02);
+    expect(Math.min(...points.map((p) => p[2]))).toBeGreaterThan(0.005);
+  });
+
+  it('le chrono à écran a son cache-oreille et le fond de sa queue noirs', () => {
+    for (const [x, y, z] of [[0.1, -0.04, -0.01], [-0.1, -0.04, -0.01], [0, -0.01, -0.165]] as const) expect(screen.region(x, y, z)).toBe(REGION.liner);
+    expect(screen.region(0.1, 0.06, -0.03)).toBe(REGION.shell);
+  });
 
   it('la visière du chrono est une feuille de 2 mm, comme un verre de lunettes, des yeux jusqu’aux oreilles', () => {
     const { points } = chrono.visor!;

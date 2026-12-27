@@ -11,7 +11,7 @@ Le casque unique faisait casque urbain : dôme lisse, trous en gélule, cheveux 
 | 1 | Aéro à arêtes (le casque actuel refait) | route | croquis validé, modélisé |
 | 2 | Grimpeur ajouré | route | modélisé : contours relevés sur les photos d'un casque de montagne (dessus et profil), à la place des triangles du croquis |
 | 3 | Aéro caréné bicolore | route | abandonné (la forme n'a pas plu) |
-| 4 | Chrono à grand écran | contre-la-montre | croquis redessiné d'après une photo de profil, à valider |
+| 4 | Chrono à grand écran | contre-la-montre | modélisé et au vestiaire (« Casque à écran ») |
 | 5 | Chrono en goutte d'eau (ex « chrono large ») | contre-la-montre | modélisé et au vestiaire : silhouettes relevées sur les photos de deux casques de chrono du peloton |
 | 6 | Boudins en cuir | rétro | croquis validé |
 | 7 | Coque 80-90 | rétro | croquis validé |
@@ -22,6 +22,7 @@ Le casque unique faisait casque urbain : dôme lisse, trous en gélule, cheveux 
 - Le modèle et la couleur sont deux emplacements du vestiaire : toutes les couleurs vont sur tous les modèles. Le panneau les réunit sous une entrée « Casque » à deux volets (Couleur, Modèle), comme « Lunettes » (Modèle, Verres) (demande de Tom).
 - Un casque à grande visière (le chrono) prend la teinte des verres et remplace les lunettes.
 - La visière est mince comme un verre de lunettes (2 mm) : une feuille posée sur la coque, jamais un volume taillé dedans, enroulée autour de la tête mais droite de haut en bas, aux bords nets (demande de Tom). Vaut pour les prochains casques à visière.
+- Le chrono à grand écran (4) suit son croquis trait pour trait (contour de la coque, de la visière et du cache-oreille), sauf sur un point : sa visière est droite, comme les autres.
 - Les casques de chrono (4, 5, 8) vont avec le vélo de triathlon, comme la roue pleine (`needs`).
 - Tous les modèles sont disponibles sans niveau à atteindre.
 - Seul le casque porté est chargé : les embarquer tous dans chaque coureur, comme les lunettes, coûterait environ 10 000 triangles par modèle.

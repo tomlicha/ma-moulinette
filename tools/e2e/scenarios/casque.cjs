@@ -1,8 +1,8 @@
 'use strict';
 // Le casque au vestiaire du garage : une seule entrée « Casque », avec les volets Couleur et Modèle (l'aéro d'origine, le
-// grimpeur ajouré et le chrono, à tous), et « Lunettes » avec les volets Modèle et Verres. Vérifie que les cases tiennent
+// grimpeur ajouré et les deux chronos, à tous), et « Lunettes » avec les volets Modèle et Verres. Vérifie que les cases tiennent
 // dans le panneau (cibles de 44 px, sans défilement), que les coques à part ne sont pas chargées au lancement, qu'elles le
-// sont quand on les porte, que le chrono enfourche le vélo de triathlon, que le choix est gardé après un rechargement,
+// sont quand on les porte, que les chronos enfourchent le vélo de triathlon, que le choix est gardé après un rechargement,
 // qu'on part avec (trainer simulé) et que la course à pied n'a ni modèle ni sous-menu au casque.
 // Captures `.e2e/casque-<profil>-*.png`.
 const path = require('node:path');
@@ -13,10 +13,10 @@ module.exports = async function casque({ browser, url }) {
   page.setDefaultTimeout(60_000);
   const profile = activeProfile()?.name ?? 'desktop';
   const shot = (name) => screenshot(page, path.join(ROOT, '.e2e', `casque-${profile}-${name}.png`));
-  const shells = { climb: 0, chrono: 0 };
+  const shells = { climb: 0, chrono: 0, screen: 0 };
   page.on('request', (r) => {
     // Le serveur de dev sert aussi le chemin du fichier comme module (`?import`) : ce n'est pas le modèle.
-    const model = !r.url().includes('?import') && /\/helmet-(climb|chrono)(?:-[\w-]+)?\.glb/.exec(r.url())?.[1];
+    const model = !r.url().includes('?import') && /\/helmet-(climb|chrono|screen)(?:-[\w-]+)?\.glb/.exec(r.url())?.[1];
     if (model) shells[model]++;
   });
   const home = () => page.waitForFunction(() => document.querySelector('[data-view="accueil"] .home')?.dataset.garage, null, { timeout: 60_000 });
@@ -77,7 +77,7 @@ module.exports = async function casque({ browser, url }) {
 
   await open();
   await steps.mark('tenue : sept emplacements', { open: true, fits: true, small: '', clipped: '', slots: 'jersey,shorts,helmet,glasses,shoe,sock,glove', parts: '' });
-  if (shells.climb || shells.chrono) steps.fail('une coque de casque est chargée avant qu’on la demande');
+  if (shells.climb || shells.chrono || shells.screen) steps.fail('une coque de casque est chargée avant qu’on la demande');
 
   await slot('glasses');
   await settled();
@@ -91,7 +91,7 @@ module.exports = async function casque({ browser, url }) {
   await settled();
   await part('helmetmodel');
   await settled();
-  await steps.mark('les trois casques', { parts: 'helmet,helmetmodel', pieces: 'origine,casque-grimpeur,casque-chrono', photos: true, fits: true, small: '', clipped: '' });
+  await steps.mark('les quatre casques', { parts: 'helmet,helmetmodel', pieces: 'origine,casque-grimpeur,casque-chrono,casque-ecran', photos: true, fits: true, small: '', clipped: '' });
   await piece('casque-grimpeur');
   await settled();
   await sleep(1500);
@@ -104,6 +104,14 @@ module.exports = async function casque({ browser, url }) {
   await steps.mark('chrono porté, sur le vélo de triathlon', { outfit: 'bike:velo-triathlon,helmetmodel:casque-chrono', photos: true, fits: true });
   await shot('chrono');
   if (!shells.chrono) steps.fail('la coque du casque chrono n’a pas été chargée');
+  await piece('casque-ecran');
+  await settled();
+  await sleep(1500);
+  await steps.mark('casque à écran porté', { outfit: 'bike:velo-triathlon,helmetmodel:casque-ecran', photos: true, fits: true });
+  await shot('ecran');
+  if (!shells.screen) steps.fail('la coque du casque à écran n’a pas été chargée');
+  await piece('casque-chrono');
+  await settled();
 
   await page.reload({ waitUntil: 'load' });
   await home();

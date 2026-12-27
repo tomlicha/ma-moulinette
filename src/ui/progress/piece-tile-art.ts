@@ -1,6 +1,6 @@
 import type { Paint, PaintZone, Paints, Piece, Slot } from '../../domain/progress/wardrobe/pieces';
 import { hex, shade } from './climb-color';
-import { CHRONO_ART, CLIMB_WINDOWS, GLASSES_ART } from './piece-art';
+import { CLIMB_WINDOWS, GLASSES_ART, VISOR_ART } from './piece-art';
 import { shoeShape } from './piece-art-shoe';
 
 /**
@@ -107,13 +107,16 @@ function draw(slot: Slot, zone: (z: PaintZone) => string, piece: Piece | undefin
     case 'helmetmodel': {
       // La case d'une couleur montre le modèle porté ; celle d'un modèle, le sien.
       const model = slot === 'helmet' ? around.helmetModel : piece?.shape?.helmetModel;
-      if (model === 'chrono')
+      if (model === 'chrono' || model === 'screen') {
+        const art = VISOR_ART[model];
         return [
-          `<path d="${CHRONO_ART.shell}" fill="${zone('helmet')}"/>`,
-          `<path d="M9 23 Q18 13 32 11 L33 13 Q20 16 9 23 Z" fill="${zone('helmetAlt')}" stroke="none"/>`,
-          `<path d="${CHRONO_ART.visor}" fill="${zone('lens')}"/>`,
-          `<path d="M24 18 L33 16" fill="none" stroke="${DARK}" stroke-width="2.2"/>`,
+          `<path d="${art.shell}" fill="${zone('helmet')}"/>`,
+          `<path d="${art.stripe}" fill="${zone('helmetAlt')}" stroke="none"/>`,
+          `<path d="${art.visor}" fill="${zone('lens')}"/>`,
+          `<path d="${art.cover}" fill="${DARK}" stroke="none"/>`,
+          `<path d="${art.vents}" fill="none" stroke="${DARK}" stroke-width="2.2"/>`,
         ].join('');
+      }
       return [
         `<path d="${HELMET}" fill="${zone('helmet')}"/>`,
         `<path d="M9 22 Q14 13 27 12.5 Q38 13.5 42 21 L38.5 22.5 Q33 16.5 27 16.5 Q16.5 16.5 12.5 24 Z" fill="${zone('helmetAlt')}"/>`,
