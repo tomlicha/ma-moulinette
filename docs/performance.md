@@ -610,6 +610,25 @@ La première cascade de `SunLight` allait jusqu'à 22 m : sur un téléphone en 
 
 `ShadowRelief` gagne un palier avant le retrait. **Allégées** après quinze secondes (hors lancement, cadence déjà à 30) dont plus d'un quart des images au-delà de 40 ms, quelle que soit la résolution : les autres coureurs ne projettent plus d'ombre (`OthersLayer.setShadows`) et la carte d'ombre est divisée par deux (l'ombre du cycliste redevient douce : 6,8 cm par texel sur téléphone). **Retirées** ensuite comme avant (une minute au plancher de résolution). Pas de retour en arrière pendant une sortie ; l'allègement n'est pas retenu d'un lancement à l'autre.
 
+## Le sol des abords du départ, précalculé par course (26 décembre 2026)
+
+Après le monde précalculé, le plus gros poste restant au lancement d'un Pixel 9 était le sol proche du départ : `terrain.primeSteps` construit une trentaine de morceaux de 128 m (13 à 28 en maille fine de 4 m) avant la première image, soit 4,7 s sur 24 à froid. Chaque sommet appelle `groundColor` (bruits, route la plus proche, lac, ville) et `meadowBase`, et lit le relief neuf fois.
+
+Le départ d'une course est toujours le même : `npm run bake` écrit donc, par course, un fichier `start-<course>-<clé>.bin` (`baked-start-terrain.ts`) avec, pour chaque morceau construit par `primeSteps(x, z, NEAR_TERRAIN_M)`, les hauteurs, les talus et la peinture par sommet (couleur de près et de loin, part de pré, roche, grand modelé, part de ville). Les normales, les parois, l'index et la jupe se recalculent : ils sont rapides. La neige en ville (`snowBed`) lit la part de ville et l'écart à la route, qui sont dans la peinture : le fichier vaut donc pour les trois saisons. `RideView.create` le charge en même temps que le monde de la saison, seulement pour la course lancée ; sans fichier, ou pour un morceau qu'il n'a pas (un départ ailleurs, un morceau en maille différente), le calcul reprend comme avant. `Terrain.useSamples` rend chaque échantillon une seule fois.
+
+Tailles (gzip) : Col et Rive 904 Kio, Arc-en-ciel 762, Alpe d'Huez 702, Montréal 701, Vélodrome et Stade 493, Tremblant 471. Seul celui de la course lancée se télécharge.
+
+Un test (`baked-start-terrain.test.ts`) compare, octet pour octet, tous les attributs de chaque morceau relu avec ceux du calcul, en été et en hiver.
+
+Mesure sur le Pixel 9 réel (paysage vérifié, builds de production, Col, Noël et hiver, 12 passes ABBA sans pause, la chaleur incluse : 34,5 → 37,9 °C, grand cœur de 3,0 à 1,9 GHz), médiane de 6 :
+
+| | avant | après |
+|---|---|---|
+| construction du sol proche (`prime`) | 6,3 s | 1,4 s |
+| première image | 36,2 s | 31,0 s (−14 %) |
+
+À froid (premières passes, 34,5 à 35,6 °C) : première image 26,4 s → 23,5 s, `prime` 4,4 s → 1,0 s. Le monde, les shaders et les tâches longues ne bougent pas. Ce qu'il reste de `prime` est la jointure des morceaux, les parois et le décor proche (`decor.primeSteps`).
+
 ## Les rues de Montréal et le décor de Noël en tranches (25 décembre 2026)
 
 Suite de la régression du 24 décembre ci-dessus. En décembre l'application tourne avec **Noël et l'hiver** : le banc de la sortie doit s'y mettre (`christmas&hiver` dans la requête), sinon il rate les plus gros blocs. `WORLD_STEPS='30 christmas winter'`, Node, ordinateur, tranches de plus de 30 ms de `buildWorldSteps` :
