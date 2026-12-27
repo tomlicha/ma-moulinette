@@ -24,7 +24,7 @@ export const CLIMB_WINDOWS = '<path d="M11 19 Q20 11.5 34 14 Q22 14.5 11 19 Z M8
 /** Le casque chrono : une goutte, sa queue vers l'arrière, et la grande visière devant. */
 export const CHRONO_ART = {
   shell: 'M3 30 Q9 17 27 11 Q43 9 44 24 Q31 22 17 33 Q10 33 3 30 Z',
-  visor: 'M44 24 Q45 34 38 38 Q27 39 17 33 Q31 22 44 24 Z',
+  visor: 'M44 24 L43.5 34 L17 33 Q31 22 44 24 Z',
 };
 
 const SHAPE: Record<Exclude<Slot, 'shoe' | 'glasses'>, string> = {

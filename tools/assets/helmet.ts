@@ -38,7 +38,7 @@ export interface HelmetDesign {
    * La visière : le bas de la coque à partir de `from`, sous `top`, à la couleur des verres ; un sillon en suit le bord
    * haut.
    */
-  visor?: { top: [number, number][]; from: number };
+  visor?: { top: [number, number][]; bottom: [number, number][]; from: number };
   /** Une bande de la seconde couleur au sommet : sa demi-largeur (m) selon z. */
   stripe?: [number, number][];
   /**
@@ -274,11 +274,10 @@ export function helmetShell(h: HelmetDesign): Helmet {
   };
   let visor: Patch | undefined;
   if (visorTop) {
-    // Son bas suit le bord de la coque ; elle finit là où son arc le rejoint.
-    const bottom = (z: number) => rimCut(0, z);
+    // Elle finit au coin de la coque, là où son arc rejoint le bord : rien ne dépasse derrière.
     let end = h.visor!.from;
-    while (end < 0 && visorTop(end) + VISOR_TUCK - bottom(end) < 0.006) end += 0.002;
-    visor = visorPatch(shell, visorTop, bottom, end);
+    while (end < 0 && rimCut(visorTop(end), end) > 0) end += 0.002;
+    visor = visorPatch(shell, visorTop, curve(h.visor!.bottom), end);
   }
   return { solid, cover, vents, region, rimCut, triangles: h.triangles, box: h.box, visor };
 }
@@ -489,18 +488,18 @@ export interface Patch {
 }
 
 /**
- * La visière : une feuille courbe posée juste sous la peau de la coque, de `bottom(z)` à `top(z)`, qui s'effile là où
- * les deux se rejoignent, derrière les oreilles (`end`). Grille (u, t) : u en travers, d'un bout à l'autre par le front ;
+ * La visière : une feuille enroulée autour de la tête et droite de haut en bas, tendue du bord de la coque (`top(z)`) à
+ * `bottom(z)`, qui s'effile là où les deux se rejoignent, derrière les oreilles (`end`). Grille (u, t) : u en travers, d'un bout à l'autre par le front ;
  * t du bas vers le haut.
  */
 function visorPatch(shell: Sdf, top: (z: number) => number, bottom: (z: number) => number, end: number): Patch {
   const ZC = 0.02; // l'axe vertical d'où part la visière
-  /** Le point de la coque à l'azimut `phi` (0 devant) et à la hauteur relative `t` : la hauteur dépend de z, on itère. */
-  const at = (phi: number, t: number): V3 => {
+  /** Le point de la coque à l'azimut `phi` (0 devant) et à la hauteur `height(z)` : elle dépend de z, on itère. */
+  const onEdge = (phi: number, height: (z: number) => number): V3 => {
     let z = ZC + 0.1 * Math.cos(phi);
     let p: V3 = [0, 0, z];
     for (let k = 0; k < 8; k++) {
-      const y = bottom(z) + (top(z) + VISOR_TUCK - bottom(z)) * t;
+      const y = height(z);
       let lo = 0;
       let hi = 0.3;
       for (let i = 0; i < 30; i++) {
@@ -513,11 +512,11 @@ function visorPatch(shell: Sdf, top: (z: number) => number, bottom: (z: number) 
     }
     return p;
   };
-  const gradient = ([x, y, z]: V3): V3 => {
-    const e = 1e-4;
-    const g: V3 = [shell(x + e, y, z) - shell(x - e, y, z), shell(x, y + e, z) - shell(x, y - e, z), shell(x, y, z + e) - shell(x, y, z - e)];
-    const l = Math.hypot(...g) || 1;
-    return [g[0] / l, g[1] / l, g[2] / l];
+  /** Hauteur relative `t` : sur la droite qui joint le bas au bord de la coque, prolongée dessous celui-ci. */
+  const at = (phi: number, t: number): V3 => {
+    const [a, b] = [onEdge(phi, bottom), onEdge(phi, top)];
+    const k = t * (1 + VISOR_TUCK / Math.max(VISOR_TUCK, b[1] - a[1]));
+    return [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k];
   };
   let lo = Math.PI / 2;
   let hi = Math.PI * 0.95;
@@ -530,7 +529,17 @@ function visorPatch(shell: Sdf, top: (z: number) => number, bottom: (z: number) 
   const NU = 72;
   const NT = 10;
   const surface = Array.from({ length: (NU + 1) * (NT + 1) }, (_, k) => at(reach * (-1 + (2 * Math.floor(k / (NT + 1))) / NU), (k % (NT + 1)) / NT));
-  const out = surface.map(gradient);
+  // Les normales sont celles de la feuille elle-même : celles de la coque la feraient paraître bombée.
+  const out = surface.map((_, k): V3 => {
+    const [i, j] = [Math.floor(k / (NT + 1)), k % (NT + 1)];
+    const across = (di: number) => surface[Math.min(NU, Math.max(0, i + di)) * (NT + 1) + j]!;
+    const u = across(1).map((v, c) => v - across(-1)[c]!);
+    const v = surface[i * (NT + 1) + NT]!.map((w, c) => w - surface[i * (NT + 1)]![c]!);
+    const n: V3 = [v[1]! * u[2]! - v[2]! * u[1]!, v[2]! * u[0]! - v[0]! * u[2]!, v[0]! * u[1]! - v[1]! * u[0]!];
+    const l = Math.hypot(...n) || 1;
+    const outward = n[0] * surface[k]![0] + n[2] * (surface[k]![2] - ZC) < 0 ? -l : l;
+    return [n[0] / outward, n[1] / outward, n[2] / outward];
+  });
   const face = (depth: number) => surface.map((p, k): V3 => [p[0] - depth * out[k]![0], p[1] - depth * out[k]![1], p[2] - depth * out[k]![2]]);
   const points = [...face(VISOR_INSET), ...face(VISOR_INSET + VISOR_T)];
   const normals = [...out, ...out.map(([x, y, z]): V3 => [-x, -y, -z])];
@@ -666,6 +675,6 @@ export const CHRONO: HelmetDesign = {
   altLine: [[0, -1]],
   altFront: -1,
   stripe: [[-0.21, 0.004], [-0.1, 0.009], [0, 0.013], [0.125, 0.016]],
-  visor: { from: -0.115, top: [[-0.115, -0.054], [-0.08, -0.027], [-0.04, -0.003], [0, 0.013], [0.05, 0.022], [0.11, 0.027], [0.165, 0.029]] },
+  visor: { from: -0.115, top: [[-0.115, -0.054], [-0.08, -0.027], [-0.04, -0.003], [0, 0.013], [0.05, 0.022], [0.11, 0.027], [0.165, 0.029]], bottom: [[-0.105, -0.052], [0.165, -0.039]] },
   regions: { shell: 'shell', alt: 'shellAlt', liner: 'liner' },
 };

@@ -34,6 +34,20 @@ describe('les autres coques de casque', () => {
     expect(Math.min(...points.map((p) => p[2]))).toBeGreaterThan(-0.12);
   });
 
+  it('la visière est droite de haut en bas : elle ne se courbe qu’autour de la tête', () => {
+    const { points, normals } = chrono.visor!;
+    // La colonne du milieu de la face de devant : ses points sont sur une même droite et regardent du même côté.
+    const column = points.flatMap((p, i) => (Math.abs(p[0]) < 1e-6 && i < points.length / 2 ? [i] : []));
+    expect(column.length).toBeGreaterThan(5);
+    const [a, b] = [points[column[0]!]!, points[column.at(-1)!]!];
+    const [dy, dz] = [b[1] - a[1], b[2] - a[2]];
+    for (const i of column) {
+      const [, y, z] = points[i]!;
+      expect(Math.abs((y - a[1]) * dz - (z - a[2]) * dy) / Math.hypot(dy, dz)).toBeLessThan(0.0003);
+      normals[i]!.forEach((v, k) => expect(v).toBeCloseTo(normals[column[0]!]![k]!, 1));
+    }
+  });
+
   it('derrière la visière, la coque est vide : rien d’épais devant le visage', () => {
     for (const [x, y, z] of [[0, -0.01, 0.13], [0, -0.01, 0.1], [0.085, -0.03, 0.02], [0.08, -0.02, 0.06]] as const) {
       expect(chrono.solid(x, y, z)).toBeGreaterThan(0);
