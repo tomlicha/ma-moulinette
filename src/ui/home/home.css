@@ -11,20 +11,18 @@
 
 /*
  * --- Logo « Ma Moulinette » ---
- * Mot en capitales condensées penchées, « LA » en petit au-dessus de la première lettre, et un plateau de pédalier
- * (anneau denté, bras, moyeu) à la place du O. Taille : celle du texte parent (`font-size`), couleur du mot : `color`.
+ * Un « m » penché à deux arches, puis le nom en tracés (`#logo-nom-trace`, index.html). Hauteur : `font-size` du parent ;
+ * couleur du nom : `color` ; « ma » et la seconde arche : `--accent`. Au survol, le « m » se retrace arche après arche.
  */
-.logo { display: inline-flex; align-items: flex-start; gap: .18em; font-family: 'Barlow Condensed', 'Arial Narrow', system-ui, sans-serif; font-weight: 700; line-height: 1; text-transform: uppercase; white-space: nowrap; }
-.logo-la { margin-top: .06em; font-size: .46em; letter-spacing: .14em; color: var(--accent); }
-.logo-word { display: inline-flex; align-items: center; letter-spacing: .07em; transform: skewX(-8deg); transform-origin: left bottom; }
-.logo-o { width: .78em; height: .78em; margin: 0 .05em 0 .02em; color: var(--accent); stroke: currentColor; overflow: visible; }
-.logo-teeth { stroke-width: 2; stroke-dasharray: 2.2 1.64; }
-.logo-ring { stroke-width: 2.6; }
-.logo-spokes { stroke-width: 1.6; stroke-linecap: round; }
-.home-brand .logo { font-size: 1em; }
-a:hover .logo-o, .home-brand:hover .logo-o { animation: logo-spin 1.2s linear infinite; transform-origin: center; }
-@keyframes logo-spin { to { rotate: 360deg; } }
-@media (prefers-reduced-motion: reduce) { .logo-o { animation: none !important; } }
+.logo { display: inline-flex; align-items: center; gap: .2em; line-height: 1; }
+.logo-mark { width: .97em; height: .68em; flex: none; fill: none; stroke-width: 15; stroke-linecap: round; overflow: visible; }
+.logo-arche1 { stroke: currentColor; }
+.logo-arche2 { stroke: var(--accent); }
+.logo-nom { width: 5.147em; height: 0.735em; flex: none; }
+a:hover .logo-arche1, .home-brand:hover .logo-arche1 { animation: logo-trace .45s ease-in both; }
+a:hover .logo-arche2, .home-brand:hover .logo-arche2 { animation: logo-trace .45s ease-out .35s both; }
+@keyframes logo-trace { from { stroke-dasharray: 1 2; stroke-dashoffset: 1; opacity: 0; } 8% { opacity: 1; } to { stroke-dasharray: 1 2; stroke-dashoffset: 0; } }
+@media (prefers-reduced-motion: reduce) { .logo path { animation: none !important; } }
 
 /* --- Écran Accueil : plein écran, la scène derrière, des cartes claires (bento) par-dessus, la navigation flottante en bas --- */
 main:has([data-view='accueil']:not([hidden])) { max-width: none; padding: 0; }
@@ -140,7 +138,6 @@ button.home-ride { display: flex; align-items: center; gap: 12px; height: 56px; 
 @media (pointer: coarse) and (orientation: landscape) and (max-height: 600px) {
   /* En bas : la hauteur de la barre de navigation (52 px) et sa marge, qui suit la zone sûre de l'iPhone, plus 6 px d'air. */
   .home-brand { height: 40px; padding: 0 14px 0 10px; font-size: 1.4rem; }
-  .logo-la { font-size: .55em; } /* « MA » du logo : 12 px, pas 10 */
   /* Téléphone : bord à bord, plein écran ; le texte se resserre pour tenir dans la hauteur. */
   .map-dialog { margin: 0; }
   .map-card { width: 100vw; max-width: none; height: 100dvh; max-height: none; grid-template-columns: auto minmax(0, 1fr); padding: 10px 16px; gap: 14px; border-radius: 0; }

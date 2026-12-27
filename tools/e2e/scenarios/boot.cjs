@@ -11,6 +11,22 @@ const PROFILES = (devices) => activeProfile() ? [{ name: activeProfile().label, 
   { name: 'iPhone 13 paysage', options: { ...devices['iPhone 13 landscape'], viewport: { width: 844, height: 390 }, screen: { width: 844, height: 390 } } },
 ];
 
+/** Dans la page : le logo de la barre du haut affichée (« m » et nom visibles, dans la pastille et dans l'écran). */
+function readLogo() {
+  const brand = [...document.querySelectorAll('.home-brand')].find((e) => e.getClientRects().length > 0);
+  const phone = matchMedia('(pointer: coarse) and (orientation: landscape) and (max-height: 460px)').matches;
+  if (!brand) return { phone, mark: false, name: false, fits: false };
+  const box = brand.getBoundingClientRect();
+  const parts = [...brand.querySelectorAll('.logo-mark, .logo-nom')].filter((e) => e.getClientRects().length > 0);
+  const inside = (r) => r.width > 0 && r.left >= box.left - 1 && r.right <= box.right + 1 && r.top >= box.top - 1 && r.bottom <= box.bottom + 1;
+  return {
+    phone,
+    mark: parts.some((e) => e.matches('.logo-mark')),
+    name: parts.some((e) => e.matches('.logo-nom')),
+    fits: parts.every((e) => inside(e.getBoundingClientRect())) && box.left >= 0 && box.right <= innerWidth,
+  };
+}
+
 module.exports = async function boot({ playwright, browser, url }) {
   const steps = [];
   const failures = [];
@@ -56,6 +72,12 @@ module.exports = async function boot({ playwright, browser, url }) {
       await page.evaluate((h) => (location.hash = h), hash);
       await sleep(400);
       await s.mark(`${profile.name} : ${hash}`, { hash });
+      if (hash === '#accueil' || hash === '#seances') {
+        const logo = await page.evaluate(readLogo);
+        // Le « m » partout, le nom avec lui, sauf sur le rail des séances d'un téléphone ; rien ne sort de sa pastille.
+        const rail = hash === '#seances' && logo.phone;
+        if (!logo.mark || logo.name === rail || !logo.fits) failures.push(`${profile.name} : ${hash}, logo ${JSON.stringify(logo)}`);
+      }
       if (hash !== '#sortie') continue;
       // Le menu de la sortie : ni séance, ni enregistrement, ni moteur de rendu, ni journal (docs/design/sortie.md).
       const menu = await page.evaluate(() => {

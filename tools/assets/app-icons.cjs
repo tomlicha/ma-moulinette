@@ -1,5 +1,5 @@
 /**
- * Icônes de l'application installée, refaites à partir de public/favicon.svg (pas à chaque build) :
+ * Icônes de l'application installée, refaites à partir de public/icon.svg (pas à chaque build) :
  *   - public/icon-192.png, icon-512.png : coins arrondis (Android n'accepte pas toujours le SVG à l'installation) ;
  *   - public/icon-maskable-512.png : fond plein, motif dans la zone sûre (cercle de 80 %) pour les icônes découpées ;
  *   - public/apple-touch-icon.png : 180 px, fond plein (iOS arrondit lui-même les coins).
@@ -9,12 +9,12 @@
 const { chromium } = require('playwright');
 const fs = require('fs');
 
-const svg = fs.readFileSync('public/favicon.svg', 'utf8');
+const svg = fs.readFileSync('public/icon.svg', 'utf8');
 const square = svg.replace(/(<rect[^>]*?) rx="[^"]*"/, '$1');
 const background = svg.match(/<rect[^>]*fill="([^"]+)"/)[1];
 const glyph = svg.replace(/^[\s\S]*?<rect[^>]*\/>/, '').replace(/<\/svg>\s*$/, '');
-// Le motif va jusqu'à 44 % du centre : réduit à 84 %, il tient dans le cercle de 40 %.
-const maskable = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><rect width="100" height="100" fill="${background}"/><g transform="translate(50 50) scale(.84) translate(-50 -51.5)">${glyph}</g></svg>`;
+// Le motif va jusqu'à 41 % de son centre : réduit à 84 %, il tient dans le cercle de 40 %.
+const maskable = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><rect width="100" height="100" fill="${background}"/><g transform="translate(50 50) scale(.84) translate(-49 -51)">${glyph}</g></svg>`;
 
 (async () => {
   const browser = await chromium.launch();

@@ -15,7 +15,7 @@
   "description": "Entraînement vélo en intérieur dans un monde 3D : home trainer Bluetooth, séances structurées en ERG et export FIT, directement dans le navigateur.",
   "icons": [
     {
-      "src": "/favicon.svg",
+      "src": "/icon.svg",
       "sizes": "any",
       "type": "image/svg+xml",
       "purpose": "any"
