@@ -1,3 +1,4 @@
+import { formatEffort } from './format';
 import { splitStepM } from './timer';
 
 /** Le temps qu'a mis un effort gardé pour atteindre `atM` mètres après le départ, interpolé entre ses passages. */
@@ -19,8 +20,8 @@ export function gapMs(ref: { splitsMs: readonly number[] }, lengthM: number, atM
   return Math.round(elapsedMs - timeAtMs(ref, lengthM, atM));
 }
 
-/** « −4 s », « +12 s », « 0 s ». */
+/** « −4,2 s », « +0,3 s », « 0,0 s », « −1:12,4 » : au dixième, comme les chronos. */
 export function formatDelta(ms: number): string {
-  const s = Math.round(ms / 1000);
-  return s < 0 ? `−${-s} s` : s > 0 ? `+${s} s` : '0 s';
+  const tenths = Math.round(ms / 100);
+  return `${tenths < 0 ? '−' : tenths > 0 ? '+' : ''}${formatEffort(Math.abs(tenths) * 100)}`;
 }

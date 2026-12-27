@@ -21,9 +21,11 @@ describe('écart au même endroit', () => {
     expect(timeAtMs({ splitsMs: [1000, 2000, 2500] }, 25, 22.5)).toBe(2250);
   });
 
-  it('s’écrit en secondes entières signées', () => {
-    expect(formatDelta(-4200)).toBe('−4 s');
-    expect(formatDelta(12_000)).toBe('+12 s');
-    expect(formatDelta(-300)).toBe('0 s');
+  it('s’écrit au dixième, signé, en minutes au besoin', () => {
+    expect(formatDelta(-4200)).toBe('−4,2 s');
+    expect(formatDelta(12_000)).toBe('+12,0 s');
+    expect(formatDelta(300)).toBe('+0,3 s');
+    expect(formatDelta(-72_400)).toBe('−1:12,4');
+    expect(formatDelta(-49)).toBe('0,0 s');
   });
 });

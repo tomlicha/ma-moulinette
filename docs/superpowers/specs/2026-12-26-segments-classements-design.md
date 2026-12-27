@@ -76,10 +76,10 @@ identifiant, sinon ses anciens temps ne seraient plus comparables.
    le chrono et le temps y sont aussi) :
 
    ```
-     🔴 Marie C  −4 s        🏆 Paul D  +12 s          Arrivée dans 400 m
+     🔴 Marie C  −4,2 s      🏆 Paul D  +12,6 s          Arrivée dans 400 m
    ```
 
-   - « −4 s » : on est 4 s devant ce coureur au même endroit, en vert. « +12 s » : 12 s derrière, en rouge.
+   - Écarts au dixième (Tom, 2026-12-27). « −4,2 s » : on est 4,2 s devant ce coureur au même endroit, en vert. « +12,6 s » : 12,6 s derrière, en rouge.
    - Devant le nom : un petit maillot (à pois ou vert selon le segment) pour le record du jour, une coupe pour le record
      général.
    - Même effort pour les deux records : une seule entrée avec les deux icônes. « Toi » quand c'est son propre record.
