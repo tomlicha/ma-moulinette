@@ -85,6 +85,40 @@ describe('GarageDirector', () => {
     expect(d.busy).toBe(false);
   });
 
+  it('au vestiaire, un changement de sport écrit le tableau sur place : il ne quitte pas la penderie', () => {
+    const d = new GarageDirector();
+    d.setBoard('velo');
+    d.dress();
+    run(d, 8);
+    d.write('course');
+    const { frames, last } = run(d, 8);
+    expect(frames.every((f) => f.x === SPOTS.dressing.x && f.z === SPOTS.dressing.z && f.speed === 0)).toBe(true);
+    expect(last).toMatchObject({ act: 'model', board: { key: 'course', reveal: 1 } });
+  });
+
+  it('en route vers le vestiaire, le tableau change sans détour, et une écriture en attente est oubliée', () => {
+    const d = new GarageDirector();
+    d.setBoard('a');
+    d.fetch('trainer', 'bike');
+    d.write('b');
+    d.dress();
+    d.write('c');
+    d.fetchResult('trainer', true);
+    const { frames, last } = run(d, 20);
+    expect(frames.some((f) => f.act === 'write' || f.board.key !== 'c')).toBe(false);
+    expect(last).toMatchObject({ x: SPOTS.dressing.x, z: SPOTS.dressing.z, busy: false });
+  });
+
+  it('sa fiche ouverte, un changement de sport ne le déplace pas non plus', () => {
+    const d = new GarageDirector();
+    d.setBoard('velo');
+    d.pose();
+    d.write('course');
+    const { frames, last } = run(d, 8);
+    expect(frames.every((f) => f.atHome && f.speed === 0)).toBe(true);
+    expect(last).toMatchObject({ act: 'model', board: { key: 'course', reveal: 1 } });
+  });
+
   it('une même demande d’appareil n’est pas faite deux fois', () => {
     const d = new GarageDirector();
     d.fetch('hr', 'bike');

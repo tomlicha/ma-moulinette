@@ -206,8 +206,16 @@ export class GarageDirector {
     this.results.set(item, ok);
   }
 
-  /** Écrire au tableau ce que désigne `key` ; une écriture qui n'a pas commencé prend la dernière demande. */
+  /**
+   * Écrire au tableau ce que désigne `key` ; une écriture qui n'a pas commencé prend la dernière demande. Au vestiaire ou
+   * sa fiche ouverte (on y change de sport), il ne quitte pas sa place : le tableau est à jour sans geste.
+   */
   write(key: string): void {
+    if (this.posing || this.staying === 'dressing') {
+      this.dropKinds('write');
+      this.setBoard(key);
+      return;
+    }
     const waiting = this.queue.find((t) => t.kind === 'write');
     if (waiting) {
       waiting.steps = this.writeSteps(key);
