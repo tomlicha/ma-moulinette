@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { cleanName, createAccounts, CSRF_HEADER, readCookie, SESSION_COOKIE, suggestedName, type AccountOptions } from './accounts';
+import { cleanName, createAccounts, CSRF_HEADER, readCookie, SESSION_COOKIE, sha256Hex, suggestedName, type AccountOptions } from './accounts';
 import { createMemoryAccountStore } from './memory-store';
 import { createUserStrava } from './user-strava';
 import { APP_RETRY_MS, prefersStravaApp } from '../infra/net/account';
@@ -112,6 +112,46 @@ describe('comptes par Strava', () => {
     expect(await me.json()).toEqual({ user: null, methods: { strava: true, dev: false } });
     const forged = new Request(`${ORIGIN}/api/world/ws`, { headers: { cookie: `${SESSION_COOKIE}=${'a'.repeat(64)}` } });
     expect(await accounts.resolveUser(forged)).toBeUndefined();
+  });
+
+  describe('rester connecté', () => {
+    const DAY = 24 * 3600;
+    const me = (accounts: ReturnType<typeof setup>['accounts'], session: string) =>
+      accounts.handle(new Request(`${ORIGIN}/api/auth/me`, { headers: { cookie: `${SESSION_COOKIE}=${session}` } }));
+
+    it('chaque ouverture repousse la session et son cookie de 400 jours', async () => {
+      let t = NOW;
+      const { accounts } = setup({ now: () => t });
+      const { cb, session } = await signIn(accounts);
+      expect(setCookies(cb).find((c) => c.startsWith(`${SESSION_COOKIE}=`))).toContain(`Max-Age=${400 * DAY}`);
+      t = NOW + 399 * DAY;
+      const res = (await me(accounts, session!))!;
+      expect(cookieValue(res, SESSION_COOKIE)).toBe(session);
+      expect(res.headers.get('set-cookie')).toContain(`Max-Age=${400 * DAY}`);
+      t += 399 * DAY;
+      expect((await (await me(accounts, session!))!.json()).user).not.toBeNull();
+    });
+
+    it('une session expirée ne revient pas', async () => {
+      let t = NOW;
+      const { accounts } = setup({ now: () => t });
+      const { session } = await signIn(accounts);
+      t = NOW + 400 * DAY;
+      const res = (await me(accounts, session!))!;
+      expect((await res.json()).user).toBeNull();
+      expect(setCookies(res)).toEqual([]);
+    });
+
+    it('le ticket de la coquille native, présenté comme cookie, n’est pas prolongé', async () => {
+      let t = NOW;
+      const { accounts, store } = setup({ now: () => t });
+      const user = await store.createUser('strava', '7', 'A', true);
+      const ticket = 'b'.repeat(64);
+      await store.createSession(await sha256Hex(ticket), user.id, NOW + 120);
+      expect(setCookies((await me(accounts, ticket))!)).toEqual([]);
+      t = NOW + 121;
+      expect((await (await me(accounts, ticket))!.json()).user).toBeNull();
+    });
   });
 
   it('la déconnexion efface la session', async () => {

@@ -15,7 +15,11 @@ export const SESSION_COOKIE = 'mm_session';
 const OAUTH_COOKIE = 'mm_oauth';
 /** Même en-tête anti-CSRF que la passerelle Strava et la synchronisation (src/shared/protocol/csrf.ts). */
 export { CSRF_HEADER } from '../shared/protocol/csrf';
-export const SESSION_TTL_S = 30 * 24 * 3600;
+/**
+ * Durée d'une session depuis la dernière ouverture de l'application (`/api/auth/me` la repousse) : le maximum qu'un
+ * navigateur accorde à un cookie. Personne ne doit avoir à se reconnecter à la main en se servant de l'application.
+ */
+export const SESSION_TTL_S = 400 * 24 * 3600;
 const OAUTH_TTL_S = 600;
 /**
  * Coquille native : la connexion Strava se fait dans une session d'authentification système (Google refuse les WebView
@@ -38,6 +42,8 @@ export interface AccountStore {
   /** Utilisateur d'une session encore valide à l'instant `now` (secondes epoch). */
   userBySession(tokenHash: string, now: number): Promise<User | undefined>;
   deleteSession(tokenHash: string): Promise<void>;
+  /** Repousse à `expiresAt` une session encore valide à `validAt` ; `false` si elle ne l'est pas. */
+  renewSession(tokenHash: string, validAt: number, expiresAt: number): Promise<boolean>;
   /** Date d'ouverture du compte, millisecondes epoch ; `undefined` s'il n'existe pas ou plus. */
   userCreatedAt(userId: string): Promise<number | undefined>;
   /** Ferme toutes les sessions du compte, sur tous les appareils. */
@@ -166,10 +172,22 @@ export function createAccounts(opts: AccountOptions) {
   /** Requête qui modifie quelque chose : même origine et en-tête anti-CSRF. */
   const mutating = (req: Request) => req.method === 'POST' && sameOrigin(req) && hasCsrfHeader(req);
 
+  const sessionCookie = (token: string) => cookie(SESSION_COOKIE, token, SESSION_TTL_S);
+
   async function openSession(userId: string): Promise<string> {
     const token = randomToken();
     await store.createSession(await sha256Hex(token), userId, now() + SESSION_TTL_S);
-    return cookie(SESSION_COOKIE, token, SESSION_TTL_S);
+    return sessionCookie(token);
+  }
+
+  /**
+   * Repousse la session de la requête et rend le cookie à reposer. Une session qui expire avant la durée d'un ticket
+   * natif n'est pas repoussée : un ticket présenté comme cookie ne doit pas devenir une session.
+   */
+  async function renewedCookie(req: Request): Promise<string | undefined> {
+    const token = readCookie(req, SESSION_COOKIE)!;
+    const renewed = await store.renewSession(await sha256Hex(token), now() + TICKET_TTL_S, now() + SESSION_TTL_S);
+    return renewed ? sessionCookie(token) : undefined;
   }
 
   /** L'utilisateur de la requête, d'après son cookie de session. */
@@ -262,8 +280,9 @@ export function createAccounts(opts: AccountOptions) {
       const user = await userOf(req);
       const methods = { strava: !!cfg, dev: !!opts.devLogin };
       const adoptDevice = !!user && (await adoptsDevice(user.id, url.searchParams));
+      const renewed = user && (await renewedCookie(req));
       // 200 même sans session : ne pas être connecté est un état normal, pas une erreur (et la console reste propre).
-      return json({ user: user ?? null, methods, ...(adoptDevice ? { adoptDevice } : {}) });
+      return json({ user: user ?? null, methods, ...(adoptDevice ? { adoptDevice } : {}) }, 200, renewed ? { 'set-cookie': renewed } : {});
     }
 
     if (route === 'login' && req.method === 'GET') {

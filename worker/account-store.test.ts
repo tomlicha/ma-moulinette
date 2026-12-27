@@ -102,6 +102,20 @@ describe('effacement d’un compte dans D1', () => {
     }
   });
 
+  it('repousse une session encore assez longue, et elle seule', async () => {
+    const { d1 } = open();
+    for (const store of [createD1AccountStore(d1), createMemoryAccountStore()]) {
+      const a = await store.createUser('strava', '30', 'A', true);
+      await store.createSession('long', a.id, 200);
+      await store.createSession('court', a.id, 100);
+      expect(await store.renewSession('long', 100, 900)).toBe(true);
+      expect(await store.renewSession('court', 100, 900)).toBe(false);
+      expect(await store.renewSession('inconnue', 100, 900)).toBe(false);
+      expect(await store.userBySession('long', 500)).toEqual(a);
+      expect(await store.userBySession('court', 500)).toBeUndefined();
+    }
+  });
+
   it('la migration 0012 retire le nom de l’athlète des jetons déjà gardés', async () => {
     const before = all().filter((n) => n < '0012');
     const { db, d1 } = open(before);
