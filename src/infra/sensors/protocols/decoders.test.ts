@@ -119,3 +119,15 @@ describe('decodeCsc', () => {
     expect(decodeCsc(Uint8Array.from([0x01, 1, 0, 0, 0, 0, 0]))).toEqual({});
   });
 });
+
+describe('Cycling Power : équilibre des pédales', () => {
+  it('lit la part de gauche, en demi pour cent', () => {
+    // flags 0x0003 : équilibre présent, référence gauche ; 200 W ; 95 → 47,5 %
+    expect(decodeCyclingPower(u8(0x03, 0x00, 0xc8, 0x00, 95)).leftPct).toBe(47.5);
+  });
+
+  it('ignore une valeur hors bornes et une trame sans équilibre', () => {
+    expect(decodeCyclingPower(u8(0x01, 0x00, 0xc8, 0x00, 0xff)).leftPct).toBeUndefined();
+    expect(decodeCyclingPower(u8(0x00, 0x00, 0xc8, 0x00)).leftPct).toBeUndefined();
+  });
+});

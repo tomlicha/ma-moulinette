@@ -162,6 +162,10 @@ const SCENARIOS = {
     'src/render/garage/{garage-view,garage-bike,garage-rider}.ts', 'src/render/ride-view.ts', 'src/composition/{garage-kit,wardrobe}.ts', 'src/assets/bike-tri.glb',
     'tools/assets/{tri-bike,bike}.ts',
   ],
+  balance: [
+    'src/domain/balance/**', 'src/app/power-meter-link.ts', 'src/infra/sensors/{power-meter,simulated-power-meter}.ts', 'src/infra/sensors/protocols/decoders.ts',
+    'src/ui/devices/power-meter*', 'src/ui/ride/{meter-card*,hud*}', 'src/composition/power-meter.ts',
+  ],
   devices: [
     'src/ui/devices/**', 'src/app/{device-manager,settings-store}.ts', 'src/infra/sensors/**', 'src/domain/devices/**', 'src/composition/devices.ts',
     'src/ui/home/home-devices-chips.ts',

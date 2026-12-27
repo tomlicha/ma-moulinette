@@ -260,7 +260,7 @@ export class DevicesView {
   }
 
   /** Une affiche : son aspect (dessin plein, voilé ou en silhouette), son nom et sa consigne. */
-  private paint(role: Exclude<DeviceRole, 'cadence'>, p: Poster): void {
+  private paint(role: Exclude<DeviceRole, 'cadence' | 'power'>, p: Poster): void {
     const card = byId(`card-${role}`);
     card.dataset.look = p.look;
     card.dataset.s = this.model?.[role].state ?? 'disconnected';

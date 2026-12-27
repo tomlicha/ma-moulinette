@@ -1,5 +1,5 @@
 /*
- * Bandeau d'un défi réussi en route (docs/design/hud.md) : sous le bloc central, qui descend à 186 px sur grand écran ; sous le
+ * Bandeau d'un défi réussi en route (docs/design/hud.md) : sous le bloc central, qui descend à 231 px sur grand écran ; sous le
  * message de séance quand il y en a un, et le carrefour descend d'autant. Doré dans les deux thèmes : c'est une récompense.
  */
 .hud .hud-p.hud-challenge {
@@ -17,33 +17,23 @@
 .hc-text b { font: 700 30px/1 var(--hud-num); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .hud-challenge strong { flex: none; padding: 0 14px; border-radius: 999px; font: 700 26px/1.3 var(--hud-num); background: linear-gradient(135deg, #FFE45C 0%, #FFC21A 55%, #FFA600 100%); }
 
-.hud .hud-p.hud-challenge { top: calc(196px + var(--hud-m) - var(--hud-oy, 0px)); }
-.hud .hud-message:not([hidden]) ~ .hud-challenge { top: calc(246px + var(--hud-m) - var(--hud-oy, 0px)); }
-.hud .hud-challenge:not([hidden]) ~ .hud-junction { top: calc(268px + var(--hud-m) - var(--hud-oy, 0px)); }
-.hud .hud-message:not([hidden]) ~ .hud-challenge:not([hidden]) ~ .hud-junction { top: calc(322px + var(--hud-m) - var(--hud-oy, 0px)); }
+.hud .hud-p.hud-challenge { top: calc(208px + var(--hud-m) - var(--hud-oy, 0px)); }
+.hud .hud-message:not([hidden]) ~ .hud-challenge { top: calc(258px + var(--hud-m) - var(--hud-oy, 0px)); }
+.hud .hud-challenge:not([hidden]) ~ .hud-junction { top: calc(280px + var(--hud-m) - var(--hud-oy, 0px)); }
+.hud .hud-message:not([hidden]) ~ .hud-challenge:not([hidden]) ~ .hud-junction { top: calc(334px + var(--hud-m) - var(--hud-oy, 0px)); }
 
 /* Téléphone : même largeur que le message, plus bas. */
 .hud.compact .hud-p.hud-challenge { left: calc(440px - var(--hud-cx, 0px)); width: 400px; gap: 10px; padding: 4px 10px; }
 .hud.compact .hc-medal { width: 34px; height: 34px; }
 .hud.compact .hc-text b { font-size: 24px; }
 .hud.compact .hud-challenge strong { font-size: 22px; padding: 0 10px; }
-.hud.compact .hud-p.hud-challenge { top: calc(172px + var(--hud-m) - var(--hud-oy, 0px)); }
-.hud.compact .hud-message:not([hidden]) ~ .hud-challenge { top: calc(252px + var(--hud-m) - var(--hud-oy, 0px)); }
-.hud.compact .hud-challenge:not([hidden]) ~ .hud-junction { top: calc(238px + var(--hud-m) - var(--hud-oy, 0px)); }
-.hud.compact .hud-message:not([hidden]) ~ .hud-challenge:not([hidden]) ~ .hud-junction { top: calc(318px + var(--hud-m) - var(--hud-oy, 0px)); }
+.hud.compact .hud-p.hud-challenge { top: calc(192px + var(--hud-m) - var(--hud-oy, 0px)); }
+.hud.compact .hud-message:not([hidden]) ~ .hud-challenge { top: calc(272px + var(--hud-m) - var(--hud-oy, 0px)); }
+.hud.compact .hud-challenge:not([hidden]) ~ .hud-junction { top: calc(258px + var(--hud-m) - var(--hud-oy, 0px)); }
+.hud.compact .hud-message:not([hidden]) ~ .hud-challenge:not([hidden]) ~ .hud-junction { top: calc(338px + var(--hud-m) - var(--hud-oy, 0px)); }
 @media (max-height: 360px) {
-  .hud.compact .hud-p.hud-challenge { top: calc(150px + var(--hud-m) - var(--hud-oy, 0px)); }
-  .hud.compact .hud-message:not([hidden]) ~ .hud-challenge { top: calc(220px + var(--hud-m) - var(--hud-oy, 0px)); }
-  .hud.compact .hud-challenge:not([hidden]) ~ .hud-junction { top: calc(216px + var(--hud-m) - var(--hud-oy, 0px)); }
-  .hud.compact .hud-message:not([hidden]) ~ .hud-challenge:not([hidden]) ~ .hud-junction { top: calc(286px + var(--hud-m) - var(--hud-oy, 0px)); }
-}
-.hud.compact[data-mode='workout'] .hud-p.hud-challenge { top: calc(184px + var(--hud-m) - var(--hud-oy, 0px)); }
-.hud.compact[data-mode='workout'] .hud-message:not([hidden]) ~ .hud-challenge { top: calc(260px + var(--hud-m) - var(--hud-oy, 0px)); }
-.hud.compact[data-mode='workout'] .hud-challenge:not([hidden]) ~ .hud-junction { top: calc(250px + var(--hud-m) - var(--hud-oy, 0px)); }
-.hud.compact[data-mode='workout'] .hud-message:not([hidden]) ~ .hud-challenge:not([hidden]) ~ .hud-junction { top: calc(326px + var(--hud-m) - var(--hud-oy, 0px)); }
-@media (max-height: 360px) {
-  .hud.compact[data-mode='workout'] .hud-p.hud-challenge { top: calc(174px + var(--hud-m) - var(--hud-oy, 0px)); }
-  .hud.compact[data-mode='workout'] .hud-message:not([hidden]) ~ .hud-challenge { top: calc(249px + var(--hud-m) - var(--hud-oy, 0px)); }
-  .hud.compact[data-mode='workout'] .hud-challenge:not([hidden]) ~ .hud-junction { top: calc(240px + var(--hud-m) - var(--hud-oy, 0px)); }
-  .hud.compact[data-mode='workout'] .hud-message:not([hidden]) ~ .hud-challenge:not([hidden]) ~ .hud-junction { top: calc(315px + var(--hud-m) - var(--hud-oy, 0px)); }
+  .hud.compact .hud-p.hud-challenge { top: calc(142px + var(--hud-m) - var(--hud-oy, 0px)); }
+  .hud.compact .hud-message:not([hidden]) ~ .hud-challenge { top: calc(212px + var(--hud-m) - var(--hud-oy, 0px)); }
+  .hud.compact .hud-challenge:not([hidden]) ~ .hud-junction { top: calc(208px + var(--hud-m) - var(--hud-oy, 0px)); }
+  .hud.compact .hud-message:not([hidden]) ~ .hud-challenge:not([hidden]) ~ .hud-junction { top: calc(278px + var(--hud-m) - var(--hud-oy, 0px)); }
 }

@@ -1,0 +1,6 @@
+/* Le capteur de puissance : sa ligne et sa fenêtre reprennent celles du Zwift Cog et de la cadence (cog.css, cadence.css). */
+.power-side { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; color: var(--muted); font-weight: 600; }
+.power-side select { min-height: 44px; }
+/* Le capteur n'envoie pas l'équilibre : la question se voit. */
+.power-side[data-ask] { color: var(--fg); }
+.power-side[data-ask] select { border: 3px solid var(--accent); }
