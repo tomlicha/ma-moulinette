@@ -588,7 +588,7 @@ export async function extractShell(b: MeshBuilder, F: Frame, shell: Helmet, skin
   // Peinte après la simplification : une peinture qu'elle devrait préserver froissait la coque autour.
   if (shell.paint) {
     while (b.paint.length < first * 3) b.paint.push(0);
-    for (let i = first * 3; i < b.positions.length; i += 3) b.paint.splice(i, 3, ...shell.paint(...toLocal(F, b.positions[i]!, b.positions[i + 1]!, b.positions[i + 2]!)));
+    for (let i = first * 3; i < b.positions.length; i += 3) b.paint.splice(i, 3, ...shell.paint(...toLocal(F, b.positions[i]!, b.positions[i + 1]!, b.positions[i + 2]!), b.regions[i / 3]!));
   }
   return triangles;
 }
