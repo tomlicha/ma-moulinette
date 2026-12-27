@@ -1,18 +1,19 @@
 import * as THREE from 'three/webgpu';
+import { attribute, exp, float, fract, mix, step, time, vec3 } from 'three/tsl';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { ASPHALT_LIFT_M, ROAD_HALF } from './world-layout';
 
 /**
  * Le départ d'un sprint (docs/design/segments.md) : une arche gonflable effilée, arrondie et penchée vers l'avant, deux petites
  * ailes de chaque côté, un éclair au sommet, la banderole qui suit la courbe, des oriflammes au bord de la route et des
- * chevrons peints avant la ligne. Les géométries sont dans le repère de l'arche : x en travers de la route, z dans le sens de la marche.
+ * flèches néon animées avant la ligne. Les géométries sont dans le repère de l'arche : x en travers de la route, z dans le sens de la marche.
  */
 const GREEN = new THREE.Color(0x12a84f);
 const YELLOW = new THREE.Color(0xffd400);
 const DARK = new THREE.Color(0x14171c);
 const WHITE = new THREE.Color(0xf4f6f8);
 
-/** La courbe de l'arche : demi-largeur et hauteur de l'axe du boudin, en m ; au-delà de 2, les épaules s'arrondissent. */
+/** La courbe de l'arche : demi-largeur et hauteur de l’axe du tube, en m ; au-delà de 2, les épaules s'arrondissent. */
 const HALF = ROAD_HALF + 1.3;
 const HIGH = 7;
 const ROUND = 3;
@@ -128,7 +129,7 @@ export function sprintBody(): THREE.BufferGeometry {
   return lean(mergeGeometries([tube(), ...wings(), ...bolt(), ...feet])!);
 }
 
-/** La banderole : une bande qui suit la courbe, aux bouts inclinés, devant le boudin. `uv` : sa case sur la planche. */
+/** La banderole : une bande qui suit la courbe, aux bouts inclinés, devant le tube. `uv` : sa case sur la planche. */
 export function sprintBanner(u0: number, u1: number, v0: number, v1: number): THREE.BufferGeometry {
   const STEPS = 24;
   const SLANT = 0.35;
@@ -217,19 +218,113 @@ export function sprintFlags(road: RoadBefore): THREE.BufferGeometry {
   return mergeGeometries(flags)!;
 }
 
-/** La ligne de départ et trois chevrons qui y mènent. */
-export function sprintPaint(road: RoadBefore): THREE.BufferGeometry {
+/** Les flèches au sol : leurs distances avant la ligne (m), de la plus lointaine à la plus proche. */
+const ARROWS_BACK = [24, 19, 14, 9, 4];
+/** Cinq flèches puis la ligne : la longueur d'un cycle de l'animation. */
+const RANKS = ARROWS_BACK.length + 1;
+
+/** Le contour élargi de `d` mètres (rétréci s'il est négatif), à angles vifs. */
+function offset(points: [number, number][], d: number): [number, number][] {
+  const turn = Math.sign(points.reduce((sum, [x, z], i) => sum + x * points[(i + 1) % points.length]![1] - points[(i + 1) % points.length]![0] * z, 0));
+  const normal = (a: [number, number], b: [number, number]) => new THREE.Vector2(b[1] - a[1], a[0] - b[0]).normalize().multiplyScalar(turn);
+  return points.map((p, i) => {
+    const before = normal(points[(i + points.length - 1) % points.length]!, p);
+    const after = normal(p, points[(i + 1) % points.length]!);
+    const miter = before.clone().add(after).divideScalar(1 + before.dot(after));
+    return [p[0] + miter.x * d, p[1] + miter.y * d];
+  });
+}
+
+/** Un sommet à plat : sa place et son opacité. */
+type Dot = [x: number, z: number, alpha: number];
+
+/** Des triangles à plat, tous tournés vers le ciel, avec leur opacité. */
+function upward(triangles: [Dot, Dot, Dot][], y: number): THREE.BufferGeometry {
+  const dots = triangles.flatMap(([a, b, c]) => ((b[1] - a[1]) * (c[0] - a[0]) - (b[0] - a[0]) * (c[1] - a[1]) < 0 ? [a, c, b] : [a, b, c]));
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(dots.flatMap(([x, z]) => [x, y, z]), 3));
+  g.setAttribute('alpha', new THREE.Float32BufferAttribute(dots.map((d) => d[2]), 1));
+  g.computeVertexNormals();
+  return g;
+}
+
+function flatShape(points: [number, number][], y: number, alpha = 1): THREE.BufferGeometry {
+  const faces = THREE.ShapeUtils.triangulateShape(points.map(([x, z]) => new THREE.Vector2(x, z)), []);
+  return upward(faces.map((face) => face.map((i) => [...points[i]!, alpha] as Dot) as [Dot, Dot, Dot]), y);
+}
+
+/** La bande entre deux contours, l'opacité passant de `from` à `to`. */
+function band(inner: [number, number][], outer: [number, number][], y: number, from: number, to: number): THREE.BufferGeometry {
+  return upward(
+    inner.flatMap((p, i) => {
+      const n = (i + 1) % inner.length;
+      const [a, b, c, d]: Dot[] = [[...p, from], [...inner[n]!, from], [...outer[n]!, to], [...outer[i]!, to]];
+      return [[a!, d!, c!], [a!, c!, b!]] as [Dot, Dot, Dot][];
+    }),
+    y,
+  );
+}
+
+/** Donne à une pièce de néon sa couleur (avec l'opacité de ses sommets) et son rang dans l'animation. */
+function lit(g: THREE.BufferGeometry, color: THREE.Color, rank: number): THREE.BufferGeometry {
+  const alpha = g.getAttribute('alpha');
+  const rgba = new Float32Array(alpha.count * 4);
+  for (let i = 0; i < alpha.count; i++) rgba.set([color.r, color.g, color.b, alpha.getX(i)], i * 4);
+  g.setAttribute('color', new THREE.BufferAttribute(rgba, 4));
+  g.setAttribute('rank', new THREE.BufferAttribute(new Float32Array(alpha.count).fill(rank), 1));
+  g.deleteAttribute('alpha');
+  return g;
+}
+
+/**
+ * Une enseigne au néon à plat : un aplat de couleur pure, un tube presque blanc qui en fait le tour, et un halo autour.
+ * Seul le halo est transparent (il s'éteint entre deux vagues).
+ */
+function glowing(shape: [number, number][], tubeM: number, color: THREE.Color, rank: number, y: number): THREE.BufferGeometry[] {
+  const inside = offset(shape, -tubeM);
+  const hot = color.clone().lerp(new THREE.Color(1, 1, 1), 0.6);
+  return [
+    lit(flatShape(inside, y - 0.006), color, rank),
+    lit(band(shape, offset(shape, 0.5), y - 0.004, 0.9, 0), color, rank),
+    lit(band(inside, shape, y, 1, 1), color, rank),
+    lit(band(offset(shape, -tubeM * 0.68), offset(shape, -tubeM * 0.32), y + 0.004, 1, 1), hot, rank),
+  ];
+}
+
+/** Une flèche à plat (x en travers, z vers la ligne), longue : vue de la selle, presque à plat, elle s'écrase. */
+const ARROW: [number, number][] = [[0, 2.3], [2.9, -0.5], [2.9, -2.3], [0, 0.5], [-2.9, -2.3], [-2.9, -0.5]];
+
+/** Des teintes pures : en plein jour, c’est ce qui fait le néon. */
+const NEON_YELLOW = new THREE.Color(0xfff200);
+const NEON_GREEN = new THREE.Color(0x00ff5e);
+
+/** La ligne de départ peinte (`paint`) et les néons des flèches et de la ligne (`neon`, animés par `neonMaterial`). */
+export function sprintPaint(road: RoadBefore): { paint: THREE.BufferGeometry; neon: THREE.BufferGeometry } {
   const lift = ASPHALT_LIFT_M + 0.015;
   const line = plain(new THREE.PlaneGeometry(2 * ROAD_HALF, 1).rotateX(-Math.PI / 2).translate(0, lift, 0), WHITE);
-  const chevrons = [9.5, 6.5, 3.5].flatMap((back, i) => {
+  const bar: [number, number][] = [[ROAD_HALF - 0.15, 0.22], [ROAD_HALF - 0.15, -0.22], [0.15 - ROAD_HALF, -0.22], [0.15 - ROAD_HALF, 0.22]];
+  const neon = glowing(bar, 0.13, NEON_GREEN, RANKS - 1, lift + 0.025);
+  ARROWS_BACK.forEach((back, i) => {
     const at = road(back);
-    if (!at) return [];
-    // La pointe vers l'avant : deux bras, à plat sur la route.
-    const shape = new THREE.Shape([[0, 0.9], [1.5, -0.3], [1.5, -0.9], [0, 0.3], [-1.5, -0.9], [-1.5, -0.3]].map(([x, z]) => new THREE.Vector2(x, z)));
-    const flat = new THREE.ShapeGeometry(shape).rotateX(Math.PI / 2).translate(0, lift, 0);
-    flat.setIndex([...(flat.index!.array as Uint16Array)].reverse()); // face vers le ciel
-    flat.computeVertexNormals();
-    return [plain(flat, i % 2 ? WHITE : YELLOW).applyMatrix4(at)];
+    if (!at) return;
+    for (const g of glowing(ARROW, 0.28, i % 2 ? NEON_GREEN : NEON_YELLOW, i, lift + 0.025)) neon.push(g.applyMatrix4(at));
   });
-  return mergeGeometries([line, ...chevrons])!;
+  return { paint: line, neon: mergeGeometries(neon)! };
+}
+
+/**
+ * Le néon : sa propre lumière, et une vague qui passe d'une flèche à la suivante jusqu'à la ligne, un peu plus d'une fois
+ * par seconde. Un par monde, partagé par tous les départs de sprint.
+ */
+export function neonMaterial(): THREE.MeshBasicNodeMaterial {
+  const material = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 });
+  material.toneMapped = false;
+  const base = attribute('color', 'vec4');
+  // 1 quand la vague arrive sur ce rang, puis retombe.
+  const wave = exp(fract(time.mul(1.2).sub(attribute('rank', 'float').div(RANKS))).mul(-5));
+  const core = step(0.99, base.a);
+  // Jamais éteint : la pleine teinte entre deux vagues, un éclat à leur passage.
+  material.colorNode = mix(base.rgb, vec3(1, 1, 1), wave.mul(0.22));
+  material.opacityNode = mix(base.a.mul(wave.mul(0.7).add(0.3)), float(1), core);
+  return material;
 }

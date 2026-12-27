@@ -13,7 +13,7 @@ dit ce qui est en place.
   600 m. Le vélodrome garde son portique et sa ligne.
 - **Départ d'un sprint** (`sprint-arch.ts`) : arche gonflable effilée, arrondie et penchée vers l'avant, deux petites
   ailes de chaque côté, un éclair au sommet, une banderole courbe (« SPRINT », le lieu, « DÉPART », la longueur), trois
-  oriflammes de chaque côté dans les 21 m qui précèdent et des chevrons peints avant la ligne.
+  oriflammes de chaque côté dans les 21 m qui précèdent et cinq flèches néon animées dans les 24 m avant la ligne (jaune et vert, sans rien de dressé sur les bords).
 - **Chrono** (`timer.ts`) : annonce 250 m avant, départ lancé en franchissant la ligne, instants interpolés entre deux
   pas, sans aspiration pendant l'effort.
 - **À l'écran** (`src/ui/ride/segment-*`) : sur le côté droit, en tête de l'encart de la carte (demande de Tom, 2026-12-27 :

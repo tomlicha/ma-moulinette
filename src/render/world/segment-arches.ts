@@ -5,7 +5,7 @@ import { SEGMENTS, type Segment, type SegmentLeg } from '../../domain/segments/c
 import { segmentFigures } from '../../domain/segments/format';
 import { PALETTE } from '../core/palette';
 import { ASPHALT_LIFT_M, ROAD_HALF, type WorldLayout } from './world-layout';
-import { drawSprintBanner, sprintBanner, sprintBody, sprintFlags, sprintPaint, type RoadBefore } from './sprint-arch';
+import { drawSprintBanner, sprintBanner, sprintBody, sprintFlags, sprintPaint, neonMaterial, type RoadBefore } from './sprint-arch';
 import { WORLDS } from '../../domain/course/courses/worlds';
 
 /**
@@ -213,6 +213,7 @@ export function buildSegmentArches(layout: WorldLayout): THREE.Group {
   // Le sprint arrive souvent à contre-jour : un peu de sa propre lumière garde le vert et le jaune francs.
   vinyl.emissiveNode = attribute('color', 'vec3').mul(0.42);
   const chevrons = new THREE.MeshStandardNodeMaterial({ vertexColors: true, roughness: 0.8, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+  const neon = neonMaterial();
 
   marks.forEach((mark, i) => {
     const segment = SEGMENTS.find((s) => s.id === mark.segmentId)!;
@@ -253,10 +254,13 @@ export function buildSegmentArches(layout: WorldLayout): THREE.Group {
       const flags = new THREE.Mesh(sprintFlags(road), vinyl);
       flags.name = 'flags';
       flags.castShadow = true;
-      const paintwork = new THREE.Mesh(sprintPaint(road), chevrons);
+      const ground = sprintPaint(road);
+      const paintwork = new THREE.Mesh(ground.paint, chevrons);
       paintwork.name = 'line';
       paintwork.receiveShadow = true;
-      arch.add(flags, paintwork);
+      const lights = new THREE.Mesh(ground.neon, neon);
+      lights.name = 'neon';
+      arch.add(flags, paintwork, lights);
     } else {
       const strip = new THREE.Mesh(line, mark.at === 'finish' ? checkered : paint);
       strip.name = 'line';
