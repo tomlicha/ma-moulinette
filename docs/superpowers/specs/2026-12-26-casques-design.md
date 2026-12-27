@@ -9,7 +9,7 @@ Le casque unique faisait casque urbain : dôme lisse, trous en gélule, cheveux 
 | # | Casque | Famille | État |
 |---|---|---|---|
 | 1 | Aéro à arêtes (le casque actuel refait) | route | croquis validé, modélisé |
-| 2 | Grimpeur ajouré | route | modélisé : fentes en coin sur quatre files et sorties d'air triangulaires, à la place des triangles semés du croquis |
+| 2 | Grimpeur ajouré | route | modélisé : contours relevés sur les photos d'un casque de montagne (dessus et profil), à la place des triangles du croquis |
 | 3 | Aéro caréné bicolore | route | croquis validé |
 | 4 | Chrono à grand écran | contre-la-montre | croquis redessiné d'après une photo de profil, à valider |
 | 5 | Chrono large | contre-la-montre | croquis validé |

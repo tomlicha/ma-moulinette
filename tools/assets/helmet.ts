@@ -18,7 +18,9 @@ export type Blade = [number, number, number, number][];
  * des deux côtés) et `rear` de dos (x, y).
  */
 export interface Panel {
-  from: 'side' | 'rear';
+  from: 'top' | 'side' | 'front' | 'rear';
+  /** Contour courbe passant par les points (un point doublé y fait une pointe), au lieu de bords droits. */
+  curved?: boolean;
   poly: Point[];
 }
 
@@ -41,15 +43,13 @@ export interface HelmetDesign {
   blades: Blade[];
   panels: Panel[];
   /** Jusqu'où les panneaux de chaque vue percent. */
-  reach: { side: number; rear: (y: number) => number };
-  /** Les fentes tombent droit vers le centre de la coque (flancs verticaux, fond plat) au lieu d'être rondes. */
-  straight?: boolean;
+  reach: { top: number; side: (y: number, z: number) => number; front: number; rear: (y: number) => number };
+  /** Arrondi des arêtes des ouvertures (1,2 mm sinon). */
+  soft?: number;
   /** Profondeur des ouvertures : leur fond, noir, est la mousse. */
   ventDepth: number;
   /** Ce qu'aucune ouverture n'entame : le volume sous les ouvertures de ce casque, où les cheveux sont tassés. */
   floor?: HelmetDesign;
-  /** Élargit tous les panneaux d'autant : des ponts plus fins. */
-  grow?: number;
   /** Largeur du bandeau plein au-dessus du bord, qu'aucun panneau n'entame. */
   band?: number;
   /** Traverses à l'intérieur, sous les fentes : des cordes de la coque, en retrait, qu'on voit par les ouvertures. */
@@ -114,6 +114,35 @@ function inPolygon(x: number, y: number, poly: Point[]) {
   return d;
 }
 
+/** Courbe fermée lissée par les points donnés (Catmull-Rom). */
+function closedCurve(ctrl: Point[]): Point[] {
+  const n = ctrl.length;
+  return ctrl.flatMap((b, i) => {
+    const [a, c, d] = [ctrl[(i + n - 1) % n]!, ctrl[(i + 1) % n]!, ctrl[(i + 2) % n]!];
+    if (b[0] === c[0] && b[1] === c[1]) return []; // une pointe : sinon la courbe y ferait une boucle
+    return Array.from({ length: 6 }, (_, k): Point => {
+      const t = k / 6;
+      const at = (j: 0 | 1) => 0.5 * (2 * b[j] + (c[j] - a[j]) * t + (2 * a[j] - 5 * b[j] + 4 * c[j] - d[j]) * t * t + (3 * b[j] - a[j] - 3 * c[j] + d[j]) * t * t * t);
+      return [at(0), at(1)];
+    });
+  });
+}
+
+/** Distance à un contour quelconque, creux compris (négative dedans). */
+function inOutline(x: number, y: number, line: Point[]) {
+  let inside = false;
+  let d = Infinity;
+  for (let i = 0, j = line.length - 1; i < line.length; j = i++) {
+    const [ax, ay] = line[j]!;
+    const [bx, by] = line[i]!;
+    if (by > y !== ay > y && x < ((ax - bx) * (y - by)) / (ay - by) + bx) inside = !inside;
+    const l = (bx - ax) ** 2 + (by - ay) ** 2;
+    const t = l ? Math.min(1, Math.max(0, ((x - ax) * (bx - ax) + (y - ay) * (by - ay)) / l)) : 0;
+    d = Math.min(d, (x - ax - t * (bx - ax)) ** 2 + (y - ay - t * (by - ay)) ** 2);
+  }
+  return inside ? -Math.sqrt(d) : Math.sqrt(d);
+}
+
 export function helmetShell(h: HelmetDesign): Helmet {
   const { centre: C, r: R, n: N, taper } = h;
   const tailZ = (y: number) => h.tail.z + h.tail.slope * (y - 0.03);
@@ -156,29 +185,24 @@ export function helmetShell(h: HelmetDesign): Helmet {
   };
 
   const blades = h.blades.map((list) => list.map(([x, y, z, radius]) => [onShell(x, y, z), radius] as const));
-  const panelAt = (p: Panel, x: number, y: number, z: number) => {
-    switch (p.from) {
-      case 'side':
-        return Math.abs(x) > h.reach.side ? inPolygon(z, y, p.poly) - (h.grow ?? 0) : Infinity;
-      case 'rear':
-        return z < h.reach.rear(y) ? inPolygon(x, y, p.poly) - (h.grow ?? 0) : Infinity;
-    }
-  };
-  const far = (p: V3) => Math.hypot(p[0] - C[0], p[1] - C[1], p[2] - C[2]);
-  const radii = blades.map((line) => line.map(([p]) => far(p)));
+  const outlines = h.panels.map((p) => {
+    const line = p.curved ? closedCurve(p.poly) : p.poly;
+    const at = p.curved ? inOutline : inPolygon;
+    return { from: p.from, curved: p.curved, at: (u: number, v: number) => at(u, v, line) };
+  });
   const vents: Sdf = (x, y, z) => {
     let d = Infinity;
-    const out = far([x, y, z]);
-    for (let b = 0; b < blades.length; b++) {
-      const line = blades[b]!;
-      for (let i = 1; i < line.length; i++) {
-        // Droite, la fente se mesure sur la coque : le point y est ramené le long du rayon qui le traverse.
-        const k = h.straight ? (radii[b]![i - 1]! + radii[b]![i]!) / 2 / out : 1;
-        d = Math.min(d, capsule(C[0] + (x - C[0]) * k, C[1] + (y - C[1]) * k, C[2] + (z - C[2]) * k, line[i - 1]![0], line[i]![0], line[i - 1]![1], line[i]![1]));
-      }
-    }
+    for (const line of blades) for (let i = 1; i < line.length; i++) d = Math.min(d, capsule(x, y, z, line[i - 1]![0], line[i]![0], line[i - 1]![1], line[i]![1]));
     let cut = Infinity;
-    for (const p of h.panels) cut = Math.min(cut, panelAt(p, x, y, z));
+    for (const p of outlines) {
+      // De combien le point sort de la portée de la vue qui perce (positif : elle ne l'atteint pas).
+      const past = p.from === 'top' ? h.reach.top - y : p.from === 'side' ? h.reach.side(y, z) - Math.abs(x) : p.from === 'front' ? h.reach.front - z : z - h.reach.rear(y);
+      // Un contour courbe s'arrête en une paroi nette ; un bord droit, tout ou rien.
+      if (past >= 0 && !p.curved) continue;
+      if (past >= 0.006) continue;
+      const d = p.from === 'top' ? p.at(z, x) : p.from === 'side' ? p.at(z, y) : p.at(x, y);
+      cut = Math.min(cut, p.curved ? smax(d, past, 0.007) : d);
+    }
     d = Math.min(d, h.band === undefined ? cut : Math.max(cut, rimCut(y, z) + h.band));
     return d;
   };
@@ -191,6 +215,7 @@ export function helmetShell(h: HelmetDesign): Helmet {
   };
   const base = h.floor && helmetShell(h.floor);
   const floor: Sdf = base ? (x, y, z) => base.cover(x, y, z) + h.floor!.ventDepth : () => Infinity;
+  const far = (p: V3) => Math.hypot(p[0] - C[0], p[1] - C[1], p[2] - C[2]);
   const strutLines = (h.struts ?? []).map((line) =>
     line.map(([x, y, z]): V3 => {
       const p = onShell(x, y, z);
@@ -205,7 +230,7 @@ export function helmetShell(h: HelmetDesign): Helmet {
   };
   const solid: Sdf = (x, y, z) => {
     const d = cover(x, y, z);
-    const carved = smax(d, -Math.max(vents(x, y, z), -(d + h.ventDepth)), 0.0012);
+    const carved = smax(d, -Math.max(vents(x, y, z), -(d + h.ventDepth)), h.soft ?? 0.0012);
     return Math.min(carved, floor(x, y, z), struts(x, y, z));
   };
 
@@ -277,7 +302,7 @@ export const AERO: HelmetDesign = {
     { from: 'rear', poly: [[0.022, 0.033], [0.048, 0.038], [0.036, 0.068]] },
     { from: 'rear', poly: [[-0.048, 0.038], [-0.022, 0.033], [-0.036, 0.068]] },
   ],
-  reach: { side: Infinity, rear: (y) => -0.128 + 0.3 * (y - 0.03) + 0.028 },
+  reach: { top: Infinity, side: () => Infinity, front: Infinity, rear: (y) => -0.128 + 0.3 * (y - 0.03) + 0.028 },
   ventDepth: 0.008,
   altLine: [
     [-0.14, 0.029],
@@ -296,26 +321,29 @@ function toward(side: number, along: number): V3 {
   const u = (along * Math.PI) / 180;
   return [Math.sin(a) * Math.cos(u), Math.cos(a) * Math.cos(u), Math.sin(u)];
 }
-const meridian = (side: number, from: number, to: number, n = 6): V3[] => Array.from({ length: n + 1 }, (_, i) => toward(side, from + ((to - from) * i) / n));
 
-/**
- * Une fente le long d'un méridien de la coque : `side` degrés à droite ou à gauche du dessus, de `from` à `to` degrés
- * (positif vers l'avant), `half` de demi-largeur au plus large. Elle s'effile aux deux bouts, et se resserre là où les
- * méridiens se rejoignent, pour que la nervure voisine reste entière.
- */
-function slot(side: number, from: number, to: number, half: number, wide: 'front' | 'rear' = 'front'): Blade {
-  return meridian(side, from, to, 12).map((d, i, all) => {
-    // En coin : une pointe à un bout, large près de l'autre. Les files voisines se tournent le dos, ponts en biais.
-    const t = wide === 'front' ? i / (all.length - 1) : 1 - i / (all.length - 1);
-    const taper = t < 0.72 ? 0.12 + 1.22 * t : 0.998 - 1.6 * (t - 0.72);
-    const u = Math.asin(d[2]);
-    return [...d, half * taper * Math.cos(u) ** 0.35];
+/** Un point relevé sur la photo de dessus du casque de référence (l'avant en bas), en (z, x) du modèle. */
+const fromTop = (px: number, py: number): Point => [-0.128 + ((py - 40) / 1155) * 0.256, ((px - 528) / 955) * 0.202];
+/** Un point relevé sur sa photo de profil (l'avant à gauche), en (z, y), remonté vers l'avant : notre front s'arrête plus haut. */
+const fromSide = (px: number, py: number): Point => {
+  const z = 0.128 - (px - 60) * 0.000193;
+  return [z, 0.145 - (py - 35) * 0.000193 + 0.022 * smooth(0, 0.11, z)];
+};
+/** Une nervure relevée de profil, en directions depuis le centre de la coque. */
+const rib = (points: [number, number][]): V3[] =>
+  points.map(([px, py]) => {
+    const [z, y] = fromSide(px, py);
+    const b = (y - 0.042) / 0.103;
+    const c = (z + 0.018) / (z > -0.018 ? 0.148 : 0.136);
+    return [Math.sqrt(Math.max(0.05, 1 - b * b - c * c)), b, c];
   });
-}
+const top = (side: 1 | -1, points: [number, number][]): Panel => ({ from: 'top', curved: true, poly: points.map(([px, py]) => fromTop(528 + side * (px - 528), py)) });
+const profile = (points: [number, number][]): Panel => ({ from: 'side', curved: true, poly: points.map(([px, py]) => fromSide(px, py)) });
 
 /**
- * Casque de grimpeur, comme ceux des étapes de montagne : de longues nervures fines d'avant en arrière, de grandes
- * fentes entre elles jusqu'à la mousse, des sorties d'air à l'arrière.
+ * Casque de grimpeur, comme ceux des étapes de montagne : de fines nervures courbes qui se rejoignent à l'avant et à
+ * l'arrière, de longues ouvertures en amande entre elles, traversées de barrettes. Les contours sont relevés sur les
+ * photos d'un casque de montagne du peloton, de dessus et de profil.
  */
 export const CLIMB: HelmetDesign = {
   centre: [0, 0.042, -0.018],
@@ -326,41 +354,55 @@ export const CLIMB: HelmetDesign = {
   rim: ROAD_RIM,
   foam: ROAD_FOAM,
   floor: AERO,
-  band: 0.01,
-  straight: true,
+  band: 0.008,
+  // Les deux nervures du flanc, à arête vive, d'un bout à l'autre.
+  ridges: {
+    lines: [
+      rib([[230, 320], [380, 210], [560, 140], [800, 128], [1040, 165], [1200, 225]]),
+      rib([[220, 505], [380, 385], [560, 318], [760, 315], [960, 375], [1150, 470], [1270, 550]]),
+    ],
+    height: 0.0032,
+    width: 0.014,
+    fade: (_x, _y, z) => smooth(0.115, 0.07, z) * smooth(-0.125, -0.07, z),
+  },
   triangles: 24000,
-  grow: 0.002,
-  struts: [34, -28].map((along) => Array.from({ length: 9 }, (_, i) => toward(-64 + 16 * i, along))),
-  blades: [
-    slot(0, 20, 66, 0.0131),
-    slot(0, -36, 12, 0.0137, 'rear'),
-    slot(0, -70, -45, 0.0103),
-    ...bothSides<Blade>((s) => [
-      // De part et d'autre du milieu, puis en descendant vers l'oreille : les ponts se décalent d'une file à l'autre.
-      slot(s * 25, -2, 68, 0.0142, 'rear'),
-      slot(s * 25, -66, -10, 0.0142, 'rear'),
-      slot(s * 50, 24, 68, 0.0131),
-      slot(s * 50, -30, 16, 0.0137),
-      slot(s * 50, -68, -38, 0.0114),
-      slot(s * 76, -10, 38, 0.0125, 'rear'),
+  // Des barrettes en chevron, deux par deux, comme les renforts des casques ouverts.
+  struts: [26, 12].map((along) => Array.from({ length: 9 }, (_, i) => toward(-64 + 16 * i, along - Math.abs(-64 + 16 * i) * 0.3))),
+  blades: [],
+  panels: [
+    // L'amande du milieu.
+    top(1, [[528, 175], [528, 175], [562, 260], [586, 420], [592, 580], [580, 720], [556, 790], [528, 808], [500, 790], [476, 720], [464, 580], [470, 420], [494, 260]]),
+    ...bothSides<Panel>((s) => [
+      // Les grandes ouvertures de part et d'autre.
+      top(s, [[424, 138], [424, 138], [418, 200], [386, 300], [360, 440], [350, 580], [358, 740], [382, 890], [436, 1045], [436, 1045], [372, 990], [304, 890], [264, 760], [250, 600], [262, 440], [300, 300], [352, 205]]),
+    ]),
+    // La prise d'air du front.
+    top(1, [[408, 1076], [408, 1076], [528, 1070], [648, 1076], [648, 1076], [604, 1128], [528, 1142], [452, 1128]]),
+    // De face, les deux prises de part et d'autre (x, y).
+    ...bothSides<Panel>((s) => [
+      { from: 'front', curved: true, poly: ([[0.03, 0.072], [0.03, 0.072], [0.046, 0.088], [0.066, 0.092], [0.066, 0.092], [0.062, 0.078], [0.046, 0.07]] as Point[]).map(([x, y]): Point => [s * x, y]) },
+    ]),
+    // De profil : la longue ouverture haute, les deux prises basses, la grande sortie arrière.
+    profile([[175, 492], [175, 492], [270, 390], [400, 306], [550, 250], [730, 232], [930, 244], [930, 244], [810, 288], [630, 312], [505, 342], [390, 390], [285, 448]]),
+    profile([[335, 582], [335, 582], [400, 525], [510, 472], [610, 444], [695, 440], [695, 440], [655, 505], [560, 556], [430, 584]]),
+    profile([[808, 508], [808, 508], [858, 450], [960, 464], [1062, 530], [1140, 596], [1140, 596], [1000, 562], [880, 532]]),
+    profile([[1032, 296], [1032, 296], [1120, 262], [1215, 305], [1280, 400], [1345, 525], [1345, 525], [1235, 480], [1150, 385]]),
+    // Les sorties d'air de l'arrière, dans le prolongement des nervures (x, y).
+    { from: 'rear', curved: true, poly: [[-0.012, 0.03], [-0.012, 0.03], [0.012, 0.03], [0.012, 0.03], [0.006, 0.058], [0, 0.062], [-0.006, 0.058]] },
+    ...bothSides<Panel>((s) => [
+      { from: 'rear', curved: true, poly: ([[0.022, 0.03], [0.022, 0.03], [0.052, 0.042], [0.052, 0.042], [0.036, 0.056], [0.019, 0.062]] as Point[]).map(([x, y]): Point => [s * x, y]) },
     ]),
   ],
-  // La grande sortie d'air triangulaire de chaque côté de la queue (z, y), et celles du pan arrière (x, y).
-  panels: [
-    { from: 'side', poly: [[-0.106, 0.038], [-0.044, 0.035], [-0.072, 0.072]] },
-    { from: 'rear', poly: [[-0.009, 0.028], [0.009, 0.028], [0.013, 0.048], [-0.013, 0.048]] },
-    ...bothSides<Panel>((s) => [{ from: 'rear', poly: [[s * 0.024, 0.03], [s * 0.052, 0.038], [s * 0.048, 0.05], [s * 0.026, 0.05]] }]),
-  ],
-  reach: { side: 0.035, rear: () => -0.09 },
+  reach: { top: 0.06, side: (y, z) => 0.036 + 0.55 * smooth(-0.04, -0.085, z) * Math.max(0, y - 0.045), front: 0.07, rear: () => -0.09 },
   ventDepth: 0.02,
-  // La seconde couleur file le long du bord, de la queue jusqu'au front.
+  soft: 0.003,
   altLine: [
-    [-0.14, 0.02],
-    [-0.105, 0.024],
-    [-0.05, 0.03],
-    [0.0, 0.034],
-    [0.05, 0.051],
-    [0.11, 0.063],
+    [-0.14, 0.01],
+    [-0.105, 0.014],
+    [-0.05, 0.024],
+    [0.0, 0.032],
+    [0.05, 0.05],
+    [0.11, 0.062],
   ],
   altFront: 0.13,
   regions: { shell: 'shell', alt: 'shellAlt', liner: 'liner' },

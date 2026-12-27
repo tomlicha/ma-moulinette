@@ -18,8 +18,8 @@ export function glassesArt(model: Glasses): string {
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" fill="#5a6472" stroke="#14171a" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">${GLASSES_ART[model]}</svg>`;
 }
 
-/** Les grandes ouvertures en coin du casque grimpeur, sur le même profil que le casque. */
-export const CLIMB_WINDOWS = '<path d="M11 19 Q19 13 31 13.5 L31 16.5 Q22 16 11 19 Z M8 25.5 Q17 18.5 33 18.5 L37 22 Q22 21 8 25.5 Z M17 28 L34 24 L35 27 L30 28.5 Z M35.5 14.5 L41 20.5 L36 18.5 Z M9 28 L16 29.5 L10 31 Z"/>';
+/** Les longues ouvertures en amande du casque grimpeur, sur le même profil que le casque. */
+export const CLIMB_WINDOWS = '<path d="M11 19 Q20 11.5 34 14 Q22 14.5 11 19 Z M8 26 Q18 15.5 37 19.5 Q22 19.5 8 26 Z M13 28.5 Q18 22.5 26 25.5 Q20 29.5 13 28.5 Z M28 27 Q32 22.5 40 25.5 Q35 27 28 27 Z M38 15.5 Q42 18 42.5 22.5 Q39.5 20 38 15.5 Z"/>';
 
 const SHAPE: Record<Exclude<Slot, 'shoe' | 'glasses'>, string> = {
   jersey: '<path d="M14 8 L22 5 Q24 10 26 5 L34 8 L43 17 L37 24 L33 21 L33 43 L15 43 L15 21 L11 24 L5 17 Z"/>',
