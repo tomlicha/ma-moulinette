@@ -480,7 +480,7 @@ export class RideHud {
     const hintEl = panel.querySelector<HTMLElement>('[data-role="hint"]')!;
     hintEl.toggleAttribute('data-group', !!j.group); // sur téléphone, l'indication du groupe reste dite (hud.css)
     hintEl.parentElement?.toggleAttribute('data-group', !!j.group);
-    hintEl.textContent = !j.group ? '← → pour choisir' : j.group.decides ? (j.group.closed ? 'Choix verrouillé' : 'Tu choisis pour le groupe') : 'Le créateur du groupe choisit';
+    hintEl.textContent = !j.group ? '← → pour choisir' : j.group.fixed ? 'En balade, pas de choix' : j.group.decides ? (j.group.closed ? 'Choix verrouillé' : 'Tu choisis pour le groupe') : 'Le créateur du groupe choisit';
     panel.querySelectorAll<HTMLButtonElement>('.hud-junction-opt').forEach((b) => {
       const on = Number(b.dataset.i) === j.selected;
       b.classList.toggle('on', on);

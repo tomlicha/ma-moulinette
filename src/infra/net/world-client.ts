@@ -283,6 +283,11 @@ export class WorldClient {
     this.sendGroup({ type: 'groupZone', zone });
   }
 
+  /** En balade : où j'en suis depuis le départ ; la salle le redit aux autres (`groupDistance`). */
+  sayDistance(distanceM: number, pedalling: boolean): void {
+    this.sendGroup({ type: 'groupDistance', distanceM, pedalling });
+  }
+
   /** Le créateur du groupe choisit l'option `index` au carrefour qui précède la route `leg` du trajet. */
   routeGroup(leg: number, index: number): void {
     this.sendGroup({ type: 'groupRoute', leg, index });

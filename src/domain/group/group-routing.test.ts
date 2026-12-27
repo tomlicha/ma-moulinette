@@ -38,6 +38,14 @@ describe('Journey en séance de groupe', () => {
     expect(j.pendingJunction(first.reachedAtM)!.selected).toBe(others[0]);
   });
 
+  it('en balade, le carrefour se dit fixé pour tous', () => {
+    const first = firstJunction();
+    const j = new Journey(COL_DES_ERABLES);
+    j.setGroupRouting({ ...routing(new Map()).r, fixed: true });
+    for (let d = 0; d <= first.reachedAtM; d += 5) j.update(d);
+    expect(j.pendingJunction(first.reachedAtM)!.group).toEqual({ decides: false, closed: false, fixed: true });
+  });
+
   it("un coureur qui ne décide pas ne peut pas choisir, ni sortir de la piste", () => {
     const first = firstJunction();
     const j = new Journey(COL_DES_ERABLES);

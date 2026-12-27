@@ -46,6 +46,8 @@ export interface RideSessionDeps {
   riders: () => readonly NearbyRider[];
   /** Aide de rappel du suivi (part de traînée épargnée en plus), 0 hors suivi : voir `FollowSession.assist`. */
   assist?: () => number;
+  /** Multiplie la puissance de la simulation (l'aide d'une balade) ; 1 ou absent : sans effet. */
+  boost?: () => number;
   /** Le cycliste doit rouler comme à plat (palier en roue libre d'une séance) : la pente du parcours est alors ignorée. */
   flat?: () => boolean;
   clock?: () => number;
@@ -126,17 +128,19 @@ export class RideSession extends TypedEmitter<{
   /**
    * Démarre une sortie au départ du parcours `courseId`, ou derrière le coureur qu'on rejoint si `behind` est donné
    * (ses kilomètres se comptent alors depuis ce point). `fromRecordedM` : distance déjà enregistrée avant ce départ
-   * (échauffement arrêté), que l'enregistrement continue. Sans effet si une sortie est déjà en cours.
+   * (échauffement arrêté), que l'enregistrement continue ; `atM` : où l'on part sur le trajet (une balade rejointe en route).
+   * Sans effet si une sortie est déjà en cours.
    */
-  start(massKg: number, courseId: string, behind?: NetPosition, pacing?: RidePacing, fromRecordedM = 0): void {
+  start(massKg: number, courseId: string, behind?: NetPosition, pacing?: RidePacing, fromRecordedM = 0, atM = 0): void {
     if (this.ride) return;
     this.pacing = pacing;
     this.deps.journey.setCourse(courseId); // repart du départ du parcours choisi, sans choix de carrefour en mémoire
     if (behind) this.deps.journey.placeAt(behind);
-    this.ride = new Ride(this.deps.journey, pacing?.rider ?? { ...DEFAULT_RIDER, massKg });
+    if (atM > 0) this.deps.journey.joinAt(atM);
+    this.ride = new Ride(this.deps.journey, pacing?.rider ?? { ...DEFAULT_RIDER, massKg }, atM);
     this.last = this.ride.snapshot();
     this.pausedFlag = false;
-    this.recordedBaseM = fromRecordedM;
+    this.recordedBaseM = fromRecordedM - atM;
     this.lastRecordedM = fromRecordedM;
     this.climb.reset();
     this.deps.grade.reset();
@@ -176,6 +180,24 @@ export class RideSession extends TypedEmitter<{
     this.pacing = pacing;
     this.deps.journey.setCourse(courseId);
     this.ride = new Ride(this.deps.journey, pacing.rider);
+    this.last = this.ride.snapshot();
+    this.draftReduction = 0;
+    this.climb.jump();
+    this.deps.grade.reset();
+    this.emit('relocated');
+  }
+
+  /**
+   * La sortie en cours rejoint une balade : le trajet repart sur son parcours, à `atM` du départ, à la puissance du coureur,
+   * et la distance enregistrée continue. Sans effet hors sortie.
+   */
+  joinCourse(courseId: string, massKg: number, atM: number): void {
+    if (!this.ride) return;
+    this.pacing = undefined;
+    this.recordedBaseM = this.lastRecordedM - atM;
+    this.deps.journey.setCourse(courseId);
+    this.deps.journey.joinAt(atM);
+    this.ride = new Ride(this.deps.journey, { ...DEFAULT_RIDER, massKg }, atM);
     this.last = this.ride.snapshot();
     this.draftReduction = 0;
     this.climb.jump();
@@ -236,7 +258,8 @@ export class RideSession extends TypedEmitter<{
       snapshot = ride.snapshot(this.pacing.advance(ride));
     } else {
       this.updateDraft(ride);
-      snapshot = ride.advance((now - this.lastTickMs) / 1000, powerW);
+      // L'aide d'une balade multiplie la puissance de la simulation, pas celle qu'on publie et qu'on enregistre.
+      snapshot = ride.advance((now - this.lastTickMs) / 1000, powerW * (this.deps.boost?.() ?? 1));
     }
     this.lastTickMs = now;
     this.last = snapshot;

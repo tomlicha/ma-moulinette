@@ -45,6 +45,8 @@ export interface GroupRouting {
   choiceFor(legIndex: number): number | undefined;
   /** Ce coureur choisit pour le groupe. */
   readonly decides: boolean;
+  /** Balade : personne ne choisit, le parcours l'emporte pour tous. */
+  readonly fixed?: boolean;
   /** Ce coureur vient de toucher une option : à diffuser au groupe (elle ne s'applique qu'à son retour, comme pour les autres). */
   decide(legIndex: number, index: number): void;
 }
@@ -65,7 +67,7 @@ export interface PendingJunction {
   /** Rang de la route à choisir dans le trajet : de quoi désigner ce carrefour auprès du groupe. */
   legIndex: number;
   /** Séance de groupe seulement : qui choisit, et si le choix est encore ouvert. */
-  group?: { decides: boolean; closed: boolean };
+  group?: { decides: boolean; closed: boolean; fixed?: boolean };
 }
 
 const wrapPi = (a: number) => {
@@ -91,6 +93,8 @@ export class Journey implements Course {
   private lastRemainingM = Infinity;
 
   private courseDef: CourseDef | undefined;
+  /** Où l'on a pris le trajet en route (balade rejointe), en m : les routes d'avant ne sont pas les siennes. */
+  private joinedAtM = 0;
 
   /** `courseId` : le parcours à suivre (le premier du réseau par défaut) ; un réseau sans parcours va tout droit. */
   constructor(readonly network: RoadNetwork, courseId?: string) {
@@ -132,6 +136,12 @@ export class Journey implements Course {
     this.tentative = [];
     this.choice = undefined;
     this.exitTrack = false;
+    this.joinedAtM = 0;
+  }
+
+  /** On prend le trajet à `distanceM` de son départ : à appeler après `setCourse`. */
+  joinAt(distanceM: number): void {
+    this.joinedAtM = distanceM;
   }
 
   /**
@@ -220,7 +230,7 @@ export class Journey implements Course {
       options,
       selected: wanted !== undefined && wanted >= 0 && wanted < options.length ? wanted : this.defaultFor(last, options),
       legIndex,
-      ...(this.routing ? { group: { decides: this.routing.decides, closed: atM - distanceM <= DECIDE_CLOSE_M } } : {}),
+      ...(this.routing ? { group: { decides: this.routing.decides, closed: atM - distanceM <= DECIDE_CLOSE_M, ...(this.routing.fixed && { fixed: true }) } } : {}),
     };
   }
 
@@ -240,13 +250,14 @@ export class Journey implements Course {
 
   /**
    * Routes parcourues de bout en bout à `distanceM`, dans l'ordre : « > » dans leur sens de définition, « < » à contresens,
-   * puis leur id. Une route prise en cours (coureur rejoint) n'en est pas. Le carnet des sorties les garde.
+   * puis leur id. Le carnet des sorties les garde. Une route prise en cours (coureur rejoint) n'en est pas, ni celles
+   * d'avant le point où l'on a rejoint.
    */
   riddenRoads(distanceM: number): string[] {
     const roads: string[] = [];
     for (const leg of this.committed) {
       if (leg.startM + leg.lengthM > distanceM) break;
-      if (leg.startM >= 0) roads.push(`${leg.forward ? '>' : '<'}${leg.edge.id}`);
+      if (leg.startM >= this.joinedAtM) roads.push(`${leg.forward ? '>' : '<'}${leg.edge.id}`);
     }
     return roads;
   }

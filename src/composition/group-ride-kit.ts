@@ -9,7 +9,7 @@ import { EffortZone, referenceW } from '../domain/group/effort-zone';
 import type { RidePacing } from '../domain/group/group-pace';
 import type { Wiring } from './wiring';
 
-/** `pace` : le rythme d'un groupe. Fourni par l'appelant : l'importer d'ici éclaterait des modules du lancement en fichiers de plus. */
+/** `pace` : le rythme d'un groupe, fourni par l'appelant (online-kit.ts). */
 export function createGroupRideKit(w: Wiring, pace: (plan: GroupPlan) => RidePacing, closePanel: () => void): GroupDeparture {
   const groups = w.group;
   const drift = new GroupDrift();
@@ -35,10 +35,14 @@ export function createGroupRideKit(w: Wiring, pace: (plan: GroupPlan) => RidePac
     enterRide: () => {
       drift.reset();
       // Le même trajet pour tous, donc la même simulation : au carrefour, le choix du créateur du groupe, relayé par la salle.
+      // En balade, personne ne choisit : le parcours l'emporte, pour qu'on puisse toujours se rattraper.
       w.journey.setGroupRouting({
         choiceFor: (leg) => groups.routeFor(leg),
         get decides() {
-          return groups.isLeader;
+          return groups.formed && groups.isLeader;
+        },
+        get fixed() {
+          return groups.group?.workout.freeRide === true;
         },
         decide: (leg, index) => groups.decide(leg, index),
       });
@@ -54,6 +58,8 @@ export function createGroupRideKit(w: Wiring, pace: (plan: GroupPlan) => RidePac
 
   groups.on('resync', (plan) => {
     w.journey.refreshRouting();
+    // Une balade n'a pas de rythme à retrouver.
+    if (plan.workout.freeRide) return;
     w.rideSession.repace(pace(plan));
     drift.reset();
     w.log('séance de groupe : recalé sur le groupe');
@@ -71,7 +77,8 @@ export function createGroupRideKit(w: Wiring, pace: (plan: GroupPlan) => RidePac
     const now = performance.now();
     const dtS = Math.min(1, (now - lastMs) / 1000);
     lastMs = now;
-    if (!groups.running) return effort.reset();
+    // Une balade laisse chacun à sa vraie place : ni décrochage, ni place dans le peloton, ni dérive (composition/balade-kit.ts).
+    if (!groups.formed) return effort.reset();
     groups.update(dtS, powerW);
     place(now, dtS, powerW);
     // Les autres membres qui roulent et que la salle nous montre : on doit être avec eux.
