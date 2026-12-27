@@ -61,6 +61,10 @@ export function createD1AccountStore(db: D1Database): AccountStore & { purgeSess
     async deleteSession(tokenHash) {
       await db.prepare('DELETE FROM sessions WHERE token_hash = ?').bind(tokenHash).run();
     },
+    async renewSession(tokenHash, validAt, expiresAt) {
+      const renewed = await first('UPDATE sessions SET expires_at = ? WHERE token_hash = ? AND expires_at > ? RETURNING user_id', expiresAt, tokenHash, validAt);
+      return !!renewed;
+    },
     async userCreatedAt(userId) {
       return (await first<{ created_at: number }>('SELECT created_at FROM users WHERE id = ?', userId))?.created_at;
     },
