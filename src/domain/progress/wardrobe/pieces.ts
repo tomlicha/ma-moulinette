@@ -7,6 +7,7 @@
 import type { BikeModel } from './bike-model';
 import type { Glasses } from './glasses';
 import type { HelmetModel } from './helmet-model';
+import type { JerseyKind } from '../../segments/jerseys';
 
 /**
  * Le maillot d'abord : une tenue complète est peinte avant les pièces qui la recouvrent (`paintsOf`). Ces noms sont gardés
@@ -57,7 +58,7 @@ export interface Shape {
 }
 
 /** Ce qu'une tenue donne au personnage : ses couleurs, et le modèle de lunettes porté (absent : le grand écran d'origine). */
-export type Paints = ZonePaints & Shape & { logo?: Logo };
+export type Paints = ZonePaints & Shape & { logo?: Logo; /** La couleur des pois du maillot. */ dots?: number };
 
 export interface Piece {
   id: string;
@@ -214,3 +215,17 @@ const INVITED: Piece[] = [
 export const PIECES: readonly Piece[] = [...BASE, ...LEVEL_PIECES, ...MILESTONE, ...CHALLENGE, ...INVITED];
 
 export const pieceById = (id: string): Piece | undefined => PIECES.find((p) => p.id === id);
+
+/**
+ * Les maillots des records du jour (domain/segments/jerseys.ts) : ni au vestiaire ni au choix, ils se posent par-dessus la
+ * tenue, sous une clé à part que la salle refuse aux autres (`look.ts`). Le vert est uni, pour ne pas se confondre avec le
+ * maillot vert et blanc.
+ */
+export const RECORD_SLOT = 'record';
+export const RECORD_PIECE: Record<JerseyKind, string> = { polka: 'maillot-a-pois', green: 'maillot-sprint' };
+
+const whole = (color: number): ZonePaints => ({ jersey: { color }, jerseyAlt: { color }, jerseyAccent: { color } });
+export const RECORD_PAINTS: Readonly<Record<string, Paints>> = {
+  [RECORD_PIECE.polka]: { ...whole(0xffffff), dots: 0xe0182d },
+  [RECORD_PIECE.green]: whole(0x15a04a),
+};

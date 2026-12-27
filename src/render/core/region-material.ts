@@ -1,5 +1,5 @@
 import * as THREE from 'three/webgpu';
-import { attribute, float, int, mix, normalView, normalWorld, positionLocal, positionViewDirection, reflectVector, smoothstep, uniform, uniformArray, vec3 } from 'three/tsl';
+import { abs, atan, attribute, float, fract, fwidth, int, length, mix, normalGeometry, normalView, normalWorld, positionGeometry, positionLocal, positionViewDirection, reflectVector, select, smoothstep, uniform, uniformArray, vec2, vec3, vec4 } from 'three/tsl';
 import type { Logo, Shape } from '../../domain/progress/wardrobe/pieces';
 import { DEFAULT_FINISH, GLASSES_REGIONS, REGION, REGION_NAMES, type Finish, type RegionName } from './asset-contract';
 
@@ -10,6 +10,8 @@ import { DEFAULT_FINISH, GLASSES_REGIONS, REGION, REGION_NAMES, type Finish, typ
 export type Kit = Partial<Record<RegionName, Partial<Finish>>> &
   Shape & {
     logo?: Logo;
+    /** La couleur des pois du maillot ; absente : un maillot sans pois. */
+    dots?: number;
     /** Le nom au dos de la combinaison, pour un autre coureur ; absent : le mien (`wearer-name.ts`). */
     wearer?: string;
   };
@@ -27,6 +29,50 @@ export function shownOf(kit: Kit, only?: readonly RegionName[]): number[] {
   for (const [model, { lens, frame }] of Object.entries(GLASSES_REGIONS)) if (model !== worn) hidden.add(lens).add(frame);
   const kept = only && new Set(only);
   return REGION_NAMES.map((name) => (hidden.has(name) || (kept && !kept.has(name)) ? 0 : 1));
+}
+
+/** Pour chaque zone, 1 si les pois s'y dessinent : les zones du maillot, quand la tenue en a. */
+export function dottedOf(kit: Kit): number[] {
+  return REGION_NAMES.map((name) => (kit.dots !== undefined && JERSEY_ZONES.has(name) ? 1 : 0));
+}
+
+const JERSEY_ZONES = new Set<RegionName>(['jersey', 'jerseyAlt', 'jerseyAccent']);
+/** Les pois : hauteur d'une rangée (deux pois par case, en quinconce) et rayon, en m ; combien font le tour du buste. */
+const DOT_SPACING_M = 0.1;
+const DOT_RADIUS_M = 0.022;
+const DOTS_AROUND = 8;
+const DOT_WIDTH_M = 0.11;
+/** Au-delà de cette part de la normale vers la tête ou les pieds, c'est le dessus des épaules : les pois s'y posent à plat. */
+const DOTS_TOP = 0.88;
+/** Plus loin que cela du milieu, en m, ce sont les manches : les pois s'y posent de côté. */
+const DOTS_SLEEVE_X_M = 0.18;
+/** La part du tissu couverte par les pois : la teinte qu'on voit quand ils sont plus petits qu'un pixel. */
+const DOT_COVER = (2 * Math.PI * DOT_RADIUS_M ** 2) / (DOT_WIDTH_M * DOT_SPACING_M);
+/** La profondeur de l'axe du buste, en m : au buste, et ce qui s'y ajoute en descendant vers le ventre. */
+const DOTS_AXIS = { chestZ: 0.005, bellyZ: 0.04, bellyAtM: 0.18 };
+
+/**
+ * Les bornes des pois dans le repère du buste, en m : sous ce niveau ou plus en avant, ce sont les jambes, dont les liserés
+ * (cuissard, chaussettes, chaussures) prennent aussi les zones du maillot.
+ */
+export const DOTS_FLOOR_M = -0.25;
+const DOTS_FRONT_M = 0.17;
+/** Le repère d'un maillage sans buste : tout entier sous le plancher. */
+const NO_DOTS = new THREE.Matrix4().makeTranslation(0, -100, 0);
+const frames = new WeakMap<THREE.Object3D, THREE.Matrix4>();
+
+/**
+ * De la géométrie d'un maillage vers le repère du buste à la pose de liaison, en mètres : les modèles sont quantifiés,
+ * chacun à son échelle. Sans buste (le vélo, les chaussures à part), pas de pois.
+ */
+export function chestFrameOf(object: THREE.Object3D): THREE.Matrix4 {
+  let frame = frames.get(object);
+  if (frame) return frame;
+  const mesh = object as THREE.SkinnedMesh;
+  const chest = mesh.isSkinnedMesh ? mesh.skeleton.bones.findIndex((b) => b.name === 'chest') : -1;
+  frame = chest < 0 ? NO_DOTS : mesh.skeleton.boneInverses[chest]!.clone().multiply(mesh.bindMatrix);
+  frames.set(object, frame);
+  return frame;
 }
 
 /** Les zones de chair : la peau, et celle des gants quand on roule mains nues (elle est alors la main elle-même). */
@@ -71,6 +117,27 @@ export function finishesOf(kit: Kit): Finish[] {
 }
 
 /**
+ * La part de pois en ce point, de 0 à 1 : une grille en quinconce enroulée autour de l'axe du buste à la pose de liaison,
+ * un nombre entier de pois par tour (aucune couture). Elle est donc portée par le corps dans toutes les poses et sur tous
+ * les modèles, sans texture. Trop petits pour l'écran, les pois se fondent en une teinte.
+ */
+function dotsNode() {
+  const frame = uniform(new THREE.Matrix4()).onObjectUpdate(({ object }) => chestFrameOf(object!));
+  const at = frame.mul(vec4(positionGeometry, 1)).xyz;
+  // En cases : autour du buste et le long du buste ; sur le dessus des épaules, où cette mesure s'étire, à plat.
+  const top = abs(frame.mul(vec4(normalGeometry, 0)).normalize().y).greaterThan(DOTS_TOP);
+  const axis = at.y.div(-DOTS_AXIS.bellyAtM).saturate().mul(DOTS_AXIS.bellyZ).add(DOTS_AXIS.chestZ);
+  const around = vec2(atan(at.x, at.z.sub(axis)).mul(DOTS_AROUND / (2 * Math.PI)), at.y.div(DOT_SPACING_M));
+  const flat = (pair: typeof around) => pair.div(vec2(DOT_WIDTH_M, DOT_SPACING_M));
+  const cell = select(top, flat(vec2(at.x, at.z)), select(abs(at.x).greaterThan(DOTS_SLEEVE_X_M), flat(vec2(at.z, at.y)), around));
+  const near = (shift: number) => length(fract(cell.add(shift)).sub(0.5).mul(vec2(DOT_WIDTH_M, DOT_SPACING_M)));
+  const distance = near(0).min(near(0.5));
+  const pixel = length(fwidth(at));
+  const sharp = float(1).sub(smoothstep(float(DOT_RADIUS_M).sub(pixel), float(DOT_RADIUS_M).add(pixel), distance));
+  return mix(sharp, float(DOT_COVER), pixel.div(DOT_RADIUS_M).saturate()).mul(at.y.greaterThan(DOTS_FLOOR_M).and(at.z.lessThan(DOTS_FRONT_M)).toFloat());
+}
+
+/**
  * Matière à zones : chaque sommet porte le numéro de sa zone (`_region`), la matière y lit couleur, rugosité et
  * métal dans trois tableaux. Un coureur entier (corps, vêtements, vélo) se dessine ainsi avec une seule matière
  * et se recolore en changeant les tableaux, sans dupliquer le modèle.
@@ -89,6 +156,8 @@ export class RegionMaterial extends THREE.MeshStandardNodeMaterial {
   private readonly regionMetalness: number[];
   private readonly regionShown: number[];
   private readonly regionSkin: number[];
+  private readonly regionDotted: number[];
+  private readonly dotColor = uniform(new THREE.Color());
   /** Prévenu à chaque repeinte (avec les zones seules dessinées, le cas échéant) : l'écusson du maillot suit la tenue (`ChestLogo`). */
   onPaint?: (kit: Kit, only?: readonly RegionName[]) => void;
   /** Prévenu à chaque repeinte : la coque d'un autre modèle de casque suit la tenue (`HelmetSwap`). */
@@ -113,6 +182,8 @@ export class RegionMaterial extends THREE.MeshStandardNodeMaterial {
     });
     shownOf(kit, only).forEach((s, i) => (this.regionShown[i] = s));
     fleshOf(kit).forEach((s, i) => (this.regionSkin[i] = s));
+    dottedOf(kit).forEach((s, i) => (this.regionDotted[i] = s));
+    if (kit.dots !== undefined) this.dotColor.value.set(kit.dots);
     this.onPaint?.(kit, only);
     this.onShape?.(kit);
   }
@@ -136,6 +207,8 @@ export class RegionMaterial extends THREE.MeshStandardNodeMaterial {
     this.regionMetalness = finishes.map((f) => f.metalness);
     this.regionShown = shownOf(kit);
     this.regionSkin = fleshOf(kit);
+    this.regionDotted = dottedOf(kit);
+    if (kit.dots !== undefined) this.dotColor.value.set(kit.dots);
     const region = int(attribute('_region', 'float').add(0.5));
     // Les lunettes qu'on ne porte pas : leurs sommets sont repliés sur un point (ni dessin, ni ombre portée).
     type PositionNode = NonNullable<THREE.MeshStandardNodeMaterial['positionNode']>;
@@ -144,7 +217,9 @@ export class RegionMaterial extends THREE.MeshStandardNodeMaterial {
     type FloatNode = NonNullable<THREE.MeshStandardNodeMaterial['roughnessNode']>;
     // L'élément d'un tableau d'uniformes n'a pas de type de nœud précis : on le déclare comme un vecteur de couleur.
     const colors = uniformArray(this.regionColors, 'color');
-    const base = colors.element(region) as unknown as ReturnType<typeof vec3>;
+    const plain = colors.element(region) as unknown as ReturnType<typeof vec3>;
+    const onDots = uniformArray(this.regionDotted, 'float').element(region) as unknown as ReturnType<typeof float>;
+    const base = mix(plain, this.dotColor as unknown as ReturnType<typeof vec3>, dotsNode().mul(onDots));
     const ao = attribute('_ao', 'float');
     // Peinture (tools/assets/mesh.ts, `paint`) : lèvres, sourcils, joues, iris, mèches. Un écart relatif à la couleur de
     // la zone : à zéro, la zone garde la sienne.

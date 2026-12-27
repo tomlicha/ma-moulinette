@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { pieceById, PIECES, RUN_SLOTS, SLOTS, slotsOf, sportFor } from './pieces';
-import { choose, EMPTY_WARDROBE, kitsOf, offerAt, outfitOf, ownedPieces, paintsOf, pendingLevels, tryOn, trySlot, wear } from './wardrobe';
+import { pieceById, PIECES, RECORD_PIECE, RECORD_SLOT, RUN_SLOTS, SLOTS, slotsOf, sportFor } from './pieces';
+import { choose, EMPTY_WARDROBE, kitsOf, offerAt, outfitOf, ownedPieces, paintsOf, pendingLevels, tryOn, trySlot, wear, withRecordJersey } from './wardrobe';
 
 describe('catalogue des pièces', () => {
   it('a des identifiants uniques et des emplacements connus', () => {
@@ -290,5 +290,54 @@ describe('les modèles de casque', () => {
     expect(paintsOf(EMPTY_WARDROBE.outfit).helmetModel).toBeUndefined();
     expect(slotsOf('run')).not.toContain('helmetmodel');
     expect(wear(EMPTY_WARDROBE, [], 'helmetmodel', 'casque-grimpeur', 'run').outfit.helmetmodel).toBe('casque-grimpeur');
+  });
+});
+
+describe('les maillots des records', () => {
+  const vertBlanc = { jersey: 'tenue-vert-blanc', shorts: 'cuissard-blanc' };
+
+  it('ne se choisissent pas au vestiaire et ne se mettent pas à la place d’un maillot', () => {
+    for (const id of Object.values(RECORD_PIECE)) {
+      expect(pieceById(id), id).toBeUndefined();
+      expect(PIECES.some((p) => p.id === id), id).toBe(false);
+      expect(paintsOf({ jersey: id }), id).toEqual({});
+    }
+  });
+
+  it('sans record, la tenue est la même', () => {
+    expect(withRecordJersey(vertBlanc, undefined)).toBe(vertBlanc);
+  });
+
+  it('à pois : un haut blanc aux pois rouges, sans l’écusson du maillot choisi', () => {
+    const worn = paintsOf(withRecordJersey(vertBlanc, 'polka'));
+    expect([worn.jersey?.color, worn.jerseyAlt?.color, worn.jerseyAccent?.color, worn.dots]).toEqual([0xffffff, 0xffffff, 0xffffff, 0xe0182d]);
+    expect(worn.logo).toBeUndefined();
+    expect(worn.shorts?.color).toBe(0xf4f6f2);
+  });
+
+  it('vert : uni, sans pois ni écusson', () => {
+    const worn = paintsOf(withRecordJersey(vertBlanc, 'green'));
+    expect([worn.jersey?.color, worn.jerseyAlt?.color, worn.jerseyAccent?.color]).toEqual([0x15a04a, 0x15a04a, 0x15a04a]);
+    expect(worn.dots).toBeUndefined();
+    expect(worn.logo).toBeUndefined();
+  });
+
+  it('sur une combinaison, remplace le haut et garde le bas', () => {
+    const suit = paintsOf({ jersey: 'combinaison-dynamos' });
+    const worn = paintsOf(withRecordJersey({ jersey: 'combinaison-dynamos' }, 'green'));
+    expect(worn.jersey?.color).toBe(0x15a04a);
+    expect([worn.shorts, worn.shortsBand]).toEqual([suit.shorts, suit.shortsBand]);
+    expect(worn.logo).toBeUndefined();
+  });
+
+  it('se retire : une tenue sans record ne garde pas l’ancien', () => {
+    expect(withRecordJersey(withRecordJersey(vertBlanc, 'polka'), undefined)).toEqual(vertBlanc);
+    expect(RECORD_SLOT in withRecordJersey(withRecordJersey(vertBlanc, 'polka'), undefined)).toBe(false);
+  });
+
+  it('habille le cycliste, jamais le coureur à pied', () => {
+    const kits = kitsOf({ choices: {}, outfit: vertBlanc, runOutfit: { jersey: 'tenue-vert-blanc' } }, 'green');
+    expect(kits.bike.jersey?.color).toBe(0x15a04a);
+    expect(kits.run.jersey?.color).toBe(0x0a8a3c);
   });
 });
