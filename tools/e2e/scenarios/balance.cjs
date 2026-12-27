@@ -102,7 +102,10 @@ module.exports = async function balance({ browser, url }) {
   await click('wo-start');
   await goToView(page, 'sortie');
   await waitFor(async () => (await page.evaluate(() => document.querySelector('.hud')?.dataset.mode)) === 'workout', 30_000);
+  // La valeur s'efface après 5 s sans mesure, et la CI peut figer la page plus longtemps (3D sans carte graphique) : on
+  // attend qu'elle soit là, au lieu de la lire à un instant fixe. Si elle ne revient pas, l'étape échoue.
   await sleep(2000);
+  await waitFor(async () => /\d/.test((await page.evaluate(() => document.querySelector('.hud-balance .n')?.textContent)) ?? ''), 60_000);
   await steps.mark('équilibre en séance', { mode: 'workout', balance: /^(4[5-9]|50)\/5\d$/, balanceInside: true });
   await shot('seance');
 
