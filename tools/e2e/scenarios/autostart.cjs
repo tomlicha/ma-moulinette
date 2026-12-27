@@ -141,7 +141,8 @@ async function waitingAtStart({ browser, url }) {
   await click('[data-wo="sample:sweet-spot"]');
   await click('.wo-start');
   await wait(() => location.hash === '#sortie' && !document.getElementById('ride-start-prompt').hidden);
-  await sleep(500);
+  // Le panneau se redessine après la phrase ; sur une machine lente, pas tout de suite.
+  await wait(() => /^Séance : /.test(document.querySelector('#hud [data-h="kind"]')?.textContent ?? ''));
   await steps.mark('au départ, la séance est annoncée', { prompt: 'Pédale pour lancer ta séance', kind: /^Séance : /, ride: 'Démarrer la séance', woStartHidden: false });
   await click('#ride-toggle');
   await sleep(500);
