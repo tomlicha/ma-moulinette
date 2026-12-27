@@ -96,6 +96,13 @@ describe('parcours', () => {
 });
 
 describe('sortie virtuelle', () => {
+  it('peut partir en cours de route', () => {
+    const ride = new Ride(DEMO_ROUTE, DEFAULT_RIDER, 500);
+    expect(ride.snapshot().distanceM).toBe(500);
+    expect(ride.advance(1, 200).distanceM).toBeGreaterThanOrEqual(500);
+    expect(ride.advance(1, 200).distanceM).toBeGreaterThan(500);
+  });
+
   it('ne dépend pas du découpage des appels', () => {
     const a = new Ride(DEMO_ROUTE);
     const b = new Ride(DEMO_ROUTE);

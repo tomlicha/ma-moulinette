@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
+import { baladeWorkout } from '../domain/group/balade';
 import type { RidePacing } from '../domain/group/group-pace';
 import type { Workout } from '../domain/workout/model';
 import { GroupDeparture, type GroupDepartureDeps } from './group-departure';
@@ -39,7 +40,7 @@ function setup(over: Over = {}) {
       workout.running = true;
     }),
   };
-  const ride = { active: over.rideActive ?? false, start: spy('ride.start'), switchToGroup: spy('switchToGroup') };
+  const ride = { active: over.rideActive ?? false, start: spy('ride.start'), switchToGroup: spy('switchToGroup'), joinCourse: spy('joinCourse') };
   const deps = {
     trainerConnected: () => over.trainerConnected ?? true,
     runActive: () => over.runActive ?? false,
@@ -161,5 +162,31 @@ describe('une sortie ou une séance qui s’arrête, en groupe', () => {
     departure.depart(plan);
     expect(session.running).toBe(true);
     expect(world.leaveGroup).not.toHaveBeenCalled();
+  });
+});
+
+describe('GroupDeparture : une balade', () => {
+  const balade: GroupPlan = { ...plan, workout: baladeWorkout(3600) };
+
+  it('ne choisit ni ne lance de séance, n’impose aucun rythme ; le suivi et la séance en cours s’arrêtent', () => {
+    const { departure, ride, workout, calls, deps } = setup({ soloRunning: true, rideActive: true, massKg: 72 });
+    expect(departure.departBalade(balade, 0)).toEqual({ ok: true });
+    expect(calls).toEqual(['stopFollowing', 'workout.stop', 'enterRide', 'joinCourse']);
+    expect(ride.joinCourse).toHaveBeenCalledWith('col', 72, 0);
+    expect(deps.pace).not.toHaveBeenCalled();
+    expect(workout.start).not.toHaveBeenCalled();
+    expect(departure.departing).toBe(false);
+  });
+
+  it('sans sortie en cours : en démarre une, là où est le groupe', () => {
+    const { departure, ride } = setup({ carriedM: 3200, massKg: 72 });
+    departure.departBalade(balade, 850);
+    expect(ride.start).toHaveBeenCalledWith(72, 'col', undefined, undefined, 3200, 850);
+    expect(ride.joinCourse).not.toHaveBeenCalled();
+  });
+
+  it('sans trainer ou pendant une course : rien ne bouge', () => {
+    expect(setup({ trainerConnected: false }).departure.departBalade(balade, 0)).toEqual({ ok: false, reason: 'missed' });
+    expect(setup({ runActive: true }).departure.departBalade(balade, 0)).toEqual({ ok: false, reason: 'run' });
   });
 });

@@ -46,6 +46,7 @@ export function composeRide(w: Wiring): void {
     ftp: () => w.readFtp(),
     riders: () => w.ridersHere(),
     assist: () => w.follow.assist,
+    boost: () => w.boost?.() ?? 1,
     // Palier en roue libre : le cycliste roule comme à plat, quelle que soit la pente du parcours.
     flat: () => w.workoutSession.state?.step.kind === 'free',
   });
@@ -163,7 +164,11 @@ export function composeRide(w: Wiring): void {
       w.exporter.onRideStopped();
       return w.offerRecap();
     }
-    if (!rideSession.active) return startRide();
+    if (!rideSession.active) {
+      // Une séance attend le premier coup de pédale : « Démarrer » la lance, au lieu d'une sortie libre qui la perdrait.
+      if (w.departure.launch?.() || (w.router.current() === 'sortie' && w.autoStart.isArmed && w.autoStart.startChosen())) return;
+      return startRide();
+    }
     // Un arrêt manuel termine aussi une séance structurée, sans la déclarer « menée au bout ».
     if (w.workoutSession.running) w.workoutSession.stop('sortie arrêtée');
     stopRide();

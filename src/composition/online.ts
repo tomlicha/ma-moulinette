@@ -1,7 +1,6 @@
 import { FriendsList } from '../app/friends-list';
-import { GroupSession, type GroupPlan } from '../app/group-session';
+import { GroupSession } from '../app/group-session';
 import { changeFriend, fetchFriends } from '../infra/net/friends';
-import { GroupPace } from '../domain/group/group-pace';
 import type { Workout } from '../domain/workout/model';
 import type { OnlineRider } from '../infra/net/group-protocol';
 import { workoutCard } from '../ui/home/home-workouts-model';
@@ -66,11 +65,10 @@ export function composeOnline(w: Wiring): void {
    */
   let kit: OnlineKit | undefined;
   let loading: Promise<OnlineKit> | undefined;
-  const pace = (plan: GroupPlan) => new GroupPace(plan.workout, () => groups.elapsedMs(), plan.ref);
   const profile = (workout: Workout) => profileSvg(workoutCard('', workout, w.readFtp()), true);
   const loadKit = () =>
     (loading ??= import('./online-kit').then(
-      (m) => (kit = m.createOnlineKit(w, { friends, withFriends, riderBlock, trainerBlock: () => trainerBlock(w), pace, profile })),
+      (m) => (kit = m.createOnlineKit(w, { friends, withFriends, riderBlock, trainerBlock: () => trainerBlock(w), profile })),
       (e: unknown) => {
         loading = undefined;
         throw e;
@@ -117,13 +115,13 @@ export function composeOnline(w: Wiring): void {
   // Les relais et le serré du peloton se règlent sur la séance du groupe (domain/group/pack.ts, chargé avec la vue).
   w.packInfo = () => {
     const g = groups.group;
-    const selfRank = g && groups.running ? g.members.findIndex((m) => m.slot === w.world.slot) : -1;
+    const selfRank = g && groups.formed ? g.members.findIndex((m) => m.slot === w.world.slot) : -1;
     return g && selfRank >= 0 ? { elapsedS: groups.elapsedS(), selfRank, selfSlot: w.world.slot!, workout: g.workout, ftpW: g.ftpW } : undefined;
   };
   const here = w.ridersHere;
   w.ridersHere = () =>
     here().map((r) => {
-      const groupRank = groups.running ? groups.members().findIndex((m) => m.slot === r.slot) : -1;
+      const groupRank = groups.formed ? groups.members().findIndex((m) => m.slot === r.slot) : -1;
       return { ...r, groupRank, zone: groups.members()[groupRank]?.zone };
     });
 

@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
 import { describe, expect, it } from 'vitest';
+import { baladeWorkout } from '../src/domain/group/balade.ts';
 import type { Workout } from '../src/domain/workout/model';
 import { createEvents, createRoomEvents } from '../src/server/events.ts';
 import { EVENTS_PATH, MAX_INVITED, MAX_REGISTERED, MAX_UPCOMING, MIN_AHEAD_MS, OPEN_BEFORE_MS } from '../src/shared/protocol/events.ts';
@@ -356,5 +357,14 @@ describe('rendez-vous : « Non merci »', () => {
     expect((await call('lea', { decline: 'ev1' })).status).toBe(200);
     expect(db.prepare('SELECT COUNT(*) AS n FROM event_declines').get()).toEqual({ n: 0 });
     expect((await call('zoe', { decline: 'nope' })).status).toBe(404);
+  });
+});
+
+describe('rendez-vous : une balade', () => {
+  it('se programme sans migration et se relit marquée « balade », sa durée comprise', async () => {
+    const { create, call } = setup();
+    expect((await create('tom', { workout: baladeWorkout(5400) })).status).toBe(200);
+    const [e] = (await call('tom')).body.events;
+    expect(e).toMatchObject({ durationS: 5400, workout: { name: 'Balade libre', freeRide: true } });
   });
 });

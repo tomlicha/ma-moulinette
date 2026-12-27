@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { Workout } from '../domain/workout/model';
 import type { GroupState } from '../infra/net/group-protocol';
+import { baladeWorkout } from '../domain/group/balade';
 import { GROUP_IDLE_LEAVE_S, GroupSession, RESUME_WAIT_MS, type GroupWorld } from './group-session';
 
 const workout: Workout = { name: 'Sweet spot', steps: [{ kind: 'steady', durationS: 600, target: { kind: 'ftp', from: 0.9, to: 0.9 } }], messages: [], warnings: [] };
@@ -502,4 +503,41 @@ describe('GroupSession', () => {
     expect(session.members()[0]!.zone).toBe('pack');
     expect(changed).not.toHaveBeenCalled();
   });
+});
+
+describe('GroupSession en balade', () => {
+  const members = [{ slot: 2, name: 'Lucie' }, { slot: 1, name: 'Léa' }];
+  const rolling = (freeRide: boolean) => {
+    const s = setup(0, 1);
+    s.session.handle({ type: 'groupState', group: s.state({ t0: 1_000_000 - 1000, leader: 2, members, ...(freeRide && { workout: baladeWorkout(3600) }) }) });
+    s.answerPing();
+    return s;
+  };
+
+  it('s’arrêter ne fait pas sortir ; ni peloton réglé ni meneur à repérer', () => {
+    const { session } = rolling(true);
+    expect(session.running).toBe(true);
+    expect(session.formed).toBe(false);
+    expect(session.markedLeaderSlot).toBeUndefined();
+    session.update(GROUP_IDLE_LEAVE_S + 1, 0);
+    expect(session.running).toBe(true);
+  });
+
+  it('une séance, elle, se roule en peloton', () => {
+    expect(rolling(false).session.formed).toBe(true);
+  });
+
+  it('la fin de la durée se dit à la salle', () => {
+    const { session, world } = rolling(true);
+    session.leave('ended');
+    expect(world.leaveGroup).toHaveBeenCalled();
+  });
+});
+
+it('une invitation à une balade le dit', () => {
+  const { session } = setup();
+  const invite = vi.fn();
+  session.on('invite', invite);
+  session.handle({ type: 'groupInvite', id: 'g9', name: 'Léa', workoutName: 'Balade libre', t0: 5, freeRide: true });
+  expect(invite).toHaveBeenCalledWith({ id: 'g9', name: 'Léa', workoutName: 'Balade libre', t0: 5, freeRide: true });
 });

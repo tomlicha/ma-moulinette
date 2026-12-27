@@ -217,6 +217,8 @@ export interface Wiring {
   ridersHere: () => RemoteRiderView[];
   /** Le meneur de la séance de groupe à repérer dans la vue (`composition/online.ts`) ; `undefined` : personne. */
   leaderSlot: () => number | undefined;
+  /** Balade : ce qui multiplie la puissance de la simulation (composition/group-ride-kit.ts). */
+  boost?: () => number;
   /** La séance de groupe qui roule, pour le peloton de la vue ; `undefined` hors groupe. */
   packInfo: () => PackInfo | undefined;
   riderInputs: RiderInputs;

@@ -52,6 +52,9 @@ export interface EventGroup {
   allowed?: string[];
 }
 
+/** Le nom d'un groupe, d'après qui l'ouvre et ce qu'on y fait. */
+const groupName = (workout: Workout, who: string) => `${workout.freeRide ? 'Balade' : 'Séance'} de ${who}`;
+
 const admits = (g: Group, userId: string | undefined) => !g.allowed || (userId !== undefined && g.allowed.includes(userId));
 
 /** Choix mémorisés au plus par groupe : un trajet de séance ne compte pas autant de carrefours. */
@@ -109,7 +112,7 @@ export class Groups {
     const id = `g${this.next++}`;
     const group: Group = {
       id,
-      name: `Séance de ${leader.name}`,
+      name: groupName(workout, leader.name),
       workout,
       courseId,
       t0: nowMs + clamped * 1000,
@@ -134,7 +137,7 @@ export class Groups {
       const id = `g${this.next++}`;
       group = {
         id,
-        name: `Séance de ${event.name}`,
+        name: groupName(event.workout, event.name),
         workout: event.workout,
         courseId: event.courseId,
         t0: event.t0,
@@ -266,6 +269,11 @@ export class Groups {
     return { id: g.id, t0: g.t0 };
   }
 
+  /** Ce coureur est dans une balade. */
+  isFreeRide(slot: number): boolean {
+    return this.groups.get(this.of.get(slot) ?? '')?.workout.freeRide === true;
+  }
+
   groupOf(slot: number): string | undefined {
     return this.of.get(slot);
   }
@@ -280,7 +288,7 @@ export class Groups {
     return [...this.groups.values()]
       .filter((g) => admits(g, userId))
       .sort((a, b) => a.t0 - b.t0)
-      .map((g) => ({ id: g.id, name: g.name, workoutName: g.workout.name, courseId: g.courseId, t0: g.t0, durationS: g.durationS, count: g.members.size }));
+      .map((g) => ({ id: g.id, name: g.name, workoutName: g.workout.name, courseId: g.courseId, t0: g.t0, durationS: g.durationS, count: g.members.size, ...(g.workout.freeRide && { freeRide: true as const }) }));
   }
 
   /** Les groupes dont la séance est finie depuis assez longtemps disparaissent ; leurs membres en sont avertis par l'appelant. */

@@ -38,6 +38,8 @@ export interface HudPresenterContext {
   runDeviceConnected?: () => boolean;
   /** La zone cardiaque d'un battement, si le coureur a importé les siennes. */
   hrZone?: (bpm: number, sport: Sport) => string | undefined;
+  /** La séance qui attend le premier coup de pédale. */
+  pendingWorkout?: () => string | undefined;
 }
 
 /**
@@ -75,6 +77,7 @@ export class HudPresenter {
     // Palier court (30/30…) : la moyenne se resserre à 1 s pour que la montée de la puissance se voie tout de suite.
     const short = !!step && step.durationS <= SHORT_STEP_S;
     hud.update({
+      pending: this.c.pendingWorkout?.(),
       powerW: readings.averagePowerW(short ? SHORT_WINDOW_MS : undefined),
       powerWindowS: short ? SHORT_WINDOW_MS / 1000 : 3,
       ...this.heart('bike'),
@@ -118,6 +121,7 @@ export class HudPresenter {
       ? { workout: runner.workout, state: woState, ftpW: RUN_REF, intensity: runner.intensity, thresholdPaceSPerKm: runner.thresholdPaceSPerKm }
       : undefined;
     hud.update({
+      pending: this.c.pendingWorkout?.(),
       ...(workout ? { workout, message: woState!.message ?? runCue(woState!) } : {}),
       ...this.heart('run'),
       ftpW: this.c.readFtp(),

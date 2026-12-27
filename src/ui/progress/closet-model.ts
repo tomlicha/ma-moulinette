@@ -12,6 +12,7 @@ const SLOT_LABEL: Record<Slot, string> = {
   jersey: 'Maillot',
   shorts: 'Cuissard',
   helmet: 'Casque',
+  helmetmodel: 'Modèle de casque',
   glasses: 'Lunettes',
   lens: 'Verres',
   shoe: 'Chaussures',
@@ -51,6 +52,7 @@ export const ORIGIN_SWATCH: Record<Slot, string> = {
   jersey: '#5be3c9',
   shorts: '#16181d',
   helmet: '#f4f4f0',
+  helmetmodel: artSwatch(slotArt('helmetmodel', '#f4f4f0')),
   glasses: glassesSwatch('shield'),
   lens: '#ff8a3c',
   shoe: '#f4f4f0',
@@ -69,7 +71,7 @@ export const ORIGIN_SWATCH: Record<Slot, string> = {
 
 /** Le nom de l'origine d'un emplacement : sans gants, on roule mains nues ; les lunettes d'origine sont un grand écran ; sans choix, on roule sur le vélo de route. */
 export const originLabel = (slot: Slot): string => ORIGIN_NAME[slot] ?? 'Origine';
-const ORIGIN_NAME: Partial<Record<Slot, string>> = { glove: 'Mains nues', glasses: GLASSES_NAME.shield, bike: 'Vélo de route', frontwheel: 'À rayons', wheel: 'À rayons', frontbottle: 'Sans bidon', rearbottle: 'Sans bidon' };
+const ORIGIN_NAME: Partial<Record<Slot, string>> = { helmetmodel: 'Casque aéro', glove: 'Mains nues', glasses: GLASSES_NAME.shield, bike: 'Vélo de route', frontwheel: 'À rayons', wheel: 'À rayons', frontbottle: 'Sans bidon', rearbottle: 'Sans bidon' };
 
 /** Le nom d'un emplacement : le casque est une casquette en course à pied. */
 export const slotLabel = (slot: Slot, sport: WardrobeSport): string => (slot === 'helmet' && sport === 'run' ? 'Casquette' : SLOT_LABEL[slot]);

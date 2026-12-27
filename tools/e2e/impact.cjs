@@ -41,7 +41,10 @@ const IGNORED = [
 const SCENARIOS = {
   boot: ['src/composition/**', 'src/ui/home/**', 'src/app/settings-store.ts'],
   reprise: ['index.html', 'src/infra/offline/**'],
-  autostart: ['src/app/{auto-start,ride-session,workout-session,trainer-controller}.ts', 'src/domain/workout/runner.ts'],
+  autostart: [
+    'src/app/{auto-start,ride-session,workout-session,trainer-controller,garage-departure}.ts', 'src/domain/workout/runner.ts',
+    'src/composition/{departure-kit,ride,hud}.ts', 'src/ui/ride/{start-prompt-view,ride-controls-view,hud-presenter}.ts',
+  ],
   app: [
     'src/app/{ride-session,workout-session,trainer-controller,manual-control,grade-controller,sensor-readings,ride-export,recap-sender,device-manager,settings-store}.ts',
     'src/domain/sim/**', 'src/domain/workout/{runner,erg-follower,zones,profile}.ts', 'src/domain/course/**',
@@ -147,6 +150,11 @@ const SCENARIOS = {
   levelup: [
     'src/domain/progress/**', 'src/ui/progress/{level-bar,level-party,party-queue,fireworks-model}*', 'src/app/{level-watch,ride-keeper}.ts',
     'src/composition/{progress,progress-kit,ride-log,ride-log-kit}.ts', 'src/ui/ride/{hud.ts,hud.css,sortie.css}',
+  ],
+  casque: [
+    'src/domain/progress/wardrobe/**', 'src/ui/home/garage-wardrobe-*.ts', 'src/ui/progress/{closet-model,piece-art,piece-tile-art}.ts',
+    'src/render/core/{helmet-assets,region-material,asset-contract}.ts', 'src/render/riders/{helmet-swap,rider,light-assets,piece-framing,piece-studio,posed-figure,rider-stage}.ts',
+    'src/render/garage/garage-rider.ts', 'src/assets/helmet-climb.glb', 'tools/assets/{helmet,helmet-glb,head}.ts',
   ],
   tribike: [
     'src/domain/progress/wardrobe/**', 'src/ui/home/garage-wardrobe-*.ts', 'src/ui/progress/{closet-model,piece-art,piece-tile-art}.ts', 'src/app/garage-dressing.ts',

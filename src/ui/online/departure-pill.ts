@@ -70,11 +70,11 @@ export function setupDeparturePill(host: HTMLElement, actions: { open(): void; j
     },
 
     /** Un ami ouvre une séance. La plus récente remplace celle d'avant. */
-    invite(i: { id: string; name: string }): void {
+    invite(i: { id: string; name: string; freeRide?: true }): void {
       hideInvite();
       if (!lost.hidden) return; // à la même place : on ne couvre pas un groupe perdu pas encore lu
       invited = i.id;
-      part('invite').textContent = inviteText(i.name);
+      part('invite').textContent = inviteText(i.name, i.freeRide);
       invitation.hidden = false;
       expiry = setTimeout(hideInvite, INVITE_MS);
     },

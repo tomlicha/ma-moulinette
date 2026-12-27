@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { AutoStart } from '../app/auto-start';
+import { baladeWorkout } from '../domain/group/balade';
 import type { GroupPlan } from '../app/group-session';
 import type { RidePacing } from '../domain/group/group-pace';
 import type { PackZone } from '../domain/group/effort-zone';
@@ -67,7 +68,7 @@ function ticking() {
   const self: { slot: number; name: string; zone?: PackZone } = { slot: 1, name: 'Léa' };
   const handlers: Record<string, (e: unknown) => void> = {};
   const w = {
-    group: { on: () => {}, elapsedS: () => 0, running: true, update: () => {}, members: () => [self] },
+    group: { on: () => {}, elapsedS: () => 0, running: true, formed: true, update: () => {}, members: () => [self] },
     world: { slot: 1, zoneGroup: vi.fn((zone: PackZone) => void (self.zone = zone)) },
     rideSession: { on: (name: string, fn: (e: unknown) => void) => void (handlers[name] = fn) },
     workoutSession: {
@@ -110,5 +111,48 @@ describe('ma place dans le peloton, annoncée au groupe', () => {
     w.workoutSession.workout = { ...w.workoutSession.workout, sport: 'run' };
     tick(20, 400);
     expect(w.world.zoneGroup).not.toHaveBeenCalled();
+  });
+});
+
+describe('en balade, rien de la séance de groupe ne s’applique', () => {
+  afterEach(() => void vi.restoreAllMocks());
+
+  it('ni place selon l’effort, ni dérive', () => {
+    const { tick, w } = ticking();
+    w.group.formed = false;
+    const members = vi.spyOn(w.group, 'members');
+    tick(20, 400);
+    expect(w.world.zoneGroup).not.toHaveBeenCalled();
+    expect(members).not.toHaveBeenCalled();
+  });
+
+  it('ni recalage sur un rythme, ni choix de route', () => {
+    const handlers: Record<string, (plan: GroupPlan) => void> = {};
+    let routing: { decides: boolean; fixed?: boolean } | undefined;
+    const rideSession = { active: false, on: () => {}, start: vi.fn(), repace: vi.fn() };
+    const group_ = { on: (name: string, fn: (plan: GroupPlan) => void) => void (handlers[name] = fn), elapsedS: () => 0, running: true, formed: false, isLeader: true, group: { workout: baladeWorkout(3600) } };
+    const w = {
+      group: group_,
+      trainerCtl: { connected: true },
+      runActive: () => false,
+      rideSession,
+      workoutSession: { running: false, workout: undefined, stop: () => {} },
+      autoStart: { disarm: () => {} },
+      follow: { stop: () => {} },
+      riderInputs: { rideMassKg: 75 },
+      exporter: { carriedM: () => 0 },
+      journey: { setGroupRouting: (r: typeof routing) => void (routing = r), refreshRouting: vi.fn() },
+      recap: { withdraw: () => {} },
+      router: { go: () => {} },
+      followNotice: vi.fn(),
+      log: () => {},
+    };
+    const departure = createGroupRideKit(w as unknown as Wiring, () => ({}) as RidePacing, () => {});
+    departure.departBalade({ ...plan, workout: baladeWorkout(3600) }, 0);
+    expect(routing?.decides).toBe(false);
+    expect(routing?.fixed).toBe(true);
+    handlers.resync!({ ...plan, workout: baladeWorkout(3600) });
+    expect(rideSession.repace).not.toHaveBeenCalled();
+    expect(w.followNotice).not.toHaveBeenCalled();
   });
 });

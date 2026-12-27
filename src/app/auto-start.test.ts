@@ -28,6 +28,22 @@ function setup(over: { rideActive?: boolean; running?: boolean; workout?: boolea
 }
 
 describe('AutoStart', () => {
+  it('dit quelle séance attend le premier coup de pédale', () => {
+    const { auto, state } = setup({ workout: true });
+    expect(auto.pending()).toBeUndefined(); // pas armé
+    expect(auto.pending(true)?.name).toBe('séance'); // attente au départ du garage
+    auto.arm();
+    expect(auto.pending()?.name).toBe('séance');
+    state.blocked = true;
+    expect(auto.pending()).toBeUndefined();
+    state.blocked = false;
+    state.rideActive = true;
+    expect(auto.pending()).toBeUndefined();
+    state.rideActive = false;
+    state.running = true;
+    expect(auto.pending(true)).toBeUndefined();
+  });
+
   it('n\'est pas armé au départ : rien ne démarre', () => {
     const { auto, startRide } = setup();
     auto.onMeasurement({ powerW: 150 });

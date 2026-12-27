@@ -4,8 +4,8 @@ import { byId } from '../shared/dom';
 export class StartPromptView {
   constructor(private readonly el: Pick<HTMLElement, 'hidden' | 'textContent'> = byId('ride-start-prompt')) {}
 
-  show(sport: 'bike' | 'run' | undefined): void {
+  show(sport: 'bike' | 'run' | undefined, workout = false): void {
     this.el.hidden = sport === undefined;
-    if (sport) this.el.textContent = sport === 'run' ? 'Cours pour partir' : 'Pédale pour partir';
+    if (sport) this.el.textContent = `${sport === 'run' ? 'Cours' : 'Pédale'} pour ${workout ? 'lancer ta séance' : 'partir'}`;
   }
 }

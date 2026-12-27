@@ -41,6 +41,8 @@ export interface Workout {
   name: string;
   /** Absent : vélo. */
   sport?: Sport;
+  /** Une balade de groupe et non une séance (domain/group/balade.ts). */
+  freeRide?: true;
   description?: string;
   steps: WorkoutStep[];
   messages: WorkoutMessage[];

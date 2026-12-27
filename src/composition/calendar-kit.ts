@@ -1,6 +1,7 @@
 /** Le calendrier, une fois chargé : les rendez-vous, le panneau « À venir » et la salle ouverte signalée à l'accueil (composition/calendar.ts). */
 import { EventsBook } from '../app/events-book';
 import { InviteFlow } from '../app/invite-flow';
+import { BALADE_CHOICES, baladeFromValue } from '../domain/group/balade';
 import { calendarDays, joinedToday, signEvent, type PlannedSession } from '../domain/group/calendar';
 import { icsOf } from '../domain/group/ics';
 import { localDay } from '../domain/workout/plan-return';
@@ -62,7 +63,7 @@ export function createCalendarKit(w: Wiring, changed: () => void): CalendarKit {
       const { mine, samples } = w.catalog.choices('ride');
       const now = Date.now();
       panel.showForm({
-        workouts: [...mine, ...samples],
+        workouts: [...BALADE_CHOICES, ...mine, ...samples],
         courses: w.journey.network.courses.filter((c) => !c.sport),
         workoutValue: w.homeWorkouts.choice,
         courseId: w.home.selectedCourseId(),
@@ -121,7 +122,7 @@ export function createCalendarKit(w: Wiring, changed: () => void): CalendarKit {
     const startAt = parseStart(form.date, form.time);
     const error = startError(startAt, Date.now());
     if (error) return panel.formError(error);
-    const workout = w.catalog.resolve(form.workoutValue);
+    const workout = baladeFromValue(form.workoutValue) ?? w.catalog.resolve(form.workoutValue);
     if (!workout) return panel.formError('Choisis une séance.');
     const fields = {
       // Les bornes du serveur (domain/workout/wire.ts) : un nom ou une description trop longs ne refusent pas le rendez-vous.
@@ -171,9 +172,9 @@ export function createCalendarKit(w: Wiring, changed: () => void): CalendarKit {
     $('home-online-chip').click();
   };
 
-  function enterBlock(startAt: number): string {
+  function enterBlock(startAt: number, freeRide?: true): string {
     if (!w.trainerCtl.connected) return 'Connecte ton home trainer pour rouler avec d’autres.';
-    if (!w.trainerCtl.canErg) return 'Une séance de groupe pilote ton trainer en ERG : il doit savoir le faire.';
+    if (!freeRide && !w.trainerCtl.canErg) return 'Une séance de groupe pilote ton trainer en ERG : il doit savoir le faire.';
     if (startAt <= Date.now() && (w.rideSession.active || w.runActive())) return 'Une sortie est en cours : termine-la avant de rejoindre la séance.';
     if (w.world.status !== 'online') return 'Pas encore relié à la salle : réessaie dans un instant.';
     return '';
@@ -183,7 +184,7 @@ export function createCalendarKit(w: Wiring, changed: () => void): CalendarKit {
     const e = eventOf(id);
     if (!e || w.departure.phase !== 'idle') return;
     if (w.group.group?.eventId === id) return showLobby();
-    const block = enterBlock(e.startAt);
+    const block = enterBlock(e.startAt, e.workout.freeRide);
     if (block) return tell(block);
     wanted = id;
     w.group.openEvent(id);

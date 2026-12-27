@@ -12,7 +12,8 @@ import { Vector3 } from 'three';
 import { REGION } from '../../src/render/core/asset-contract.ts';
 import type { Pose } from '../../src/render/riders/rider-pose.ts';
 import { MeshBuilder, oval, polyline, smooth, keys, type Skin } from './mesh.ts';
-import { Body, largestPiece, polygonize, simplify, smax, smin, splitRegions, Tube, type Shape } from './sdf.ts';
+import { Body, largestPiece, polygonize, simplify, smax, smin, splitRegions, toPolyline, Tube, type Shape, type V3 } from './sdf.ts';
+import { AERO, helmetShell, type Helmet, type HelmetDesign } from './helmet.ts';
 import { buildGlasses, type GlassesModel } from './glasses.ts';
 import { DEFAULT_LINEAR, srgbToLinear } from './gltf.ts';
 import { FIGURE, type FaceShape } from './figure.ts';
@@ -49,31 +50,14 @@ export function headFrame(pose: Pose) {
 }
 
 export type Frame = ReturnType<typeof headFrame>;
-type V3 = [number, number, number];
 
 /* ---------- Primitives de distance (repère local) ---------- */
 
 const len3 = (x: number, y: number, z: number) => Math.sqrt(x * x + y * y + z * z);
-const clamp = (v: number, a: number, b: number) => Math.min(b, Math.max(a, v));
 
 function sphere(x: number, y: number, z: number, c: V3, r: number) {
   return len3(x - c[0], y - c[1], z - c[2]) - r;
 }
-
-/** Segment arrondi de rayon variable (de `ra` en `a` à `rb` en `b`). */
-function capsule(x: number, y: number, z: number, a: V3, b: V3, ra: number, rb = ra) {
-  const bx = b[0] - a[0];
-  const by = b[1] - a[1];
-  const bz = b[2] - a[2];
-  const px = x - a[0];
-  const py = y - a[1];
-  const pz = z - a[2];
-  const t = clamp((px * bx + py * by + pz * bz) / (bx * bx + by * by + bz * bz), 0, 1);
-  return len3(px - bx * t, py - by * t, pz - bz * t) - (ra + (rb - ra) * t);
-}
-
-/** Soustraction adoucie : creuse `b` dans `a`. */
-const carve = (a: number, b: number, k: number) => smax(a, -b, k);
 
 const unit = (v: V3): V3 => {
   const l = len3(...v);
@@ -305,172 +289,13 @@ export function hairPoints(f: FaceShape = M, gear?: Sdf): V3[] {
 
 /* ---------- Casque ---------- */
 
-/**
- * Casque de route aéro du peloton d'aujourd'hui : coque basse et longue à arêtes vives, ouvertures en lames qui
- * s'effilent aux deux bouts, fenêtres sur le pan arrière, et dessous une mousse noire en retrait, visible au bord et
- * au fond des ouvertures. Le bord suit le visage : au-dessus des sourcils, relevé autour de l'oreille, bas sur la nuque.
- */
-const HELMET_C: V3 = [0, 0.042, -0.018];
-/** Demi-largeur, demi-hauteur, demi-longueurs vers l'avant et vers l'arrière. */
-const HELMET_R = { x: 0.098, y: 0.0985, front: 0.147, back: 0.138 };
-/** Exposant de la super-ellipse : 2 pour une ellipse, plus pour des épaules de coque marquées. */
-const HELMET_N = 2.3;
-/** Pan arrière : la coque est coupée par un plan incliné, le bas file plus loin que le haut. */
-const TAIL_Z = -0.128;
-const tailZ = (y: number) => TAIL_Z + 0.3 * (y - 0.03);
-
-function shell(x: number, y: number, z: number) {
-  const rear = smooth(-0.01, -0.135, z); // 0 jusqu'aux oreilles, 1 au bout de la queue
-  const width = HELMET_R.x * (1 - 0.17 * rear) * (1 - 0.07 * smooth(0.04, 0.13, z));
-  const height = HELMET_R.y * (1 - 0.27 * rear);
-  const lz = z - HELMET_C[2];
-  const a = Math.abs((x - HELMET_C[0]) / width);
-  const b = Math.abs((y - HELMET_C[1]) / height);
-  const c = Math.abs(lz / (lz > 0 ? HELMET_R.front : HELMET_R.back));
-  return (Math.pow(Math.pow(a, HELMET_N) + Math.pow(b, HELMET_N) + Math.pow(c, HELMET_N), 1 / HELMET_N) - 1) * HELMET_R.x;
-}
-
-/** Hauteur du bord de la coque selon la position d'avant en arrière. */
-const RIM = keys([
-  [-0.17, -0.03],
-  [-0.1, -0.031], // nuque, sous l'occiput
-  [-0.045, -0.004],
-  [0, 0.018], // au-dessus de l'oreille
-  [0.05, 0.036],
-  [0.105, 0.049], // au-dessus des sourcils
-  [0.15, 0.054],
-]);
-const rimCut = (y: number, z: number) => RIM(z) + 0.007 * Math.exp(-(((z + 0.006) / 0.032) ** 2)) - y;
-
-/** Hauteur de mousse qui dépasse sous la coque peinte : un liseré devant, une large bande qui remonte à l'arrière. */
-const FOAM = keys([
-  [-0.16, 0.016],
-  [-0.08, 0.022],
-  [-0.02, 0.011],
-  [0.06, 0.008],
-  [0.15, 0.008],
-]);
-/** Retrait de la mousse sous la peinture. */
-const FOAM_STEP = 0.0028;
-
-/** Point de la coque dans la direction donnée (en fractions des demi-axes) depuis son centre. */
-function onHelmet(dx: number, dy: number, dz: number): V3 {
-  const dir: V3 = [dx * HELMET_R.x, dy * HELMET_R.y, dz * (dz > 0 ? HELMET_R.front : HELMET_R.back)];
-  let lo = 0;
-  let hi = 2;
-  for (let i = 0; i < 30; i++) {
-    const t = (lo + hi) / 2;
-    if (shell(HELMET_C[0] + dir[0] * t, HELMET_C[1] + dir[1] * t, HELMET_C[2] + dir[2] * t) < 0) lo = t;
-    else hi = t;
-  }
-  return [HELMET_C[0] + dir[0] * lo, HELMET_C[1] + dir[1] * lo, HELMET_C[2] + dir[2] * lo];
-}
-
-/** Arêtes de la coque : un côté du casque, d'avant en arrière (l'autre est son miroir). */
-const smoothLine = (ctrl: V3[]): V3[] => {
-  const out: V3[] = [];
-  for (let i = 0; i + 1 < ctrl.length; i++) {
-    const [a, b, c, d] = [ctrl[Math.max(0, i - 1)]!, ctrl[i]!, ctrl[i + 1]!, ctrl[Math.min(ctrl.length - 1, i + 2)]!];
-    for (let k = 0; k < 6; k++) {
-      const t = k / 6;
-      out.push([0, 1, 2].map((j) => 0.5 * (2 * b[j]! + (c[j]! - a[j]!) * t + (2 * a[j]! - 5 * b[j]! + 4 * c[j]! - d[j]!) * t * t + (3 * b[j]! - a[j]! - 3 * c[j]! + d[j]!) * t * t * t)) as V3);
-    }
-  }
-  out.push(ctrl[ctrl.length - 1]!);
-  return out;
-};
-const RIDGES: V3[][] = [
-  [[0.2, 0.42, 1], [0.3, 0.85, 0.68], [0.36, 1, 0.2], [0.38, 1, -0.3], [0.34, 0.75, -0.9]].map(([x, y, z]) => onHelmet(x!, y!, z!)),
-  [[0.66, 0.2, 0.95], [0.95, 0.52, 0.55], [1, 0.62, 0.05], [1, 0.5, -0.45], [0.75, 0.34, -0.9]].map(([x, y, z]) => onHelmet(x!, y!, z!)),
-];
-const RIDGE_H = 0.0035;
-const RIDGE_W = 0.014;
-const RIDGE_LINES = RIDGES.map(smoothLine);
-
-/** Relief des arêtes : un profil en toit, à crête vive. */
-function ridges(x: number, y: number, z: number) {
-  const p: V3 = [Math.abs(x), y, z];
-  let near = Infinity;
-  for (const line of RIDGE_LINES) near = Math.min(near, toPolyline(p, line));
-  const k = Math.max(0, 1 - near / RIDGE_W);
-  // Elles naissent et meurent à fleur de coque : au front comme à la queue, pas de bosse.
-  return RIDGE_H * k * k * smooth(0.11, 0.05, z) * smooth(-0.14, -0.085, z);
-}
-
-/** Ouvertures en lame : des points de la coque (direction, rayon) d'avant en arrière, effilées aux bouts. */
-type Blade = [number, number, number, number][];
-const blade = (list: Blade): [V3, number][] => list.map(([x, y, z, r]) => [onHelmet(x, y, z), r]);
-const BLADES: [V3, number][][] = [
-  blade([[0, 0.24, 1, 0.009], [0, 0.55, 0.92, 0.007], [0, 0.86, 0.62, 0.001]]), // prise d'air centrale
-  blade([[0, 1, 0.28, 0.001], [0, 1, -0.1, 0.0072], [0, 0.88, -0.48, 0.001]]), // canal du dessus
-];
-for (const s of [1, -1]) {
-  BLADES.push(blade([[s * 0.45, 0.2, 1, 0.006], [s * 0.56, 0.55, 0.82, 0.0085], [s * 0.6, 0.9, 0.35, 0.001]])); // prises d'air latérales
-  BLADES.push(blade([[s * 0.62, 1, 0.25, 0.001], [s * 0.7, 0.95, -0.2, 0.0072], [s * 0.6, 0.7, -0.72, 0.0015]])); // lames du dessus
-  BLADES.push(blade([[s * 0.88, 0.14, 0.66, 0.001], [s, 0.28, 0.2, 0.009], [s, 0.26, -0.12, 0.0075], [s * 0.96, 0.12, -0.36, 0.001]])); // grande lame du flanc
-  BLADES.push(blade([[s, 0.02, -0.52, 0.001], [s * 0.86, 0.14, -0.74, 0.0072], [s * 0.6, 0.3, -0.92, 0.002]])); // sortie basse arrière
-}
-
-/** Fenêtres du pan arrière : polygones convexes vus de dos, sommets dans le sens direct. */
-const WINDOWS: [number, number][][] = [
-  [[-0.012, 0.04], [0.012, 0.04], [0.027, 0.074], [-0.027, 0.074]],
-  [[-0.018, 0.006], [0.018, 0.006], [0.028, 0.025], [-0.028, 0.025]],
-  [[0.022, 0.033], [0.048, 0.038], [0.036, 0.068]],
-  [[-0.048, 0.038], [-0.022, 0.033], [-0.036, 0.068]],
-];
-
-function inPolygon(x: number, y: number, poly: [number, number][]) {
-  let d = -Infinity;
-  for (let i = 0; i < poly.length; i++) {
-    const [ax, ay] = poly[i]!;
-    const [bx, by] = poly[(i + 1) % poly.length]!;
-    const l = Math.hypot(bx - ax, by - ay);
-    d = Math.max(d, ((x - ax) * (by - ay) - (y - ay) * (bx - ax)) / l);
-  }
-  return d;
-}
-
-/** Profondeur des ouvertures : leur fond, noir, est la mousse. */
-const VENT_DEPTH = 0.008;
-
-/** Contour des ouvertures (négatif dedans), sans leur profondeur. */
-function vents(x: number, y: number, z: number) {
-  let d = Infinity;
-  for (const line of BLADES)
-    for (let i = 1; i < line.length; i++) d = Math.min(d, capsule(x, y, z, line[i - 1]![0], line[i]![0], line[i - 1]![1], line[i]![1]));
-  if (z < tailZ(y) + 0.028) for (const poly of WINDOWS) d = Math.min(d, inPolygon(x, y, poly));
-  return d;
-}
-
-/** Ce que le casque couvre : sa coque, ouvertures comprises (les cheveux ne sortent pas par elles). */
-export function helmetCover(x: number, y: number, z: number): number {
-  let d = shell(x, y, z) - ridges(x, y, z);
-  d = smax(d, tailZ(y) - z, 0.022); // pan arrière, arrondi
-  const foam = smooth(-FOAM(z) - 0.0018, -FOAM(z) + 0.0018, rimCut(y, z));
-  return smax(d + FOAM_STEP * foam, rimCut(y, z), 0.004);
-}
-
-export const helmet = (x: number, y: number, z: number): number => {
-  const d = helmetCover(x, y, z);
-  return carve(d, Math.max(vents(x, y, z), -(d + VENT_DEPTH)), 0.0012);
-};
+/** Le casque d'origine, porté par les modèles ; les autres coques sont à part (`helmet.ts`, `buildShell`). */
+const AERO_SHELL = helmetShell(AERO);
+export const helmet = AERO_SHELL.solid;
+export const helmetCover = AERO_SHELL.cover;
 
 /** Les cheveux se tassent sous le fond des ouvertures, pas seulement sous la surface. */
-export const hairCover = (x: number, y: number, z: number) => helmetCover(x, y, z) + VENT_DEPTH + 0.0015 - UNDER_GEAR;
-
-/** Zone de couleur : ouvertures et mousse sombres, bas des flancs et de la queue de la seconde couleur. */
-const ALT_LINE = keys([
-  [-0.14, 0.029],
-  [-0.105, 0.029],
-  [-0.06, 0.04],
-  [0.0, 0.03],
-  [0.05, 0.026],
-]);
-function helmetRegion(x: number, y: number, z: number) {
-  if (vents(x, y, z) < 0.0012 || rimCut(y, z) > -FOAM(z)) return REGION.liner;
-  if (z < 0.05 && y < ALT_LINE(z)) return REGION.helmetAlt;
-  return REGION.helmet;
-}
+export const hairCover = (x: number, y: number, z: number) => helmetCover(x, y, z) + AERO.ventDepth + 0.0015 - UNDER_GEAR;
 
 /* ---------- Casquette (coureur à pied) ---------- */
 
@@ -581,6 +406,8 @@ export interface HeadOptions {
   cap?: boolean;
   /** Le visage et les cheveux (figure.ts) ; par défaut ceux de l'homme. */
   face?: FaceShape;
+  /** Une autre coque que celle d'origine (`helmet.ts`) : les cheveux, les sangles et les lunettes ne changent pas. */
+  shell?: HelmetDesign;
 }
 
 /* ---------- Queue de cheval ---------- */
@@ -737,14 +564,8 @@ export async function buildHead(b: MeshBuilder, pose: Pose, neck: Tube, headBone
     return { headTris, helmetTris: capTris, head };
   }
 
-  const helmetShape = localShape(
-    F,
-    helmet,
-    helmetRegion,
-    headSkin,
-  );
-  const helmetBody = new Body([helmetShape], ([d]) => d!);
-  const helmetTris = await extract(helmetBody, F, [-0.12, -0.06, -0.19], [0.12, 0.17, 0.14], 0.0016, HELMET_TRIANGLES, 0.003, b, () => headSkin, 0.5, 0.0016);
+  const worn = opts.shell ? helmetShell(opts.shell) : AERO_SHELL;
+  const helmetTris = await extractShell(b, F, worn, headSkin);
   // La molette de serrage, sous la queue ; la queue de cheval passe à sa place.
   if (!f.ponytail) retention(b, F, head, headBone);
 
@@ -757,6 +578,12 @@ export async function buildHead(b: MeshBuilder, pose: Pose, neck: Tube, headBone
 
 /** Triangles du casque : les lames et les arêtes veulent des bords nets. */
 const HELMET_TRIANGLES = 10000;
+
+/** La coque seule, ajoutée à `b` : celle du modèle, ou une autre écrite à part (`helmet-glb.ts`). */
+export function extractShell(b: MeshBuilder, F: Frame, shell: Helmet, skin: Skin) {
+  const body = new Body([localShape(F, shell.solid, shell.region, skin)], ([d]) => d!);
+  return extract(body, F, [-0.12, -0.06, -0.19], [0.12, 0.17, 0.14], 0.0016, shell.triangles ?? HELMET_TRIANGLES, 0.003, b, () => skin, 0.5, 0.0016);
+}
 
 /** Serrage arrière : deux brins qui sortent de sous la coque et se rejoignent sur une molette, contre la nuque. */
 function retention(b: MeshBuilder, F: Frame, head: Body, headBone: number) {
@@ -840,20 +667,6 @@ function straps(b: MeshBuilder, F: Frame, head: Body, headBone: number): V3[][] 
 /** Sangle : demi-épaisseur et demi-largeur (repère de la tête) ; sa ligne médiane est à 2,5–3 mm de la peau. */
 const STRAP_T = 0.0014;
 const STRAP_W = 0.006;
-
-/** Distance d'un point à une ligne brisée. */
-function toPolyline(p: V3, line: V3[]) {
-  let best = Infinity;
-  for (let i = 1; i < line.length; i++) {
-    const a = line[i - 1]!;
-    const b = line[i]!;
-    const ab = [b[0] - a[0], b[1] - a[1], b[2] - a[2]] as const;
-    const ap = [p[0] - a[0], p[1] - a[1], p[2] - a[2]] as const;
-    const t = clamp((ab[0] * ap[0] + ab[1] * ap[1] + ab[2] * ap[2]) / (ab[0] ** 2 + ab[1] ** 2 + ab[2] ** 2 || 1), 0, 1);
-    best = Math.min(best, len3(ap[0] - ab[0] * t, ap[1] - ab[1] * t, ap[2] - ab[2] * t));
-  }
-  return best;
-}
 
 /**
  * Ce que les branches des lunettes doivent laisser libre quand le casque est porté : la tête, plus les sangles,

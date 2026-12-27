@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { localDay } from '../../domain/workout/plan-return';
 import type { GroupEvent } from '../../infra/net/events-protocol';
-import { dayLabel, defaultStart, eventActions, failureText, parseStart, ridersText, roomOpen, initials, signContent, startError, timeText, panelScreen, inviteRows, inviteMissedText } from './calendar-model';
+import { dayLabel, defaultStart, eventActions, failureText, parseStart, ridersText, roomOpen, initials, signContent, startError, timeText, panelScreen, inviteRows, inviteMissedText, planHint } from './calendar-model';
 
 const at = (h: number, m = 0, day = 23) => new Date(2026, 11, day, h, m).getTime();
 const event = (over: Partial<GroupEvent> = {}) =>
@@ -159,5 +159,12 @@ describe('les lignes d’« Inviter »', () => {
 
   it('dit que seule l’invitation a manqué', () => {
     expect(inviteMissedText('not_friend')).toBe('Rendez-vous programmé, mais pas l’invitation : Tu ne peux inviter que tes amis.');
+  });
+});
+
+describe('planHint', () => {
+  it('dit comment on roulera : à l’allure du créateur, ou en balade', () => {
+    expect(planHint('lib:1')).toBe('La salle ouvre 10 minutes avant. Le groupe roule à ton allure (ta FTP et ton poids d’aujourd’hui).');
+    expect(planHint('balade:3600')).toBe('La salle ouvre 10 minutes avant. Chacun roule avec ses watts ; ceux de derrière sont aidés.');
   });
 });

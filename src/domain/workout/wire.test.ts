@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { baladeWorkout } from '../group/balade';
 import type { Workout } from './model';
 import { readWireWorkout, WIRE_MAX_STEPS } from './wire';
 
@@ -16,6 +17,11 @@ const good: Workout = {
 };
 
 describe('readWireWorkout', () => {
+  it('garde la marque « balade » d’un bloc libre seul, et la refuse ailleurs', () => {
+    expect(readWireWorkout(JSON.parse(JSON.stringify(baladeWorkout(3600))))?.freeRide).toBe(true);
+    expect(readWireWorkout({ ...good, freeRide: true })?.freeRide).toBeUndefined();
+  });
+
   it('relit une séance bien formée, sans ses avertissements', () => {
     const r = readWireWorkout(JSON.parse(JSON.stringify(good)))!;
     expect(r).toEqual({ ...good, warnings: [] });

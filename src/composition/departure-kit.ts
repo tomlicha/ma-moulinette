@@ -91,7 +91,7 @@ export function composeDepartureKit(w: Wiring): GarageDeparture {
     // après le routeur (plus bas).
     holdAutoStart: () => w.autoStart.disarm(),
     showStartPrompt: (sport) => {
-      prompt.show(sport);
+      prompt.show(sport, !behind && !!w.autoStart.pending(true));
       // L'attente finie, de quelque façon que ce soit : le pied revient sur la pédale.
       if (!sport) w.rideViews.view?.setGrounded(false);
     },

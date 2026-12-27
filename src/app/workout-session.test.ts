@@ -61,6 +61,24 @@ describe('WorkoutSession', () => {
     expect(session.workout).toBe(w);
   });
 
+  it('reprend la version à jour de la séance choisie, jamais pendant qu’elle roule', () => {
+    const { session } = setup();
+    session.update(workout());
+    expect(session.workout).toBeUndefined(); // rien de choisi : rien à mettre à jour
+    session.select(workout());
+    const same = session.workout;
+    session.update(workout());
+    expect(session.workout).toBe(same);
+    session.update(undefined);
+    expect(session.workout).toBe(same);
+    const next = { ...workout(), name: 'modifiée' };
+    session.update(next);
+    expect(session.workout).toBe(next);
+    session.start();
+    session.update(workout());
+    expect(session.workout).toBe(next);
+  });
+
   it('un capteur de cadence sans trainer connecté ne lance pas le chronomètre', () => {
     const { session, log } = setup({ connected: false });
     session.select(workout());

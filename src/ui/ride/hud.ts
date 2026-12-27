@@ -62,6 +62,8 @@ export interface HudInput {
     /** Séance de course : l'allure au seuil, en s/km ; les consignes sont alors des allures et `ftpW` l'unité de dessin. */
     thresholdPaceSPerKm?: number;
   };
+  /** La séance qui attend le premier coup de pédale : la sortie ne se dit pas libre. */
+  pending?: string | undefined;
   /** Message de la séance en cours (consigne du fichier), s'il y en a un à cet instant. */
   message?: string;
   /** Mode de résistance du trainer, s'il est piloté. */
@@ -121,7 +123,7 @@ const TEMPLATE = `
   <section class="hud-p hud-left">
     <div class="col" style="gap:6px" data-when="ride">
       <div class="title" data-h="routeName"></div>
-      <div class="lab" style="margin-bottom:4px">Sortie libre</div>
+      <div class="lab" style="margin-bottom:4px" data-h="kind">Sortie libre</div>
       <div class="row"><span class="lab">Temps</span><span class="n" style="font-size:26px" data-h="time">–</span></div>
       <div class="row"><span class="lab">Distance</span><span class="n" style="font-size:26px"><span data-h="dist">–</span> <span class="u">km</span></span></div>
       <div class="row"><span class="lab">Dénivelé</span><span class="n" style="font-size:26px"><span data-h="climb">–</span> <span class="u">m</span></span></div>
@@ -372,6 +374,8 @@ export class RideHud {
     const mode = i.workout ? 'workout' : 'ride';
     if (this.root.dataset.mode !== mode) this.root.dataset.mode = mode;
 
+    this.text('kind', i.pending ? `Séance : ${i.pending}` : 'Sortie libre');
+
     // Centre : puissance et mesures du cycliste, ou allure et mesures du coureur à pied.
     const p = i.powerW;
     const run = i.run;
@@ -476,7 +480,7 @@ export class RideHud {
     const hintEl = panel.querySelector<HTMLElement>('[data-role="hint"]')!;
     hintEl.toggleAttribute('data-group', !!j.group); // sur téléphone, l'indication du groupe reste dite (hud.css)
     hintEl.parentElement?.toggleAttribute('data-group', !!j.group);
-    hintEl.textContent = !j.group ? '← → pour choisir' : j.group.decides ? (j.group.closed ? 'Choix verrouillé' : 'Tu choisis pour le groupe') : 'Le créateur du groupe choisit';
+    hintEl.textContent = !j.group ? '← → pour choisir' : j.group.fixed ? 'En balade, pas de choix' : j.group.decides ? (j.group.closed ? 'Choix verrouillé' : 'Tu choisis pour le groupe') : 'Le créateur du groupe choisit';
     panel.querySelectorAll<HTMLButtonElement>('.hud-junction-opt').forEach((b) => {
       const on = Number(b.dataset.i) === j.selected;
       b.classList.toggle('on', on);

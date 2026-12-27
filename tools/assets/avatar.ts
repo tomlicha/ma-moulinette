@@ -15,7 +15,7 @@ import { bakeAo } from './ao.ts';
 import { BIKE_FIT } from './bike.ts';
 import { GlbWriter } from './gltf.ts';
 import { angleDiff, bumps, buriedEnd, keys, loop, MeshBuilder, oval, roundEnds, smooth, type Bump, type Skin } from './mesh.ts';
-import { addHand, atWristSeam, clipForearm, forearmOwnership, mixSkins, type HandOptions } from './hand.ts';
+import { addHand, atWristSeam, clipForearm, forearmOwnership, mixSkins, wristAcross, type HandGrip, type HandOptions } from './hand.ts';
 import { addRoadShoe, ROAD_SHOE_BALL_X } from './road-shoe.ts';
 import { addRunningShoe } from './running-shoe.ts';
 import { buildHead, headFrame, type HeadOptions } from './head.ts';
@@ -194,8 +194,11 @@ export function torsoTube(pose: Pose, shape: TorsoShape = FIGURE.m.torso): TubeS
   };
 }
 
-/** Bras, de l'intérieur du buste au poignet ; `chunk` l'épaissit (par personnage, `TorsoShape.arm`). */
-export function armTube(pose: Pose, s: 'l' | 'r', mirror: 1 | -1, bare = false, chunk = CHUNK.arm): TubeSpec {
+/** Demi-largeur et demi-épaisseur du poignet, en m : un poignet est plat, dans le même plan que la main. */
+const WRIST = { across: 0.0285, thick: 0.0205 };
+
+/** Bras, de l'intérieur du buste au poignet ; `chunk` l'épaissit (par personnage, `TorsoShape.arm`), `grip` tourne son poignet avec la main. */
+export function armTube(pose: Pose, s: 'l' | 'r', mirror: 1 | -1, bare = false, chunk = CHUNK.arm, grip: HandGrip = 'relaxed'): TubeSpec {
   const J = pose.joints;
   const sh = vec(J[`shoulder_${s}`]);
   const el = vec(J[`elbow_${s}`]);
@@ -225,14 +228,22 @@ export function armTube(pose: Pose, s: 'l' | 'r', mirror: 1 | -1, bare = false, 
   const r = profileRadius(prof);
   const sleeveEnd = s0 + 0.165;
   const cuff = sw - 0.018;
+  // Le grand axe du poignet, dans les angles du tube : son dessus, transporté comme le fait `Tube` le long des segments.
+  const front = new Vector3(0, 1, 0);
+  const dirs = [sh.clone().sub(start).normalize(), uaDir, faDir];
+  const top = front.clone().addScaledVector(dirs[0]!, -front.dot(dirs[0]!)).normalize();
+  for (let i = 1; i < dirs.length; i++) top.applyQuaternion(new Quaternion().setFromUnitVectors(dirs[i - 1]!, dirs[i]!));
+  const across = wristAcross(pose, s, mirror, grip);
+  const acrossTheta = Math.atan2(mirror * across.dot(top.clone().cross(faDir)), across.dot(top));
+  const wristRadius = (th: number) => (chunk / CHUNK.arm) / Math.hypot(Math.cos(th - acrossTheta) / WRIST.across, Math.sin(th - acrossTheta) / WRIST.thick);
   const skin = chainSkin([bone('chest'), bone(`upperarm_${s}`), bone(`forearm_${s}`), bone(`hand_${s}`)], [{ s: s0 + 0.01, w: 0.05 }, { s: se, w: 0.045 }, { s: sw, w: 0.02 }]);
   return {
     points: [start, sh, el, wr, wr.clone().addScaledVector(faDir, 0.008)],
     blend: 0.035,
-    front: new Vector3(0, 1, 0), // dessus du bras
+    front, // dessus du bras
     mirror,
     radius: (ss, th) =>
-      (r(ss, th) * lerp(1, chunk, smooth(s0 + 0.03, s0 + 0.15, ss)) + plateau(ss, sleeveEnd - 0.028, sleeveEnd, 0.001) + ridge(ss, sleeveEnd - 0.002) + (bare ? 0 : ridge(ss, cuff + 0.002, 0.0015))) *
+      (lerp(r(ss, th) * lerp(1, chunk, smooth(s0 + 0.03, s0 + 0.15, ss)), wristRadius(th), smooth(sw - 0.12, sw - 0.02, ss)) + plateau(ss, sleeveEnd - 0.028, sleeveEnd, 0.001) + ridge(ss, sleeveEnd - 0.002)) *
       buriedEnd(ss, 0, 0.03, 0.35) *
       roundEnds(ss, 0, end, 0, 0.012),
     region: (ss) => {
@@ -486,8 +497,8 @@ export function bodyImplicit(pose: Pose, seated: boolean, hands: HandOptions, sh
   const pelvis = pelvisMass(pose, seated);
   const legL = new Tube(legTube(pose, 'l', 1));
   const legR = new Tube(legTube(pose, 'r', -1));
-  const armL = new Tube(armTube(pose, 'l', 1, !hands.glove, shape.arm));
-  const armR = new Tube(armTube(pose, 'r', -1, !hands.glove, shape.arm));
+  const armL = new Tube(armTube(pose, 'l', 1, !hands.glove, shape.arm, hands.grip));
+  const armR = new Tube(armTube(pose, 'r', -1, !hands.glove, shape.arm, hands.grip));
   // L'avant-bras s'arrête 3 cm avant le poignet : la main (hand.ts), une surface plus fine, reprend de là.
   const forearmL = clipForearm(armL, pose, 'l', 1);
   const forearmR = clipForearm(armR, pose, 'r', -1);
@@ -629,6 +640,13 @@ export interface AvatarOptions extends HeadOptions {
   figure?: Figure;
 }
 
+/** Le repère d'un os dans la pose donnée, celui que le modèle lie. */
+export function boneWorld(pose: Pose, def: (typeof SKELETON)[number]) {
+  const B = pose.bases[def.bone];
+  const p = pose.joints[def.from];
+  return new Matrix4().makeBasis(vec(B.x), vec(B.y), vec(B.z)).setPosition(p.x, p.y, p.z);
+}
+
 export async function buildAvatar(out: string, opts: AvatarOptions = {}) {
   const torsoAngle = solveTorsoAngle(BIKE_FIT);
   const pose = opts.runner || opts.standing ? solveBindPose() : solvePose(BIKE_FIT, BIND_CRANK, torsoAngle);
@@ -638,7 +656,7 @@ export async function buildAvatar(out: string, opts: AvatarOptions = {}) {
   const implicit = await body(b, pose, !(opts.runner || opts.standing), hands, shape.torso);
   for (const [s, mirror] of [['l', 1], ['r', -1]] as const) {
     shoe(b, pose, s, mirror, opts.runner, opts.standing);
-    await addHand(b, pose, s, mirror, bone, new Tube(armTube(pose, s, mirror, !hands.glove, shape.torso.arm)), hands);
+    await addHand(b, pose, s, mirror, bone, new Tube(armTube(pose, s, mirror, !hands.glove, shape.torso.arm, hands.grip)), hands);
   }
   const headStats = await buildHead(b, pose, implicit.neck, bone('head'), { ...opts, cap: opts.runner || opts.cap, face: shape.face }, (p) =>
     implicit.implicit.sdf(p.x, p.y, p.z),
@@ -655,10 +673,8 @@ export async function buildAvatar(out: string, opts: AvatarOptions = {}) {
   scene.addChild(root);
 
   const worlds: Matrix4[] = [];
-  const nodes = SKELETON.map((def, i) => {
-    const B = pose.bases[def.bone];
-    const p = pose.joints[def.from];
-    const world = new Matrix4().makeBasis(vec(B.x), vec(B.y), vec(B.z)).setPosition(p.x, p.y, p.z);
+  const nodes = SKELETON.map((def) => {
+    const world = boneWorld(pose, def);
     worlds.push(world);
     const parentWorld = def.parent ? worlds[BONE_INDEX[def.parent]!]! : new Matrix4();
     const local = parentWorld.clone().invert().multiply(world);
@@ -666,9 +682,7 @@ export async function buildAvatar(out: string, opts: AvatarOptions = {}) {
     const q = new Quaternion();
     const sc = new Vector3();
     local.decompose(t, q, sc);
-    const node = doc.createNode(def.bone).setTranslation([t.x, t.y, t.z]).setRotation([q.x, q.y, q.z, q.w]);
-    void i;
-    return node;
+    return doc.createNode(def.bone).setTranslation([t.x, t.y, t.z]).setRotation([q.x, q.y, q.z, q.w]);
   });
   SKELETON.forEach((def, i) => (def.parent ? nodes[BONE_INDEX[def.parent]!]! : root).addChild(nodes[i]!));
 

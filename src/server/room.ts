@@ -390,6 +390,15 @@ export class Room {
         for (const member of this.groups.members(id)) this.tell(member.slot, { type: 'groupZone', slot: m.slot, zone: msg.zone });
         return;
       }
+      case 'groupDistance': {
+        // Rien n'est rangé : chacun la redit chaque seconde.
+        const id = this.groups.groupOf(m.slot);
+        if (id === undefined || !this.groups.isFreeRide(m.slot)) return;
+        for (const member of this.groups.members(id)) {
+          if (member.slot !== m.slot) this.tell(member.slot, { type: 'groupDistance', slot: m.slot, distanceM: msg.distanceM, pedalling: msg.pedalling });
+        }
+        return;
+      }
       case 'groupRoute': {
         // Le créateur du groupe choisit la route : tous les membres, lui compris, l'appliquent à son retour.
         const id = this.groups.route(m.slot, msg.leg, msg.index);
@@ -498,10 +507,10 @@ export class Room {
   }
 
   /** Les coureurs connectés qui ont ajouté le créateur en ami, et ne sont dans aucun groupe, apprennent qu'une séance s'ouvre. */
-  private invite(creator: Live, group: { id: string; workout: { name: string }; t0: number }): void {
+  private invite(creator: Live, group: { id: string; workout: { name: string; freeRide?: true }; t0: number }): void {
     for (const o of this.members.values()) {
       if (o.userId === creator.userId || !this.areFriends(creator.userId, o.userId) || this.groups.groupOf(o.slot) !== undefined) continue;
-      this.tell(o.slot, { type: 'groupInvite', id: group.id, name: creator.name, workoutName: group.workout.name, t0: group.t0 });
+      this.tell(o.slot, { type: 'groupInvite', id: group.id, name: creator.name, workoutName: group.workout.name, t0: group.t0, ...(group.workout.freeRide && { freeRide: true as const }) });
     }
   }
 

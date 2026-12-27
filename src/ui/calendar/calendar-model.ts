@@ -1,3 +1,4 @@
+import { baladeFromValue } from '../../domain/group/balade';
 import { localDay } from '../../domain/workout/plan-return';
 import { weekDate } from '../../domain/workout/today-choice';
 import type { InviteChoice, InviteState } from '../../app/invite-flow';
@@ -178,3 +179,7 @@ export function panelScreen(at: { friends: boolean; listing: boolean; planning: 
   if (at.listing) return { screen: 'list', title: 'Rendez-vous', back: true };
   return { screen: 'friends', title: 'Avec les amis', back: false };
 }
+
+/** L'aide du formulaire : comment on roulera, d'après la « séance » choisie. */
+export const planHint = (workoutValue: string): string =>
+  `La salle ouvre 10 minutes avant. ${baladeFromValue(workoutValue) ? 'Chacun roule avec ses watts ; ceux de derrière sont aidés.' : 'Le groupe roule à ton allure (ta FTP et ton poids d’aujourd’hui).'}`;

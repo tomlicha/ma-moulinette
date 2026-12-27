@@ -22,8 +22,9 @@ import type { NetPosition } from '../../domain/course/track';
  * 4 : le départ d'un groupe peut être avancé (`groupStartNow`, `groupTime`) et s'annonce aux amis (`groupInvite`).
  * 5 : les rendez-vous du calendrier (`groupOpen`, `eventCancelled`, `GroupState.eventId`).
  * 6 : l'allure (`look` : sport, tenue, activité) ; une course à pied envoie sa position.
+ * 7 : la balade de groupe (`groupDistance`, `GroupSummary.freeRide`) : une application plus ancienne la roulerait en séance.
  */
-export const PROTOCOL_VERSION = 6;
+export const PROTOCOL_VERSION = 7;
 
 /**
  * Gestion d'intérêt : au-delà de `INTEREST_K + 1` coureurs, la salle n'envoie à chacun que ses `INTEREST_K` plus proches
