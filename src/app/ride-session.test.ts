@@ -6,7 +6,7 @@ import { GradeController } from './grade-controller';
 import { RideSession, type NearbyRider, type RideFrame, type RideTrainer } from './ride-session';
 import { SensorReadings } from './sensor-readings';
 
-function setup(over: { riders?: () => NearbyRider[]; canSimulate?: boolean; assist?: () => number; flat?: () => boolean; boost?: () => number } = {}) {
+function setup(over: { riders?: () => NearbyRider[]; canSimulate?: boolean; assist?: () => number; flat?: () => boolean; boost?: () => number; solo?: () => boolean } = {}) {
   const journey = new Journey(COL_DES_ERABLES);
   const readings = new SensorReadings();
   const grade = new GradeController();
@@ -28,6 +28,7 @@ function setup(over: { riders?: () => NearbyRider[]; canSimulate?: boolean; assi
     ...(over.assist ? { assist: over.assist } : {}),
     ...(over.flat ? { flat: over.flat } : {}),
     ...(over.boost ? { boost: over.boost } : {}),
+    ...(over.solo ? { solo: over.solo } : {}),
   });
   return { session, journey, readings, grade, trainer };
 }
@@ -279,6 +280,30 @@ describe('RideSession', () => {
       session.start(80, COURSE);
       vi.advanceTimersByTime(300);
       expect(session.draft).toBe(0);
+    });
+  });
+
+  describe('pendant un segment chronométré', () => {
+    it('sans aspiration pendant un segment : le temps est celui du coureur seul', () => {
+      const run = (withLeader: boolean) => {
+        const { session, readings, journey } = setup({
+          solo: () => true,
+          assist: () => 0.15,
+          riders: () => {
+            const me = journey.pointAt(session.snapshot?.distanceM ?? 0);
+            return withLeader ? [{ point: { x: me.x + 3 * Math.cos(me.heading), z: me.z + 3 * Math.sin(me.heading), heading: me.heading }, speedMs: 9, riding: true }] : [];
+          },
+        });
+        readings.record({ powerW: 250 });
+        session.start(80, COURSE);
+        vi.advanceTimersByTime(2000);
+        const out = { draft: session.draft, speedKmh: session.snapshot!.speedKmh };
+        session.stop();
+        return out;
+      };
+      const behind = run(true);
+      expect(behind.draft).toBe(0);
+      expect(behind.speedKmh).toBe(run(false).speedKmh);
     });
   });
 

@@ -221,6 +221,8 @@ export interface Wiring {
   leaderSlot: () => number | undefined;
   /** Balade : ce qui multiplie la puissance de la simulation (composition/group-ride-kit.ts). */
   boost?: () => number;
+  /** Un segment se chronomètre : pas d'aspiration (composition/segments-kit.ts). */
+  segmentTiming?: () => boolean;
   /** La séance de groupe qui roule, pour le peloton de la vue ; `undefined` hors groupe. */
   packInfo: () => PackInfo | undefined;
   riderInputs: RiderInputs;

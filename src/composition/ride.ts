@@ -47,10 +47,15 @@ export function composeRide(w: Wiring): void {
     riders: () => w.ridersHere(),
     assist: () => w.follow.assist,
     boost: () => w.boost?.() ?? 1,
+    // Un segment chronométré se roule seul : pas d'aspiration (composition/segments-kit.ts).
+    solo: () => w.segmentTiming?.() ?? false,
     // Palier en roue libre : le cycliste roule comme à plat, quelle que soit la pente du parcours.
     flat: () => w.workoutSession.state?.step.kind === 'free',
   });
   w.rideSession = rideSession;
+
+  /** Le chrono des segments (docs/design/segments.md), chargé à part (budget) ; hors ligne sans lui, pas de chrono. */
+  void import('./segments-kit').then(({ createSegmentsKit }) => createSegmentsKit(w)).catch(() => {});
 
   /**
    * La vue 3D : construite en tâche de fond dès l'ouverture, refaite après une perte du GPU ou quand le trajet change de
