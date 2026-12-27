@@ -51,6 +51,18 @@ export function* bakeGroundWear(scale: WearScale): Steps {
     ground = halve(ground, GROUND_SIZE, GROUND_SIZE);
     yield;
   }
+  installGroundWear(scale, road, ground);
+}
+
+/**
+ * Installe des textures peintes ailleurs (le worker de `texture-bake.ts`), déjà à la taille de `scale` : mêmes octets que
+ * `bakeGroundWear`, sans la peinture. Sans effet si elles sont déjà prêtes à cette taille.
+ */
+export function adoptGroundWear(scale: WearScale, road: Uint8Array<ArrayBuffer>, ground: Uint8Array<ArrayBuffer>): void {
+  if (maps?.scale !== scale) installGroundWear(scale, road, ground);
+}
+
+function installGroundWear(scale: WearScale, road: Uint8Array<ArrayBuffer>, ground: Uint8Array<ArrayBuffer>): void {
   releaseGroundWear();
   const anisotropy = scale === 1 ? 8 : 4;
   maps = {
