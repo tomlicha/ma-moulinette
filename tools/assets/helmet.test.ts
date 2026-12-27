@@ -1,19 +1,23 @@
 import { describe, expect, it } from 'vitest';
 import { FIGURE } from './figure.ts';
 import { hairCover, hairPoints } from './head.ts';
-import { AERO, CLIMB, helmetShell } from './helmet.ts';
+import { REGION } from '../../src/render/core/asset-contract.ts';
+import { AERO, CLIMB, FAIRING, helmetShell } from './helmet.ts';
 
 // Les cheveux des modèles sont tassés pour l'aéro : toute autre coque portée par-dessus doit les couvrir de même.
 describe('les autres coques de casque', () => {
   const aero = helmetShell(AERO);
   const climb = helmetShell(CLIMB);
+  const fairing = helmetShell(FAIRING);
 
   for (const [name, face] of Object.entries(FIGURE)) {
-    it(`le grimpeur couvre les cheveux tassés sous l’aéro (${name}), même au fond de ses fenêtres`, () => {
-      const under = hairPoints(face.face, hairCover).filter((p) => aero.cover(...p) < 0);
-      expect(under.length).toBeGreaterThan(500);
-      expect(under.filter((p) => climb.solid(...p) >= 0)).toEqual([]);
-    });
+    for (const [model, shell] of [['grimpeur', climb], ['caréné', fairing]] as const) {
+      it(`le ${model} couvre les cheveux tassés sous l’aéro (${name}), même au fond de ses fenêtres`, () => {
+        const under = hairPoints(face.face, hairCover).filter((p) => aero.cover(...p) < 0);
+        expect(under.length).toBeGreaterThan(500);
+        expect(under.filter((p) => shell.solid(...p) >= 0)).toEqual([]);
+      });
+    }
   }
 
   // Autour d'un axe transversal au milieu de la coque : 0° vers le haut, positif vers l'avant.
@@ -39,5 +43,36 @@ describe('les autres coques de casque', () => {
     let open = 0;
     for (let x = -0.08; x <= 0.08; x += 0.004) for (let z = -0.1; z <= 0.1; z += 0.004) if (climb.vents(x, 0.13, z) < 0 && climb.region(x, 0.13, z) !== 0) open++;
     expect(open).toBeGreaterThan(200);
+  });
+});
+
+describe('le casque caréné', () => {
+  const shell = helmetShell(FAIRING);
+  /** La face extérieure au-dessus de (x, z), en descendant. */
+  const roof = (x: number, z: number) => {
+    let y = 0.2;
+    while (y > 0 && shell.cover(x, y, z) > 0) y -= 0.001;
+    return y - 0.001;
+  };
+
+  it('a le dessus plein : ses ouvertures sont devant, sur les flancs et derrière', () => {
+    let open = 0;
+    for (let x = -0.03; x <= 0.03; x += 0.003) for (let z = -0.08; z <= 0.05; z += 0.004) if (shell.vents(x, roof(x, z), z) < 0) open++;
+    expect(open).toBe(0);
+  });
+
+  it('porte une bande de la seconde couleur sur le dessus, les flancs restant de la première', () => {
+    for (const z of [-0.08, -0.03, 0.02, 0.06]) {
+      expect(shell.region(0, roof(0, z), z)).toBe(REGION.shellAlt);
+      expect(shell.region(0.065, roof(0.065, z), z)).toBe(REGION.shell);
+    }
+  });
+
+  it('sépare sa sortie arrière par une ailette', () => {
+    const tail = (y: number) => -0.128 + 0.3 * (y - 0.03);
+    const through = (x: number, y: number) => shell.vents(x, y, tail(y) + 0.004) < 0;
+    expect(through(0, 0.05)).toBe(false);
+    expect(through(0.018, 0.05)).toBe(true);
+    expect(through(-0.018, 0.05)).toBe(true);
   });
 });

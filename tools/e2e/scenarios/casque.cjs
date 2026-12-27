@@ -1,7 +1,7 @@
 'use strict';
-// Le modèle de casque au vestiaire du garage : l'emplacement « Modèle de casque » propose l'aéro d'origine et le grimpeur
-// ajouré (à tous). Vérifie que les cases tiennent dans le panneau (cibles de 44 px, sans défilement), que la coque à part
-// n'est pas chargée au lancement, qu'elle l'est quand on la porte, que le choix est gardé après un rechargement, qu'on
+// Le modèle de casque au vestiaire du garage : l'emplacement « Modèle de casque » propose l'aéro d'origine, le grimpeur
+// ajouré et le caréné (à tous). Vérifie que les cases tiennent dans le panneau (cibles de 44 px, sans défilement), que les
+// coques à part ne sont pas chargées au lancement, que chacune l'est quand on la porte, que le choix est gardé après un rechargement, qu'on
 // part avec (trainer simulé) et que la course à pied ne propose pas de modèle. Captures `.e2e/casque-<profil>-*.png`.
 const path = require('node:path');
 const { ROOT, openPage, sleep, screenshot, activeProfile, Steps } = require('../lib.cjs');
@@ -11,10 +11,11 @@ module.exports = async function casque({ browser, url }) {
   page.setDefaultTimeout(60_000);
   const profile = activeProfile()?.name ?? 'desktop';
   const shot = (name) => screenshot(page, path.join(ROOT, '.e2e', `casque-${profile}-${name}.png`));
-  let shells = 0;
+  const shells = new Set();
   page.on('request', (r) => {
     // Le serveur de dev sert aussi le chemin du fichier comme module (`?import`) : ce n'est pas le modèle.
-    if (!r.url().includes('?import') && /\/helmet-climb(?:-[\w-]+)?\.glb/.test(r.url())) shells++;
+    const shell = !r.url().includes('?import') && r.url().match(/\/helmet-(climb|fairing)(?:-[\w-]+)?\.glb/);
+    if (shell) shells.add(shell[1]);
   });
   const home = () => page.waitForFunction(() => document.querySelector('[data-view="accueil"] .home')?.dataset.garage, null, { timeout: 60_000 });
   await home();
@@ -72,22 +73,30 @@ module.exports = async function casque({ browser, url }) {
 
   await open();
   await steps.mark('tenue : neuf emplacements', { open: true, fits: true, small: '', clipped: '', slots: 'jersey,shorts,helmet,helmetmodel,glasses,lens,shoe,sock,glove' });
-  if (shells) steps.fail('la coque du casque grimpeur est chargée avant qu’on la demande');
+  if (shells.size) steps.fail(`coque chargée avant qu’on la demande : ${[...shells].join(', ')}`);
 
   await slot('helmetmodel');
   await settled();
-  await steps.mark('les deux casques', { pieces: 'origine,casque-grimpeur', photos: true, fits: true, small: '', clipped: '' });
+  await steps.mark('les trois casques', { pieces: 'origine,casque-grimpeur,casque-carene', photos: true, fits: true, small: '', clipped: '' });
   await piece('casque-grimpeur');
   await settled();
   await sleep(1500);
   await steps.mark('grimpeur porté', { outfit: 'helmetmodel:casque-grimpeur', photos: true, fits: true });
   await shot('grimpeur');
-  if (!shells) steps.fail('la coque du casque grimpeur n’a pas été chargée');
+  if (!shells.has('climb')) steps.fail('la coque du casque grimpeur n’a pas été chargée');
+  if (shells.has('fairing')) steps.fail('la coque du casque caréné est chargée sans être portée');
+
+  await piece('casque-carene');
+  await settled();
+  await sleep(1500);
+  await steps.mark('caréné porté', { outfit: 'helmetmodel:casque-carene', photos: true, fits: true });
+  await shot('carene');
+  if (!shells.has('fairing')) steps.fail('la coque du casque caréné n’a pas été chargée');
 
   await page.reload({ waitUntil: 'load' });
   await home();
   await sleep(2500);
-  await steps.mark('gardé après un rechargement', { outfit: 'helmetmodel:casque-grimpeur', open: false });
+  await steps.mark('gardé après un rechargement', { outfit: 'helmetmodel:casque-carene', open: false });
   await shot('garage');
 
   // On part avec : trainer simulé, sortie libre.

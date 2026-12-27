@@ -6,9 +6,10 @@ import type * as THREE from 'three/webgpu';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import climbUrl from '../../assets/helmet-climb.glb?url';
+import fairingUrl from '../../assets/helmet-fairing.glb?url';
 import type { OtherHelmet } from '../../domain/progress/wardrobe/helmet-model';
 
-const URLS: Record<OtherHelmet, string> = { climb: climbUrl };
+const URLS: Record<OtherHelmet, string> = { climb: climbUrl, fairing: fairingUrl };
 
 type Key = `${OtherHelmet}${'' | ':light'}`;
 const ready = new Map<Key, THREE.Mesh>();

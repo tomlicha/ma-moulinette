@@ -1,6 +1,6 @@
 import type { Paint, PaintZone, Paints, Piece, Slot } from '../../domain/progress/wardrobe/pieces';
 import { hex, shade } from './climb-color';
-import { CLIMB_WINDOWS, GLASSES_ART } from './piece-art';
+import { CLIMB_WINDOWS, FAIRING_WINDOWS, GLASSES_ART } from './piece-art';
 import { shoeShape } from './piece-art-shoe';
 
 /**
@@ -110,8 +110,8 @@ function draw(slot: Slot, zone: (z: PaintZone) => string, piece: Piece | undefin
       return [
         `<path d="${HELMET}" fill="${zone('helmet')}"/>`,
         `<path d="M9 22 Q14 13 27 12.5 Q38 13.5 42 21 L38.5 22.5 Q33 16.5 27 16.5 Q16.5 16.5 12.5 24 Z" fill="${zone('helmetAlt')}"/>`,
-        model === 'climb'
-          ? `<g fill="${DARK}" stroke="none">${CLIMB_WINDOWS}</g>`
+        model === 'climb' || model === 'fairing'
+          ? `<g fill="${DARK}" stroke="none">${model === 'climb' ? CLIMB_WINDOWS : FAIRING_WINDOWS}</g>`
           : `<path d="M18 20 L22.5 17.5 M26 17.5 L31 18 M34 19.5 L37 22.5" stroke="${DARK}" stroke-width="2.2"/>`,
         `<path d="M10 34 L28 29 L34 34" fill="none" stroke="#111214" stroke-width="2"/>`,
       ].join('');

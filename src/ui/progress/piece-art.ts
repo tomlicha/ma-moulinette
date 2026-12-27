@@ -21,6 +21,9 @@ export function glassesArt(model: Glasses): string {
 /** Les longues ouvertures en amande du casque grimpeur, sur le même profil que le casque. */
 export const CLIMB_WINDOWS = '<path d="M11 19 Q20 11.5 34 14 Q22 14.5 11 19 Z M8 26 Q18 15.5 37 19.5 Q22 19.5 8 26 Z M13 28.5 Q18 22.5 26 25.5 Q20 29.5 13 28.5 Z M28 27 Q32 22.5 40 25.5 Q35 27 28 27 Z M38 15.5 Q42 18 42.5 22.5 Q39.5 20 38 15.5 Z"/>';
 
+/** La longue fente, la prise basse et la sortie arrière du casque caréné, sur le même profil que le casque. */
+export const FAIRING_WINDOWS = '<path d="M30 17 Q38 18 42 25.5 Q34.5 23 30 17 Z M29 28.5 Q35 25.5 42 27 Q36 29.5 29 28.5 Z M7.5 23.5 L11.5 21.5 L11 28 L7.5 29 Z"/>';
+
 const SHAPE: Record<Exclude<Slot, 'shoe' | 'glasses'>, string> = {
   jersey: '<path d="M14 8 L22 5 Q24 10 26 5 L34 8 L43 17 L37 24 L33 21 L33 43 L15 43 L15 21 L11 24 L5 17 Z"/>',
   shorts: '<path d="M13 8 L35 8 L40 40 L28 41 L24 22 L20 41 L8 40 Z"/>',
@@ -58,6 +61,8 @@ function shapeOf(piece: Piece, colour: string): string {
   if (piece.slot === 'shoe') return shoeShape(colour);
   if (piece.slot === 'glasses') return GLASSES_ART[piece.shape?.glasses ?? 'shield'];
   if (piece.shape?.helmetModel === 'climb') return `${SHAPE.helmet}<g fill="#14171a" stroke="none">${CLIMB_WINDOWS}</g>`;
+  // Le caréné : sa bande claire sur le dessus en plus.
+  if (piece.shape?.helmetModel === 'fairing') return `${SHAPE.helmet}<path d="M11 16.5 Q18 11 27 11 Q36 12 40.5 18 Q32 14.5 24 14.5 Q17 14.5 11 16.5 Z" fill="#f4f4f0" stroke="none"/><g fill="#14171a" stroke="none">${FAIRING_WINDOWS}</g>`;
   return SHAPE[piece.slot];
 }
 

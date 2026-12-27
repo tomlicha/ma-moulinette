@@ -40,6 +40,8 @@ export interface HelmetDesign {
   foam: [number, number][];
   /** Arêtes en relief, d'un côté (l'autre est son miroir), en directions depuis le centre. */
   ridges?: { lines: V3[][]; height: number; width: number; fade: Sdf };
+  /** Autre relief ajouté à la coque : de combien elle est soulevée en ce point. */
+  relief?: Sdf;
   blades: Blade[];
   panels: Panel[];
   /** Jusqu'où les panneaux de chaque vue percent. */
@@ -64,6 +66,8 @@ export interface HelmetDesign {
   /** Sous cette hauteur (selon z) et en arrière de `altFront`, la seconde couleur. */
   altLine: [number, number][];
   altFront: number;
+  /** Une bande de la seconde couleur, dessinée librement (le dessus d'un casque bicolore). */
+  stripe?: (x: number, y: number, z: number) => boolean;
   regions: { shell: RegionName; alt: RegionName; liner: RegionName };
 }
 
@@ -213,7 +217,7 @@ export function helmetShell(h: HelmetDesign): Helmet {
   };
 
   const cover: Sdf = (x, y, z) => {
-    let d = shell(x, y, z) - ridges(x, y, z);
+    let d = shell(x, y, z) - ridges(x, y, z) - (h.relief?.(x, y, z) ?? 0);
     d = smax(d, tailZ(y) - z, h.tail.round); // pan arrière, arrondi
     const out = smooth(-foam(z) - 0.0018, -foam(z) + 0.0018, rimCut(y, z));
     return smax(d + FOAM_STEP * out, rimCut(y, z), 0.004);
@@ -244,7 +248,7 @@ export function helmetShell(h: HelmetDesign): Helmet {
   const region: Sdf = (x, y, z) => {
     if (struts(x, y, z) < 0.0008 && cover(x, y, z) < -0.002) return REGION.shellCore;
     if (vents(x, y, z) < 0.0012 || rimCut(y, z) > -foam(z)) return REGION[h.regions.liner];
-    return REGION[z < h.altFront && y < altLine(z) ? h.regions.alt : h.regions.shell];
+    return REGION[h.stripe?.(x, y, z) || (z < h.altFront && y < altLine(z)) ? h.regions.alt : h.regions.shell];
   };
   return { solid, cover, vents, region, rimCut, triangles: h.triangles };
 }
@@ -429,5 +433,91 @@ export const CLIMB: HelmetDesign = {
     [0.11, 0.062],
   ],
   altFront: 0.13,
+  regions: { shell: 'shell', alt: 'shellAlt', liner: 'liner' },
+};
+
+/** Comme `keys`, en droites : un contour relevé par points y garde sa ligne, sans ondulation d'un point à l'autre. */
+const straight = (list: [number, number][]) => (s: number) => {
+  if (s <= list[0]![0]) return list[0]![1];
+  for (let i = 1; i < list.length; i++) {
+    const [s1, v1] = list[i]!;
+    const [s0, v0] = list[i - 1]!;
+    if (s <= s1) return v0 + ((v1 - v0) * (s - s0)) / (s1 - s0);
+  }
+  return list[list.length - 1]![1];
+};
+/** Hauteur du dessus de la coque au milieu, selon z : ce à quoi se rapporte la photo de profil du caréné. */
+const fairingTop = straight([[-0.14, 0.1], [-0.128, 0.112], [-0.07, 0.137], [-0.018, 0.145], [0.04, 0.139], [0.09, 0.121], [0.12, 0.096], [0.149, 0.06]]);
+const roadRim = straight(ROAD_RIM);
+/** Sur la photo de profil du casque de référence (l'avant à droite), le dessus et le bord, en pixels selon px. */
+const photoTop = straight([[195, 400], [300, 285], [500, 232], [700, 217], [900, 270], [1050, 380], [1175, 640]]);
+const photoEdge = straight([[195, 560], [300, 650], [500, 720], [900, 725], [1050, 765], [1175, 740]]);
+/**
+ * Un point relevé sur cette photo, en (z, y) du modèle : la longueur telle quelle, la hauteur rapportée à ce qui
+ * sépare le dessus de la coque de son bord (le nôtre remonte davantage au front).
+ */
+function fromFairing(px: number, py: number): Point {
+  const z = 0.149 - (1175 - px) * 0.000295;
+  const f = (py - photoTop(px)) / (photoEdge(px) - photoTop(px));
+  return [z, fairingTop(z) - f * (fairingTop(z) - roadRim(z))];
+}
+/** Une arête relevée de profil, en directions depuis le centre de la coque. */
+const crease = (points: [number, number][]): V3[] =>
+  points.map(([px, py]) => {
+    const [z, y] = fromFairing(px, py);
+    const b = (y - 0.042) / 0.103;
+    const c = (z + 0.018) / (z > -0.018 ? 0.149 : 0.14);
+    return [Math.sqrt(Math.max(0.05, 1 - b * b - c * c)), b, c];
+  });
+const flank = (points: [number, number][]): Panel => ({ from: 'side', curved: true, poly: points.map(([px, py]) => fromFairing(px, py)) });
+
+/** Demi-largeur de la bande du dessus, du front à la queue : ses bords suivent les deux arêtes du dessus. */
+const stripeHalf = straight([[-0.13, 0.047], [-0.05, 0.043], [0.02, 0.037], [0.07, 0.029], [0.105, 0.021], [0.15, 0.016]]);
+
+/**
+ * Casque aéro caréné, celui des sprinteurs : un volume plein et lisse coupé net à l'arrière, une bande sur le dessus
+ * entre deux arêtes, une prise d'air au front sous cette bande, une longue fente et une petite prise de chaque côté,
+ * et sur le pan arrière une sortie fendue par une ailette. Les contours sont relevés sur les photos d'un casque de ce
+ * genre, de profil, de face et de dos.
+ */
+export const FAIRING: HelmetDesign = {
+  centre: [0, 0.042, -0.018],
+  r: { x: 0.102, y: 0.103, front: 0.149, back: 0.14 },
+  n: 2.25,
+  taper: { rearWidth: 0.11, rearHeight: 0.2, frontWidth: 0.07, rearEnd: -0.135 },
+  tail: { z: -0.128, slope: 0.3, round: 0.006 },
+  rim: ROAD_RIM,
+  foam: ROAD_FOAM,
+  floor: AERO,
+  band: 0.007,
+  // L'arête du flanc, qui part du haut de la grande fente vers la queue.
+  ridges: {
+    lines: [crease([[900, 372], [680, 335], [420, 300]])],
+    height: 0.0028,
+    width: 0.006,
+    fade: (_x, _y, z) => smooth(-0.09, -0.04, z) * smooth(0.085, 0.05, z),
+  },
+  // La bande du dessus est en léger ressaut, à bords nets : là où la couleur change.
+  relief: (x, y, z) => 0.0022 * smooth(stripeHalf(z) + 0.0025, stripeHalf(z) - 0.0005, Math.abs(x)) * smooth(0.075, 0.095, y + 0.4 * Math.max(0, z - 0.04)),
+  triangles: 16000,
+  blades: [],
+  panels: [
+    // La prise d'air du front, sous la langue de la bande : large en haut, étroite en bas (x, y).
+    { from: 'front', curved: true, poly: [[-0.02, 0.105], [-0.02, 0.105], [0, 0.108], [0.02, 0.105], [0.02, 0.105], [0.015, 0.088], [0.009, 0.069], [0.009, 0.069], [0, 0.067], [-0.009, 0.069], [-0.009, 0.069], [-0.015, 0.088]] },
+    // De profil : la longue fente qui descend vers le front, et la petite prise au-dessus du bord.
+    flank([[870, 362], [870, 362], [968, 388], [1055, 450], [1122, 540], [1155, 650], [1155, 650], [1098, 574], [1028, 496], [948, 422]]),
+    flank([[920, 658], [920, 658], [975, 632], [1035, 632], [1090, 652], [1090, 652], [1035, 668], [975, 670]]),
+    // De dos : de chaque côté de l'ailette, la fenêtre haute, puis la sortie basse hors de la branche en V.
+    ...bothSides<Panel>((s) => [
+      rear(s, [[0.006, 0.083], [0.006, 0.083], [0.026, 0.082], [0.048, 0.074], [0.048, 0.074], [0.036, 0.048], [0.022, 0.022], [0.022, 0.022], [0.007, 0.018], [0.007, 0.018], [0.0062, 0.05]]),
+      rear(s, [[0.062, 0.056], [0.062, 0.056], [0.061, 0.032], [0.056, 0.012], [0.056, 0.012], [0.042, 0.008], [0.031, 0.007], [0.031, 0.007], [0.045, 0.028]]),
+    ]),
+  ],
+  reach: { top: 0, side: () => 0.03, front: 0.06, rear: (y) => -0.128 + 0.3 * (y - 0.03) + 0.034 },
+  ventDepth: 0.018,
+  soft: 0.0024,
+  altLine: [[0, -1]],
+  altFront: -1,
+  stripe: (x, y, z) => Math.abs(x) < stripeHalf(z) && (z > 0.06 || y > 0.086),
   regions: { shell: 'shell', alt: 'shellAlt', liner: 'liner' },
 };
