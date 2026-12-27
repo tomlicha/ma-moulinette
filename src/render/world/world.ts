@@ -39,6 +39,7 @@ import { buildCityBuildings } from './city-buildings';
 import { inflateChristmas } from './baked-christmas';
 import { inflateStartTerrain } from './baked-start-terrain';
 import { inflateTerrain } from './baked-terrain';
+import { buildSegmentArches } from './segment-arches';
 import { inflateCityBuildings, inflateCityStreets } from './baked-city';
 import type { BakedWorld, BakeSink } from './baked-world';
 import { inflateSpots } from './baked-spots';
@@ -75,6 +76,8 @@ const STREAM_SLICE_MS = 3;
 
 export interface World {
   group: THREE.Group;
+  /** Les arches des segments : montrées à vélo seulement. */
+  segmentArches: THREE.Group;
   sky: THREE.Mesh;
   sun: SunLight;
   /** Construit d'un coup le décor autour de (x, z) : à l'ouverture de la vue. */
@@ -831,6 +834,8 @@ export function* buildWorldSteps(layout: WorldLayout, scene: THREE.Scene, opts: 
   yield;
   const arches = buildArches(layout);
   arches.add(buildHairpinSigns(layout)); // les panneaux des virages : des repères le long de la route, comme les arches
+  const segmentArches = buildSegmentArches(layout); // départ et arrivée des segments chronométrés
+  arches.add(segmentArches);
   yield;
   // La chaîne inventée autour du pays inventé ; du côté d'une région réelle, ses vraies montagnes, d'après son relief mesuré.
   const mountains = new THREE.Group();
@@ -930,6 +935,7 @@ export function* buildWorldSteps(layout: WorldLayout, scene: THREE.Scene, opts: 
   };
   return {
     group,
+    segmentArches,
     sky,
     sun,
     setAmbiance(a) {
