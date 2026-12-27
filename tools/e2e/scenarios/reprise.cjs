@@ -24,6 +24,9 @@ module.exports = async function reprise({ browser, url }) {
     const context = await newContext(browser, { viewport: { width: 1280, height: 800 } });
     const page = await context.newPage();
     const slow = { page: 0 };
+    const asked = [];
+    let firstAsked;
+    const moduleAsked = new Promise((resolve) => (firstAsked = resolve));
     await page.route('**/api/**', (r) => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ user: null, methods: {} }) }));
     await page.routeWebSocket(/\/api\/world\/ws/, (ws) => ws.close());
     await page.route((u) => u.href === new URL(url).href, async (r) => {
@@ -32,10 +35,24 @@ module.exports = async function reprise({ browser, url }) {
     });
     if (kits) {
       await page.route(KITS, async (r) => {
+        asked.push(new URL(r.request().url()).pathname);
+        firstAsked();
         if (kits === 'absent') return r.fulfill({ status: 404, contentType: 'text/html', body: '' });
         // Retenu sans réponse jusqu'à la fermeture du contexte : abandonné après un délai, il pouvait, sur un runner lent,
         // échouer une fois la page rechargée arrivée, et déclencher la reprise à tort.
       });
+    }
+    if (kits === 'slow') {
+      // Diagnostic : « load » n'arrive pas avant qu'un module retenu soit demandé, l'ordre que donne un runner lent.
+      await page.route('**/e2e-retient-load', async (r) => {
+        await moduleAsked;
+        await r.fulfill({ status: 204 }).catch(() => {});
+      });
+      await page.addInitScript(() => addEventListener('DOMContentLoaded', () => {
+        const image = new Image();
+        image.src = '/e2e-retient-load';
+        document.body.append(image);
+      }));
     }
     await page.addInitScript(() => {
       const note = (what) => sessionStorage.setItem('e2e-notes', `${sessionStorage.getItem('e2e-notes') ?? ''}${what} ; `);
@@ -44,7 +61,9 @@ module.exports = async function reprise({ browser, url }) {
       addEventListener('pagehide', () => note('pagehide'));
       addEventListener('unhandledrejection', (e) => note(`rejet : ${e.reason?.message ?? e.reason}`), true);
     });
-    await page.goto(url, { waitUntil: 'load' });
+    await page.goto(url, { waitUntil: 'load' }).catch((e) => {
+      throw new Error(`${e.message}\n(modules retenus déjà demandés : ${asked.join(', ') || 'aucun'})`);
+    });
     if (!kits) await page.waitForLoadState('networkidle', { timeout: 60_000 }).catch(() => {});
     const seen = () => page.evaluate(() => ({ recovered: sessionStorage.getItem('mm-recover') !== null, notes: sessionStorage.getItem('e2e-notes') }));
     return { context, page, slow, seen };
