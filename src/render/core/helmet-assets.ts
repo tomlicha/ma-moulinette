@@ -5,10 +5,11 @@
 import type * as THREE from 'three/webgpu';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
+import chronoUrl from '../../assets/helmet-chrono.glb?url';
 import climbUrl from '../../assets/helmet-climb.glb?url';
 import type { OtherHelmet } from '../../domain/progress/wardrobe/helmet-model';
 
-const URLS: Record<OtherHelmet, string> = { climb: climbUrl };
+const URLS: Record<OtherHelmet, string> = { climb: climbUrl, chrono: chronoUrl };
 
 type Key = `${OtherHelmet}${'' | ':light'}`;
 const ready = new Map<Key, THREE.Mesh>();

@@ -48,6 +48,15 @@ describe('HelmetSwap : la coque d’un autre modèle de casque', () => {
     expect(material.regionColors[REGION.shell]!.getHex()).toBe(0x112233);
   });
 
+  it('le chrono a sa visière : il remplace les lunettes, qui reviennent avec un autre casque', () => {
+    const { material } = setup();
+    const glasses = () => [material.shown[REGION.lens], material.shown[REGION.eyewear]];
+    material.paint({ helmetModel: 'chrono' });
+    expect(glasses()).toEqual([0, 0]);
+    material.paint({ helmetModel: 'climb' });
+    expect(glasses()).toEqual([1, 1]);
+  });
+
   it('le temps qu’il arrive, la coque d’origine reste : jamais de tête nue', async () => {
     const { head, material, load, hidden } = setup({ loaded: false });
     material.paint({ helmetModel: 'climb' });

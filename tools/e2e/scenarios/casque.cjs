@@ -1,8 +1,10 @@
 'use strict';
-// Le modèle de casque au vestiaire du garage : l'emplacement « Modèle de casque » propose l'aéro d'origine et le grimpeur
-// ajouré (à tous). Vérifie que les cases tiennent dans le panneau (cibles de 44 px, sans défilement), que la coque à part
-// n'est pas chargée au lancement, qu'elle l'est quand on la porte, que le choix est gardé après un rechargement, qu'on
-// part avec (trainer simulé) et que la course à pied ne propose pas de modèle. Captures `.e2e/casque-<profil>-*.png`.
+// Le casque au vestiaire du garage : une seule entrée « Casque », avec les volets Couleur et Modèle (l'aéro d'origine, le
+// grimpeur ajouré et le chrono, à tous), et « Lunettes » avec les volets Modèle et Verres. Vérifie que les cases tiennent
+// dans le panneau (cibles de 44 px, sans défilement), que les coques à part ne sont pas chargées au lancement, qu'elles le
+// sont quand on les porte, que le chrono enfourche le vélo de triathlon, que le choix est gardé après un rechargement,
+// qu'on part avec (trainer simulé) et que la course à pied n'a ni modèle ni sous-menu au casque.
+// Captures `.e2e/casque-<profil>-*.png`.
 const path = require('node:path');
 const { ROOT, openPage, sleep, screenshot, activeProfile, Steps } = require('../lib.cjs');
 
@@ -11,10 +13,11 @@ module.exports = async function casque({ browser, url }) {
   page.setDefaultTimeout(60_000);
   const profile = activeProfile()?.name ?? 'desktop';
   const shot = (name) => screenshot(page, path.join(ROOT, '.e2e', `casque-${profile}-${name}.png`));
-  let shells = 0;
+  const shells = { climb: 0, chrono: 0 };
   page.on('request', (r) => {
     // Le serveur de dev sert aussi le chemin du fichier comme module (`?import`) : ce n'est pas le modèle.
-    if (!r.url().includes('?import') && /\/helmet-climb(?:-[\w-]+)?\.glb/.test(r.url())) shells++;
+    const model = !r.url().includes('?import') && /\/helmet-(climb|chrono)(?:-[\w-]+)?\.glb/.exec(r.url())?.[1];
+    if (model) shells[model]++;
   });
   const home = () => page.waitForFunction(() => document.querySelector('[data-view="accueil"] .home')?.dataset.garage, null, { timeout: 60_000 });
   await home();
@@ -45,6 +48,7 @@ module.exports = async function casque({ browser, url }) {
         small: targets.filter((e) => Math.min(e.getBoundingClientRect().width, e.getBoundingClientRect().height) < (e.classList.contains('gw-slot') && innerHeight < 500 ? 35.5 : 43.5)).map((e) => e.dataset.slot ?? e.dataset.piece).join(','),
         clipped: targets.filter((e) => e.getBoundingClientRect().bottom > innerHeight + 1).map((e) => e.dataset.slot ?? e.dataset.piece).join(','),
         slots: [...body.querySelectorAll('.gw-slot')].filter(vis).map((e) => e.dataset.slot).join(','),
+        parts: [...body.querySelectorAll('.gw-slot-head .gw-switch button')].filter(vis).map((e) => e.dataset.key).join(','),
         pieces: [...body.querySelectorAll('.gw-piece')].filter(vis).map((e) => e.dataset.piece).join(','),
         photos: [...body.querySelectorAll('.gw-art')].every((a) => !a.classList.contains('gw-wait') && !!a.querySelector('img, svg')),
         outfit: Object.entries(outfit).sort().map(([k, v]) => `${k}:${v}`).join(','),
@@ -53,6 +57,7 @@ module.exports = async function casque({ browser, url }) {
   );
 
   const slot = (id) => page.locator(`#garage-wardrobe .gw-slot[data-slot="${id}"]`).click();
+  const part = (slot) => page.locator(`#garage-wardrobe .gw-slot-head .gw-switch button[data-key="${slot}"]`).click();
   const piece = (id) => page.locator(`#garage-wardrobe .gw-piece[data-piece="${id}"]`).click();
   const settled = async () => {
     await waitFor(() => [...document.querySelectorAll('#garage-wardrobe .gw-art')].every((a) => !a.classList.contains('gw-wait')));
@@ -71,23 +76,39 @@ module.exports = async function casque({ browser, url }) {
   }
 
   await open();
-  await steps.mark('tenue : neuf emplacements', { open: true, fits: true, small: '', clipped: '', slots: 'jersey,shorts,helmet,helmetmodel,glasses,lens,shoe,sock,glove' });
-  if (shells) steps.fail('la coque du casque grimpeur est chargée avant qu’on la demande');
+  await steps.mark('tenue : sept emplacements', { open: true, fits: true, small: '', clipped: '', slots: 'jersey,shorts,helmet,glasses,shoe,sock,glove', parts: '' });
+  if (shells.climb || shells.chrono) steps.fail('une coque de casque est chargée avant qu’on la demande');
 
-  await slot('helmetmodel');
+  await slot('glasses');
   await settled();
-  await steps.mark('les deux casques', { pieces: 'origine,casque-grimpeur', photos: true, fits: true, small: '', clipped: '' });
+  await steps.mark('lunettes et verres réunis', { parts: 'glasses,lens', fits: true, small: '', clipped: '' });
+  await part('lens');
+  await settled();
+  await steps.mark('les verres', { parts: 'glasses,lens', fits: true, small: '', clipped: '' });
+  await shot('verres');
+
+  await slot('helmet');
+  await settled();
+  await part('helmetmodel');
+  await settled();
+  await steps.mark('les trois casques', { parts: 'helmet,helmetmodel', pieces: 'origine,casque-grimpeur,casque-chrono', photos: true, fits: true, small: '', clipped: '' });
   await piece('casque-grimpeur');
   await settled();
   await sleep(1500);
   await steps.mark('grimpeur porté', { outfit: 'helmetmodel:casque-grimpeur', photos: true, fits: true });
   await shot('grimpeur');
-  if (!shells) steps.fail('la coque du casque grimpeur n’a pas été chargée');
+  if (!shells.climb) steps.fail('la coque du casque grimpeur n’a pas été chargée');
+  await piece('casque-chrono');
+  await settled();
+  await sleep(1500);
+  await steps.mark('chrono porté, sur le vélo de triathlon', { outfit: 'bike:velo-triathlon,helmetmodel:casque-chrono', photos: true, fits: true });
+  await shot('chrono');
+  if (!shells.chrono) steps.fail('la coque du casque chrono n’a pas été chargée');
 
   await page.reload({ waitUntil: 'load' });
   await home();
   await sleep(2500);
-  await steps.mark('gardé après un rechargement', { outfit: 'helmetmodel:casque-grimpeur', open: false });
+  await steps.mark('gardé après un rechargement', { outfit: 'bike:velo-triathlon,helmetmodel:casque-chrono', open: false });
   await shot('garage');
 
   // On part avec : trainer simulé, sortie libre.
@@ -103,14 +124,15 @@ module.exports = async function casque({ browser, url }) {
   await open();
   await page.locator('#garage-wardrobe .gw-switch[aria-label="Sport"] button[data-key="run"]').click();
   await settled();
-  await steps.mark('en course à pied, pas de modèle de casque', { slots: 'jersey,shorts,helmet,glasses,lens,shoe,sock', fits: true });
+  await steps.mark('en course à pied, pas de modèle de casque', { slots: 'jersey,shorts,helmet,glasses,shoe,sock', parts: '', fits: true });
   await page.locator('#garage-wardrobe .gw-switch[aria-label="Sport"] button[data-key="bike"]').click();
   await settled();
-  await slot('helmetmodel');
+  await slot('helmet');
+  await part('helmetmodel');
   await piece('origine');
   await settled();
   await sleep(1000);
-  await steps.mark('retour à l’aéro', { outfit: '' });
+  await steps.mark('retour à l’aéro, le vélo reste', { outfit: 'bike:velo-triathlon' });
   await shot('aero');
 
   await page.context().close();

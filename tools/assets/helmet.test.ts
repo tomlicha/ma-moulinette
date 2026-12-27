@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
+import { REGION } from '../../src/render/core/asset-contract.ts';
 import { FIGURE } from './figure.ts';
 import { hairCover, hairPoints } from './head.ts';
-import { AERO, CLIMB, helmetShell } from './helmet.ts';
+import { AERO, CHRONO, CLIMB, helmetShell } from './helmet.ts';
 
 // Les cheveux des modèles sont tassés pour l'aéro : toute autre coque portée par-dessus doit les couvrir de même.
 describe('les autres coques de casque', () => {
@@ -15,6 +16,20 @@ describe('les autres coques de casque', () => {
       expect(under.filter((p) => climb.solid(...p) >= 0)).toEqual([]);
     });
   }
+
+  const chrono = helmetShell(CHRONO);
+  for (const [name, face] of Object.entries(FIGURE)) {
+    it(`le chrono couvre les cheveux tassés sous l’aéro (${name})`, () => {
+      const under = hairPoints(face.face, hairCover).filter((p) => aero.cover(...p) < 0);
+      expect(under.filter((p) => chrono.cover(...p) >= 0)).toEqual([]);
+    });
+  }
+
+  it('le chrono a sa visière devant les yeux, et rien de tel derrière la tête', () => {
+    const front = Array.from({ length: 200 }, (_, i) => 0.2 - i * 0.001).filter((z) => z > 0).some((z) => chrono.region(0, -0.02, z) === REGION.visor);
+    expect(front).toBe(true);
+    expect(chrono.region(0, -0.02, -0.15)).not.toBe(REGION.visor);
+  });
 
   // Autour d'un axe transversal au milieu de la coque : 0° vers le haut, positif vers l'avant.
   const holed = (turn: number, x: number) => {

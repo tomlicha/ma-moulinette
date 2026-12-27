@@ -12,14 +12,15 @@ Le casque unique faisait casque urbain : dôme lisse, trous en gélule, cheveux 
 | 2 | Grimpeur ajouré | route | modélisé : contours relevés sur les photos d'un casque de montagne (dessus et profil), à la place des triangles du croquis |
 | 3 | Aéro caréné bicolore | route | abandonné (la forme n'a pas plu) |
 | 4 | Chrono à grand écran | contre-la-montre | croquis redessiné d'après une photo de profil, à valider |
-| 5 | Chrono en goutte d'eau (ex « chrono large ») | contre-la-montre | en modélisation : reparti de photos de deux casques de chrono du peloton |
+| 5 | Chrono en goutte d'eau (ex « chrono large ») | contre-la-montre | modélisé et au vestiaire : silhouettes relevées sur les photos de deux casques de chrono du peloton |
 | 6 | Boudins en cuir | rétro | croquis validé |
 | 7 | Coque 80-90 | rétro | croquis validé |
 | 8 | Chrono 1989 | rétro | croquis validé |
 
 ## Choix proposés pour l'ajout des modèles (à partir du casque 2)
 
-- Le modèle et la couleur sont deux emplacements du vestiaire : toutes les couleurs vont sur tous les modèles.
+- Le modèle et la couleur sont deux emplacements du vestiaire : toutes les couleurs vont sur tous les modèles. Le panneau les réunit sous une entrée « Casque » à deux volets (Couleur, Modèle), comme « Lunettes » (Modèle, Verres) (demande de Tom).
+- Un casque à grande visière (le chrono) prend la teinte des verres et remplace les lunettes.
 - Les casques de chrono (4, 5, 8) vont avec le vélo de triathlon, comme la roue pleine (`needs`).
 - Tous les modèles sont disponibles sans niveau à atteindre.
 - Seul le casque porté est chargé : les embarquer tous dans chaque coureur, comme les lunettes, coûterait environ 10 000 triangles par modèle.
