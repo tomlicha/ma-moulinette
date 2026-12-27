@@ -274,10 +274,15 @@ export function helmetShell(h: HelmetDesign): Helmet {
   };
   let visor: Patch | undefined;
   if (visorTop) {
-    // Elle finit au coin de la coque, là où son arc rejoint le bord : rien ne dépasse derrière.
+    // À l'arrière, son bas remonte tout droit dans le prolongement du bord de la coque : elle finit en pointe au coin,
+    // où l'arc de la coque rejoint ce bord.
+    const edge = (z: number) => rimCut(0, z); // la hauteur du bord de la coque
     let end = h.visor!.from;
-    while (end < 0 && rimCut(visorTop(end), end) > 0) end += 0.002;
-    visor = visorPatch(shell, visorTop, curve(h.visor!.bottom), end);
+    while (end < 0 && visorTop(end) - edge(end) < 0.0004) end += 0.0005;
+    const slope = (edge(end + 0.002) - edge(end - 0.002)) / 0.004;
+    const line = curve(h.visor!.bottom);
+    const bottom = (z: number) => (z < 0 ? Math.max(line(z), edge(end) + slope * (z - end)) : line(z));
+    visor = visorPatch(shell, visorTop, bottom, end);
   }
   return { solid, cover, vents, region, rimCut, triangles: h.triangles, box: h.box, visor };
 }
@@ -477,6 +482,7 @@ const VISOR_JOINT = 0.0026;
 /** La visière : son épaisseur (celle d'un verre de lunettes), son retrait sous la peau de la coque et ce qui s'en loge sous le bord. */
 const VISOR_T = 0.002;
 const VISOR_INSET = 0.003;
+const VISOR_FLUSH = 0.0003;
 const VISOR_TUCK = 0.004;
 
 /** Une pièce en feuille : la face de devant puis la face de derrière, sommet pour sommet, dans le repère de la tête. */
@@ -489,7 +495,7 @@ export interface Patch {
 
 /**
  * La visière : une feuille enroulée autour de la tête et droite de haut en bas, tendue du bord de la coque (`top(z)`) à
- * `bottom(z)`, qui s'effile là où les deux se rejoignent, derrière les oreilles (`end`). Grille (u, t) : u en travers, d'un bout à l'autre par le front ;
+ * `bottom(z)`, qui s'effile jusqu'à la pointe où les deux se rejoignent, derrière les oreilles (`end`). Grille (u, t) : u en travers, d'un bout à l'autre par le front ;
  * t du bas vers le haut.
  */
 function visorPatch(shell: Sdf, top: (z: number) => number, bottom: (z: number) => number, end: number): Patch {
@@ -522,7 +528,7 @@ function visorPatch(shell: Sdf, top: (z: number) => number, bottom: (z: number) 
   let hi = Math.PI * 0.95;
   for (let i = 0; i < 20; i++) {
     const phi = (lo + hi) / 2;
-    if (at(phi, 0.5)[2] > end) lo = phi;
+    if (onEdge(phi, top)[2] > end) lo = phi;
     else hi = phi;
   }
   const reach = lo;
@@ -540,8 +546,14 @@ function visorPatch(shell: Sdf, top: (z: number) => number, bottom: (z: number) 
     const outward = n[0] * surface[k]![0] + n[2] * (surface[k]![2] - ZC) < 0 ? -l : l;
     return [n[0] / outward, n[1] / outward, n[2] / outward];
   });
-  const face = (depth: number) => surface.map((p, k): V3 => [p[0] - depth * out[k]![0], p[1] - depth * out[k]![1], p[2] - depth * out[k]![2]]);
-  const points = [...face(VISOR_INSET), ...face(VISOR_INSET + VISOR_T)];
+  // Vers la pointe, le retrait s'efface : la visière y affleure la coque, sans marche au coin.
+  const inset = surface.map((_, k) => {
+    const column = k - (k % (NT + 1));
+    const tall = smooth(0.004, 0.022, surface[column + NT]![1] - surface[column]![1]);
+    return VISOR_FLUSH + (VISOR_INSET - VISOR_FLUSH) * tall;
+  });
+  const face = (under: number) => surface.map((p, k): V3 => [0, 1, 2].map((c) => p[c]! - (inset[k]! + under) * out[k]![c]!) as V3);
+  const points = [...face(0), ...face(VISOR_T)];
   const normals = [...out, ...out.map(([x, y, z]): V3 => [-x, -y, -z])];
   const tris: number[] = [];
   /** Un triangle tourné du côté de `want`. */

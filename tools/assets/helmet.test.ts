@@ -34,6 +34,16 @@ describe('les autres coques de casque', () => {
     expect(Math.min(...points.map((p) => p[2]))).toBeGreaterThan(-0.12);
   });
 
+  it('l’arrière de la visière prolonge le bord de la coque : rien ne dépasse sous sa ligne', () => {
+    const rear = chrono.visor!.points.filter((p) => p[2] < -0.05);
+    expect(rear.length).toBeGreaterThan(20);
+    for (const [, y, z] of rear) expect(chrono.rimCut(y, z)).toBeLessThan(0.0015); // positif : sous le bord
+    // Elle finit en pointe, au coin où l'arc de la coque rejoint ce bord.
+    const tipZ = Math.min(...rear.map((p) => p[2]));
+    const tip = rear.filter((p) => p[2] < tipZ + 0.001).map((p) => p[1]);
+    expect(Math.max(...tip) - Math.min(...tip)).toBeLessThan(0.004);
+  });
+
   it('la visière est droite de haut en bas : elle ne se courbe qu’autour de la tête', () => {
     const { points, normals } = chrono.visor!;
     // La colonne du milieu de la face de devant : ses points sont sur une même droite et regardent du même côté.
