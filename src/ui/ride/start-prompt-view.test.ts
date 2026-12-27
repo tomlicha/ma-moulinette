@@ -10,6 +10,10 @@ describe('StartPromptView', () => {
     expect(el).toEqual({ hidden: false, textContent: 'Pédale pour partir' });
     view.show('run');
     expect(el).toEqual({ hidden: false, textContent: 'Cours pour partir' });
+    view.show('bike', true);
+    expect(el.textContent).toBe('Pédale pour lancer ta séance');
+    view.show('run', true);
+    expect(el.textContent).toBe('Cours pour lancer ta séance');
     view.show(undefined);
     expect(el.hidden).toBe(true);
   });

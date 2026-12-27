@@ -36,6 +36,8 @@ export class RideControlsView {
   private readonly ergInput = byId<HTMLInputElement>('erg');
   private readonly gradeInput = byId<HTMLInputElement>('grade');
 
+  private pending = false;
+
   constructor(
     actions: RideControlsActions,
     private readonly goDevices: () => void,
@@ -60,9 +62,17 @@ export class RideControlsView {
     this.ergBtn.classList.toggle('secondary', engaged);
   }
 
+  /** Une séance attend le premier coup de pédale : le bouton la nomme pour ce qu'il lancera. */
+  showPending(pending: boolean): void {
+    if (pending === this.pending) return;
+    this.pending = pending;
+    this.rideBtn.textContent = pending ? 'Démarrer la séance' : 'Démarrer la sortie';
+  }
+
   /** Le bouton de la sortie dit ce qu'il fera au prochain appui ; en course à pied, il parle de course. */
   showRideActive(active: boolean, sport: 'bike' | 'run' = 'bike'): void {
     const what = sport === 'run' ? 'la course' : 'la sortie';
+    this.pending = false;
     this.rideBtn.textContent = active ? `Arrêter ${what}` : `Démarrer ${what}`;
   }
 

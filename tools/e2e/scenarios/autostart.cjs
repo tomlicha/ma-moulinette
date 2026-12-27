@@ -107,8 +107,51 @@ module.exports = async function autostart({ browser, url }) {
   if (errors.length) steps.fail(`erreurs de la page : ${errors.join(' | ')}`);
 
   const planned = await plannedToday({ browser, url });
-  return { trace: { errors, steps: [...steps.list, ...planned.steps], log }, failures: [...steps.failures, ...planned.failures] };
+  const waiting = await waitingAtStart({ browser, url });
+  return { trace: { errors, steps: [...steps.list, ...planned.steps, ...waiting.steps], log }, failures: [...steps.failures, ...planned.failures, ...waiting.failures] };
 };
+
+/**
+ * « Démarrer la séance » depuis le garage, puis personne ne pédale : sur la route, l'écran nomme la séance (jamais « Sortie
+ * libre »), et la démarrer à la main la lance.
+ */
+async function waitingAtStart({ browser, url }) {
+  // Sans trajet animé : le rendu logiciel de la CI y passe des minutes, et le trajet a son scénario (garage).
+  const { page, errors } = await openPage(browser, { viewport: { width: 1280, height: 800 }, reducedMotion: 'reduce' }, url);
+  await page.evaluate(() => {
+    window.__moulinetteStill = true;
+  });
+  const click = (selector) => page.evaluate((s) => document.querySelector(s)?.click(), selector);
+  const wait = (fn) => page.waitForFunction(fn, null, { timeout: 180_000 }).catch(() => {});
+  const steps = new Steps((label) =>
+    page.evaluate((label) => {
+      const t = (selector) => document.querySelector(selector)?.textContent?.trim() ?? null;
+      return {
+        label,
+        prompt: document.getElementById('ride-start-prompt').hidden ? null : t('#ride-start-prompt'),
+        kind: t('#hud [data-h="kind"]'),
+        ride: t('#ride-toggle'),
+        woStartHidden: document.getElementById('wo-start')?.hidden ?? null,
+      };
+    }, label),
+  );
+
+  await click('#connect-sim');
+  await wait(() => document.getElementById('state')?.textContent?.trim() === 'Connecté');
+  await click('[data-wo="sample:sweet-spot"]');
+  await click('.wo-start');
+  await wait(() => location.hash === '#sortie' && !document.getElementById('ride-start-prompt').hidden);
+  // Le panneau se redessine après la phrase ; sur une machine lente, pas tout de suite.
+  await wait(() => /^Séance : /.test(document.querySelector('#hud [data-h="kind"]')?.textContent ?? ''));
+  await steps.mark('au départ, la séance est annoncée', { prompt: 'Pédale pour lancer ta séance', kind: /^Séance : /, ride: 'Démarrer la séance', woStartHidden: false });
+  await click('#ride-toggle');
+  await sleep(500);
+  await steps.mark('démarrée à la main : la séance part', { prompt: null, ride: RIDE_STOP, woStartHidden: true });
+
+  if (errors.length) steps.fail(`erreurs de la page (attente au départ) : ${errors.join(' | ')}`);
+  await page.context().close();
+  return { steps: steps.list, failures: steps.failures };
+}
 
 /** Une page neuve avec une séance prévue aujourd'hui dans la bibliothèque : personne ne la choisit. */
 async function plannedToday({ browser, url }) {
