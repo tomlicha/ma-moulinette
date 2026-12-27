@@ -1,0 +1,90 @@
+import { describe, expect, it } from 'vitest';
+import { segmentById, segmentLengthM } from '../domain/segments/catalog';
+import { splitCount } from '../domain/segments/timer';
+import { createAccounts, CSRF_HEADER } from './accounts';
+import { createMemoryAccountStore, createMemorySegmentStore } from './memory-store';
+import { EFFORTS_PATH, SEGMENTS_PATH, type EffortsResponse, type SegmentsResponse } from '../infra/net/segments';
+import { createSegments } from './segments';
+
+const ORIGIN = 'https://moulinette.example';
+const NOW = Date.UTC(2026, 11, 27, 12);
+const DAY = 86_400_000;
+
+const count = splitCount(segmentLengthM(segmentById('sprint-canal')!));
+const effort = (id: string, durationMs: number, ageMs = 0) => ({
+  id,
+  segmentId: 'sprint-canal',
+  durationMs,
+  splitsMs: Array.from({ length: count }, (_, i) => Math.round(((i + 1) * durationMs) / count)),
+  avgPowerW: 300,
+  massKg: 70,
+  ageMs,
+});
+
+function server() {
+  const store = createMemoryAccountStore();
+  const accounts = createAccounts({ store, devLogin: true });
+  const handle = createSegments(accounts, createMemorySegmentStore(store), () => NOW);
+  async function login(name: string): Promise<string> {
+    const res = (await accounts.handle(new Request(`${ORIGIN}/api/auth/dev-login`, { method: 'POST', headers: { origin: ORIGIN, [CSRF_HEADER]: '1' }, body: JSON.stringify({ name }) })))!;
+    return res.headers.getSetCookie()[0]!.split(';')[0]!;
+  }
+  const send = async (cookie: string, efforts: unknown, headers: Record<string, string> = { [CSRF_HEADER]: '1' }) => {
+    const res = (await handle(new Request(`${ORIGIN}${EFFORTS_PATH}`, { method: 'POST', headers: { origin: ORIGIN, cookie, ...headers }, body: JSON.stringify({ efforts }) })))!;
+    return { status: res.status, body: (await res.json()) as EffortsResponse };
+  };
+  const boards = async (cookie: string, query = '') => {
+    const res = (await handle(new Request(`${ORIGIN}${SEGMENTS_PATH}${query}`, { headers: { cookie } })))!;
+    return { status: res.status, body: (await res.json()) as SegmentsResponse };
+  };
+  return { store, handle, login, send, boards };
+}
+
+describe('routes des segments', () => {
+  it('exige un compte, l’en-tête anti-CSRF et un nom validé', async () => {
+    const s = server();
+    expect((await s.boards('')).status).toBe(401);
+    expect((await s.send('', [effort('a', 30_000)])).status).toBe(401);
+    const tom = await s.login('Tom');
+    expect((await s.send(tom, [effort('a', 30_000)], {})).status).toBe(403);
+    const [id, user] = [...s.store.users][0]!;
+    s.store.users.set(id, { ...user, nameConfirmed: false });
+    expect((await s.boards(tom)).status).toBe(403);
+    expect((await s.send(tom, [effort('a', 30_000)])).status).toBe(403);
+  });
+
+  it('date l’effort avec l’horloge du serveur, rend ses rangs, refuse l’invraisemblable', async () => {
+    const s = server();
+    const tom = await s.login('Tom');
+    const lea = await s.login('Léa');
+    await s.send(tom, [effort('a', 30_000, 2 * DAY)]);
+    await s.send(tom, [effort('b', 40_000)]);
+    const out = await s.send(lea, [effort('c', 35_000), effort('d', 1000)]);
+    expect(out).toEqual({ status: 200, body: { accepted: [{ id: 'c', dayRank: 1, allRank: 2 }], rejected: ['d'] } });
+    // Un effort de plus de 24 h n'a pas de rang du jour.
+    expect((await s.send(lea, [effort('e', 25_000, 2 * DAY)])).body.accepted).toEqual([{ id: 'e', dayRank: 0, allRank: 1 }]);
+
+    const { body } = await s.boards(tom, '?ids=sprint-canal,inconnu');
+    expect(body.boards).toHaveLength(1);
+    const board = body.boards[0]!;
+    expect(board.day.map((r) => [r.name, r.durationMs, r.atMs, r.splitsMs?.length])).toEqual([['Léa', 35_000, NOW, count], ['Tom', 40_000, NOW, count]]);
+    expect(board.all.map((r) => [r.name, r.durationMs, r.splitsMs?.length])).toEqual([['Léa', 25_000, count]]);
+    expect(body.me).toBe(board.day[1]!.userId);
+  });
+
+  it('sans ids : tous les segments courus, sans passages', async () => {
+    const s = server();
+    const tom = await s.login('Tom');
+    await s.send(tom, [effort('a', 30_000)]);
+    const { body } = await s.boards(tom);
+    expect(body.boards.map((b) => b.segmentId)).toEqual(['sprint-canal']);
+    expect(body.boards[0]!.day[0]).not.toHaveProperty('splitsMs');
+  });
+
+  it('vingt efforts au plus par envoi', async () => {
+    const s = server();
+    const tom = await s.login('Tom');
+    expect((await s.send(tom, Array.from({ length: 21 }, (_, i) => effort(`e${i}`, 30_000)))).status).toBe(400);
+    expect((await s.send(tom, 'rien')).status).toBe(400);
+  });
+});

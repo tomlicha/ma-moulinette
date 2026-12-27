@@ -32,6 +32,16 @@ function setup() {
 }
 
 describe('tenue de la sortie en cours', () => {
+  it('donne l’identifiant de la sortie en cours, rien en dehors', () => {
+    const { keeper, saved, pedal, open } = setup();
+    expect(keeper.rideId).toBeUndefined();
+    open();
+    pedal(MIN_PEDALING_S + 1);
+    const id = keeper.rideId;
+    keeper.close();
+    expect([id, keeper.rideId]).toEqual([saved.at(-1)!.id, undefined]);
+  });
+
   it('compte une fois par seconde et écrit à la fin', () => {
     const { keeper, saved, pedal, open } = setup();
     open();

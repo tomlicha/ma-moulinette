@@ -3,6 +3,8 @@ import type { AccountStore, FigureHint, Provider, User } from './accounts';
 import type { FriendStore } from './friends';
 import type { RevocationStore } from './strava-revocation';
 import type { RideRow, RideStore } from './rides';
+import type { SegmentStore } from './segments';
+import { rankRecords, type SegmentRecord } from '../domain/segments/boards';
 import type { SyncRow, SyncStore } from './sync';
 
 /** Comptes en mémoire : pour les tests. Même comportement que le magasin D1 du Worker. `now` : millisecondes epoch. */
@@ -167,6 +169,27 @@ export function createMemoryFriendStore(accounts: { users: Map<string, User> }):
     async remove(userId, friendId) {
       const i = rows.findIndex((r) => r.userId === userId && r.friendId === friendId);
       if (i >= 0) rows.splice(i, 1);
+    },
+  };
+}
+
+/** Temps sur les segments en mémoire : pour les tests. Même comportement que le magasin D1 du Worker. */
+export function createMemorySegmentStore(accounts: { users: Map<string, User> }): SegmentStore {
+  const rows = new Map<string, SegmentRecord & { segmentId: string }>();
+  return {
+    async put(userId, e, atMs) {
+      const key = `${userId}\n${e.id}`;
+      if (!rows.has(key)) rows.set(key, { segmentId: e.segmentId, userId, name: '', durationMs: e.durationMs, atMs, splitsMs: [...e.splitsMs] });
+    },
+    async bests(segmentId, sinceMs, limit) {
+      const named = [...rows.values()].flatMap(({ segmentId: id, ...r }) => {
+        const user = accounts.users.get(r.userId);
+        return id === segmentId && user?.nameConfirmed ? [{ ...r, name: user.displayName }] : [];
+      });
+      return rankRecords(named, sinceMs, limit);
+    },
+    async count(userId) {
+      return [...rows.values()].filter((r) => r.userId === userId).length;
     },
   };
 }
