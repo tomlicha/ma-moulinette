@@ -11,6 +11,7 @@
  *   { type: 'figure', slot, figure }                        un coureur a changé de personnage
  *   { type: 'look', slot, sport, outfit, activity }         un coureur a changé de sport, de tenue ou d'activité
  *   { type: 'leave', slot }                                  un coureur part
+ *   { type: 'jerseys', slots: { numéro: 'polka' | 'green' } }  qui porte un maillot de record (à l'arrivée, puis à chaque changement)
  *
  * Quand personne ne roule, rien ne part à intervalle : une place à l'arrêt est dite une fois (à tous, puis à chaque
  * arrivant) et gardée avec la connexion, pour que l'objet puisse s'endormir.
@@ -27,6 +28,7 @@ import { AWAY_GRACE_MS, Groups, type GroupSnapshot, type GroupStore } from './gr
 import type { ReadRoomEvent, RoomEventResult } from './events';
 import type { Figure } from '../shared/figure';
 import type { Look } from '../domain/progress/wardrobe/look';
+import type { JerseyKind } from '../domain/segments/jerseys';
 
 /** Cadence des instantanés, en ms. */
 export const TICK_MS = 250;
@@ -64,10 +66,15 @@ export { CLOSE_NAME_PENDING, CLOSE_OUTDATED, CLOSE_REPLACED, CLOSE_SIGNED_OUT };
 const ENTRY_BYTES = 2 + STATE_BYTES - 1;
 /** Côté d'une case de l'index spatial, en m : de quoi trouver les voisins sans parcourir toute la salle. */
 const CELL_M = 150;
+/** La salle relit les maillots au plus souvent tous les `JERSEY_MIN_MS`, et d'elle-même tous les `JERSEY_REFRESH_MS` tant qu'on roule. */
+export const JERSEY_MIN_MS = 5_000;
+export const JERSEY_REFRESH_MS = 60_000;
 /** Écart posé entre deux mondes dans l'index spatial, en m : bien plus que le rayon d'intérêt et que tout monde. */
 const WORLD_SPACING_M = 1_000_000;
 
 export interface RoomOptions {
+  /** Qui porte un maillot de record, par compte (la base). Sans elle, la salle n'en dit rien. */
+  jerseys?: () => Promise<Map<string, JerseyKind>>;
   /** Voisins envoyés à chacun au-delà de `interestK + 1` coureurs. `Infinity` : tout le monde voit tout le monde. */
   interestK?: number;
   /** Rayon de voisinage, en m. */
@@ -171,6 +178,14 @@ export class Room {
   private readonly friendStore: FriendListStore | undefined;
   private readonly events: ReadRoomEvent | undefined;
   private readonly defer: (work: Promise<void>) => void;
+  private readonly readJerseys: RoomOptions['jerseys'];
+  private holders = new Map<string, JerseyKind>();
+  /** La dernière carte des maillots dite à tous ; inconnue après une mise en veille : la prochaine part, même vide. */
+  private jerseysSaid: string | undefined = '{}';
+  private jerseysReadAt = -Infinity;
+  /** Une relecture est demandée, ou en cours. */
+  private jerseysAsked = false;
+  private jerseysReading = false;
 
   constructor(
     private readonly network: RoadNetwork,
@@ -185,6 +200,7 @@ export class Room {
     this.groups = new Groups(opts.groupStore);
     this.events = opts.events;
     this.defer = opts.defer ?? ((work) => void work);
+    this.readJerseys = opts.jerseys;
   }
 
   get size(): number {
@@ -218,6 +234,9 @@ export class Room {
     const parked = [...this.members.values()].filter((m) => m.body && !m.riding);
     for (let i = 0; i < parked.length; i += SNAPSHOT_MAX) deliver(conn, this.encode(parked.slice(i, i + SNAPSHOT_MAX)));
     this.broadcast(JSON.stringify({ type: 'join', slot, name: user.name }), slot);
+    this.tellJerseys(conn);
+    this.sayJerseys();
+    this.refreshJerseys();
     return slot;
   }
 
@@ -231,6 +250,7 @@ export class Room {
       this.place(live, state.pos);
     }
     this.members.set(member.slot, live);
+    this.jerseysSaid = undefined;
     this.nextSlot = Math.max(this.nextSlot, member.slot + 1);
   }
 
@@ -263,6 +283,8 @@ export class Room {
     const { wasFollowing, followers } = this.follows.drop(slot);
     if (!(keepPlace && gone && this.groups.suspend(slot, gone.userId, this.now() + AWAY_GRACE_MS))) this.leaveGroup(slot);
     this.broadcast(JSON.stringify({ type: 'leave', slot }));
+    // Parti, son maillot avec lui : les pages l'oublient avec son allure, il n'y a rien à redire.
+    if (this.jerseysSaid !== undefined) this.jerseysSaid = JSON.stringify(this.jerseySlots());
     if (wasFollowing !== undefined) this.tell(wasFollowing, { type: 'unfollowedBy', slot });
     for (const f of followers) this.tell(f, { type: 'followEnd', reason: 'left' });
   }
@@ -323,6 +345,10 @@ export class Room {
         // Annoncé au prochain instantané : une rafale de changements ne fait partir qu'un message, le dernier.
         m.figureDirty = true;
         return;
+      case 'jerseysChanged':
+        this.tellJerseys(m.conn);
+        this.jerseysAsked = true;
+        return this.refreshJerseys();
       case 'look': {
         const { type: _, ...look } = msg;
         if (JSON.stringify(look) === JSON.stringify(m.look)) return;
@@ -428,6 +454,46 @@ export class Room {
       ...(m.body && !m.riding && { parked: m.body }),
       ...(m.zone && { zone: m.zone }),
     });
+  }
+
+  private jerseySlots(): Record<number, JerseyKind> {
+    const slots: Record<number, JerseyKind> = {};
+    for (const m of this.members.values()) {
+      const kind = this.holders.get(m.userId);
+      if (kind) slots[m.slot] = kind;
+    }
+    return slots;
+  }
+
+  /** La carte connue, à un seul (un arrivant, une page qui la redemande). */
+  private tellJerseys(conn: Connection): void {
+    if (this.readJerseys) deliver(conn, JSON.stringify({ type: 'jerseys', slots: this.jerseySlots() }));
+  }
+
+  /** La carte, à tous, si elle a changé. */
+  private sayJerseys(): void {
+    if (!this.readJerseys) return;
+    const slots = this.jerseySlots();
+    const said = JSON.stringify(slots);
+    if (said === this.jerseysSaid) return;
+    this.jerseysSaid = said;
+    this.broadcast(JSON.stringify({ type: 'jerseys', slots }));
+  }
+
+  private refreshJerseys(): void {
+    if (!this.readJerseys || this.jerseysReading || this.now() - this.jerseysReadAt < JERSEY_MIN_MS) return;
+    this.jerseysReadAt = this.now();
+    this.jerseysAsked = false;
+    this.jerseysReading = true;
+    this.defer(
+      this.readJerseys()
+        .then((holders) => {
+          this.holders = holders;
+          this.sayJerseys();
+        })
+        .catch(() => {}) // base indisponible : les maillots connus restent
+        .finally(() => void (this.jerseysReading = false)),
+    );
   }
 
   /** Le coureur `f` veut rejoindre et suivre `targetSlot` : accepté s'il roule et si son réglage le permet. */
@@ -570,6 +636,7 @@ export class Room {
    * les plus proches, lui exclu (voir `INTEREST_K`).
    */
   tick(): void {
+    if (this.jerseysAsked || this.now() - this.jerseysReadAt >= JERSEY_REFRESH_MS) this.refreshJerseys();
     for (const m of this.members.values()) {
       if (!m.figureDirty) continue;
       m.figureDirty = false;

@@ -8,6 +8,7 @@ import type { BikeModel } from './bike-model';
 import type { Glasses } from './glasses';
 import type { HelmetModel } from './helmet-model';
 import type { JerseyKind } from '../../segments/jerseys';
+import { RECORD_SLOT } from './look';
 
 /**
  * Le maillot d'abord : une tenue complète est peinte avant les pièces qui la recouvrent (`paintsOf`). Ces noms sont gardés
@@ -221,7 +222,7 @@ export const pieceById = (id: string): Piece | undefined => PIECES.find((p) => p
  * tenue, sous une clé à part que la salle refuse aux autres (`look.ts`). Le vert est uni, pour ne pas se confondre avec le
  * maillot vert et blanc.
  */
-export const RECORD_SLOT = 'record';
+export { RECORD_SLOT };
 export const RECORD_PIECE: Record<JerseyKind, string> = { polka: 'maillot-a-pois', green: 'maillot-sprint' };
 
 const whole = (color: number): ZonePaints => ({ jersey: { color }, jerseyAlt: { color }, jerseyAccent: { color } });
