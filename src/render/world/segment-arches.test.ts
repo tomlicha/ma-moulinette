@@ -2,7 +2,7 @@ import * as THREE from 'three/webgpu';
 import { describe, expect, it } from 'vitest';
 import { COL_DES_ERABLES } from '../../domain/course/courses/col-des-erables';
 import { buildSegmentArches, SEGMENT_ARCH_REACH_M, segmentMarks } from './segment-arches';
-import { WorldLayout } from './world-layout';
+import { ROAD_HALF, WorldLayout } from './world-layout';
 
 const edges = new Set(COL_DES_ERABLES.edges.keys());
 const marksOf = (id: string) => segmentMarks(edges).filter((m) => m.segmentId === id);
@@ -34,7 +34,7 @@ describe('les arches des segments', () => {
     for (const arch of arches.children) {
       expect(arch.userData.reachM).toBe(600);
       const meshes = arch.children as THREE.Mesh[];
-      expect(meshes.length).toBeLessThanOrEqual(3);
+      expect(meshes.length).toBeLessThanOrEqual(4);
       for (const mesh of meshes) expect(Array.isArray(mesh.material)).toBe(false);
     }
   });
@@ -54,5 +54,64 @@ describe('les arches des segments', () => {
     const y = layout.roadY('mur', edge.altitudeAt(590), p.x, p.z);
     expect(box.min.y).toBeGreaterThan(y - 0.2);
     expect(box.max.y).toBeLessThan(y + 0.3);
+  });
+
+  describe('le départ d’un sprint', () => {
+    const arch = () => {
+      arches.updateMatrixWorld(true);
+      return arches.children.find((c) => c.name === 'segment-start-sprint-vallee')!;
+    };
+    /** Les sommets d’une pièce, dans le repère de l’arche (x en travers, z dans le sens de la marche). */
+    const points = (name: string) => {
+      const mesh = arch().getObjectByName(name) as THREE.Mesh;
+      const at = mesh.geometry.getAttribute('position');
+      return Array.from({ length: at.count }, (_, i) => new THREE.Vector3().fromBufferAttribute(at, i).applyMatrix4(mesh.matrix));
+    };
+    const top = (list: THREE.Vector3[], from: number, to: number) => Math.max(...list.filter((p) => Math.abs(p.x) >= from && Math.abs(p.x) < to).map((p) => p.y));
+
+    it('est arrondi et penché vers l’avant, pas un portique carré', () => {
+      const body = points('body');
+      // Le haut retombe en courbe vers les côtés (un portique resterait à la même hauteur).
+      expect(top(body, 1.5, 2) - top(body, 4, 4.5)).toBeGreaterThan(0.8);
+      const mean = (list: THREE.Vector3[]) => list.reduce((sum, p) => sum + p.z, 0) / list.length;
+      expect(mean(body.filter((p) => p.y > 6)) - mean(body.filter((p) => p.y < 1))).toBeGreaterThan(0.6);
+    });
+
+    it('sa banderole fait face à qui arrive', () => {
+      const geometry = (arch().getObjectByName('text') as THREE.Mesh).geometry;
+      const at = geometry.getAttribute('position');
+      const index = geometry.index!;
+      // Le sens des triangles (et non les normales écrites) décide de la face dessinée.
+      const [a, b, c] = [0, 1, 2].map((k) => new THREE.Vector3().fromBufferAttribute(at, index.getX(k))) as [THREE.Vector3, THREE.Vector3, THREE.Vector3];
+      expect(new THREE.Vector3().subVectors(b, a).cross(new THREE.Vector3().subVectors(c, a)).normalize().z).toBeLessThan(-0.9);
+    });
+
+    it('de petites ailes de chaque côté, qui dépassent à peine', () => {
+      const body = points('body');
+      for (const side of [-1, 1]) {
+        const reach = Math.max(...body.filter((p) => p.y > 1.5 && p.y < 5.5).map((p) => p.x * side));
+        // Le flanc du tube s'arrête vers 5,6 m : au-delà, ce sont les ailes, d'un mètre au plus.
+        expect(reach).toBeGreaterThan(5.8);
+        expect(reach).toBeLessThan(6.5);
+      }
+    });
+
+    it('on passe dessous : rien au-dessus de la chaussée à moins de 4 m', () => {
+      for (const name of ['body', 'text']) expect(points(name).filter((p) => Math.abs(p.x) <= ROAD_HALF && p.y < 4)).toEqual([]);
+    });
+
+    it('des oriflammes au bord de la route avant la ligne, et des chevrons peints', () => {
+      const flags = points('flags');
+      expect(Math.min(...flags.map((p) => p.z))).toBeLessThan(-18);
+      expect(flags.filter((p) => Math.abs(p.x) < ROAD_HALF && p.z > -8)).toEqual([]);
+      const paint = points('line');
+      expect(Math.min(...paint.map((p) => p.z))).toBeLessThan(-9);
+      expect(Math.max(...paint.map((p) => Math.abs(p.y)))).toBeLessThan(0.6);
+    });
+
+    it('reste léger', () => {
+      const triangles = (arch().children as THREE.Mesh[]).reduce((sum, m) => sum + (m.geometry.index?.count ?? m.geometry.getAttribute('position').count) / 3, 0);
+      expect(triangles).toBeLessThan(4000);
+    });
   });
 });

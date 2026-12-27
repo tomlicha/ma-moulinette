@@ -11,6 +11,9 @@ dit ce qui est en place.
 - **Arches** (`src/render/world/segment-arches.ts`) : départ et arrivée, à pois rouges pour une montée, vertes pour un
   sprint, avec le nom, la longueur et la pente ; une ligne au sol (blanche au départ, à damier à l'arrivée), visibles à
   600 m. Le vélodrome garde son portique et sa ligne.
+- **Départ d'un sprint** (`sprint-arch.ts`) : arche gonflable effilée, arrondie et penchée vers l'avant, deux petites
+  ailes de chaque côté, un éclair au sommet, une banderole courbe (« SPRINT », le lieu, « DÉPART », la longueur), trois
+  oriflammes de chaque côté dans les 21 m qui précèdent et des chevrons peints avant la ligne.
 - **Chrono** (`timer.ts`) : annonce 250 m avant, départ lancé en franchissant la ligne, instants interpolés entre deux
   pas, sans aspiration pendant l'effort.
 - **À l'écran** (`src/ui/ride/segment-*`) : sur le côté droit, en tête de l'encart de la carte (demande de Tom, 2026-12-27 :

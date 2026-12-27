@@ -1,15 +1,17 @@
 import * as THREE from 'three/webgpu';
+import { attribute } from 'three/tsl';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { SEGMENTS, type Segment, type SegmentLeg } from '../../domain/segments/catalog';
 import { segmentFigures } from '../../domain/segments/format';
 import { PALETTE } from '../core/palette';
 import { ASPHALT_LIFT_M, ROAD_HALF, type WorldLayout } from './world-layout';
+import { drawSprintBanner, sprintBanner, sprintBody, sprintFlags, sprintPaint, type RoadBefore } from './sprint-arch';
 import { WORLDS } from '../../domain/course/courses/worlds';
 
 /**
  * Les arches des segments (docs/design/segments.md) : un portique au départ et à l'arrivée, à pois rouges pour une montée,
- * vert pour un sprint, avec la ligne peinte sur la route (en damier à l'arrivée). Rien à voir avec les portes lumineuses
- * d'une séance. Le texte se lit du côté d'où l'on arrive.
+ * vert pour un sprint, avec la ligne peinte sur la route (en damier à l'arrivée) ; le départ d'un sprint a son arche à lui
+ * (sprint-arch.ts). Rien à voir avec les portes lumineuses d'une séance. Le texte se lit du côté d'où l'on arrive.
  */
 export interface SegmentMark {
   segmentId: string;
@@ -105,6 +107,29 @@ function checkers(ctx: CanvasRenderingContext2D, y: number, height: number, widt
     }
 }
 
+const isSprintStart = (mark: SegmentMark) => mark.at === 'start' && SEGMENTS.find((s) => s.id === mark.segmentId)!.kind === 'sprint';
+
+/** La route avant la ligne d'une marque, dans le repère de son arche. */
+function roadBefore(layout: WorldLayout, mark: SegmentMark, arch: THREE.Object3D): RoadBefore {
+  const edge = layout.network.edges.get(mark.edgeId)!;
+  const dir = mark.forward ? 1 : -1;
+  arch.updateMatrix();
+  const inverse = arch.matrix.clone().invert();
+  return (backM) => {
+    const s = mark.s - dir * backM;
+    if (s < 0 || s > edge.lengthM) return undefined;
+    const p = edge.pointAt(s);
+    const y = layout.roadY(edge.id, edge.altitudeAt(s), p.x, p.z);
+    const heading = edge.headingAt(s) + (mark.forward ? 0 : Math.PI);
+    const rise = edge.altitudeAt(s + dir) - edge.altitudeAt(s);
+    const at = new THREE.Object3D();
+    at.position.set(p.x, y, p.z);
+    at.lookAt(p.x + Math.cos(heading), y + rise, p.z + Math.sin(heading));
+    at.updateMatrix();
+    return inverse.clone().multiply(at.matrix);
+  };
+}
+
 /** Toutes les banderoles sur une planche : un seul matériau de texte pour le monde. */
 function textAtlas(marks: readonly SegmentMark[]): THREE.CanvasTexture | undefined {
   const rows = Math.ceil(marks.length / COLUMNS);
@@ -114,6 +139,12 @@ function textAtlas(marks: readonly SegmentMark[]): THREE.CanvasTexture | undefin
       const y = Math.floor(i / COLUMNS) * CELL_H;
       ctx.save();
       ctx.translate(x, y);
+      if (isSprintStart(mark)) {
+        const [, name, figures] = mark.text.split(' · ');
+        drawSprintBanner(ctx, CELL_W, CELL_H, name!, figures!);
+        ctx.restore();
+        return;
+      }
       ctx.fillStyle = '#ffffff';
       ctx.fillRect(0, 0, CELL_W, CELL_H);
       if (mark.at === 'finish') {
@@ -176,6 +207,12 @@ export function buildSegmentArches(layout: WorldLayout): THREE.Group {
     tiledBox(BANNER_W, BANNER_H, 0.3).translate(0, TOP_M - BANNER_H / 2, 0),
   ])!;
   const line = new THREE.PlaneGeometry(2 * ROAD_HALF, 1).rotateX(-Math.PI / 2);
+  const inflatable = sprintBody();
+  // Deux faces : les voiles des oriflammes se voient aussi de dos.
+  const vinyl = new THREE.MeshStandardNodeMaterial({ vertexColors: true, roughness: 0.45, side: THREE.DoubleSide });
+  // Le sprint arrive souvent à contre-jour : un peu de sa propre lumière garde le vert et le jaune francs.
+  vinyl.emissiveNode = attribute('color', 'vec3').mul(0.42);
+  const chevrons = new THREE.MeshStandardNodeMaterial({ vertexColors: true, roughness: 0.8, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
 
   marks.forEach((mark, i) => {
     const segment = SEGMENTS.find((s) => s.id === mark.segmentId)!;
@@ -184,7 +221,9 @@ export function buildSegmentArches(layout: WorldLayout): THREE.Group {
     arch.name = `segment-${mark.at}-${mark.segmentId}`;
     arch.userData.reachM = SEGMENT_ARCH_REACH_M;
 
-    const body = new THREE.Mesh(frame, segment.kind === 'climb' ? climb : sprint);
+    const inflated = isSprintStart(mark);
+    const body = new THREE.Mesh(inflated ? inflatable : frame, inflated ? vinyl : segment.kind === 'climb' ? climb : sprint);
+    body.name = 'body';
     body.castShadow = true;
 
     // Case de la planche : u de gauche à droite, v du bas vers le haut (la première rangée est en haut).
@@ -192,26 +231,42 @@ export function buildSegmentArches(layout: WorldLayout): THREE.Group {
     const u1 = u0 + 1 / COLUMNS;
     const v1 = 1 - Math.floor(i / COLUMNS) / rows;
     const v0 = v1 - 1 / rows;
-    const plane = new THREE.PlaneGeometry(TEXT_W, TEXT_H);
-    plane.setAttribute('uv', new THREE.Float32BufferAttribute([u0, v1, u1, v1, u0, v0, u1, v0], 2));
-    // L'arche regarde dans le sens de la marche (+z) : le texte, tourné vers -z, fait face à qui arrive.
-    const face = new THREE.Mesh(plane.rotateY(Math.PI).translate(0, TOP_M - BANNER_H / 2, -0.16), text);
+    let banner: THREE.BufferGeometry;
+    if (inflated) banner = sprintBanner(u0, u1, v0, v1);
+    else {
+      const plane = new THREE.PlaneGeometry(TEXT_W, TEXT_H);
+      plane.setAttribute('uv', new THREE.Float32BufferAttribute([u0, v1, u1, v1, u0, v0, u1, v0], 2));
+      // L'arche regarde dans le sens de la marche (+z) : le texte, tourné vers -z, fait face à qui arrive.
+      banner = plane.rotateY(Math.PI).translate(0, TOP_M - BANNER_H / 2, -0.16);
+    }
+    const face = new THREE.Mesh(banner, text);
     face.name = 'text';
     arch.add(body, face);
 
     const p = edge.pointAt(mark.s);
     const heading = edge.headingAt(mark.s) + (mark.forward ? 0 : Math.PI);
     const y = layout.roadY(edge.id, edge.altitudeAt(mark.s), p.x, p.z);
-    const strip = new THREE.Mesh(line, mark.at === 'finish' ? checkered : paint);
-    strip.name = 'line';
-    // La bande suit la pente de la route dans le sens de la marche.
-    const rise = (edge.altitudeAt(mark.s + (mark.forward ? 1 : -1)) - edge.altitudeAt(mark.s - (mark.forward ? 1 : -1))) / 2;
-    strip.rotation.x = -Math.atan(rise);
-    strip.position.y = ASPHALT_LIFT_M + 0.015;
-    strip.receiveShadow = true;
-    arch.add(strip);
     arch.position.set(p.x, y, p.z);
     arch.lookAt(p.x + Math.cos(heading), y, p.z + Math.sin(heading));
+    if (inflated) {
+      const road = roadBefore(layout, mark, arch);
+      const flags = new THREE.Mesh(sprintFlags(road), vinyl);
+      flags.name = 'flags';
+      flags.castShadow = true;
+      const paintwork = new THREE.Mesh(sprintPaint(road), chevrons);
+      paintwork.name = 'line';
+      paintwork.receiveShadow = true;
+      arch.add(flags, paintwork);
+    } else {
+      const strip = new THREE.Mesh(line, mark.at === 'finish' ? checkered : paint);
+      strip.name = 'line';
+      // La bande suit la pente de la route dans le sens de la marche.
+      const rise = (edge.altitudeAt(mark.s + (mark.forward ? 1 : -1)) - edge.altitudeAt(mark.s - (mark.forward ? 1 : -1))) / 2;
+      strip.rotation.x = -Math.atan(rise);
+      strip.position.y = ASPHALT_LIFT_M + 0.015;
+      strip.receiveShadow = true;
+      arch.add(strip);
+    }
     group.add(arch);
   });
   return group;
