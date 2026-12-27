@@ -799,6 +799,22 @@ Constats :
 
 Profil du processeur du lancement entier, Pixel 9 (serveur de dev, monde précalculé à jour), temps propre par fonction : `nearestRoad` 1,7 s, `groundAlt` 1,3 s, `groundColor` 1,2 s, ramasse-miettes 1,1 s, `heavySteps` 0,8–1,1 s, `query` 0,7 s, `fromBufferAttribute` 0,6 s, `valueNoise` 0,6 s, `waterAt` 0,5 s, `scan`, `fade`, `queryNearest`, `computeVertexNormals`, `bendRadius`, `roundBends` de 0,3 à 0,4 s chacun. Qui les appelle (profil ordinateur, mêmes proportions) : **les cases de terrain proches du départ** (`primeSteps` → `updateSteps` → `build` → `gridMeshSteps` → `groundColor` / `groundAlt` → `nearestRoad`) et **la végétation et les bordures** (`sow` → `verge` → `tuftSteps` → `groundY`). Le terrain lointain (`backdropSteps`) et les bâtiments réels ne pèsent presque rien (précalculés). Ce qui reste, c'est donc le terrain et la végétation **autour du point de départ**, recalculés à chaque lancement alors que le départ d'une course ne change pas.
 
+### Les textures du sol dans un worker (26 décembre 2026)
+
+Relevé étape par étape du lancement sur le Pixel 9 (Col Noël + hiver, monde précalculé, téléphone froid, première image à 24,5 s ; chaque étape en ms de la page, `timed` autour des `yield*` de `buildWorldSteps`) : terrain proche du départ 4 730, route 2 200, relief lointain 1 453, **usure du sol (`bakeGroundWear`) 1 414**, décor proche 1 269, **bruit (`bakeNoise`) 956**, lieux 932, bâtiments réels 852, eau 709, montagnes 350, route du ciel 302, Noël 236.
+
+Le bruit et l'usure du sol (2,4 s) ne dépendent ni de la course ni du départ : une fonction pure de `scale` (1 ou 0,5). **Retenu** : `TextureBakeJob` (`world/texture-bake-job.ts`) les fait calculer par un worker (`texture-bake.worker.ts`, 6 Kio, rien d'autre que les peintres purs : `core/noise-bytes.ts`, `ground-paint.ts`) dès que `RideView.create` démarre, pendant le plan du monde ; la vue attend sa réponse après le plan (`textures.settled`), installe les octets (`adoptNoise`, `adoptGroundWear`, transférés sans copie) et le monde trouve `bakeNoise` / `bakeGroundWear` sans rien à faire. Sans worker (tests, vieux navigateur) ou s'il échoue : le monde calcule comme avant. Pas de téléchargement de plus (le précalcul en fichier aurait coûté 1,3 Mo de bruit).
+
+Pixel 9, bundles de production, **à chaud** (38 °C, gros cœur de 1,4 à 2 GHz, passages enchaînés sans attendre le refroidissement, 12 passages en ABBA, médiane de 6) :
+
+| | main | Textures dans un worker |
+|---|---|---|
+| Construction du monde (`ride:world` − `ride:layout`) | 20,6 s | **16,3 s** (−21 %) |
+| Première image | 44,4 s | **40,4 s** (−9 %) |
+| Shaders / tâches longues | 6,2 s / 9,2 s | 6,8 s / 9,2 s (inchangés) |
+
+Le premier passage de main (29 s, avant que le téléphone ne soit au plafond de chauffe) a lancé le tableau à froid : écarté de la médiane, il montre surtout que la chauffe pèse plus (+50 %) que n'importe quelle optimisation de lancement. Chauffé, le gain en secondes est plus grand qu'à froid (4,3 s contre 2,4 s de travail retiré) : le processeur ralenti rend chaque milliseconde de la page plus chère.
+
 ## Le décor de Noël : un lot par sorte d'objet, pas par case (26 décembre 2026)
 
 Recensement du Col (Noël + hiver) : **6 209 lots d'instances, dont 5 700 de 16 instances ou moins**. Presque tous sont ceux de Noël : le décor était rangé par cases de 300 m, une par sorte d'objet (sapin, cadeau, bonhomme, sucre d'orge, poteau, et cordon, ampoules et halo des deux guirlandes), soit onze lots par case et 2 à 6 instances chacun. À chacun son état de nœuds (three.js y met l'identité du lot) et son appel de dessin, pour tous les passages d'ombre.
