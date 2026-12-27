@@ -3,9 +3,13 @@
  * Spec : docs/superpowers/specs/2026-12-26-segments-classements-design.md, « Pendant la sortie ».
  */
 import type { SegmentProgress } from '../../app/segment-session';
+import type { SegmentBoard } from '../../domain/segments/boards';
 import type { Segment } from '../../domain/segments/catalog';
-import { formatLength, segmentFigures } from '../../domain/segments/format';
+import { formatEffort, formatLength, segmentFigures } from '../../domain/segments/format';
 import type { SegmentEvent } from '../../domain/segments/timer';
+import { gapEntries, liveRows, recordEntries, type BoardRow, type GapEntry } from './segment-board';
+
+export { formatEffort };
 
 /** « C'est parti ! » après la ligne, puis le résultat après l'arrivée, en ms. */
 export const GO_MS = 2000;
@@ -15,58 +19,103 @@ export interface SegmentBanner {
   title: string;
   lines: string[];
   tone: 'approach' | 'go' | 'running' | 'result';
+  /** Les détenteurs des records, avec leur temps (annonce) ou l'écart avec eux (en course). */
+  records?: GapEntry[];
+  /** « 3e sur 8 · 24 h ». */
+  rank?: string;
+  rows?: BoardRow[];
+}
+
+/** Le classement du segment montré, et combien de lignes l'écran peut en tenir. */
+export interface SegmentRanking {
+  me: string;
+  board: SegmentBoard;
+  size: 3 | 5;
 }
 
 export interface SegmentResult {
   segment: Segment;
   durationMs: number;
+  /** Les rangs rendus par le serveur ; `day` 0 : pas de rang sur 24 h. */
+  ranks?: { day: number; all: number };
 }
 
-/** 38,4 s ; 4:12,3 ; 1:02:03,4. */
-export function formatEffort(ms: number): string {
-  const tenths = Math.round(ms / 100);
-  const s = Math.floor(tenths / 10) % 60;
-  const m = Math.floor(tenths / 600) % 60;
-  const h = Math.floor(tenths / 36_000);
-  const two = (n: number) => String(n).padStart(2, '0');
-  const t = tenths % 10;
-  if (h) return `${h}:${two(m)}:${two(s)},${t}`;
-  return m ? `${m}:${two(s)},${t}` : `${s},${t} s`;
-}
+const ordinal = (n: number) => (n === 1 ? '1er' : `${n}e`);
+const rankLine = ({ day, all }: { day: number; all: number }) => `${day ? `${ordinal(day)} sur 24 h · ` : ''}${ordinal(all)} au général`;
+const FIRST = 'Premier temps à poser';
 
 const rounded = (m: number) => Math.round(m / 10) * 10;
 
-export function bannerFor(progress: SegmentProgress | undefined, result?: SegmentResult): SegmentBanner | undefined {
+export function bannerFor(progress: SegmentProgress | undefined, result?: SegmentResult, ranking?: SegmentRanking): SegmentBanner | undefined {
   if (progress?.phase === 'running') {
     const { segment } = progress.placed;
     // Un tour enchaîne sur le suivant : le temps du tour fini passe sur une ligne sous le nouveau chrono.
-    const last = result ? [`${result.segment.name} : ${formatEffort(result.durationMs)}`] : [];
+    const name = result && result.segment.id === segment.id ? 'Précédent' : result?.segment.name;
+    const last = result ? [`${name} : ${formatEffort(result.durationMs)}${result.ranks?.day ? ` · ${ordinal(result.ranks.day)}` : ''}`] : [];
     if (progress.elapsedMs < GO_MS) return { title: 'C’est parti !', lines: result ? last : [segment.name], tone: 'go' };
-    return { title: segment.name, lines: [formatEffort(progress.elapsedMs), `Arrivée dans ${formatLength(rounded(progress.toEndM))}`, ...last], tone: 'running' };
+    const banner: SegmentBanner = { title: segment.name, lines: [formatEffort(progress.elapsedMs), `Arrivée dans ${formatLength(rounded(progress.toEndM))}`, ...last], tone: 'running' };
+    if (!ranking) return banner;
+    const { me, board, size } = ranking;
+    const records = gapEntries(segment, board, me, progress.atM, progress.elapsedMs);
+    if (records === 'first') return { ...banner, lines: [...banner.lines, FIRST] };
+    const live = liveRows(segment, board, me, progress.atM, progress.elapsedMs, size);
+    return { ...banner, records, ...(live && { rank: `${ordinal(live.rank)} sur ${live.of} · ${live.day ? '24 h' : 'général'}`, rows: live.rows }) };
   }
-  if (result) return { title: result.segment.name, lines: [formatEffort(result.durationMs)], tone: 'result' };
+  if (result) return { title: result.segment.name, lines: [formatEffort(result.durationMs), ...(result.ranks ? [rankLine(result.ranks)] : [])], tone: 'result' };
   if (!progress) return undefined;
   const { segment } = progress.placed;
-  return { title: `${segment.name} · ${segmentFigures(segment)}`, lines: [`Départ dans ${rounded(progress.toStartM)} m`], tone: 'approach' };
+  const banner: SegmentBanner = { title: `${segment.name} · ${segmentFigures(segment)}`, lines: [`Départ dans ${rounded(progress.toStartM)} m`], tone: 'approach' };
+  if (!ranking) return banner;
+  const records = recordEntries(segment, ranking.board, ranking.me);
+  return records === 'first' ? { ...banner, lines: [...banner.lines, FIRST] } : { ...banner, records };
 }
 
-/** La mémoire du bandeau : où l'on en est, et le dernier temps tant qu'il s'affiche. */
+/** La mémoire du bandeau : où l'on en est, les classements reçus, et le dernier temps tant qu'il s'affiche. */
 export class SegmentScreen {
   progress: SegmentProgress | undefined;
+  /** Lignes du classement : 3 sur téléphone. */
+  size: 3 | 5 = 5;
   private result: (SegmentResult & { untilMs: number }) | undefined;
+  private me = '';
+  private readonly boards = new Map<string, SegmentBoard>();
+  /** Les références prises au départ, gardées jusqu'à l'arrivée ; `stale` : le prochain classement reçu les remplace. */
+  private running: { segmentId: string; board: SegmentBoard | undefined; stale: boolean } | undefined;
+
+  /** Un classement reçu ; `me` : son identifiant dans ce classement. */
+  board(me: string, board: SegmentBoard): void {
+    this.me = me;
+    this.boards.set(board.segmentId, board);
+    const running = this.running;
+    if (running?.segmentId !== board.segmentId || (running.board && !running.stale)) return;
+    running.board = board;
+    running.stale = false;
+  }
 
   events(events: readonly SegmentEvent[], nowMs: number): void {
+    let finished: string | undefined;
     for (const e of events) {
-      if (e.type === 'finish') this.result = { segment: e.placed.segment, durationMs: e.effort.durationMs, untilMs: nowMs + RESULT_MS };
+      if (e.type === 'finish') {
+        finished = e.placed.segment.id;
+        this.result = { segment: e.placed.segment, durationMs: e.effort.durationMs, untilMs: nowMs + RESULT_MS };
+      }
+      // Un tour enchaîne : le classement gardé date d'avant l'arrivée, celui qu'on recharge le remplacera.
+      if (e.type === 'start') this.running = { segmentId: e.placed.segment.id, board: this.boards.get(e.placed.segment.id), stale: finished === e.placed.segment.id };
     }
+  }
+
+  /** Les rangs du temps qu'on vient de boucler. */
+  ranked(segmentId: string, day: number, all: number): void {
+    if (this.result?.segment.id === segmentId) this.result.ranks = { day, all };
   }
 
   banner(nowMs: number): SegmentBanner | undefined {
     if (this.result && nowMs >= this.result.untilMs) this.result = undefined;
-    return bannerFor(this.progress, this.result);
+    const id = this.progress?.placed.segment.id;
+    const board = this.progress?.phase === 'running' && this.running?.segmentId === id ? this.running?.board : id ? this.boards.get(id) : undefined;
+    return bannerFor(this.progress, this.result, board && { me: this.me, board, size: this.size });
   }
 
   clear(): void {
-    this.progress = this.result = undefined;
+    this.progress = this.result = this.running = undefined;
   }
 }

@@ -4,7 +4,7 @@ Des portions de route nommées (montées et sprints) qu'on chronomètre en roula
 classements, maillots) est dans la [spec](../superpowers/specs/2026-12-26-segments-classements-design.md) ; ce document
 dit ce qui est en place.
 
-## En place (lot 1, 2026-12-27)
+## En place (lots 1 et 2, 2026-12-27)
 
 - **Catalogue** (`src/domain/segments/catalog.ts`) : 16 segments, des routes et des portions fixes. Placés sur le trajet à
   mesure qu'on avance : changer de route au carrefour change ce qui s'annonce.
@@ -19,8 +19,26 @@ dit ce qui est en place.
 - **À l'écran** (`src/ui/ride/segment-*`) : sur le côté droit, en tête de l'encart de la carte (demande de Tom, 2026-12-27 :
   jamais au milieu), « Le Mur · 1,3 km · 7,3 % » et « Départ dans 150 m », « C'est parti ! » 2 s, le temps et « Arrivée
   dans 400 m », puis le temps final 6 s. Quand le tour suivant est déjà parti (vélodrome), ce temps tient en une ligne
-  sous le chrono. Sur téléphone, il prend la place de la carte ; au carrefour, la carte revient. Départ et arrivée en
+  sous le chrono (« Précédent : 59,1 s · 2e »). Sur téléphone, il prend la place de la carte ; au carrefour, la carte revient. Départ et arrivée en
   losanges sur la carte et le profil.
+
+## Records et classement (compte connecté)
+
+- **Place en direct** : son rang parmi les coureurs des 24 h passés au même endroit du segment (le général si personne),
+  sa ligne et ses voisins avec l'écart (5 lignes, 3 sur téléphone). Au-dessus, les détenteurs du record du jour (petit
+  maillot, à pois ou vert) et du record général (coupe), avec l'avance (vert, −) ou le retard (rouge, +), au dixième de seconde. L'annonce donne
+  leurs temps ; l'arrivée, ses rangs. La liste des coureurs proches revient après le segment.
+- **Serveur** (`src/server/segments.ts`, table `segment_efforts`, migrations 0026 et 0027) : `GET /api/segments` (classements),
+  `POST /api/segments/efforts`. Il faut un compte au nom validé ; le serveur date les temps et ne garde que les plausibles
+  (`domain/segments/upload.ts`). Supprimer le compte efface ses temps.
+  Un appel au Worker est limité à 50 requêtes D1 sur le plan gratuit : deux par temps (l'écrire, compter ses rangs),
+  dix temps par envoi.
+- **Envoi** : à l'arrivée, avec un vrai trainer (`app/segment-records.ts`) ; hors ligne, les temps attendent sur
+  l'appareil (`infra/storage/segment-outbox.ts`) et partent au retour du réseau ou à la sortie suivante.
+- Les références sont prises au départ : un record battu pendant l'effort ne les change pas.
+- Au vélodrome, le tour suivant reprend le classement rechargé après l'arrivée.
+- Fenêtre d'ordinateur basse (760 px et moins) : la carte se tasse, l'encart ne descend pas sur le bandeau du bas.
+- Un visiteur ou un appareil hors ligne n'a que le chrono.
 
 ## Quand un temps ne compte pas
 
@@ -30,4 +48,4 @@ l'abandonnent aussi. La course à pied n'a pas de segments.
 
 ## À venir
 
-Lot 2 : records gardés et classés, écarts en direct, top 5. Lot 3 : maillots. Lot 4 : hall of fame.
+Lot 3 : maillots. Lot 4 : hall of fame.

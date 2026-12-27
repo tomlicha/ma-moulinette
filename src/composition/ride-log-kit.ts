@@ -9,15 +9,17 @@ import { createRidesClient } from '../infra/sync/rides-client';
 import type { Wiring } from './wiring';
 
 export function createRideLogKit(w: Wiring) {
+  let massKg = 75;
   // Les chronos des segments (docs/design/segments.md) suivent le carnet : demandés d'ici, ils ne pèsent pas sur le lancement.
   void import('./segments-kit')
-    .then(({ createSegmentsKit }) => createSegmentsKit(w))
+    .then(({ createSegmentsKit }) => createSegmentsKit(w, { id: () => keeper.rideId, massKg: () => massKg, counts: () => !simulated() }))
     .catch((e: unknown) => w.log(`segments indisponibles : ${e instanceof Error ? e.message : String(e)}`));
   const rides = new RideLog(w.prefs, w.log);
   const client = createRidesClient({ rides, log: w.log });
   const keeper = new RideKeeper({ save: (entry) => void rides.put(entry), progressed: (rideId) => w.progressLive(rideId), live: (entry) => w.progressTally(entry) });
   /** En développement, un scénario de bout en bout fait compter le trainer simulé pour voir des points. */
   const simulatedCounts = () => import.meta.env.DEV && (globalThis as { __moulinetteSimulatedCounts?: boolean }).__moulinetteSimulatedCounts === true;
+  const simulated = () => w.trainerCtl.device instanceof SimulatedTrainer && !simulatedCounts();
 
   /** La séance qui démarre : la FTP avec laquelle elle se roule, et son jour prévu si c'est une des nôtres. */
   function workoutStarted(): void {
@@ -36,7 +38,7 @@ export function createRideLogKit(w: Wiring) {
       distanceM: recordedM,
       altitudeM: s.altitudeM,
       ...rideCompany({ paced: w.rideSession.paced, following: w.follow.state !== undefined, group: w.group, me: w.accountUserId }),
-      simulated: w.trainerCtl.device instanceof SimulatedTrainer && !simulatedCounts(),
+      simulated: simulated(),
       roads: () => w.journey.riddenRoads(s.distanceM),
     };
   }
@@ -56,7 +58,10 @@ export function createRideLogKit(w: Wiring) {
   addEventListener('online', () => follow(client.now()));
 
   return {
-    open: (massKg: number) => keeper.open({ courseId: w.journey.course?.id ?? '', ftpW: w.readFtp(), massKg }),
+    open: (mass: number) => {
+      massKg = mass;
+      keeper.open({ courseId: w.journey.course?.id ?? '', ftpW: w.readFtp(), massKg });
+    },
     tick: (frame: RideFrame) => keeper.tick(() => moment(frame)),
     relocated: () => keeper.relocated(),
     flush,

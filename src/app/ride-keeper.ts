@@ -42,6 +42,7 @@ interface Planned {
  */
 export class RideKeeper {
   private tally: RideTally | undefined;
+  private openedId = '';
   private second = 0;
   private unsaved = 0;
   private unshown = 0;
@@ -58,7 +59,8 @@ export class RideKeeper {
     this.close();
     const startMs = this.clock();
     const d = new Date(startMs);
-    this.tally = new RideTally({ ...opening, id: `${startMs}-${this.random()}`, startMs, day: localDay(startMs), startMinute: d.getHours() * 60 + d.getMinutes() });
+    this.openedId = `${startMs}-${this.random()}`;
+    this.tally = new RideTally({ ...opening, id: this.openedId, startMs, day: localDay(startMs), startMinute: d.getHours() * 60 + d.getMinutes() });
     this.second = 0;
     this.unsaved = 0;
     this.unshown = 0;
@@ -104,6 +106,11 @@ export class RideKeeper {
     const entry = this.tally.entry(this.clock());
     this.deps.save(entry);
     return entry.id;
+  }
+
+  /** L'identifiant de la sortie en cours. */
+  get rideId(): string | undefined {
+    return this.tally && this.openedId;
   }
 
   close(): void {

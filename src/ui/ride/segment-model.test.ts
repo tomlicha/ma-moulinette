@@ -39,8 +39,8 @@ describe('bannerFor', () => {
 
   it('quand le segment suivant est déjà parti (tour de vélodrome), le résultat tient en une ligne sous son chrono', () => {
     const lap = running({ placed: placed(tour), elapsedMs: 3000, toEndM: 470 });
-    expect(bannerFor(lap, { segment: tour, durationMs: 38_400 })!.lines).toEqual(['3,0 s', 'Arrivée dans 470 m', 'Tour du vélodrome : 38,4 s']);
-    expect(bannerFor({ ...lap, elapsedMs: 0 }, { segment: tour, durationMs: 38_400 })).toEqual({ title: 'C’est parti !', lines: ['Tour du vélodrome : 38,4 s'], tone: 'go' });
+    expect(bannerFor(lap, { segment: tour, durationMs: 38_400 })!.lines).toEqual(['3,0 s', 'Arrivée dans 470 m', 'Précédent : 38,4 s']);
+    expect(bannerFor({ ...lap, elapsedMs: 0 }, { segment: tour, durationMs: 38_400 })).toEqual({ title: 'C’est parti !', lines: ['Précédent : 38,4 s'], tone: 'go' });
   });
 
   it('rien à montrer sans segment ni résultat', () => {
@@ -65,5 +65,68 @@ describe('SegmentScreen', () => {
     expect(screen.banner(RESULT_MS)!.tone).toBe('approach');
     screen.clear();
     expect(screen.banner(0)).toBeUndefined();
+  });
+});
+
+describe('avec les records', () => {
+  const record = (userId: string, name: string, durationMs: number) => ({ userId, name, durationMs, atMs: 1, splitsMs: Array.from({ length: 130 }, (_, i) => ((i + 1) * durationMs) / 130) });
+  const board = { segmentId: 'mur', day: [record('m', 'Marie C', 240_000)], all: [record('p', 'Paul D', 200_000)] };
+  const start = { type: 'start' as const, placed: placed() };
+  const finish = { type: 'finish' as const, placed: placed(), effort: { segmentId: 'mur', durationMs: 252_300, splitsMs: [252_300], avgPowerW: 200 } };
+
+  it('l’annonce donne les détenteurs et leurs temps', () => {
+    const screen = new SegmentScreen();
+    screen.board('me', board);
+    screen.progress = progress();
+    expect(screen.banner(0)!.records!.map((r) => [r.name, r.delta])).toEqual([['Marie C', '4:00,0'], ['Paul D', '3:20,0']]);
+  });
+
+  it('en course, les écarts, le rang et les lignes ; les références restent celles du départ', () => {
+    const screen = new SegmentScreen();
+    screen.board('me', board);
+    screen.events([start], 0);
+    screen.board('me', { ...board, day: [record('z', 'Zoé', 100_000)] });
+    screen.progress = running({ atM: 650, elapsedMs: 130_000 });
+    const banner = screen.banner(0)!;
+    expect(banner.records!.map((r) => r.name)).toEqual(['Marie C', 'Paul D']);
+    expect(banner.rank).toBe('2e sur 2 · 24 h');
+    expect(banner.rows!.map((r) => r.name)).toEqual(['Marie C', 'Toi']);
+  });
+
+  it('un tour qui enchaîne prend le classement rechargé après l’arrivée, une fois', () => {
+    const screen = new SegmentScreen();
+    screen.board('me', board);
+    screen.events([start], 0);
+    screen.events([finish, start], 0);
+    screen.board('me', { ...board, day: [record('me', 'Tom', 230_000)] });
+    screen.board('me', { ...board, day: [record('z', 'Zoé', 100_000)] });
+    screen.progress = running();
+    expect(screen.banner(0)!.records!.map((r) => r.name)).toEqual(['Toi', 'Paul D']);
+  });
+
+  it('des records arrivés après le départ sont pris quand même', () => {
+    const screen = new SegmentScreen();
+    screen.events([start], 0);
+    screen.board('me', board);
+    screen.progress = running();
+    expect(screen.banner(0)!.records).toHaveLength(2);
+  });
+
+  it('personne encore : « Premier temps à poser »', () => {
+    const screen = new SegmentScreen();
+    screen.board('me', { segmentId: 'mur', day: [], all: [] });
+    screen.progress = progress();
+    expect(screen.banner(0)!.lines).toEqual(['Départ dans 150 m', 'Premier temps à poser']);
+  });
+
+  it('à l’arrivée, ses rangs dès que le serveur les rend', () => {
+    const screen = new SegmentScreen();
+    screen.events([start, finish], 0);
+    screen.ranked('mur', 2, 5);
+    expect(screen.banner(0)!.lines).toEqual(['4:12,3', '2e sur 24 h · 5e au général']);
+    screen.ranked('mur', 0, 1);
+    expect(screen.banner(0)!.lines).toEqual(['4:12,3', '1er au général']);
+    screen.ranked('col', 1, 1);
+    expect(screen.banner(0)!.lines).toEqual(['4:12,3', '1er au général']);
   });
 });

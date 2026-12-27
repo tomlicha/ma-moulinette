@@ -18,6 +18,8 @@ import { createD1EventStore } from './event-store.ts';
 import { createSync } from '../src/server/sync.ts';
 import { createRides } from '../src/server/rides.ts';
 import { createD1RideStore } from './ride-store.ts';
+import { createSegments } from '../src/server/segments.ts';
+import { createD1SegmentStore } from './segment-store.ts';
 import { createLastRide } from '../src/server/last-ride.ts';
 import { createD1LastRideStore } from './last-ride-store.ts';
 import { createUserStrava } from '../src/server/user-strava.ts';
@@ -178,6 +180,9 @@ export default {
 
     const ridden = await createRides(accounts, createD1RideStore(env.DB))(req);
     if (ridden) return ridden;
+
+    const segments = await createSegments(accounts, createD1SegmentStore(env.DB))(req);
+    if (segments) return segments;
 
     const lastRide = await createLastRide(accounts, createD1LastRideStore(env.DB))(req);
     if (lastRide) return lastRide;

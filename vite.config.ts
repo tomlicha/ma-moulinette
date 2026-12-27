@@ -107,6 +107,7 @@ export default defineConfig(({ mode }) => ({
       '/api/integrations': 'http://localhost:8787',
       '/api/garmin': 'http://localhost:8787',
       '/api/sync': 'http://localhost:8787',
+      '/api/segments': 'http://localhost:8787',
       '/api/world': { target: 'ws://localhost:8787', ws: true },
     },
   },

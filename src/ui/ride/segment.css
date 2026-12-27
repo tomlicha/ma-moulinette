@@ -5,18 +5,43 @@
 .ride-segment { display: flex; flex-direction: column; gap: 1px; padding: 4px 4px 6px; text-align: center; cursor: default; }
 .ride-segment[hidden] { display: none; }
 .ride-segment strong { font-size: .875rem; font-weight: 700; line-height: 1.25; }
-.ride-segment p { margin: 0; font-variant-numeric: tabular-nums; }
+.ride-segment p { margin: 0; font-variant-numeric: tabular-nums; text-wrap: balance; }
+/* La place en direct, puis les détenteurs des records et les voisins au classement. */
+.ride-segment .seg-rank { font-size: 1.125rem; font-weight: 700; line-height: 1.3; }
+.ride-segment ul, .ride-segment ol { list-style: none; margin: 2px 0; padding: 0; text-align: left; }
+.ride-segment ul + ol { padding-top: 2px; border-top: 1px solid var(--rg-line); } /* les records, puis sa place */
+.ride-segment li { display: flex; align-items: center; gap: 4px; line-height: 1.3; white-space: nowrap; }
+.ride-segment li svg { flex: none; width: 14px; height: 14px; }
+.ride-segment .seg-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.ride-segment .seg-delta { flex: none; font-variant-numeric: tabular-nums; }
+.ride-segment .seg-rank-n { flex: none; min-width: 1.4em; text-align: right; color: var(--rg-muted); font-variant-numeric: tabular-nums; }
+.ride-segment .seg-me { font-weight: 700; border-block: 1px solid var(--rg-line); }
+.ride-segment .seg-ahead .seg-delta { color: #126B33; }
+.ride-segment .seg-behind .seg-delta { color: #B3261E; }
+@media (prefers-color-scheme: dark) {
+  .ride-segment .seg-ahead .seg-delta { color: #6FDC8C; }
+  .ride-segment .seg-behind .seg-delta { color: #FF8A80; }
+}
+/* La liste des coureurs proches cède sa place au classement ; la carte, elle, reste. */
+.ride-near[data-tab='list']:has(.ride-segment[data-live]:not([hidden])) :is(.rn-head, .rn-body) { display: none; }
 .ride-segment[data-tone='go'] strong { font-size: 1.375rem; color: var(--rg-accent); }
 .ride-segment:is([data-tone='running'], [data-tone='result']) p:first-child { font-size: 1.875rem; font-weight: 700; line-height: 1.15; }
 @media (pointer: coarse) and (orientation: landscape) and (max-height: 600px) {
   .ride-near:has(.ride-segment:not([hidden])):not(:has(.rn-junction:not([hidden]))) :is(.rn-head, .rn-body) { display: none; }
+  .ride-segment[data-live] strong { display: none; } /* la place manque : l'arche et l'annonce ont dit le nom */
   /* Au carrefour, la carte revient sous le segment, réduit à sa première ligne : le temps reste à l'écran. */
   .ride-near:has(.rn-junction:not([hidden])) .ride-segment { padding: 0; }
-  .ride-near:has(.rn-junction:not([hidden])) .ride-segment :is(strong, p:not(:first-child)) { display: none; }
+  .ride-near:has(.rn-junction:not([hidden])) .ride-segment :is(strong, ul, ol, p:not(:first-child, .seg-rank)) { display: none; }
   .ride-near:has(.rn-junction:not([hidden])) .ride-segment p:first-child { font-size: 1.25rem; }
   .ride-near:has(.rn-junction:not([hidden])):has(.ride-segment:not([hidden])) .rn-map-box { min-height: 190px; }
   .ride-near:has(.rn-junction:not([hidden])):has(.ride-segment:not([hidden])) .rn-map { flex-basis: 0; } /* sans quoi la carte déjà dessinée garde sa hauteur */
-  .ride-near:is([data-exit='ready'], [data-exit='armed']):has(.rn-junction:not([hidden])):has(.ride-segment:not([hidden])) .rn-map-box { min-height: 150px; }
+  .ride-near:is([data-exit='ready'], [data-exit='armed']):has(.rn-junction:not([hidden])):has(.ride-segment:not([hidden])) .rn-map-box { min-height: 140px; }
+}
+/* Petite fenêtre d'ordinateur (1024 × 640, 1280 × 720) : la carte se tasse pour que l'encart reste au-dessus du bandeau du bas. */
+@media (pointer: fine) and (max-height: 760px) {
+  .ride-near:has(.ride-segment:not([hidden])) .rn-map-box { min-height: 110px; }
+  .ride-near:has(.ride-segment:not([hidden])) .rn-map { flex-basis: 0; }
+  .ride-near[data-tab='map']:has(.ride-segment:not([hidden])) .rn-list-box { display: none; } /* cachée, elle gardait sa hauteur */
 }
 /* Sur le profil, les mêmes losanges que sur la carte : blanc au départ, noir à l'arrivée. */
 .seg-mark { stroke-width: 1.6; }
