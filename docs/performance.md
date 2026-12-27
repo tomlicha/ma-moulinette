@@ -771,10 +771,14 @@ Le banc compilé comme l'application (`BENCH_OUT=… npx vite build -c tools/per
 Chronologie du premier passage (ms depuis la navigation) : GPU prêt 1 768 → mise en page 4 831 → **monde construit 15 983 (11,2 s)** → préparation du terrain et du décor proches 20 283 (4,3 s) → shaders 24 128 (3,8 s) → première image 24 380. `ride:rest` (tous les programmes préparés en tâche de fond) arrive 13 à 16 s plus tard. En roulant : 56 à 58 i/s à froid, 50 à 54 i/s à chaud (plafond de l'écran à 60 ; 95e centile 33 ms à chaud).
 
 Constats :
-- **Le serveur de dev doublait le lancement** (51 s mesurés plus haut contre 24 s en production).
+- **Le serveur de dev ne change presque rien au lancement** (25 à 26 s mesurés sur le même téléphone, monde précalculé à jour). Les 51 s de l'essai ci-dessus venaient de fichiers précalculés périmés dans les arbres de test (leur clé ne correspondait plus au code : le monde se recalculait en entier). **Avant tout banc de lancement, relancer `npm run bake` dans l'arbre mesuré.**
 - **Le monde reste le premier poste du lancement, même précalculé : 11 s sur 24**, puis le terrain et le décor proches (4 s) et les shaders (4 s). Les prochains gains se jouent là.
 - **La chauffe pèse plus que n'importe quel réglage** : +50 % de lancement entre le premier et le quatrième passage de suite.
 - Mesuré sur le réseau local (USB) : le téléchargement de ~12 Mo (monde précalculé, three.js, modèles) n'est pas compté.
+
+### Ce qui est encore calculé malgré le précalcul (profil du lancement, 26 décembre 2026)
+
+Profil du processeur du lancement entier, Pixel 9 (serveur de dev, monde précalculé à jour), temps propre par fonction : `nearestRoad` 1,7 s, `groundAlt` 1,3 s, `groundColor` 1,2 s, ramasse-miettes 1,1 s, `heavySteps` 0,8–1,1 s, `query` 0,7 s, `fromBufferAttribute` 0,6 s, `valueNoise` 0,6 s, `waterAt` 0,5 s, `scan`, `fade`, `queryNearest`, `computeVertexNormals`, `bendRadius`, `roundBends` de 0,3 à 0,4 s chacun. Qui les appelle (profil ordinateur, mêmes proportions) : **les cases de terrain proches du départ** (`primeSteps` → `updateSteps` → `build` → `gridMeshSteps` → `groundColor` / `groundAlt` → `nearestRoad`) et **la végétation et les bordures** (`sow` → `verge` → `tuftSteps` → `groundY`). Le terrain lointain (`backdropSteps`) et les bâtiments réels ne pèsent presque rien (précalculés). Ce qui reste, c'est donc le terrain et la végétation **autour du point de départ**, recalculés à chaque lancement alors que le départ d'une course ne change pas.
 
 ## Le décor de Noël : un lot par sorte d'objet, pas par case (26 décembre 2026)
 
@@ -809,7 +813,7 @@ Le prix : 9 à 11 % de triangles en plus (ce qui est derrière le cycliste n'est
 | Shaders du lancement (`compileMs`) | 6,35 s | **5,21 s** (−18 %) |
 | Première image | 54,1 s | 51,5 s |
 
-Le gain du substitut ×4 (−20 % d'image) se confirme, en processeur (−24 %). La carte graphique du Pixel 9 n'est pas limitante : les triangles en plus ne coûtent rien. **Le téléphone chauffe** (29 → 37 °C en une demi-heure, gros cœur de 3,1 à 1,7–2 GHz, 57 → 44 i/s sur la même version) : les tours alternent les deux versions pour répartir la chauffe, mais les valeurs absolues d'un tour à l'autre ne se comparent pas. Le Pixel 9 tient les 60 i/s à froid ; son lancement reste le point faible (10 s de tâches longues, première image à plus de 50 s avec le serveur de dev).
+Le gain du substitut ×4 (−20 % d'image) se confirme, en processeur (−24 %). La carte graphique du Pixel 9 n'est pas limitante : les triangles en plus ne coûtent rien. **Le téléphone chauffe** (29 → 37 °C en une demi-heure, gros cœur de 3,1 à 1,7–2 GHz, 57 → 44 i/s sur la même version) : les tours alternent les deux versions pour répartir la chauffe, mais les valeurs absolues d'un tour à l'autre ne se comparent pas. Le Pixel 9 tient les 60 i/s à froid ; son lancement reste le point faible (10 s de tâches longues, première image à 24–26 s à froid avec un monde précalculé à jour ; les 51–54 s de ce tableau sont ceux d'un monde recalculé, fichiers précalculés périmés dans ces arbres). Les comparaisons avant / après ci-dessus restent valables : les deux côtés étaient dans le même cas.
 
 ## Les shaders : où va la compilation du lancement (26 décembre 2026)
 
