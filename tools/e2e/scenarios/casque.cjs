@@ -1,7 +1,8 @@
 'use strict';
 // Le modèle de casque au vestiaire du garage : l'emplacement « Modèle de casque » propose l'aéro d'origine, le grimpeur
 // ajouré et le caréné (à tous). Vérifie que les cases tiennent dans le panneau (cibles de 44 px, sans défilement), que les
-// coques à part ne sont pas chargées au lancement, que chacune l'est quand on la porte, que le choix est gardé après un rechargement, qu'on
+// coques à part ne sont pas chargées au lancement, que chacune l'est quand on la porte, que seule la portée revient après
+// un rechargement, que le choix est gardé après un rechargement, qu'on
 // part avec (trainer simulé) et que la course à pied ne propose pas de modèle. Captures `.e2e/casque-<profil>-*.png`.
 const path = require('node:path');
 const { ROOT, openPage, sleep, screenshot, activeProfile, Steps } = require('../lib.cjs');
@@ -84,7 +85,6 @@ module.exports = async function casque({ browser, url }) {
   await steps.mark('grimpeur porté', { outfit: 'helmetmodel:casque-grimpeur', photos: true, fits: true });
   await shot('grimpeur');
   if (!shells.has('climb')) steps.fail('la coque du casque grimpeur n’a pas été chargée');
-  if (shells.has('fairing')) steps.fail('la coque du casque caréné est chargée sans être portée');
 
   await piece('casque-carene');
   await settled();
@@ -93,9 +93,12 @@ module.exports = async function casque({ browser, url }) {
   await shot('carene');
   if (!shells.has('fairing')) steps.fail('la coque du casque caréné n’a pas été chargée');
 
+  // Les cases des modèles ont photographié chaque coque ; au rechargement, seule celle qu'on porte doit revenir.
+  shells.clear();
   await page.reload({ waitUntil: 'load' });
   await home();
   await sleep(2500);
+  if (shells.has('climb')) steps.fail('la coque du casque grimpeur est rechargée sans être portée');
   await steps.mark('gardé après un rechargement', { outfit: 'helmetmodel:casque-carene', open: false });
   await shot('garage');
 
