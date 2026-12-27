@@ -15,7 +15,7 @@ export type Kit = Partial<Record<RegionName, Partial<Finish>>> &
   };
 
 /** Zones qui suivent la couleur choisie pour une autre : les lunettes pour le grand écran, les autres coques pour le casque. */
-export const FOLLOWS: Partial<Record<RegionName, RegionName>> = { lensHalf: 'lens', lensRound: 'lens', eyewearHalf: 'eyewear', shell: 'helmet', shellAlt: 'helmetAlt' };
+export const FOLLOWS: Partial<Record<RegionName, RegionName>> = { lensHalf: 'lens', lensRound: 'lens', eyewearHalf: 'eyewear', shell: 'helmet', shellAlt: 'helmetAlt', visor: 'lens' };
 
 /**
  * Pour chaque zone, 1 si elle se dessine, 0 si elle appartient à une paire de lunettes qu'on ne porte pas, ou si
@@ -46,11 +46,15 @@ const RIM_STRENGTH = 0.55;
 const SOFT = { aoFloor: 0.9, aoAmbient: 0.4, fill: 0.34, eyeFill: 0.55, hairFill: 0.22, greying: 0.18 };
 const EYES = new Set<RegionName>(['eyeWhite', 'iris']);
 const LUMA = [0.2126, 0.7152, 0.0722] as const;
+/** La visière d'un casque est fumée : la teinte des verres, assombrie. */
+const VISOR_SMOKE = 0.45;
 /** Reflet des verres : de face, et ce qui s'y ajoute vers les bords. */
 const LENS_SHEEN = { face: 0.45, edge: 0.3 };
 /** Part du liseré gardée sur la peau. */
 const SKIN_RIM = 0.3;
-const LENSES = new Set<RegionName>(['lens', 'lensHalf', 'lensRound']);
+const LENSES = new Set<RegionName>(['lens', 'lensHalf', 'lensRound', 'visor']);
+
+const dimmed = (color: number, k: number) => (Math.round(((color >> 16) & 255) * k) << 16) | (Math.round(((color >> 8) & 255) * k) << 8) | Math.round((color & 255) * k);
 
 /**
  * La finition de chaque zone pour cette tenue. La tige de la chaussure de running prend les chaussures choisies au
@@ -61,7 +65,8 @@ export function finishesOf(kit: Kit): Finish[] {
   return REGION_NAMES.map((name) => {
     // Mains nues : la zone des gants suit la peau de ce coureur.
     const follows = FOLLOWS[name] ?? (name === 'glove' && !kit.glove ? 'skin' : undefined);
-    return { ...DEFAULT_FINISH[name], ...(name === 'runUpper' ? (kit.shoe ?? jersey) : undefined), ...(follows ? kit[follows] : undefined), ...kit[name] };
+    const finish = { ...DEFAULT_FINISH[name], ...(name === 'runUpper' ? (kit.shoe ?? jersey) : undefined), ...(follows ? kit[follows] : undefined), ...kit[name] };
+    return name === 'visor' ? { ...finish, color: dimmed(finish.color, VISOR_SMOKE) } : finish;
   });
 }
 

@@ -582,7 +582,8 @@ const HELMET_TRIANGLES = 10000;
 /** La coque seule, ajoutée à `b` : celle du modèle, ou une autre écrite à part (`helmet-glb.ts`). */
 export function extractShell(b: MeshBuilder, F: Frame, shell: Helmet, skin: Skin) {
   const body = new Body([localShape(F, shell.solid, shell.region, skin)], ([d]) => d!);
-  return extract(body, F, [-0.12, -0.06, -0.19], [0.12, 0.17, 0.14], 0.0016, shell.triangles ?? HELMET_TRIANGLES, 0.003, b, () => skin, 0.5, 0.0016);
+  const [lo, hi] = shell.box ?? [[-0.12, -0.06, -0.19], [0.12, 0.17, 0.14]];
+  return extract(body, F, lo, hi, 0.0016, shell.triangles ?? HELMET_TRIANGLES, 0.003, b, () => skin, 0.5, 0.0016);
 }
 
 /** Serrage arrière : deux brins qui sortent de sous la coque et se rejoignent sur une molette, contre la nuque. */
