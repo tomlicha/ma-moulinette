@@ -99,8 +99,11 @@ function chevrons(pts: readonly [number, number][], f: Frame, th: MapTheme): str
   return out;
 }
 
+/** Ce qu'un autre module ajoute sur la carte, sous les coureurs (les repères d'un segment). */
+export type MapOverlay = (project: (p: Pt) => [number, number]) => string;
+
 /** La carte, en SVG, pour un cadre de `w` × `h` px. `clipId` : identifiant du masque (unique dans la page). */
-export function mapSvg(scene: MapScene, net: MapNetwork, w: number, h: number, clipId = 'rm-clip', th: MapTheme = MAP_LIGHT): string {
+export function mapSvg(scene: MapScene, net: MapNetwork, w: number, h: number, clipId = 'rm-clip', th: MapTheme = MAP_LIGHT, overlay?: MapOverlay): string {
   const f = frameFor(w, h);
   const P = projector(scene.self, f);
   const wide = w >= WIDE_MIN_W;
@@ -130,6 +133,8 @@ export function mapSvg(scene: MapScene, net: MapNetwork, w: number, h: number, c
     }
     s += `<circle cx="${f1(jp[0])}" cy="${f1(jp[1])}" r="5" fill="#fff" stroke="${th.ink}" stroke-width="2"/>`;
   }
+
+  if (overlay) s += overlay(P);
 
   const dot = small ? 3.4 : 4;
   for (const r of scene.riders) {
@@ -166,6 +171,7 @@ let seq = 0;
 
 /** Pose la carte dans `host`, à sa taille : à rappeler à chaque nouvelle scène. */
 export class RideMap {
+  declare overlay?: MapOverlay;
   /** Le réseau dessiné, calculé à la première vue de son monde. */
   private net?: { of: RoadNetwork; map: MapNetwork };
   private readonly id = `rm-clip-${seq++}`;
@@ -182,6 +188,6 @@ export class RideMap {
     if (w < 40 || h < 40) return; // encart masqué ou pas encore mis en page
     const world = this.world();
     if (this.net?.of !== world) this.net = { of: world, map: mapNetwork(world) };
-    this.host.innerHTML = mapSvg(scene, this.net.map, w, h, this.id, this.dark?.matches ? MAP_DARK : MAP_LIGHT);
+    this.host.innerHTML = mapSvg(scene, this.net.map, w, h, this.id, this.dark?.matches ? MAP_DARK : MAP_LIGHT, this.overlay);
   }
 }

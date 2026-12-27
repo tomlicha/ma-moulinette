@@ -43,7 +43,7 @@ commencer, avec `CLAUDE.md` et `docs/architecture.md`.
 
 # Lot 1 : segments, chrono, annonce, arches
 
-### Tâche 1 : le catalogue des segments
+### Task 1 : le catalogue des segments
 
 **Fichiers :** créer `src/domain/segments/catalog.ts`, `catalog.test.ts`. 
 
@@ -88,7 +88,7 @@ it('deux segments ne se chevauchent jamais, et chaque tronçon tient dans sa rou
   diffère de 1 m par arrondi, corriger la valeur du test, pas le tronçon.
 - [ ] Commit « Segments : le catalogue ».
 
-### Tâche 2 : placer les segments sur le trajet
+### Task 2 : placer les segments sur le trajet
 
 **Fichiers :** modifier `src/domain/sim/journey.ts` ; créer `src/domain/segments/placement.ts`, `placement.test.ts`.
 
@@ -122,7 +122,7 @@ it('suit la route choisie au carrefour : en quittant le parcours, le segment d�
 
 - [ ] Échec, implémentation, succès, commit « Segments : leur place sur le trajet ».
 
-### Tâche 3 : le chrono
+### Task 3 : le chrono
 
 **Fichiers :** créer `src/domain/segments/timer.ts`, `timer.test.ts`.
 
@@ -162,7 +162,7 @@ où finit celui en cours (tours du vélodrome).
   `announce`).
 - [ ] Échec, implémentation, succès, commit « Segments : le chrono ».
 
-### Tâche 4 : brancher sur la sortie, couper l'aspiration
+### Task 4 : brancher sur la sortie, couper l'aspiration
 
 **Fichiers :** créer `src/app/segment-session.ts`, `segment-session.test.ts`, `src/composition/segments.ts`,
 `segments-kit.ts` ; modifier `src/app/ride-session.ts` (+ test), `src/composition/ride.ts`, `index.ts` (après
@@ -193,7 +193,7 @@ export interface SegmentProgress { placed: PlacedSegment; phase: 'approach' | 'r
   `start`, `finish` pour `sprint-vallee` ; `eligible: () => false` n'émet rien.
 - [ ] Échec, implémentation, succès, `npm run build && npm run budget`, commit « Segments : branchés sur la sortie ».
 
-### Tâche 5 : arches et lignes
+### Task 5 : arches et lignes
 
 **Fichiers :** créer `src/render/world/segment-arches.ts`, `segment-arches.test.ts` ; modifier
 `src/render/world/world.ts` (à côté de `buildArches`) et `src/render/ride-view.ts` (`setFigure` : cachées à pied).
@@ -217,7 +217,7 @@ côté d'où l'on arrive. Arches fixes dans le monde : visibles en groupe et en 
 - [ ] Itérer l'apparence (skill `design-iteratif`) : captures de près et à 200 m, comparées aux portes de séance, jusqu'à
   ne plus pouvoir les confondre. Commit « Segments : les arches ».
 
-### Tâche 6 : annonce, chrono et résultat à l'écran
+### Task 6 : annonce, chrono et résultat à l'écran
 
 **Fichiers :** créer `src/ui/ride/segment-model.ts`, `segment-model.test.ts`, `segment-view.ts`, `segment.css` ; modifier
 `src/ui/ride/hud.ts` (emplacement sous le bloc central, profil), `ride-map-model.ts` (+ test), `segments-kit.ts`.
@@ -238,7 +238,7 @@ temps et `Arrivée dans 400 m`. Résultat 6 s : le temps (au vélodrome, sur une
   quand un segment est sur la route.
 - [ ] Échec, implémentation, succès, commit « Segments : à l'écran ».
 
-### Tâche 7 : scénario, nouveauté, doc, PR du lot 1
+### Task 7 : scénario, nouveauté, doc, PR du lot 1
 
 **Fichiers :** créer `tools/e2e/scenarios/segments.cjs`, `docs/design/segments.md`, l'entrée de nouveauté
 `…-segments-chrono.ts` ; modifier `tools/e2e/impact.cjs` (bloc `segments` : `src/domain/segments/**`,
@@ -256,7 +256,7 @@ temps et `Arrivée dans 400 m`. Résultat 6 s : le temps (au vélodrome, sur une
 
 # Lot 2 : records, écarts en direct, top 5
 
-### Tâche 8 : classements, écarts et vraisemblance (règles pures)
+### Task 8 : classements, écarts et vraisemblance (règles pures)
 
 **Fichiers :** créer `src/domain/segments/boards.ts`, `gap.ts`, `upload.ts` et leurs tests.
 
@@ -286,7 +286,7 @@ puissance par kilo au-delà de 25 (moins d'1 min), 12 (moins de 5 min), 8 (moins
   avant 10 m, interpolé depuis 0) ; un test par refus de `checkEffort`.
 - [ ] Échec, implémentation, succès, commit « Segments : classements et vraisemblance ».
 
-### Tâche 9 : le serveur, l'envoi et la file hors ligne
+### Task 9 : le serveur, l'envoi et la file hors ligne
 
 **Fichiers :** créer `worker/migrations/0026_segment_efforts.sql` (numéro libre suivant au moment de coder),
 `worker/segment-store.ts` + test, `src/server/segments.ts` + test, `src/infra/net/segments.ts` + test,
@@ -310,7 +310,8 @@ CREATE INDEX IF NOT EXISTS segment_efforts_recent ON segment_efforts (at_ms);
 ```ts
 export const SEGMENTS_PATH = '/api/segments';
 export const EFFORTS_PATH = '/api/segments/efforts';
-// GET ?ids=a,b : classements, avec les passages du seul premier de `day` et de `all` ; sans ids : tous, sans passages.
+// GET ?ids=a : 50 au plus du jour, tous avec leurs passages (place en direct), et le premier de `all` ; sans ids : tous,
+// 10 au plus, sans passages.
 export interface SegmentsResponse { me: string; boards: SegmentBoard[] }
 export interface EffortsResponse { accepted: { id: string; dayRank: number; allRank: number }[]; rejected: string[] }
 export interface SegmentStore {
@@ -335,7 +336,7 @@ jette ceux d'un autre compte.
   avec leur âge`.
 - [ ] Échec, implémentation, succès, commit « Segments : records gardés avec le compte ».
 
-### Tâche 10 : écarts avec les noms, top 5, rangs
+### Task 10 : écarts avec les noms, top 5, rangs
 
 **Fichiers :** modifier `segment-model.ts` (+ test), `segment-view.ts`, `segment.css`, `src/ui/ride/ride-panel.ts`,
 `segments-kit.ts`, `wiring.ts` et `composition/account.ts` (`segmentsAccount(user)`, modèle : `rideLogAccount`) ; créer
@@ -347,10 +348,11 @@ jette ceux d'un autre compte.
 export type RecordIcon = 'jersey-polka' | 'jersey-green' | 'cup';
 export interface GapEntry { icons: RecordIcon[]; name: string; delta: string; tone: 'ahead' | 'behind' | 'even' }
 export function gapEntries(segment: Segment, board: SegmentBoard, me: string, atM: number, elapsedMs: number): GapEntry[] | 'first';
-export interface BoardRow { rank: number; name: string; time: string; me: boolean }
-export function boardRows(board: SegmentBoard, me: string, size: 3 | 5): BoardRow[];
-// RidePanel : remplace la liste des proches tant qu'il y a des lignes.
-setSegmentBoard(rows: BoardRow[] | undefined): void;
+export interface BoardRow { rank: number; name: string; delta: string; me: boolean }
+// Place en direct (Tom, 2026-12-27) : rang = 1 + coureurs des 24 h passés plus tôt à `atM` (du général si les 24 h sont
+// vides) ; sa ligne et ses voisins, avec l'écart au même endroit. Avant le premier passage : l'ordre des temps finaux.
+export function liveRows(segment: Segment, records: readonly SegmentRecord[], me: string, atM: number, elapsedMs: number, size: 3 | 5): BoardRow[];
+// Le bandeau du segment (encart de droite) porte ces lignes sous le chrono ; la liste des proches revient après.
 ```
 
 Les références sont prises au départ et gardées jusqu'à l'arrivée. L'annonce gagne une ligne par record
@@ -360,7 +362,7 @@ validé et trainer réel (ou `__moulinetteSimulatedCounts` en développement) ; 
 - [ ] Tests de `gapEntries` : deux détenteurs → `[{icons:['jersey-polka'], name:'Marie C', delta:'−4 s', tone:'ahead'},
   {icons:['cup'], name:'Paul D', delta:'+12 s', tone:'behind'}]` ; même effort → une entrée aux deux icônes ; même
   coureur, deux efforts → deux entrées ; soi-même → `Toi` ; rien dans les 24 h → la coupe seule ; rien → `'first'`
-  (affiche « Premier temps à poser »). `boardRows` : sa ligne toujours présente.
+  (affiche « Premier temps à poser »). `liveRows` : sa ligne toujours présente, rang qui change au passage d'un coureur.
 - [ ] Échec, implémentation, succès.
 - [ ] Scénario `segments` : serveur simulé par `page.route('**/api/segments**')` avec « Marie C » et « Paul D » ;
   contrôler les noms, les signes, le top à 5 lignes (3 sur téléphone), l'effort reçu par le faux serveur.
@@ -371,7 +373,7 @@ validé et trainer réel (ou `__moulinetteSimulatedCounts` en développement) ; 
 
 # Lot 3 : maillots
 
-### Tâche 11 : les deux maillots
+### Task 11 : les deux maillots
 
 **Fichiers :** modifier `src/domain/progress/wardrobe/pieces.ts` (+ tests), `src/render/riders/suit-art.ts` ; créer
 `src/domain/segments/jerseys.ts` + test.
@@ -394,7 +396,7 @@ Les deux pièces sont connues de `pieceById` mais absentes de `PIECES` (jamais a
 - [ ] Échec, implémentation, succès ; itérer les dessins (`design-iteratif`) : de près, à 30 m et à 150 m, à côté du
   maillot vert et blanc de Marie. Commit.
 
-### Tâche 12 : qui le porte, pour les autres et pour soi
+### Task 12 : qui le porte, pour les autres et pour soi
 
 **Fichiers :** modifier `src/server/room.ts` (+ `room-jerseys.test.ts`), `worker/world-room.ts`,
 `worker/segment-store.ts`, `src/infra/net/group-protocol.ts` (+ test), `world-client.ts` (+ test),
@@ -432,7 +434,7 @@ après un envoi et toutes les 10 min. Le résultat d'un segment annonce le maill
 
 # Lot 4 : Hall of fame
 
-### Tâche 13 : l'écran
+### Task 13 : l'écran
 
 **Fichiers :** créer `src/ui/segments/hall-model.ts` + test, `hall-screen.ts`, `hall.css` ; modifier `index.html` (bouton
 `#open-hall` dans les boutons de l'accueil, `<dialog id="hall">`), `segments-kit.ts`, `impact.cjs`,

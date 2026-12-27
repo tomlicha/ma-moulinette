@@ -381,6 +381,16 @@ export class Journey implements Course {
     return pos;
   }
 
+  /**
+   * Les routes qui couvrent le trajet de `fromM` à `horizonM` plus loin : les routes validées, puis le prolongement par le
+   * choix en cours (de quoi y poser les segments, voir `domain/segments/placement.ts`).
+   */
+  legsAhead(fromM: number, horizonM: number): readonly Leg[] {
+    const toM = Math.max(0, fromM) + horizonM;
+    this.legAt(toM); // prolonge le trajet jusque-là
+    return [...this.committed, ...this.tentative].filter((l) => l.startM + l.lengthM > fromM && l.startM <= toM);
+  }
+
   /** La route sous `distanceM`, de carrefour à carrefour : début sur le trajet et longueur, en m. */
   roadAt(distanceM: number): { startM: number; lengthM: number } {
     const { startM, lengthM } = this.legAt(Math.max(0, distanceM));

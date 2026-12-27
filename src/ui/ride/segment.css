@@ -1,0 +1,24 @@
+/*
+ * Le segment dans l'encart de droite (sortie.css) : le milieu de l'écran reste à la route. Il se pose au-dessus de la carte ;
+ * sur téléphone, où la place manque, il la remplace le temps du segment. Rien à toucher ; rien sous 12 px.
+ */
+.ride-segment { display: flex; flex-direction: column; gap: 1px; padding: 4px 4px 6px; text-align: center; cursor: default; }
+.ride-segment[hidden] { display: none; }
+.ride-segment strong { font-size: .875rem; font-weight: 700; line-height: 1.25; }
+.ride-segment p { margin: 0; font-variant-numeric: tabular-nums; }
+.ride-segment[data-tone='go'] strong { font-size: 1.375rem; color: var(--rg-accent); }
+.ride-segment:is([data-tone='running'], [data-tone='result']) p:first-child { font-size: 1.875rem; font-weight: 700; line-height: 1.15; }
+@media (pointer: coarse) and (orientation: landscape) and (max-height: 600px) {
+  .ride-near:has(.ride-segment:not([hidden])):not(:has(.rn-junction:not([hidden]))) :is(.rn-head, .rn-body) { display: none; }
+  /* Au carrefour, la carte revient sous le segment, réduit à sa première ligne : le temps reste à l'écran. */
+  .ride-near:has(.rn-junction:not([hidden])) .ride-segment { padding: 0; }
+  .ride-near:has(.rn-junction:not([hidden])) .ride-segment :is(strong, p:not(:first-child)) { display: none; }
+  .ride-near:has(.rn-junction:not([hidden])) .ride-segment p:first-child { font-size: 1.25rem; }
+  .ride-near:has(.rn-junction:not([hidden])):has(.ride-segment:not([hidden])) .rn-map-box { min-height: 190px; }
+  .ride-near:has(.rn-junction:not([hidden])):has(.ride-segment:not([hidden])) .rn-map { flex-basis: 0; } /* sans quoi la carte déjà dessinée garde sa hauteur */
+  .ride-near:is([data-exit='ready'], [data-exit='armed']):has(.rn-junction:not([hidden])):has(.ride-segment:not([hidden])) .rn-map-box { min-height: 150px; }
+}
+/* Sur le profil, les mêmes losanges que sur la carte : blanc au départ, noir à l'arrivée. */
+.seg-mark { stroke-width: 1.6; }
+.seg-mark.depart { fill: #FFFFFF; stroke: #14171A; }
+.seg-mark.arrivee { fill: #14171A; stroke: #FFFFFF; }

@@ -151,6 +151,10 @@ const SCENARIOS = {
     'src/domain/progress/**', 'src/ui/progress/{level-bar,level-party,party-queue,fireworks-model}*', 'src/app/{level-watch,ride-keeper}.ts',
     'src/composition/{progress,progress-kit,ride-log,ride-log-kit}.ts', 'src/ui/ride/{hud.ts,hud.css,sortie.css}',
   ],
+  segments: [
+    'src/domain/segments/**', 'src/app/segment-*.ts', 'src/ui/ride/{segment-*,segment.css}', 'src/composition/segments*.ts',
+    'src/render/world/segment-arches.ts', 'src/ui/ride/ride-map.ts', 'src/composition/ride-log-kit.ts',
+  ],
   casque: [
     'src/domain/progress/wardrobe/**', 'src/ui/home/garage-wardrobe-*.ts', 'src/ui/progress/{closet-model,piece-art,piece-tile-art}.ts',
     'src/render/core/{helmet-assets,region-material,asset-contract}.ts', 'src/render/riders/{helmet-swap,rider,light-assets,piece-framing,piece-studio,posed-figure,rider-stage}.ts',
@@ -251,7 +255,7 @@ const LONG = ['recap'];
  * `tenue` : deux vues 3D (garage et route) et des coureurs à préparer ; à 3 sur iphone13 et ipad, la vue de la route n'était
  * pas prête au bout de 600 s au premier essai (24 décembre 2026).
  */
-const ALONE = ['route', 'group', 'online', 'passing', 'finish', 'resolution', 'bluetooth', 'montreal', 'hiver', 'levelup', 'progress', 'tenue'];
+const ALONE = ['route', 'group', 'online', 'passing', 'finish', 'resolution', 'bluetooth', 'montreal', 'hiver', 'levelup', 'progress', 'tenue', 'segments'];
 /**
  * Joués seuls aussi, mais à la suite de la perte GPU : le job « seuls » durait déjà 47 à 50 min sur iPad (24 décembre 2026),
  * sur 60 permises ; celui de la perte GPU, 35 min au plus. Un job de plus par appareil dépasserait les machines du compte.
@@ -261,7 +265,7 @@ const AFTER_GPU = ['tenue'];
  * Sous WebKit, le job « seuls » durait 40 à 60 min, et plus avec un seul second essai (25 décembre 2026) : ces trois-là, les plus
  * longs (construction de la vue 3D sans carte graphique), y ont leur propre job, joué en parallèle.
  */
-const HEAVY = ['resolution', 'levelup', 'cabines'];
+const HEAVY = ['resolution', 'levelup', 'cabines', 'segments'];
 
 /** Glob → RegExp : `**` traverse les dossiers, `*` et `?` non ; `{a,b}` = alternative ; `!(x)` = tout nom sauf x. */
 function globToRegExp(glob) {

@@ -72,7 +72,8 @@ identifiant, sinon ses anciens temps ne seraient plus comparables.
 1. **Annonce, 250 m avant** : nom, longueur, pente, et les deux records avec leur détenteur et leur temps ; puis
    « Départ dans 150 m ». Elle suit la route retenue au carrefour et disparaît si on en choisit une autre.
 2. **Départ** : arche et ligne au sol, « C'est parti ! », le chrono démarre.
-3. **Sur le segment**, sous la puissance :
+3. **Sur le segment**, sur le côté droit, en tête de l’encart de la carte — jamais au milieu (Tom, 2026-12-27 ; l’annonce,
+   le chrono et le temps y sont aussi) :
 
    ```
      🔴 Marie C  −4 s        🏆 Paul D  +12 s          Arrivée dans 400 m
@@ -84,8 +85,9 @@ identifiant, sinon ses anciens temps ne seraient plus comparables.
    - Même effort pour les deux records : une seule entrée avec les deux icônes. « Toi » quand c'est son propre record.
    - Aucun temps dans les 24 h : le record général seul. Aucun temps du tout : « Premier temps à poser ».
    - Les références sont celles du départ : un record battu pendant l'effort ne les change pas.
-4. **À droite**, à la place des coureurs proches : le top 5 des 24 h et sa propre ligne (3 lignes sur téléphone). Puis
-   les coureurs proches reviennent.
+4. **En dessous, sa place en direct** : son rang parmi les temps des 24 h au même endroit du segment, sa ligne encadrée
+   des coureurs juste devant et juste derrière, avec leurs noms et l’écart (5 lignes, 3 sur téléphone). Il faut pour cela
+   les temps de passage de chaque coureur classé, pas seulement des records. Puis les coureurs proches reviennent.
 5. **Arrivée** : arche à damier et ligne au sol ; quelques secondes, son temps, son rang du jour et général, et le
    maillot gagné.
 

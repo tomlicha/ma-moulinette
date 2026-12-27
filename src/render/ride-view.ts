@@ -671,6 +671,7 @@ export class RideView {
   private showFigure() {
     const running = this.figure === 'run' && !!this.runner;
     this.rider.group.visible = !running;
+    this.world.segmentArches.visible = this.figure !== 'run'; // on ne chronomètre qu'à vélo
     if (this.runner) this.runner.group.visible = running;
     this.place(this.dist, 0);
     this.pacer.invalidate();

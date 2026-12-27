@@ -29,7 +29,7 @@ const el = <K extends keyof HTMLElementTagNameMap>(tag: K, className: string, te
 
 export class RidePanel {
   private readonly list: NearRiders;
-  private readonly map: RideMap;
+  readonly map: RideMap;
   private readonly ctl: TabController;
   private readonly tabs = new Map<Tab, HTMLButtonElement>();
   private readonly head = el('div', 'rn-head');

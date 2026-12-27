@@ -1,6 +1,6 @@
 # Motivation et gamification
 
-Référence du sujet, ouverte le 3 décembre 2026. Le barème et les défis sont validés. Codés à ce jour : le [carnet des sorties](carnet.md), les [points et les niveaux](progression.md) avec leurs écrans, puis les [défis et le vestiaire](defis.md) avec leurs écrans.
+Référence du sujet, ouverte le 3 décembre 2026. Le barème et les défis sont validés. Codés à ce jour : le [carnet des sorties](carnet.md), les [points et les niveaux](progression.md) avec leurs écrans, puis les [défis et le vestiaire](defis.md) avec leurs écrans, et le premier lot des [segments chronométrés](segments.md).
 
 ## Décisions
 
@@ -198,7 +198,7 @@ Série quotidienne, monnaie et boutique, avantage physique à débloquer, notifi
 | 1 | **Carnet, points, niveaux, faits marquants** | Chaque sortie compte | L |
 | 2 | **Vestiaire** (couleurs et finitions), **première série de défis cachés**, tenue vue par les autres | Quelque chose à gagner et à montrer | M à L |
 | 3 | **Objectif de la semaine**, plan compris (s'appuie sur les séances datées de la PR #124) | Une raison de monter sur le vélo | S à M |
-| 4 | **Chronos et fantôme** (Alpe et Col des Érables d'abord) | Un adversaire à sa mesure | L |
+| 4 | **Chronos et fantôme** : chronos faits ([segments](segments.md), lot 1) ; records et écarts en direct ensuite | Un adversaire à sa mesure | L |
 | 5 | **Classements, défi collectif, encouragements** | Rouler avec les autres, même décalé | L |
 | 6 | **Motifs, objets modelés, effets** | Des pièces qui se voient de loin | selon l'objet |
 

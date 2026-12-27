@@ -50,6 +50,8 @@ export interface RideSessionDeps {
   boost?: () => number;
   /** Le cycliste doit rouler comme à plat (palier en roue libre d'une séance) : la pente du parcours est alors ignorée. */
   flat?: () => boolean;
+  /** Le cycliste est chronométré (segment) : aucune aspiration, pas même l'aide du suivi. */
+  solo?: () => boolean;
   clock?: () => number;
 }
 
@@ -291,7 +293,8 @@ export class RideSession extends TypedEmitter<{
   private updateDraft(ride: Ride): void {
     // Ni un coureur à pied ni un coureur garé au bord de la route n'abritent.
     const others = this.deps.riders().filter((r) => r.sport !== 'run' && !isParked({ activity: r.activity ?? 'free', riding: r.riding }));
-    if (others.length === 0) {
+    // Un temps de segment est celui du coureur seul.
+    if (others.length === 0 || this.deps.solo?.()) {
       this.draftReduction = 0;
       ride.setDraft(0);
       return;
