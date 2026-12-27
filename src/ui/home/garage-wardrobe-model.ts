@@ -3,7 +3,7 @@ import { CLOSET_PER_PAGE, pageCount, slotPieces } from '../../domain/progress/wa
 import { BIKE_PARTS, pieceById, slotsOf, type Paints, type Slot, type WardrobeSport } from '../../domain/progress/wardrobe/pieces';
 import type { Figure } from '../../shared/figure';
 import { figureChoices } from '../shared/figure-choices';
-import { choicesLabel, originLabel, slotCounts, slotLabel } from '../progress/closet-model';
+import { choicesLabel, menuSlotOf, menuSlots, originLabel, slotLabel, subSlots } from '../progress/closet-model';
 import { tileArt } from '../progress/piece-tile-art';
 import { outfitWith, paintsOf } from '../../domain/progress/wardrobe/wardrobe';
 
@@ -19,6 +19,11 @@ export interface WardrobePanel {
    * montré si la photo ne peut pas se faire.
    */
   slots: { slot: Slot; label: string; count: number; pressed: boolean; art: string; paints: Paints }[];
+  /** L'emplacement dont la grille montre les pièces, et combien on en possède. */
+  slot: Slot;
+  count: number;
+  /** Le sous-menu d'une entrée qui réunit deux emplacements (casque, lunettes). */
+  parts?: { slot: Slot; label: string; pressed: boolean }[];
   slotTitle: string;
   pieces: { id: string | undefined; name: string; art: string; paints: Paints; worn: boolean; badge?: 'Porté' | 'Défi' }[];
   pager: { page: number; pages: number };
@@ -47,7 +52,9 @@ export function wardrobePanel(s: DressState): WardrobePanel {
   const choosing = s.mode === 'choice' && c.pending;
   const around = paintsOf(c.outfit);
   const part = (x: Slot) => BIKE_PARTS.includes(x);
-  const all = slotCounts(c.owned, c.sport);
+  const all = menuSlots(c.owned, c.sport);
+  const menu = menuSlotOf(slot);
+  const parts = subSlots(slot, c.sport);
   const grouped = all.some((x) => part(x.slot)) && all.some((x) => !part(x.slot));
   const onBike = part(slot);
   const wornIn = (x: Slot) => {
@@ -68,8 +75,11 @@ export function wardrobePanel(s: DressState): WardrobePanel {
           ],
         }
       : {}),
-    slots: all.filter((x) => !grouped || part(x.slot) === onBike).map((x) => ({ ...x, pressed: x.slot === slot, art: tileArt(x.slot, wornIn(x.slot), around), paints: around })),
-    slotTitle: slotLabel(slot, c.sport),
+    slots: all.filter((x) => !grouped || part(x.slot) === onBike).map((x) => ({ ...x, pressed: x.slot === menu, art: tileArt(x.slot, wornIn(x.slot), around), paints: around })),
+    slot,
+    count: c.owned.filter((p) => p.slot === slot).length,
+    ...(parts.length ? { parts } : {}),
+    slotTitle: slotLabel(menu, c.sport),
     pieces: slotPieces(c.owned, slot)
       .slice(page * CLOSET_PER_PAGE, (page + 1) * CLOSET_PER_PAGE)
       .map((p) => {

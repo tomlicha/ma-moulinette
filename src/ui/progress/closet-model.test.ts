@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { CHALLENGES, type ChallengeState } from '../../domain/progress/challenges/challenges';
 import { PIECES, pieceById } from '../../domain/progress/wardrobe/pieces';
 import { DEFAULT_FINISH } from '../../render/core/asset-contract';
-import { ORIGIN_SWATCH, challengeCard, choicesLabel, figureChoices, originLabel, slotCounts, slotLabel, swatchOf } from './closet-model';
+import { ORIGIN_SWATCH, challengeCard, choicesLabel, figureChoices, menuSlotOf, menuSlots, originLabel, slotCounts, slotLabel, subSlots, swatchOf } from './closet-model';
 
 const state = (id: string, over: Partial<ChallengeState> = {}): ChallengeState => ({ challenge: CHALLENGES.find((c) => c.id === id)!, value: 0, done: false, hinted: false, ...over });
 
@@ -100,3 +100,28 @@ describe('le vélo et ses options au vestiaire', () => {
   });
 });
 
+
+describe('les emplacements réunis : le casque (couleur et modèle), les lunettes (modèle et verres)', () => {
+  it('une seule entrée pour le casque et une pour les lunettes, qui comptent les pièces des deux', () => {
+    const owned = ['casque-grimpeur', 'sans-lunettes'].map((id) => pieceById(id)!);
+    const menu = menuSlots(owned, 'bike');
+    expect(menu.map((s) => s.slot).slice(0, 7)).toEqual(['jersey', 'shorts', 'helmet', 'glasses', 'shoe', 'sock', 'glove']);
+    expect(menu.find((s) => s.slot === 'helmet')).toMatchObject({ label: 'Casque', count: 1 });
+    expect(menu.find((s) => s.slot === 'glasses')).toMatchObject({ label: 'Lunettes', count: 1 });
+    expect(menuSlots([], 'run').map((s) => s.slot)).toEqual(['jersey', 'shorts', 'helmet', 'glasses', 'shoe', 'sock']);
+  });
+
+  it('chaque emplacement réuni a son entrée ; les autres sont la leur', () => {
+    expect((['helmet', 'helmetmodel', 'glasses', 'lens', 'shoe'] as const).map(menuSlotOf)).toEqual(['helmet', 'helmet', 'glasses', 'glasses', 'shoe']);
+  });
+
+  it('le sous-menu : Couleur et Modèle pour le casque, Modèle et Verres pour les lunettes, celui qu’on regarde enfoncé', () => {
+    expect(subSlots('helmetmodel', 'bike')).toEqual([{ slot: 'helmet', label: 'Couleur', pressed: false }, { slot: 'helmetmodel', label: 'Modèle', pressed: true }]);
+    expect(subSlots('glasses', 'run').map((s) => [s.slot, s.label, s.pressed])).toEqual([['glasses', 'Modèle', true], ['lens', 'Verres', false]]);
+  });
+
+  it('pas de sous-menu pour la casquette (une seule partie) ni pour un autre emplacement', () => {
+    expect(subSlots('helmet', 'run')).toEqual([]);
+    expect(subSlots('jersey', 'bike')).toEqual([]);
+  });
+});

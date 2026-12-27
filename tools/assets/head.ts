@@ -602,9 +602,20 @@ export async function buildHead(b: MeshBuilder, pose: Pose, neck: Tube, headBone
 const HELMET_TRIANGLES = 10000;
 
 /** La coque seule, ajoutée à `b` : celle du modèle, ou une autre écrite à part (`helmet-glb.ts`). */
-export function extractShell(b: MeshBuilder, F: Frame, shell: Helmet, skin: Skin) {
+export async function extractShell(b: MeshBuilder, F: Frame, shell: Helmet, skin: Skin) {
   const body = new Body([localShape(F, shell.solid, shell.region, skin)], ([d]) => d!);
-  return extract(body, F, [-0.12, -0.06, -0.19], [0.12, 0.17, 0.14], 0.0016, shell.triangles ?? HELMET_TRIANGLES, 0.003, b, () => skin, 0.5, 0.0016);
+  const [lo, hi] = shell.box ?? [[-0.12, -0.06, -0.19], [0.12, 0.17, 0.14]];
+  const triangles = await extract(body, F, lo, hi, 0.0016, shell.triangles ?? HELMET_TRIANGLES, 0.003, b, () => skin, 0.5, 0.0016);
+  if (shell.visor) {
+    // Une feuille trop mince pour le champ de distance : ses sommets sont posés tels quels.
+    const { points, normals, paint, tris } = shell.visor;
+    const dir = (n: V3) => F.left.clone().multiplyScalar(n[0]).addScaledVector(F.axis, n[1]).addScaledVector(F.face, n[2]).normalize();
+    b.addMesh(
+      points.map((p, i) => ({ p: toWorld(F, p), n: dir(normals[i]!), region: REGION.visor, skin, paint: paint[i] })),
+      tris,
+    );
+  }
+  return triangles;
 }
 
 /** Serrage arrière : deux brins qui sortent de sous la coque et se rejoignent sur une molette, contre la nuque. */

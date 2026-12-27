@@ -52,6 +52,8 @@
 .cl-stage p { margin: 0; text-align: center; color: var(--muted); }
 .cl-pieces { display: flex; flex-direction: column; gap: 12px; padding: 20px; }
 .cl-pieces h3 { margin: 0; font-size: 14px; letter-spacing: .08em; text-transform: uppercase; color: var(--lv-label); }
+.cl-parts { display: flex; gap: 8px; }
+.cl-parts .cl-pill { flex: 1; }
 .cl-grid { flex: 1; min-height: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: repeat(3, minmax(0, 1fr)); gap: 10px; }
 .closet-screen .cl-piece { min-height: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 5px; padding: 6px; border: 1px solid var(--line); border-radius: 16px; background: none; overflow: hidden; }
 .closet-screen .cl-piece[aria-pressed="true"] { border-color: var(--lv-gold); box-shadow: inset 0 0 0 2px var(--lv-gold); }

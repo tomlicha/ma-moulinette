@@ -29,9 +29,9 @@ describe('wardrobePanel : ce que montre le panneau du vestiaire', () => {
 
   it('les emplacements du sport, celui qu’on regarde enfoncé, avec le nombre de pièces', () => {
     const p = wardrobePanel(state());
-    expect(p.slots).toHaveLength(9);
+    expect(p.slots).toHaveLength(7);
     expect(p.slots[0]).toMatchObject({ slot: 'jersey', label: 'Maillot', count: 7, pressed: true });
-    expect(wardrobePanel(state({ content: content({ sport: 'run' }) })).slots.map((s) => s.slot)).toEqual(['jersey', 'shorts', 'helmet', 'glasses', 'lens', 'shoe', 'sock']);
+    expect(wardrobePanel(state({ content: content({ sport: 'run' }) })).slots.map((s) => s.slot)).toEqual(['jersey', 'shorts', 'helmet', 'glasses', 'shoe', 'sock']);
   });
 
   it('six pièces par page, l’origine d’abord, celle qu’on porte marquée', () => {
@@ -91,10 +91,26 @@ describe('wardrobePanel : ce que montre le panneau du vestiaire', () => {
   it('à vélo, deux sous-menus : Tenue (les vêtements) et Vélo (modèle, cadre, guidoline, selle, roues, bidons), selon l’emplacement regardé', () => {
     const p = wardrobePanel(state());
     expect(p.groups!.map((g) => [g.label, g.pressed, g.first])).toEqual([['Tenue', true, 'jersey'], ['Vélo', false, 'bike']]);
-    expect(p.slots.map((x) => x.slot)).toEqual(['jersey', 'shorts', 'helmet', 'helmetmodel', 'glasses', 'lens', 'shoe', 'sock', 'glove']);
+    expect(p.slots.map((x) => x.slot)).toEqual(['jersey', 'shorts', 'helmet', 'glasses', 'shoe', 'sock', 'glove']);
     const bike = wardrobePanel(state({ slot: 'saddle' }));
     expect(bike.groups!.map((g) => g.pressed)).toEqual([false, true]);
     expect(bike.slots.map((x) => x.slot)).toEqual(['bike', 'frame', 'tape', 'saddle', 'tyre', 'frontwheel', 'wheel', 'frontbottle', 'rearbottle']);
+  });
+
+  it('le casque et les lunettes : une entrée chacun, un sous-menu, et la grille de la partie choisie', () => {
+    const helmetModel = PIECES.find((p) => p.id === 'casque-grimpeur')!;
+    const p = wardrobePanel(state({ slot: 'helmetmodel', content: content({ owned: [helmet, helmetModel] }) }));
+    expect(p.slot).toBe('helmetmodel');
+    expect(p.slotTitle).toBe('Casque');
+    expect(p.count).toBe(1);
+    expect(p.slots.filter((x) => x.pressed).map((x) => x.slot)).toEqual(['helmet']);
+    expect(p.parts!.map((x) => [x.label, x.pressed])).toEqual([['Couleur', false], ['Modèle', true]]);
+    expect(p.pieces.map((x) => x.name)).toEqual(['Casque aéro', 'Casque grimpeur']);
+    const lens = wardrobePanel(state({ slot: 'lens' }));
+    expect(lens.slotTitle).toBe('Lunettes');
+    expect(lens.slots.filter((x) => x.pressed).map((x) => x.slot)).toEqual(['glasses']);
+    expect(lens.parts!.map((x) => x.slot)).toEqual(['glasses', 'lens']);
+    expect(wardrobePanel(state()).parts).toBeUndefined();
   });
 
   it('en course à pied, pas de sous-menu : il n’y a que la tenue', () => {

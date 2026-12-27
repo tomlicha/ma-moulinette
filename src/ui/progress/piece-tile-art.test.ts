@@ -52,3 +52,12 @@ describe('tileArt', () => {
     for (const slot of SLOTS) expect(tileArt(slot, undefined)).toMatch(/^<svg [^>]*viewBox="0 0 48 48"/);
   });
 });
+
+describe('le casque chrono', () => {
+  it('a son dessin : une goutte et une visière à la teinte des verres portés, sur la case du modèle comme de la couleur', () => {
+    const model = tileArt('helmetmodel', piece('casque-chrono'), { lens: { color: 0x123456 } });
+    expect(model).not.toBe(tileArt('helmetmodel', piece('casque-grimpeur')));
+    expect(model).toContain('#123456');
+    expect(tileArt('helmet', undefined, { helmetModel: 'chrono', lens: { color: 0x123456 } } as never)).toContain('#123456');
+  });
+});

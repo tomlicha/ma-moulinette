@@ -193,6 +193,8 @@ const BASE: Piece[] = [
   // Le vélo de triathlon est un choix de monture, pas un avantage : ses options, elles, se gagnent (`MILESTONE`).
   // L'autre modèle de casque, à tout le monde : la couleur reste celle de l'emplacement « Casque ».
   { id: 'casque-grimpeur', slot: 'helmetmodel', name: 'Casque grimpeur', from: 'base', paint: {}, shape: { helmetModel: 'climb' } },
+  // Le casque de contre-la-montre va avec le vélo de triathlon, comme la roue pleine.
+  { id: 'casque-chrono', slot: 'helmetmodel', name: 'Casque chrono', from: 'base', paint: {}, shape: { helmetModel: 'chrono' }, needs: 'velo-triathlon' },
   { id: 'velo-triathlon', slot: 'bike', name: 'Vélo de triathlon', from: 'base', paint: {}, shape: { bike: 'tri' } },
 ];
 

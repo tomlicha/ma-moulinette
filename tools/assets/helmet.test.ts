@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { FIGURE } from './figure.ts';
 import { hairCover, hairPoints } from './head.ts';
-import { AERO, CLIMB, helmetShell } from './helmet.ts';
+import { AERO, CHRONO, CLIMB, helmetShell } from './helmet.ts';
 
 // Les cheveux des modèles sont tassés pour l'aéro : toute autre coque portée par-dessus doit les couvrir de même.
 describe('les autres coques de casque', () => {
@@ -15,6 +15,54 @@ describe('les autres coques de casque', () => {
       expect(under.filter((p) => climb.solid(...p) >= 0)).toEqual([]);
     });
   }
+
+  const chrono = helmetShell(CHRONO);
+  for (const [name, face] of Object.entries(FIGURE)) {
+    it(`le chrono couvre les cheveux tassés sous l’aéro (${name})`, () => {
+      const under = hairPoints(face.face, hairCover).filter((p) => aero.cover(...p) < 0);
+      expect(under.filter((p) => chrono.cover(...p) >= 0)).toEqual([]);
+    });
+  }
+
+  it('la visière du chrono est une feuille de 2 mm, comme un verre de lunettes, des yeux jusqu’aux oreilles', () => {
+    const { points } = chrono.visor!;
+    const half = points.length / 2; // la face de devant, puis la face de derrière, sommet pour sommet
+    const gaps = points.slice(0, half).map((p, i) => Math.hypot(...p.map((v, k) => v - points[half + i]![k]!)));
+    expect(Math.max(...gaps)).toBeLessThan(0.0021);
+    expect(Math.min(...gaps)).toBeGreaterThan(0.0019);
+    expect(Math.max(...points.map((p) => p[2]))).toBeGreaterThan(0.13);
+    expect(Math.min(...points.map((p) => p[2]))).toBeGreaterThan(-0.12);
+  });
+
+  it('l’arrière de la visière prolonge le bord de la coque : rien ne dépasse sous sa ligne', () => {
+    const rear = chrono.visor!.points.filter((p) => p[2] < -0.05);
+    expect(rear.length).toBeGreaterThan(20);
+    for (const [, y, z] of rear) expect(chrono.rimCut(y, z)).toBeLessThan(0.0015); // positif : sous le bord
+    // Elle finit en pointe, au coin où l'arc de la coque rejoint ce bord.
+    const tipZ = Math.min(...rear.map((p) => p[2]));
+    const tip = rear.filter((p) => p[2] < tipZ + 0.001).map((p) => p[1]);
+    expect(Math.max(...tip) - Math.min(...tip)).toBeLessThan(0.004);
+  });
+
+  it('la visière est droite de haut en bas : elle ne se courbe qu’autour de la tête', () => {
+    const { points, normals } = chrono.visor!;
+    // La colonne du milieu de la face de devant : ses points sont sur une même droite et regardent du même côté.
+    const column = points.flatMap((p, i) => (Math.abs(p[0]) < 1e-6 && i < points.length / 2 ? [i] : []));
+    expect(column.length).toBeGreaterThan(5);
+    const [a, b] = [points[column[0]!]!, points[column.at(-1)!]!];
+    const [dy, dz] = [b[1] - a[1], b[2] - a[2]];
+    for (const i of column) {
+      const [, y, z] = points[i]!;
+      expect(Math.abs((y - a[1]) * dz - (z - a[2]) * dy) / Math.hypot(dy, dz)).toBeLessThan(0.0003);
+      normals[i]!.forEach((v, k) => expect(v).toBeCloseTo(normals[column[0]!]![k]!, 1));
+    }
+  });
+
+  it('derrière la visière, la coque est vide : rien d’épais devant le visage', () => {
+    for (const [x, y, z] of [[0, -0.01, 0.13], [0, -0.01, 0.1], [0.085, -0.03, 0.02], [0.08, -0.02, 0.06]] as const) {
+      expect(chrono.solid(x, y, z)).toBeGreaterThan(0);
+    }
+  });
 
   // Autour d'un axe transversal au milieu de la coque : 0° vers le haut, positif vers l'avant.
   const holed = (turn: number, x: number) => {
