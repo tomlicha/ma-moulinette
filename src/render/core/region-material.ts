@@ -29,6 +29,11 @@ export function shownOf(kit: Kit, only?: readonly RegionName[]): number[] {
   return REGION_NAMES.map((name) => (hidden.has(name) || (kept && !kept.has(name)) ? 0 : 1));
 }
 
+/** Les zones de chair : la peau, et celle des gants quand on roule mains nues (elle est alors la main elle-même). */
+export function fleshOf(kit: Kit): number[] {
+  return REGION_NAMES.map((name) => (name === 'skin' || (name === 'glove' && !kit.glove) ? 1 : 0));
+}
+
 /** Part de la lumière directe que garde un creux entièrement occulté : le relief se lit même en plein soleil. */
 const AO_DIRECT_FLOOR = 0.55;
 /** Force du liseré de contre-jour. */
@@ -54,7 +59,8 @@ const LENSES = new Set<RegionName>(['lens', 'lensHalf', 'lensRound']);
 export function finishesOf(kit: Kit): Finish[] {
   const jersey = kit.jersey?.color === undefined ? undefined : { color: kit.jersey.color };
   return REGION_NAMES.map((name) => {
-    const follows = FOLLOWS[name];
+    // Mains nues : la zone des gants suit la peau de ce coureur.
+    const follows = FOLLOWS[name] ?? (name === 'glove' && !kit.glove ? 'skin' : undefined);
     return { ...DEFAULT_FINISH[name], ...(name === 'runUpper' ? (kit.shoe ?? jersey) : undefined), ...(follows ? kit[follows] : undefined), ...kit[name] };
   });
 }
@@ -77,6 +83,7 @@ export class RegionMaterial extends THREE.MeshStandardNodeMaterial {
   private readonly regionRoughness: number[];
   private readonly regionMetalness: number[];
   private readonly regionShown: number[];
+  private readonly regionSkin: number[];
   /** Prévenu à chaque repeinte (avec les zones seules dessinées, le cas échéant) : l'écusson du maillot suit la tenue (`ChestLogo`). */
   onPaint?: (kit: Kit, only?: readonly RegionName[]) => void;
   /** Prévenu à chaque repeinte : la coque d'un autre modèle de casque suit la tenue (`HelmetSwap`). */
@@ -100,6 +107,7 @@ export class RegionMaterial extends THREE.MeshStandardNodeMaterial {
       this.regionMetalness[i] = f.metalness;
     });
     shownOf(kit, only).forEach((s, i) => (this.regionShown[i] = s));
+    fleshOf(kit).forEach((s, i) => (this.regionSkin[i] = s));
     this.onPaint?.(kit, only);
     this.onShape?.(kit);
   }
@@ -122,6 +130,7 @@ export class RegionMaterial extends THREE.MeshStandardNodeMaterial {
     this.regionRoughness = finishes.map((f) => f.roughness);
     this.regionMetalness = finishes.map((f) => f.metalness);
     this.regionShown = shownOf(kit);
+    this.regionSkin = fleshOf(kit);
     const region = int(attribute('_region', 'float').add(0.5));
     // Les lunettes qu'on ne porte pas : leurs sommets sont repliés sur un point (ni dessin, ni ombre portée).
     type PositionNode = NonNullable<THREE.MeshStandardNodeMaterial['positionNode']>;
@@ -135,7 +144,7 @@ export class RegionMaterial extends THREE.MeshStandardNodeMaterial {
     // Peinture (tools/assets/mesh.ts, `paint`) : lèvres, sourcils, joues, iris, mèches. Un écart relatif à la couleur de
     // la zone : à zéro, la zone garde la sienne.
     const paint = attribute('_paint', 'vec3');
-    const onSkin = uniformArray(REGION_NAMES.map((n) => (n === 'skin' ? 1 : 0)), 'float').element(region) as unknown as ReturnType<typeof float>;
+    const onSkin = uniformArray(this.regionSkin, 'float').element(region) as unknown as ReturnType<typeof float>;
     const eyes = uniformArray(REGION_NAMES.map((n) => (EYES.has(n) ? 1 : 0)), 'float').element(region) as unknown as ReturnType<typeof float>;
     const flesh = onSkin.add(eyes);
     const painted = base.mul(vec3(1, 1, 1).add(paint));

@@ -6,8 +6,9 @@ import type { GarageHeard } from '../domain/sound/garage-mix';
 import { groundAt } from '../domain/sound/ground';
 import { placeMix } from '../domain/sound/places';
 import { GarageVoices } from '../infra/audio/garage-voices';
+import { FreewheelVoice } from '../infra/audio/freewheel-voice';
 import { PedalVoice } from '../infra/audio/pedal-voice';
-import { fetchGarage, fetchPedal, fetchPlace } from '../infra/audio/place-recordings';
+import { fetchFreewheel, fetchGarage, fetchPedal, fetchPlace } from '../infra/audio/place-recordings';
 import { PlaceVoices } from '../infra/audio/place-voices';
 import { RideBus } from '../infra/audio/ride-bus';
 import { RideVoices } from '../infra/audio/ride-voices';
@@ -34,6 +35,7 @@ export function wireSound(w: Wiring): void {
       const bus = new RideBus(ctx, out);
       const ride = new RideVoices(ctx, bus.input);
       const pedal = (pedals = new PedalVoice(ctx, bus.input, fetchPedal, w.log));
+      const freewheel = new FreewheelVoice(ctx, bus.input, fetchFreewheel, w.log);
       const land = (places = new PlaceVoices(ctx, bus.input, fetchPlace, w.log));
       const garage = new GarageVoices(ctx, out, fetchGarage, w.log);
       return {
@@ -41,6 +43,7 @@ export function wireSound(w: Wiring): void {
           bus.apply(frame);
           ride.apply(frame);
           pedal.apply(frame.ride);
+          freewheel.apply(frame.ride);
           land.apply(frame.places);
           garage.apply(frame.garage);
         },

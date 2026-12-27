@@ -18,7 +18,7 @@
  *
  * L'avant-bras du corps s'arrête 3 cm avant le poignet (`clipForearm`) ; la main reprend la même surface de là, avec
  * un recouvrement et un fondu des poids du squelette (voir `bury`). Le gant n'est qu'une zone de couleur
- * (`REGION.glove`) coupée à mi-phalange, avec un léger rebord : la même main sert gantée ou nue.
+ * (`REGION.glove`) coupée à mi-phalange, sans épaisseur : la même main sert gantée ou nue, sans rebord.
  */
 import { Vector3 } from 'three';
 import { REGION } from '../../src/render/core/asset-contract.ts';
@@ -37,7 +37,7 @@ const smooth = (a: number, b: number, x: number) => {
 
 /** Pas de la grille d'extraction : un doigt fait environ 8 cases de large. */
 const CELL = 0.0025;
-const TRIANGLES = 3220;
+const TRIANGLES = 3050;
 /** Plan de coupe en travers de l'avant-bras, en m devant le poignet (négatif : avant lui) : en deçà, c'est l'avant-bras du corps, au-delà la main. */
 const WRIST_CUT = -0.03;
 /** La main commence 12 mm en deçà de ce plan, cachée dans l'avant-bras : les deux maillages se recouvrent, sans fente où l'on verrait le jour. */
@@ -58,8 +58,6 @@ const SEAM_FROM = HAND_START - 0.012;
 const SEAM_TO = HAND_START + 0.014;
 /** Bord du gant sur l'avant-bras, en m avant le poignet (le même que la manchette du bras, `armTube`). */
 const CUFF = -0.018;
-/** Épaisseur du gant : son bord fait un petit rebord sur la peau. */
-const GLOVE_THICK = 0.0007;
 /** Distance du poignet aux jointures du majeur. */
 const MCP = 0.095;
 
@@ -86,6 +84,13 @@ export function handFrame(pose: Pose, s: 'l' | 'r', mirror: 1 | -1) {
   // Le raccord se fait en travers de l'avant-bras, pas de la main : sinon une marche s'y voit quand le poignet plie.
   const along = wr.clone().sub(vec(pose.joints[`elbow_${s}`])).normalize();
   return { wr, kn, d, back, lat, along };
+}
+
+/** En travers du poignet, du pouce vers l'auriculaire : le grand axe de sa section, tournée avec la main qui le prolonge. */
+export function wristAcross(pose: Pose, s: 'l' | 'r', mirror: 1 | -1, grip: HandGrip): Vector3 {
+  const { wr, d, back, lat } = handFrame(pose, s, mirror);
+  const hand = grip === 'hood' ? HOOD : RELAXED;
+  return Frame.wrist(wr, d, back, lat, hand.dev, 0, hand.roll).W;
 }
 
 /**
@@ -179,7 +184,7 @@ export class Frame {
 /**
  * Chaîne de phalanges : capsules à rayon variable, aplaties côté dos (un doigt est plus large qu'épais, l'ongle est
  * plat), un peu resserrées entre deux articulations (qui paraissent ainsi renflées). La zone gantée va de la base à
- * `gloveUntil` (longueur le long de la chaîne), et le gant y fait une petite épaisseur.
+ * `gloveUntil` (longueur le long de la chaîne).
  */
 class Chain implements Shape {
   private readonly starts: number[] = [];
@@ -235,8 +240,7 @@ class Chain implements Shape {
   }
 
   sdf(x: number, y: number, z: number): number {
-    const { d, s } = this.nearest(x, y, z);
-    return d - GLOVE_THICK * (1 - smooth(this.gloveUntil - 0.0006, this.gloveUntil + 0.0006, s));
+    return this.nearest(x, y, z).d;
   }
 
   regionAt(p: Vector3) {
@@ -260,7 +264,7 @@ function pad(center: Vector3, axes: [Vector3, Vector3, Vector3], radii: [number,
       const l2 = (dx * axes[2].x + dy * axes[2].y + dz * axes[2].z) / radii[2];
       const k0 = Math.hypot(l0, l1, l2);
       const k1 = Math.hypot(l0 / radii[0], l1 / radii[1], l2 / radii[2]);
-      return (k1 > 1e-9 ? (k0 * (k0 - 1)) / k1 : -Math.min(...radii)) - (glove ? GLOVE_THICK : 0);
+      return k1 > 1e-9 ? (k0 * (k0 - 1)) / k1 : -Math.min(...radii);
     },
     regionAt: () => (glove ? REGION.glove : REGION.skin),
     skinAt: () => skin,
@@ -340,7 +344,7 @@ const LIMITS = [
 /** De combien une articulation libre se ferme encore pour venir serrer la cocotte. */
 const GRASP = 0.6;
 /** Au contact, la peau s'enfonce un peu : pas de jour entre la main et la cocotte. */
-const PRESS = -0.0008;
+const PRESS = -0.0015;
 
 /**
  * Avance la chaîne d'un doigt de `start` : rend ses articulations et le dos de chaque phalange. La phalange d'indice
@@ -417,7 +421,7 @@ function palmShape(f: Frame, skin: Skin, glove: boolean): Shape {
       let d = (q - 1) * Math.min(h, side);
       d = smax(d, u - palmFront(w) - 0.002, 0.014);
       d = smax(d, -0.012 - u, 0.01);
-      return d - (glove ? GLOVE_THICK : 0);
+      return d;
     },
     regionAt: () => (glove ? REGION.glove : REGION.skin),
     skinAt: () => skin,
@@ -589,8 +593,8 @@ export async function addHand(
         indices: dense.indices,
       };
   // Erreur relative à l'étendue de la main (une vingtaine de cm) : 0,6 mm au plus.
-  // Le premier centimètre de la main, où elle sort de l'avant-bras, garde son maillage dense : simplifié, il s'y froisserait.
-  const simple = await simplify(split.points, split.indices, TRIANGLES, 0.003, (p) => u0(p.x, p.y, p.z) < HAND_START + 0.01);
+  // Les premiers 7 mm de la main, où elle sort de l’avant-bras, gardent leur maillage dense : simplifié, il s'y froisserait.
+  const simple = await simplify(split.points, split.indices, TRIANGLES, 0.003, (p) => u0(p.x, p.y, p.z) < HAND_START + 0.007);
   const g = new Vector3();
   const forearm = new Body([arm], ([da]) => da!);
   const ga = new Vector3();

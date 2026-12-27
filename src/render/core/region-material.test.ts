@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_FINISH, GLASSES_REGIONS, REGION, type RegionName } from './asset-contract';
-import { finishesOf, shownOf, type Kit } from './region-material';
+import { finishesOf, fleshOf, shownOf, type Kit } from './region-material';
 
 const upper = (kit: Parameters<typeof finishesOf>[0]) => finishesOf(kit)[REGION.runUpper]!.color;
 
@@ -48,3 +48,19 @@ describe('shownOf avec une pièce seule', () => {
   });
 });
 
+
+describe('mains nues', () => {
+  it('sans gants, la zone des gants s’éclaire comme la peau ; gantée, comme un tissu', () => {
+    expect(fleshOf({})[REGION.skin]).toBe(1);
+    expect(fleshOf({})[REGION.glove]).toBe(1);
+    expect(fleshOf({ glove: { color: 1 } })[REGION.glove]).toBe(0);
+    expect(fleshOf({ glove: { color: 1 } })[REGION.skin]).toBe(1);
+    expect(fleshOf({})[REGION.jersey]).toBe(0);
+  });
+
+  it('sans gants, la main a la couleur de la peau de ce coureur', () => {
+    expect(finishesOf({ skin: { color: 0x8d5a3b } })[REGION.glove]!.color).toBe(0x8d5a3b);
+    expect(finishesOf({ skin: { color: 0x8d5a3b }, glove: { color: 7 } })[REGION.glove]!.color).toBe(7);
+    expect(finishesOf({})[REGION.glove]).toEqual(finishesOf({})[REGION.skin]);
+  });
+});

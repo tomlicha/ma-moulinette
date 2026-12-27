@@ -41,6 +41,20 @@ describe('rideMix', () => {
     expect(rideMix({ speedMs: 8, powerW: 0, ground: 'asphalt' }).pedal).toBe(0);
   });
 
+  it('jambes arrêtées et vélo lancé : la roue libre, plus vive quand on va vite ; muette en pédalant, à l’arrêt et à pied', () => {
+    const [slow, fast] = [at(10, { cadenceRpm: 0 }), at(30, { cadenceRpm: 0 })] as const;
+    expect(slow.freewheel).toBeGreaterThan(0);
+    expect(fast.freewheel).toBeGreaterThan(slow.freewheel);
+    expect(fast.freewheelRate).toBeGreaterThan(slow.freewheelRate);
+    expect(rideMix({ speedMs: 8, powerW: 0, ground: 'asphalt' }).freewheel).toBeGreaterThan(0);
+    for (const m of [at(30), at(2, { cadenceRpm: 0 }), at(30, { cadenceRpm: 0, ground: 'cabin' }), at(14, { cadenceRpm: 0, onFoot: true })]) expect(m.freewheel).toBe(0);
+    for (const m of [at(100, { cadenceRpm: 0 }), at(5, { cadenceRpm: 0 })]) {
+      expect(m.freewheel).toBeLessThanOrEqual(1);
+      expect(m.freewheelRate).toBeGreaterThanOrEqual(0.6);
+      expect(m.freewheelRate).toBeLessThanOrEqual(1.4);
+    }
+  });
+
   it('les pavés ne sonnent que sur les pavés', () => {
     expect(at(30, { ground: 'cobbles' }).cobbles).toBeGreaterThan(0.5);
     expect(at(30).cobbles).toBe(0);

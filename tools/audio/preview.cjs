@@ -34,7 +34,8 @@ async function render(what) {
   const { rideMix } = await import('/src/domain/sound/ride-mix.ts');
   const { PedalVoice } = await import('/src/infra/audio/pedal-voice.ts');
   const { PlaceVoices } = await import('/src/infra/audio/place-voices.ts');
-  const { fetchPedal, fetchPlace } = await import('/src/infra/audio/place-recordings.ts');
+  const { FreewheelVoice } = await import('/src/infra/audio/freewheel-voice.ts');
+  const { fetchFreewheel, fetchPedal, fetchPlace } = await import('/src/infra/audio/place-recordings.ts');
   const { PLACES, placeMix } = await import('/src/domain/sound/places.ts');
   const { Passers } = await import('/src/domain/sound/passers.ts');
   const { DEFAULT_VOLUME } = await import('/src/app/sound-settings.ts');
@@ -76,6 +77,8 @@ async function render(what) {
   const voices = new RideVoices(ctx, bus.input);
   const pedal = new PedalVoice(ctx, bus.input, fetchPedal, console.log);
   await pedal.load();
+  const freewheel = new FreewheelVoice(ctx, bus.input, fetchFreewheel, console.log);
+  await freewheel.load();
   const land = new PlaceVoices(ctx, bus.input, fetchPlace, console.log);
   if (what === 'lieux') await Promise.all(PLACES.map((p) => land.load(p)));
   const passers = new Passers();
@@ -92,6 +95,7 @@ async function render(what) {
       const ride = rideMix({ speedMs, cadenceRpm: pedals ? 85 : 0, ground });
       voices.apply({ ride, passers: passers.update(heard) }, t + u);
       pedal.apply(ride, t + u);
+      freewheel.apply(ride, t + u);
       land.apply(placeMix(around, ground), t + u);
     }
     kmh = to;
