@@ -21,10 +21,27 @@ export function glassesArt(model: Glasses): string {
 /** Les longues ouvertures en amande du casque grimpeur, sur le même profil que le casque. */
 export const CLIMB_WINDOWS = '<path d="M11 19 Q20 11.5 34 14 Q22 14.5 11 19 Z M8 26 Q18 15.5 37 19.5 Q22 19.5 8 26 Z M13 28.5 Q18 22.5 26 25.5 Q20 29.5 13 28.5 Z M28 27 Q32 22.5 40 25.5 Q35 27 28 27 Z M38 15.5 Q42 18 42.5 22.5 Q39.5 20 38 15.5 Z"/>';
 
-/** Le casque chrono : une goutte, sa queue vers l'arrière, et la grande visière devant. */
-export const CHRONO_ART = {
-  shell: 'M3 30 Q9 17 27 11 Q43 9 44 24 Q31 22 17 33 Q10 33 3 30 Z',
-  visor: 'M44 24 L43.5 34 L17 33 Q31 22 44 24 Z',
+/**
+ * Les casques à visière, de profil : la coque, la visière, le liseré à la seconde couleur, les parties noires (`cover`)
+ * et les aérations au trait.
+ */
+export const VISOR_ART = {
+  // Le chrono : une goutte, sa queue vers l'arrière, et la grande visière devant.
+  chrono: {
+    shell: 'M3 30 Q9 17 27 11 Q43 9 44 24 Q31 22 17 33 Q10 33 3 30 Z',
+    visor: 'M44 24 L43.5 34 L17 33 Q31 22 44 24 Z',
+    stripe: 'M9 23 Q18 13 32 11 L33 13 Q20 16 9 23 Z',
+    cover: '',
+    vents: 'M24 18 L33 16',
+  },
+  // Le grand écran : un dôme rond, une queue courte, l'écran bombé et le cache-oreille noir.
+  screen: {
+    shell: 'M4 32 Q7 13 27 10 Q42 11 44 23 Q34 23 28 27 L19 33 Q11 32 4 32 Z',
+    visor: 'M44 23 Q44 33 37 37 L26 36 Q28 30 30 26 Q36 23 44 23 Z',
+    stripe: 'M8 24 Q14 13 28 12 L30 14 Q17 16 8 24 Z',
+    cover: 'M31 25.5 Q28 30 26.5 36 L17 34.5 Q24 28 31 25.5 Z M4 32 Q5 25 8 21 Q10 26 9.5 32 Z',
+    vents: 'M34 14 L39 17.5',
+  },
 };
 
 const SHAPE: Record<Exclude<Slot, 'shoe' | 'glasses'>, string> = {
@@ -63,7 +80,11 @@ export function pieceColour(piece: Piece): string {
 function shapeOf(piece: Piece, colour: string): string {
   if (piece.slot === 'shoe') return shoeShape(colour);
   if (piece.slot === 'glasses') return GLASSES_ART[piece.shape?.glasses ?? 'shield'];
-  if (piece.shape?.helmetModel === 'chrono') return `<path d="${CHRONO_ART.shell}"/><path d="${CHRONO_ART.visor}" fill="#14171a" fill-opacity=".55"/>`;
+  const model = piece.shape?.helmetModel;
+  if (model === 'chrono' || model === 'screen') {
+    const art = VISOR_ART[model];
+    return `<path d="${art.shell}"/><path d="${art.visor}" fill="#14171a" fill-opacity=".55"/><path d="${art.cover}" fill="#14171a" stroke="none"/>`;
+  }
   if (piece.shape?.helmetModel === 'climb') return `${SHAPE.helmet}<g fill="#14171a" stroke="none">${CLIMB_WINDOWS}</g>`;
   return SHAPE[piece.slot];
 }

@@ -195,6 +195,7 @@ const BASE: Piece[] = [
   { id: 'casque-grimpeur', slot: 'helmetmodel', name: 'Casque grimpeur', from: 'base', paint: {}, shape: { helmetModel: 'climb' } },
   // Le casque de contre-la-montre va avec le vélo de triathlon, comme la roue pleine.
   { id: 'casque-chrono', slot: 'helmetmodel', name: 'Casque chrono', from: 'base', paint: {}, shape: { helmetModel: 'chrono' }, needs: 'velo-triathlon' },
+  { id: 'casque-ecran', slot: 'helmetmodel', name: 'Casque à écran', from: 'base', paint: {}, shape: { helmetModel: 'screen' }, needs: 'velo-triathlon' },
   { id: 'velo-triathlon', slot: 'bike', name: 'Vélo de triathlon', from: 'base', paint: {}, shape: { bike: 'tri' } },
 ];
 
