@@ -34,7 +34,7 @@ export interface Framing {
 const GLASSES: readonly RegionName[] = ['lens', 'eyewear', 'lensHalf', 'eyewearHalf', 'lensRound', 'eyewearRound'];
 
 /** La coque d'origine et les autres, avec les sangles. */
-const HELMET: readonly RegionName[] = ['helmet', 'helmetAlt', 'liner', 'helmetLiner', 'shell', 'shellAlt', 'shellCore', 'visor'];
+const HELMET: readonly RegionName[] = ['helmet', 'helmetAlt', 'liner', 'helmetLiner', 'shell', 'shellAlt', 'shellCore', 'visor', 'leather', 'thread'];
 
 const UPPER = [BONE.pelvis, BONE.spine, BONE.chest, BONE.neck, BONE.upperArmL, BONE.forearmL, BONE.upperArmR, BONE.forearmR];
 
@@ -48,6 +48,7 @@ const OWN: Record<Slot, Own> = {
   shorts: { regions: ['shorts', 'shortsBand'], figure: 'run', view: [0.3, 0.1, 1] },
   helmet: { regions: HELMET, figure: 'sport', view: [0.7, 0.35, 1] },
   helmetmodel: { regions: HELMET, figure: 'sport', view: [0.7, 0.35, 1] },
+  leather: { regions: HELMET, figure: 'sport', view: [0.7, 0.35, 1] },
   glasses: { regions: GLASSES, figure: 'sport', view: [0.45, 0.1, 1] },
   lens: { regions: GLASSES, figure: 'sport', view: [0.3, 0.05, 1] },
   // Toute la chaussure du pied droit : ses accents au maillot, son contrefort, ses câbles et molettes.

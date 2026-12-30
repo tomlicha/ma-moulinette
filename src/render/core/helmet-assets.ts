@@ -7,10 +7,11 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import chronoUrl from '../../assets/helmet-chrono.glb?url';
 import climbUrl from '../../assets/helmet-climb.glb?url';
+import leatherUrl from '../../assets/helmet-leather.glb?url';
 import screenUrl from '../../assets/helmet-screen.glb?url';
 import type { OtherHelmet } from '../../domain/progress/wardrobe/helmet-model';
 
-const URLS: Record<OtherHelmet, string> = { climb: climbUrl, chrono: chronoUrl, screen: screenUrl };
+const URLS: Record<OtherHelmet, string> = { climb: climbUrl, chrono: chronoUrl, screen: screenUrl, leather: leatherUrl };
 
 type Key = `${OtherHelmet}${'' | ':light'}`;
 const ready = new Map<Key, THREE.Mesh>();

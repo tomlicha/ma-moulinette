@@ -108,6 +108,8 @@ export interface Helmet {
   box?: [V3, V3];
   /** La grande visière : une pièce à part, mince comme un verre de lunettes. */
   visor?: Patch;
+  /** Des piqûres et des rivets, posés sur la coque. */
+  stitches?: Patch;
 }
 
 /** Profondeur et demi-épaisseur des traverses intérieures. */
@@ -117,7 +119,7 @@ const STRUT_R = 0.0019;
 const FOAM_STEP = 0.0028;
 
 /** Courbe lissée par les points donnés (Catmull-Rom). */
-function smoothLine(ctrl: V3[]): V3[] {
+export function smoothLine(ctrl: V3[]): V3[] {
   const out: V3[] = [];
   for (let i = 0; i + 1 < ctrl.length; i++) {
     const [a, b, c, d] = [ctrl[Math.max(0, i - 1)]!, ctrl[i]!, ctrl[i + 1]!, ctrl[Math.min(ctrl.length - 1, i + 2)]!];
@@ -525,6 +527,7 @@ const VISOR_TUCK = 0.004;
 
 /** Une pièce en feuille : la face de devant puis la face de derrière, sommet pour sommet, dans le repère de la tête. */
 export interface Patch {
+  region: number;
   points: V3[];
   normals: V3[];
   paint: V3[];
@@ -642,11 +645,11 @@ function visorPatch(shell: Sdf, top: (z: number) => number, bottom: (z: number) 
     tri(a, b, half + b, want);
     tri(a, half + b, half + a, want);
   }
-  return { points, normals, paint: points.map(([, y, z]) => mirror(y, z)), tris };
+  return { region: REGION.visor, points, normals, paint: points.map(([, y, z]) => mirror(y, z)), tris };
 }
 
 /** La spline cubique naturelle par des points (abscisses croissantes) : courbure continue, plate au-delà. */
-function curve(points: [number, number][]): (x: number) => number {
+export function curve(points: [number, number][]): (x: number) => number {
   const n = points.length;
   const h = points.slice(1).map(([x], i) => x - points[i]![0]);
   const slope = points.slice(1).map(([, y], i) => (y - points[i]![1]) / h[i]!);
