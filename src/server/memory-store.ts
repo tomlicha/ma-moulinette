@@ -186,8 +186,11 @@ export function createMemorySegmentStore(accounts: { users: Map<string, User> })
       const key = `${userId}\n${e.id}`;
       if (!rows.has(key)) rows.set(key, { segmentId: e.segmentId, userId, name: '', durationMs: e.durationMs, atMs, splitsMs: [...e.splitsMs] });
     },
-    async bests(segmentId, sinceMs, limit) {
-      return rankRecords(named(segmentId), sinceMs, limit);
+    async bests(segmentIds, sinceMs, limit) {
+      return new Map(segmentIds.flatMap((id) => {
+        const records = rankRecords(named(id), sinceMs, limit);
+        return records.length ? [[id, records] as const] : [];
+      }));
     },
     async dayBests(sinceMs) {
       return [...new Set([...rows.values()].map((r) => r.segmentId))].flatMap((segmentId) =>
