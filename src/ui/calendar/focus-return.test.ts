@@ -17,7 +17,9 @@ function page() {
     };
     return b;
   };
-  return { doc, button, back: new FocusReturn(doc) };
+  /** Ce qui est sur le mur, qu'on quitte. */
+  const onWall = new Set<unknown>();
+  return { doc, button, onWall, back: new FocusReturn(doc, { contains: (n: unknown) => onWall.has(n) }) };
 }
 
 describe('le focus revient à qui a ouvert le mur', () => {
@@ -62,6 +64,18 @@ describe('le focus revient à qui a ouvert le mur', () => {
     const door = button();
     back.want(doc.body as never, door);
     expect(doc.activeElement).toBe(door);
+  });
+
+  it('le focus resté sur un bouton du mur caché (WebKit ne l’a pas encore retiré) ne compte pas', () => {
+    const { doc, button, onWall, back } = page();
+    const [poster, opener, door] = [button(), button(), button()];
+    onWall.add(poster);
+    doc.activeElement = poster;
+    opener.placed = false;
+    back.want(opener, door);
+    opener.placed = true;
+    back.retry();
+    expect(doc.activeElement).toBe(opener);
   });
 
   it('ne reprend jamais un focus posé ailleurs', () => {

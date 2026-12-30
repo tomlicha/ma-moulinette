@@ -56,7 +56,7 @@ export function composeRideWall(w: Wiring, host: RideWallHost): RideWallKit {
   let counting: ReturnType<typeof setInterval> | undefined;
   /** Qui a ouvert le mur : le focus lui revient à la fermeture. */
   let opener: Focusable | undefined;
-  const back = new FocusReturn(document);
+  const back = new FocusReturn(document, root);
 
   const wall = new RideWall({
     book: host.book,
