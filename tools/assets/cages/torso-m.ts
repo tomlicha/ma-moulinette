@@ -18,24 +18,25 @@ const ROWS: TorsoRow[] = [
   { s: 0.38, w: 0.146, front: 0.093, back: 0.091, dr: [0, -0.002, -0.002, 0, 0, 0, 0.002, 0, -0.004] }, // côtes basses, sous le bord des pectoraux
   // Pectoraux de part et d'autre du sternum, omoplates, sillon de la colonne.
   { s: 0.46, w: 0.16, front: 0.104, back: 0.098, dr: [0.001, 0.008, 0.007, 0.001, 0, 0, 0.005, 0.004, -0.004] },
-  { s: 0.53, w: 0.163, front: 0.1, back: 0.1, dr: [0.001, 0.006, 0.007, 0.002, 0, 0, 0.006, 0.004, -0.003] }, // aisselles
-  { s: 0.58, w: 0.165, front: 0.08, back: 0.09, n: 2.7 }, // clavicules
+  { s: 0.53, w: 0.161, front: 0.1, back: 0.1, dr: [0.001, 0.006, 0.007, 0.002, 0, 0, 0.006, 0.004, -0.003] }, // aisselles
+  { s: 0.578, w: 0.157, front: 0.08, back: 0.09, n: 2.4 }, // clavicules
   // Acromion : le bout de l'épaule, un peu au-dessus de la tête de l'humérus ; devant, le creux sous la gorge.
-  { s: 0.612, w: 0.166, front: 0.064, back: 0.08, n: 2.6, ds: [-0.008, -0.007, -0.004, -0.002, 0, 0.002, 0.004, 0.006, 0.008] },
-  { s: 0.648, w: 0.112, front: 0.055, back: 0.07, n: 2.3, ds: [-0.004, -0.004, -0.004, -0.006, -0.012, -0.006, -0.002, 0.002, 0.006] }, // trapèzes, en pente vers l'épaule
+  { s: 0.607, w: 0.154, front: 0.064, back: 0.08, n: 2.2, ds: [-0.008, -0.007, -0.004, -0.002, 0, 0.002, 0.004, 0.006, 0.008] },
+  { s: 0.645, w: 0.102, front: 0.055, back: 0.07, n: 2.3, ds: [-0.004, -0.004, -0.004, -0.006, -0.012, -0.006, -0.002, 0.002, 0.006] }, // trapèzes, en pente vers l'épaule
   { s: 0.664, w: 0.058, front: 0.053, back: 0.057, n: 2 }, // base du cou
 ];
 
 /**
  * Épaisseur du tronc : la cage thoracique et le dos un peu plus profonds que les cotes ci-dessus, et un peu plus
- * larges sous les épaules. Le bassin (où se raccordent les jambes), l'acromion et la base du cou ne bougent pas.
+ * étroits sous les épaules (poitrine d'environ 31 cm de large pour 1,75 m). Le bassin (où se raccordent les jambes), l'acromion et la base du cou ne bougent pas.
  */
-const DEPTH = 1.28;
-const WIDTH = 1.08;
+const DEPTH = 1.17;
+const WIDTH = 0.98;
 const ramp = (s: number, a: number, b: number) => Math.min(1, Math.max(0, (s - a) / (b - a)));
 const thick = (r: TorsoRow): TorsoRow => {
   const d = 1 + (DEPTH - 1) * ramp(r.s, 0.14, 0.3) * (1 - ramp(r.s, 0.585, 0.675));
-  const w = 1 + (WIDTH - 1) * ramp(r.s, 0.14, 0.3) * (1 - ramp(r.s, 0.53, 0.612));
+  // La taille garde sa largeur : le buste ne se resserre que sous les épaules.
+  const w = 1 + (WIDTH - 1) * ramp(r.s, 0.3, 0.46) * (1 - ramp(r.s, 0.53, 0.612));
   return { ...r, w: r.w * w, front: r.front * d, back: r.back * d };
 };
 

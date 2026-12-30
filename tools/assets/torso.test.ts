@@ -3,7 +3,7 @@ import { Matrix4, Vector3 } from 'three';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { BIND_CRANK, DEFAULT_BODY, SKELETON, solvePose, solveTorsoAngle } from '../../src/render/riders/rider-pose.ts';
 import { solveBindPose } from '../../src/render/riders/run-pose.ts';
-import { bodyImplicit, cageTorso, torsoTube } from './avatar.ts';
+import { armTube, bodyImplicit, cageTorso, torsoTube } from './avatar.ts';
 import { BIKE_FIT } from './bike.ts';
 import { FIGURE } from './figure.ts';
 import { createIO } from './gltf.ts';
@@ -24,12 +24,12 @@ function volume(shape: Shape, tube: Tube): number {
   return n * 1e-6;
 }
 
-// Demi-largeur attendue à l'acromion : celle du squelette chez l'homme ; la femme a les épaules plus étroites sur le
-// même squelette (le deltoïde et le bras couvrent la différence).
+// Demi-largeur attendue du buste à l'acromion : un peu en dedans de l'épaule du squelette, le bras et le deltoïde
+// couvrant le reste ; la femme a les épaules plus étroites sur le même squelette (`ArmShape.inset`).
 // La pente se mesure depuis le bord du cou : celui de la femme (0,82 de celui de l'homme) est 1 cm plus près de l'axe.
 describe.each([
-  ['l’homme', FIGURE.m.torso, DEFAULT_BODY.shoulderHalfWidth, 0.07],
-  ['la femme', FIGURE.f.torso, DEFAULT_BODY.shoulderHalfWidth - 0.01, 0.06],
+  ['l’homme', FIGURE.m.torso, DEFAULT_BODY.shoulderHalfWidth - 0.012, 0.07],
+  ['la femme', FIGURE.f.torso, DEFAULT_BODY.shoulderHalfWidth - 0.022, 0.06],
 ] as const)('buste de %s en cage', (_, M, shoulder, neckEdge) => {
   let trunkSeated: Shape, trunkStanding: Shape, tubeSeated: Tube, tubeStanding: Tube;
   let body: ReturnType<typeof bodyImplicit>;
@@ -116,6 +116,29 @@ describe.each([
     }
     expect(same / N).toBeGreaterThanOrEqual(0.98);
   }, 120_000);
+});
+
+// Mensurations d'un cycliste d'1,75 m : au-delà, les épaules paraissent massives de face.
+describe('proportions du haut du corps', () => {
+  /** Tour du bras à mi-biceps (m), lu sur le profil du tube. */
+  const biceps = (shape: typeof FIGURE.m.torso) => {
+    const tube = armTube(standing, 'l', 1, false, shape.arm);
+    const s = tube.points[0]!.distanceTo(tube.points[1]!) + 0.12;
+    let sum = 0;
+    for (let i = 0; i < 90; i++) sum += tube.radius(s, (2 * Math.PI * i) / 90);
+    return (sum * 2 * Math.PI) / 90;
+  };
+
+  it('des bras de cycliste, pas d’haltérophile, plus fins chez la femme', () => {
+    expect(biceps(FIGURE.m.torso)).toBeGreaterThan(0.27);
+    expect(biceps(FIGURE.m.torso)).toBeLessThan(0.32);
+    expect(biceps(FIGURE.f.torso)).toBeGreaterThan(0.24);
+    expect(biceps(FIGURE.f.torso)).toBeLessThan(0.29);
+  });
+
+  it('la femme a l’épaule rentrée d’au moins 1 cm de chaque côté', () => {
+    expect(FIGURE.f.torso.arm.inset - FIGURE.m.torso.arm.inset).toBeGreaterThanOrEqual(0.01);
+  });
 });
 
 describe('poitrine de la femme', () => {
