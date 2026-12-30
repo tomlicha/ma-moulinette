@@ -13,8 +13,8 @@ describe('déménagement', () => {
     expect(picked?.featured.id).toBe(announcement.id);
   });
 
-  it('dit ce qu’il y a à faire : sorties en attente, reconnexion, icône', () => {
-    for (const words of ['mamoulinette.com', 'sorties en attente', 'reconnecte-toi', 'icône']) expect(entry.text).toContain(words);
+  it('dit ce qu’il y a à faire et ce qui suit : sorties en attente, compte, icône', () => {
+    for (const words of ['mamoulinette.com', 'sorties en attente', 'ton compte te suit', 'icône']) expect(entry.text).toContain(words);
   });
 
   it('dit où sont les sorties à envoyer : on la lit aussi depuis la nouvelle adresse', () => {

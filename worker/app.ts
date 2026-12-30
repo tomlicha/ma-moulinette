@@ -3,7 +3,7 @@
  * comptes (connexion Strava), données du coureur synchronisées entre ses appareils, salle temps réel (Durable Object)
  * et envoi des sorties sur le compte Strava de chacun.
  * Toute requête passe par ce code (`run_worker_first` de wrangler.app.toml) : worker/front-door.ts sert le site et renvoie
- * `www` vers le domaine nu ; seul /api/* atteint la suite. /assets/* : voir worker/assets-guard.ts (un fichier absent reçoit
+ * `www` vers le domaine nu et l'ancienne adresse vers la nouvelle (session comprise) ; seul /api/* atteint la suite. /assets/* : voir worker/assets-guard.ts (un fichier absent reçoit
  * un 404, pas la page d'accueil).
  * Secrets à créer avec `npx wrangler secret put -c wrangler.app.toml` : STRAVA_CLIENT_ID, STRAVA_CLIENT_SECRET,
  * GARMIN_CLIENT_ID, GARMIN_CLIENT_SECRET, GARMIN_ENCRYPTION_KEY (docs/integrations/garmin.md), INTERVALS_CLIENT_SECRET,
@@ -42,7 +42,7 @@ import { CLOSE_NAME_PENDING, CLOSE_OUTDATED, CLOSE_SIGNED_OUT } from '../src/ser
 import { WORLDS } from '../src/domain/course/courses/worlds.ts';
 import { WORLD_PATH } from '../src/infra/net/world-client.ts';
 import type { AssetFetcher } from './assets-guard.ts';
-import { frontDoor } from './front-door.ts';
+import { frontDoor, NEW_ORIGIN } from './front-door.ts';
 import { createD1AccountStore } from './account-store.ts';
 import { createD1FriendStore } from './friend-store.ts';
 import { createD1SyncStore } from './sync-store.ts';
@@ -129,7 +129,7 @@ export default {
   async fetch(req: Request, env: Env, ctx: { waitUntil(work: Promise<unknown>): void }): Promise<Response> {
     const url = new URL(req.url);
     // Avant de construire les services de comptes : un fichier du site n'en a pas besoin.
-    const front = frontDoor(req, env.ASSETS);
+    const front = frontDoor(req, env.ASSETS, (visit) => createAccounts({ store: createD1AccountStore(env.DB) }).moveSession(visit, NEW_ORIGIN));
     if (front) return front;
     const { accounts, strava, intervals, nolio, garmin, erase, revocations } = accountServices(
       env,
