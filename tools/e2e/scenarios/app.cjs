@@ -256,9 +256,10 @@ module.exports = async function app({ browser, url }) {
   await closeRecap();
 
   // Sur un poste lent, la vue 3D peut finir de se construire après les gestes : attendre qu'elle se soit annoncée (ou qu'elle
-  // ait renoncé) avant de lire le journal. Le délai dépassé, la vérification ci-dessous le signale.
+  // ait renoncé) avant de lire le journal. Le délai dépassé, la vérification ci-dessous le signale. Sans carte graphique, la
+  // construction dépasse parfois 120 s sur iPad, et le scénario n'attend plus rien d'autre qui lui laisse ce temps.
   await page
-    .waitForFunction(() => /rendu 3D : (WebGPU|WebGL2) · qualité |rendu 3D indisponible/.test(document.getElementById('log')?.textContent ?? ''), null, { timeout: 120_000 })
+    .waitForFunction(() => /rendu 3D : (WebGPU|WebGL2) · qualité |rendu 3D indisponible/.test(document.getElementById('log')?.textContent ?? ''), null, { timeout: 300_000 })
     .catch(() => {});
 
   // Le journal : heures retirées ; ce qui doit y être, et ce qui ne doit pas y être.
