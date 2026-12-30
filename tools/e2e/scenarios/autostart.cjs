@@ -144,8 +144,9 @@ async function waitingAtStart({ browser, url }) {
   await click('[data-wo="sample:sweet-spot"]');
   await click('.wo-start');
   await wait(() => document.querySelector('[data-view="sortie"]')?.hidden === false && !document.getElementById('ride-start-prompt').hidden);
-  // Le panneau se redessine après la phrase ; sur une machine lente, pas tout de suite.
-  await wait(() => /^Séance : /.test(document.querySelector('#hud [data-h="kind"]')?.textContent ?? ''));
+  // Tout ce que l'étape vérifie, ensemble. Le panneau nomme la séance dès l'arrivée sur la Sortie, la phrase ne vient qu'après
+  // le fondu : si l'attente ci-dessus a expiré, le nom seul ferait cliquer trop tôt, et « Démarrer » lancerait une sortie libre.
+  await wait(() => !document.getElementById('ride-start-prompt').hidden && /^Séance : /.test(document.querySelector('#hud [data-h="kind"]')?.textContent ?? ''));
   await steps.mark('au départ, la séance est annoncée', { prompt: 'Pédale pour lancer ta séance', kind: /^Séance : /, ride: 'Démarrer la séance', woStartHidden: false });
   await click('#ride-toggle');
   await sleep(500);
