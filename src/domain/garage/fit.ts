@@ -15,6 +15,7 @@ const GESTURE: Record<Slot, FitGesture | null> = {
   shorts: 'torso',
   helmet: 'head',
   helmetmodel: 'head',
+  leather: 'head',
   glasses: 'eyes',
   lens: 'eyes',
   shoe: 'feet',

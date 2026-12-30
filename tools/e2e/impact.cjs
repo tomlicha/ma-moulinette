@@ -152,13 +152,13 @@ const SCENARIOS = {
     'src/composition/{progress,progress-kit,ride-log,ride-log-kit}.ts', 'src/ui/ride/{hud.ts,hud.css,sortie.css}',
   ],
   segments: [
-    'src/domain/segments/**', 'src/app/segment-*.ts', 'src/ui/ride/{segment-*,segment.css}', 'src/composition/segments*.ts',
+    'src/domain/segments/**', 'src/app/{segment-*,hall-of-fame}.ts', 'src/ui/ride/{segment-*,segment.css}', 'src/ui/segments/**', 'src/composition/segments*.ts',
     'src/render/world/segment-arches.ts', 'src/ui/ride/ride-map.ts', 'src/composition/ride-log-kit.ts',
   ],
   casque: [
     'src/domain/progress/wardrobe/**', 'src/ui/home/garage-wardrobe-*.ts', 'src/ui/progress/{closet-model,piece-art,piece-tile-art}.ts',
     'src/render/core/{helmet-assets,region-material,asset-contract}.ts', 'src/render/riders/{helmet-swap,rider,light-assets,piece-framing,piece-studio,posed-figure,rider-stage}.ts',
-    'src/render/garage/garage-rider.ts', 'src/assets/helmet-{climb,chrono,screen}.glb', 'tools/assets/{helmet,helmet-glb,head}.ts',
+    'src/render/garage/garage-rider.ts', 'src/assets/helmet-{climb,chrono,screen,leather}.glb', 'tools/assets/{helmet,helmet-cage,helmet-glb,head}.ts',
   ],
   tribike: [
     'src/domain/progress/wardrobe/**', 'src/ui/home/garage-wardrobe-*.ts', 'src/ui/progress/{closet-model,piece-art,piece-tile-art}.ts', 'src/app/garage-dressing.ts',

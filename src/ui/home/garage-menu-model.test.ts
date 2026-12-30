@@ -6,7 +6,7 @@ const quiet = { riding: 0, rendezvous: false, piece: false, level: 1, news: fals
 
 describe('menu du garage', () => {
   it('au calme : le niveau sur « Moi », rien d’autre', () => {
-    expect(menuSigns(quiet)).toEqual({ friends: {}, challenges: {}, outfit: {}, me: { badge: '1' }, settings: {} });
+    expect(menuSigns(quiet)).toEqual({ friends: {}, challenges: {}, records: {}, outfit: {}, me: { badge: '1' }, settings: {} });
   });
 
   it('le nombre d’amis en sortie l’emporte sur le point du rendez-vous', () => {
