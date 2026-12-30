@@ -141,6 +141,35 @@ describe('proportions du haut du corps', () => {
   });
 });
 
+// Vu de dos, sur le vélo : la peau va du dos au bras sans sillon (`TorsoShape.rearShoulder`).
+describe.each([
+  ['l’homme', FIGURE.m.torso, 0.16],
+  ['la femme', FIGURE.f.torso, 0.15],
+] as const)('arrière de l’épaule de %s', (_, shape, arm) => {
+  it('le dos reste bombé jusqu’au bras, sans creux', () => {
+    const { implicit } = bodyImplicit(seated, true, { glove: true, grip: 'hood' }, shape);
+    const v = (p: { x: number; y: number; z: number }) => new Vector3(p.x, p.y, p.z);
+    const { x, y, z } = seated.bases.chest;
+    const [side, up, front] = [v(x), v(y), v(z)];
+    const neck = v(seated.joints.neckBase);
+    const fromNeck = v(seated.joints.shoulder_l).sub(neck);
+    const [sign, height] = [Math.sign(fromNeck.dot(side)), fromNeck.dot(up) - 0.04];
+    /** Profondeur de la peau du dos (m), à `out` m de la colonne, 4 cm sous l'épaule. */
+    const depth = (out: number) => {
+      const p = new Vector3();
+      for (let back = 0.2; back > -0.05; back -= 0.0005) {
+        p.copy(neck).addScaledVector(up, height).addScaledVector(side, sign * out).addScaledVector(front, -back);
+        if (implicit.sdf(p.x, p.y, p.z) < 0) return back;
+      }
+      return NaN;
+    };
+    // Jusqu'au bras (`arm`, m de la colonne), tous les centimètres.
+    const profile = Array.from({ length: Math.round((arm - 0.1) / 0.01) + 1 }, (_, i) => depth(0.1 + i * 0.01));
+    // Un creux, c'est une pente qui s'adoucit après avoir plongé : différence seconde positive.
+    for (let i = 1; i < profile.length - 1; i++) expect(profile[i + 1]! - 2 * profile[i]! + profile[i - 1]!).toBeLessThan(0.0022);
+  }, 600_000);
+});
+
 describe('poitrine de la femme', () => {
   const F = FIGURE.f.torso;
   const tube = new Tube(torsoTube(standing, F));

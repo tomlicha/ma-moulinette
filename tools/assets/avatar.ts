@@ -484,6 +484,22 @@ function deltoid(pose: Pose, s: 'l' | 'r', mirror: 1 | -1, shape: TorsoShape): S
   });
 }
 
+/** Arrière de l'épaule : la masse qui mène le dos au bras sans sillon (`TorsoShape.rearShoulder`). */
+function rearShoulder(pose: Pose, s: 'l' | 'r', mirror: 1 | -1, shape: TorsoShape): Shape {
+  const C = pose.bases.chest;
+  const [x, up, front] = [vec(C.x), vec(C.y), vec(C.z)];
+  const neck = vec(pose.joints.neckBase);
+  const { side, back, radii } = shape.rearShoulder;
+  const height = vec(pose.joints[`shoulder_${s}`]).sub(neck).dot(up) - 0.048;
+  return new Ellipsoid({
+    center: neck.addScaledVector(up, height).addScaledVector(x, mirror * side).addScaledVector(front, -back),
+    axes: [x, up, front],
+    radii,
+    region: () => REGION.jersey,
+    skin: { joints: [bone('chest'), bone(`upperarm_${s}`)], weights: [0.7, 0.3] },
+  });
+}
+
 /**
  * Trapèze : une seule masse d'une épaule à l'autre, posée sur le haut du buste autour de la base du cou. D'un seul
  * tenant, elle ne creuse pas de gouttière le long de la colonne.
@@ -561,16 +577,20 @@ export function bodyImplicit(pose: Pose, seated: boolean, hands: HandOptions, sh
   const trap = trapezius(pose, shape);
   const deltL = deltoid(pose, 'l', 1, shape);
   const deltR = deltoid(pose, 'r', -1, shape);
+  const rearL = rearShoulder(pose, 'l', 1, shape);
+  const rearR = rearShoulder(pose, 'r', -1, shape);
   // La cage porte les trapèzes : la masse à part ne sert qu'au buste en tube.
-  const shapes: Shape[] = [trunkShape, pelvis, legL, legR, forearmL, forearmR, neckStub, trap, deltL, deltR];
+  const shapes: Shape[] = [trunkShape, pelvis, legL, legR, forearmL, forearmR, neckStub, trap, deltL, deltR, rearL, rearR];
   const saddle = seated ? saddlePrint(pose) : undefined;
   const implicit = new Body(shapes, (d, x, y, z) => {
-    const [dT, dP, dLL, dLR, dAL, dAR, dN, dTr, dDL, dDR] = d as [number, number, number, number, number, number, number, number, number, number];
+    const [dT, dP, dLL, dLR, dAL, dAR, dN, dTr, dDL, dDR, dRL, dRR] = d as [number, number, number, number, number, number, number, number, number, number, number, number];
     let trunk = smin(dT, dP, seated ? 0.025 : 0.045);
     if (!shape.cage) trunk = smin(trunk, dTr, 0.09);
     trunk = smin(trunk, dN, 0.035);
     trunk = smin(trunk, dDL, 0.025);
     trunk = smin(trunk, dDR, 0.025);
+    trunk = smin(trunk, dRL, 0.045);
+    trunk = smin(trunk, dRR, 0.045);
     if (saddle) trunk = smax(trunk, -saddle.sdf(x, y, z), 0.022);
     const lower = smin(smin(trunk, dLL, 0.07), dLR, 0.07);
     return Math.min(lower, smin(trunk, dAL, 0.04), smin(trunk, dAR, 0.04));

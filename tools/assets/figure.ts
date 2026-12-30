@@ -24,6 +24,11 @@ export interface TorsoShape {
   chest: Bump[];
   /** Deltoïde : demi-axes (vers l'extérieur, le long du bras, vers l'avant). */
   deltoid: V3;
+  /**
+   * Arrière de l'épaule, entre le dos et le bras : sans lui, un sillon sépare le bras du buste, très visible de dos.
+   * `side` et `back` : son centre, à côté de la colonne et en arrière d'elle ; `radii` : vers l'extérieur, le haut, l'arrière.
+   */
+  rearShoulder: { side: number; back: number; radii: V3 };
   /** Trapèze : part de la demi-largeur d'épaules, demi-hauteur, demi-profondeur. */
   trapezius: V3;
   /** Échelle du cou, et sa pomme d'Adam. */
@@ -85,6 +90,7 @@ const MALE: FigureShape = {
       { s: 0.5, theta: -0.5, h: 0.003, ws: 0.06, wt: 0.45 },
     ],
     deltoid: [0.031, 0.068, 0.044],
+    rearShoulder: { side: 0.135, back: 0.028, radii: [0.052, 0.074, 0.045] },
     trapezius: [0.82, 0.052, 0.062],
     neck: 1,
     adamsApple: true,
@@ -109,6 +115,7 @@ const FEMALE: FigureShape = {
       { s: 0.455, theta: -0.42, h: 0.034, ws: 0.05, wt: 0.36 },
     ],
     deltoid: [0.026, 0.062, 0.038],
+    rearShoulder: { side: 0.118, back: 0.022, radii: [0.048, 0.068, 0.04] },
     trapezius: [0.76, 0.043, 0.055],
     neckRelief: 0, // cou lisse : trois bosses par côté, sur un cou plus fin, s'y lisaient en bosses
     neck: 0.82, // cou de femme : 31 à 33 cm de tour contre 38 à 40 pour l'homme ; plus large, il débordait de la mâchoire
