@@ -8,12 +8,13 @@ const placed = { segment: segmentById('mur')!, startM: 100, endM: 1400 };
 const finish = { type: 'finish' as const, placed, effort: { segmentId: 'mur', durationMs: 240_000, splitsMs: [240_000], avgPowerW: 250 } };
 const tick = () => new Promise((r) => setTimeout(r, 0));
 
-function setup(over: { userId?: string; counts?: boolean } = {}) {
+function setup(over: { userId?: string; counts?: boolean; online?: () => boolean } = {}) {
   const map = new Map<string, string>();
   const fetched: string[] = [];
   const sent: EffortUpload[] = [];
   const boards: string[] = [];
   const ranks: unknown[] = [];
+  let uploads = 0;
   const records = new SegmentRecords({
     userId: () => ('userId' in over ? over.userId : 'u1'),
     counts: () => over.counts ?? true,
@@ -24,15 +25,17 @@ function setup(over: { userId?: string; counts?: boolean } = {}) {
       return { me: 'u1', boards: [{ segmentId: ids[0]!, day: [], all: [] }] };
     },
     send: async (efforts) => {
+      if (over.online && !over.online()) return undefined;
       sent.push(...efforts);
       return { accepted: efforts.map((e) => ({ id: e.id, dayRank: 2, allRank: 3 })), rejected: [] };
     },
     outbox: new SegmentOutbox({ getItem: (k) => map.get(k) ?? null, setItem: (k, v) => void map.set(k, v), removeItem: (k) => void map.delete(k) }, () => 5000),
     board: (me, b) => boards.push(`${me}:${b.segmentId}`),
     ranked: (id, day, all) => ranks.push([id, day, all]),
+    uploaded: () => uploads++,
     clock: () => 5000,
   });
-  return { records, fetched, sent, boards, ranks };
+  return { records, fetched, sent, boards, ranks, uploads: () => uploads };
 }
 
 describe('les records pendant la sortie', () => {
@@ -65,6 +68,20 @@ describe('les records pendant la sortie', () => {
     expect(s.sent).toEqual([{ id: '5000-mur', segmentId: 'mur', rideId: 'r1', durationMs: 240_000, splitsMs: [240_000], avgPowerW: 250, massKg: 72, ageMs: 0 }]);
     expect(s.ranks).toEqual([['mur', 2, 3]]);
     expect(s.fetched).toEqual(['mur']);
+    expect(s.uploads()).toBe(1);
+  });
+
+  it('un temps parti plus tard (hors ligne) se signale aussi', async () => {
+    let online = false;
+    const s = setup({ online: () => online });
+    s.records.events([finish]);
+    await tick();
+    expect(s.uploads()).toBe(0);
+    online = true;
+    await s.records.flush();
+    expect(s.uploads()).toBe(1);
+    await s.records.flush(); // plus rien à envoyer : rien à signaler
+    expect(s.uploads()).toBe(1);
   });
 
   it('visiteur : rien n’est demandé ni envoyé', async () => {
@@ -81,5 +98,6 @@ describe('les records pendant la sortie', () => {
     await tick();
     expect(s.sent).toEqual([]);
     expect(s.fetched).toContain('mur');
+    expect(s.uploads()).toBe(0);
   });
 });

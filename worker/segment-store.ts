@@ -9,6 +9,14 @@ interface Row {
   splits: string;
 }
 
+/** Le record de chaque segment depuis un instant : une ligne par segment, sans relire ce qui est plus vieux. */
+export const DAY_BESTS_SQL = `SELECT segment_id, user_id, duration_ms, at_ms FROM (
+  SELECT e.segment_id, e.user_id, e.duration_ms, e.at_ms,
+         ROW_NUMBER() OVER (PARTITION BY e.segment_id ORDER BY e.duration_ms, e.at_ms) AS n
+  FROM segment_efforts e INDEXED BY segment_efforts_recent JOIN users u ON u.id = e.user_id
+  WHERE e.at_ms > ? AND u.name_confirmed = 1
+) WHERE n = 1`;
+
 /** Les temps sur les segments dans D1 (migration 0026). Seuls les coureurs au nom validé sont classés. */
 export function createD1SegmentStore(db: D1Database): SegmentStore {
   const all = async <T>(sql: string, ...values: unknown[]) => (await db.prepare(sql).bind(...values).all<T>()).results;
@@ -50,6 +58,10 @@ export function createD1SegmentStore(db: D1Database): SegmentStore {
         userId,
       );
       return { day: 1 + (r?.day_n ?? 0), all: 1 + (r?.all_n ?? 0) };
+    },
+    async dayBests(sinceMs) {
+      const rows = await all<{ segment_id: string; user_id: string; duration_ms: number; at_ms: number }>(DAY_BESTS_SQL, sinceMs);
+      return rows.map((r) => ({ segmentId: r.segment_id, userId: r.user_id, durationMs: r.duration_ms, atMs: r.at_ms }));
     },
     async count(userId) {
       const [r] = await all<{ n: number }>('SELECT COUNT(*) AS n FROM segment_efforts WHERE user_id = ?', userId);

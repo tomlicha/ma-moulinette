@@ -93,8 +93,8 @@ Refonte du 19 novembre 2026 : voir [accueil-refonte.md](accueil-refonte.md) (maq
 ### Fonds et logo
 
 - **Fonds** : trois scènes SVG ([`src/ui/home/home-scenes.ts`](../../src/ui/home/home-scenes.ts)) — Rive du lac (couchant), Quais de nuit, Col des Érables (automne) — qui se relaient **toutes les minutes** par fondu de 1,6 s ([`src/ui/home/home-background.ts`](../../src/ui/home/home-background.ts)), en repartant d'une scène tirée au hasard. Le titre et la description suivent l'image. Ils nomment l'ambiance : le seul parcours réellement roulé reste « Colline ». Sans mouvement si le système le demande.
-- **Logo** « Ma Moulinette » (2026-12-27) : un « m » penché à deux arches, la seconde à la couleur d’accent, puis « ma moulinette » en minuscules (Outfit, converti en tracés : aucune police à charger). Au survol, le « m » se retrace. Sur le rail des séances (téléphone), le « m » seul. Balisage dans `index.html` (`#logo-nom-trace` et chaque barre du haut), style `.logo` dans `home.css`. Remplace les capitales penchées au plateau de pédalier.
-- **Icône de l’application** (2026-12-27) : le « m » du logo, sur fond orange brûlé pour l’application installée (`public/icon.svg`, PNG refaits par `node tools/assets/app-icons.cjs`) et sur fond sombre pour l’onglet (`public/favicon.svg`). Remplace « Le M des cols » (2026-12-04).
+- **Logo** « Ma Moulinette » (2026-12-30) : le M de « Le M des cols », sans son fond bleu ciel (la neige grisée pour se lire sur la pastille claire), puis « ma moulinette » en minuscules (Outfit, converti en tracés : aucune police à charger). Au survol, le M fait un petit saut. Sur le rail des séances (téléphone), le M seul. Balisage dans `index.html` (`#logo-m-trace`, `#logo-nom-trace` et chaque barre du haut), style `.logo` dans `home.css`. Remplace le « m » à deux arches (2026-12-27).
+- **Icône de l’application** « Le M des cols » (2026-12-04, rétablie le 2026-12-30) : un M taillé en deux sommets à facettes, orange aux sommets enneigés, sur un ciel clair. Source `public/favicon.svg`, PNG refaits par `node tools/assets/app-icons.cjs`.
 
 ## Style
 

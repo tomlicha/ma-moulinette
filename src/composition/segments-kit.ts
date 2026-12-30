@@ -6,6 +6,7 @@ import { SegmentOutbox } from '../infra/storage/segment-outbox';
 import { profileMarks, segmentMapOverlay } from '../ui/ride/segment-marks';
 import { SegmentScreen } from '../ui/ride/segment-model';
 import type { SegmentView } from '../ui/ride/segment-view';
+import '../ui/segments/hall-chip.css';
 import { byId as $ } from '../ui/shared/dom';
 import type { CancelReason } from '../domain/segments/timer';
 import type { Wiring } from './wiring';
@@ -45,6 +46,7 @@ export function createSegmentsKit(w: Wiring, ride: SegmentRide): void {
     outbox: new SegmentOutbox(w.prefs),
     board: (me, board) => screen.board(me, board),
     ranked: (segmentId, day, all) => screen.ranked(segmentId, day, all),
+    uploaded: () => w.recordsChanged?.(),
   });
   const phone = matchMedia('(pointer: coarse) and (orientation: landscape) and (max-height: 600px)');
   addEventListener('online', () => void records.flush());
@@ -79,4 +81,30 @@ export function createSegmentsKit(w: Wiring, ride: SegmentRide): void {
   w.rideSession.on('relocated', () => cancel('relocated'));
   w.rideSession.on('stopped', () => cancel('stopped'));
   w.segmentTiming = () => session.timing;
+  hallOfFame(w);
+}
+
+/** Le Hall of fame, ouvert depuis l'accueil : la fenêtre et ses classements, chargés à la première ouverture. */
+function hallOfFame(w: Wiring): void {
+  const chip = $<HTMLButtonElement>('open-hall');
+  let loading: Promise<() => void> | undefined;
+  const load = async () => {
+    const [{ HallOfFame }, { HallScreen }] = await Promise.all([import('../app/hall-of-fame'), import('../ui/segments/hall-screen')]);
+    const screen = new HallScreen($<HTMLDialogElement>('hall'), { select: (id) => hall.select(id), retry: () => hall.retry(), close: () => hall.close() });
+    const hall = new HallOfFame({ userId: () => w.accountUserId, fetch: () => fetchBoards(), show: (state) => screen.show(state) });
+    // Un autre écran (le départ au pédalage compris) ferme la fenêtre.
+    addEventListener('hashchange', () => screen.close());
+    return () => {
+      screen.open();
+      hall.open();
+    };
+  };
+  chip.addEventListener('click', () => {
+    loading ??= load();
+    void loading.then(
+      (open) => open(),
+      () => (loading = undefined),
+    );
+  });
+  chip.hidden = false;
 }

@@ -10,6 +10,7 @@
  *   { type: 'who', q? }             qui est en ligne (filtré par nom) et quels groupes existent
  *   { type: 'figure', figure }    le personnage porté, 'm' ou 'f' (envoyé à la connexion s'il est 'f', et à chaque changement)
  *   { type: 'look', sport, outfit, activity }  mon allure : sport, pièces portées, activité (voir `wardrobe/look.ts`)
+ *   { type: 'jerseysChanged' }      un temps vient d'être envoyé (ou la page vient de se charger) : redire les maillots, puis les relire
  *   { type: 'friends', ids }        mes amis (identifiants de compte) : la salle s'en sert pour les montrer en tête et pour « mes amis peuvent me rejoindre »
  *   { type: 'time', c }             heure du client, pour régler l'horloge commune
  *   { type: 'groupCreate', workout, courseId, startInS, ftpW, massKg }   crée une séance de groupe qui démarre dans `startInS`
@@ -142,7 +143,8 @@ export type ClientGroupMessage =
   | { type: 'groupZone'; zone: PackZone }
   | { type: 'groupDistance'; distanceM: number; pedalling: boolean }
   | { type: 'groupOpen'; eventId: string }
-  | { type: 'eventCancelled'; eventId: string };
+  | { type: 'eventCancelled'; eventId: string }
+  | { type: 'jerseysChanged' };
 
 export type ServerGroupMessage =
   | { type: 'followStart'; slot: number; name: string; pos: NetPosition }
@@ -206,6 +208,8 @@ export function parseClientMessage(text: string): ClientGroupMessage | undefined
       return isSlot(m.slot) ? { type: 'follow', slot: m.slot } : undefined;
     case 'refuse':
       return isSlot(m.slot) ? { type: 'refuse', slot: m.slot } : undefined;
+    case 'jerseysChanged':
+      return { type: 'jerseysChanged' };
     case 'unfollow':
       return { type: 'unfollow' };
     case 'who': {

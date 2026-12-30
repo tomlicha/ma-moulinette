@@ -19,6 +19,15 @@ const content = (over: Partial<ClosetContent> = {}): ClosetContent => ({
 const state = (over: Partial<DressState> = {}): DressState => ({ mode: 'outfit', slot: 'jersey', page: 0, trying: undefined, content: content(), ...over });
 
 describe('wardrobePanel : ce que montre le panneau du vestiaire', () => {
+  it('casque à boudins porté : le volet Couleur du casque montre ses cuirs', () => {
+    const owned = PIECES.filter((p) => p.id === 'casque-boudins' || p.id === 'cuir-marron');
+    const p = wardrobePanel(state({ slot: 'helmet', content: content({ owned, outfit: { helmetmodel: 'casque-boudins' } }) }));
+    expect(p.slot).toBe('leather');
+    expect(p.parts!.map((x) => [x.slot, x.pressed])).toEqual([['leather', true], ['helmetmodel', false]]);
+    expect(p.pieces.map((x) => [x.name, x.worn])).toEqual([['Noir', true], ['Marron', false]]);
+    expect(p.pieces[1]!.paints).toMatchObject({ helmetModel: 'leather', leather: { color: 0x7a431f } });
+  });
+
   it('en tête : Ta tenue, le niveau, Homme / Femme et Vélo / Course', () => {
     const p = wardrobePanel(state());
     expect(p.title).toBe('Ta tenue');

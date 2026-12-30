@@ -1,6 +1,6 @@
 import type { Paint, PaintZone, Paints, Piece, Slot } from '../../domain/progress/wardrobe/pieces';
 import { hex, shade } from './climb-color';
-import { CLIMB_WINDOWS, GLASSES_ART, VISOR_ART } from './piece-art';
+import { CLIMB_WINDOWS, GLASSES_ART, LEATHER_COLOUR, leatherArt, VISOR_ART } from './piece-art';
 import { shoeShape } from './piece-art-shoe';
 
 /**
@@ -28,6 +28,7 @@ const ORIGIN: Record<PaintZone, Paint> = {
   tape: { color: 0x16181d },
   saddle: { color: 0x16181d },
   rubber: { color: 0x141518 },
+  leather: { color: 0x2c292a },
 };
 
 /** Les zones qu'une pièce de l'emplacement peut peindre : les autres restent à l'origine dans sa case. */
@@ -37,6 +38,7 @@ const ZONES: Record<Slot, readonly PaintZone[]> = {
   helmet: ['helmet', 'helmetAlt'],
   // Le modèle prend la couleur portée.
   helmetmodel: [],
+  leather: ['leather'],
   glasses: [],
   lens: ['lens'],
   shoe: ['shoe'],
@@ -117,6 +119,10 @@ function draw(slot: Slot, zone: (z: PaintZone) => string, piece: Piece | undefin
           `<path d="${art.vents}" fill="none" stroke="${DARK}" stroke-width="2.2"/>`,
         ].join('');
       }
+      if (model === 'leather') {
+        // La couleur de casque ne repeint pas le cuir.
+        return leatherArt(around.leather ? hex(around.leather.color) : LEATHER_COLOUR);
+      }
       return [
         `<path d="${HELMET}" fill="${zone('helmet')}"/>`,
         `<path d="M9 22 Q14 13 27 12.5 Q38 13.5 42 21 L38.5 22.5 Q33 16.5 27 16.5 Q16.5 16.5 12.5 24 Z" fill="${zone('helmetAlt')}"/>`,
@@ -126,6 +132,8 @@ function draw(slot: Slot, zone: (z: PaintZone) => string, piece: Piece | undefin
         `<path d="M10 34 L28 29 L34 34" fill="none" stroke="#111214" stroke-width="2"/>`,
       ].join('');
     }
+    case 'leather':
+      return leatherArt(zone('leather'));
     case 'glasses': {
       const model = piece?.shape?.glasses ?? 'shield';
       const lens = model === 'none' ? 'none' : zone('lens');

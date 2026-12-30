@@ -223,6 +223,12 @@ export interface Wiring {
   boost?: () => number;
   /** Un segment se chronomètre : pas d'aspiration (composition/segments-kit.ts). */
   segmentTiming?: () => boolean;
+  /** Mon maillot de record ; posé dès que j'en ai porté un, pour que la tenue se remette quand je le perds (composition/jersey-kit.ts). */
+  ownJersey?: () => import('../domain/segments/jerseys').JerseyKind | undefined;
+  /** Rhabille le personnage du garage (composition/garage-kit.ts) ; absent tant que sa scène n'est pas là. */
+  garageRedress?: () => void;
+  /** Un temps vient de partir : les maillots ont pu changer (composition/jersey-kit.ts). */
+  recordsChanged?: () => void;
   /** La séance de groupe qui roule, pour le peloton de la vue ; `undefined` hors groupe. */
   packInfo: () => PackInfo | undefined;
   riderInputs: RiderInputs;

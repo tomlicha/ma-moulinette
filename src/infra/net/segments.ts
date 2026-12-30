@@ -1,5 +1,6 @@
 /** Les classements des segments et l'envoi des temps (src/server/segments.ts) : le protocole et le client. */
 import type { SegmentBoard } from '../../domain/segments/boards';
+import type { JerseyKind } from '../../domain/segments/jerseys';
 import type { EffortUpload } from '../../domain/segments/upload';
 import { CSRF_HEADER } from '../../shared/protocol/csrf';
 
@@ -11,6 +12,8 @@ export const SEGMENTS_LIMITS = { perRequest: 20, perUser: 20_000, requestChars: 
 export interface SegmentsResponse {
   me: string;
   boards: SegmentBoard[];
+  /** Le maillot de record que je porte en ce moment. */
+  jersey?: JerseyKind;
 }
 
 export interface EffortsResponse {

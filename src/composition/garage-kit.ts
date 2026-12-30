@@ -259,6 +259,11 @@ export function composeGarageKit(w: Wiring, style: HomeStyle): OpenSlot {
   const menu = new GarageMenuView($('garage-menu'), $('garage-settings'), {
     entry: (entry, from) => {
       if (!active() || w.departure.phase !== 'idle') return;
+      // Les records n'ont pas d'objet au garage : la fenêtre s'ouvre par-dessus (composition/segments-kit.ts).
+      if (entry === 'records') {
+        panels.close();
+        return $('open-hall').click();
+      }
       if (entry !== 'settings') return pick(MENU_SPOTS[entry], from);
       door?.close();
       panels.show('settings', from);
@@ -500,14 +505,15 @@ export function composeGarageKit(w: Wiring, style: HomeStyle): OpenSlot {
 
   // --- La tenue ---
   const dress = () => {
-    if (!view || w.prefs.getItem(WardrobeKeeper.KEY) === null) return;
+    if (!view || (w.prefs.getItem(WardrobeKeeper.KEY) === null && !w.ownJersey)) return;
     const v = view;
     void import('../domain/progress/wardrobe/wardrobe').then((m) => {
-      const { bike, run } = m.kitsOf(w.wardrobe.current());
+      const { bike, run } = m.kitsOf(w.wardrobe.current(), w.ownJersey?.());
       void v.dress(bike, run).then(() => stage.redraw());
     });
   };
   w.wardrobe.on('changed', dress);
+  w.garageRedress = dress;
   // La penderie : les maillots qu'on possède, pendus.
   const rack = () => {
     const owned = w.closet?.content().owned;
