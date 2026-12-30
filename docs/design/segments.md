@@ -8,12 +8,19 @@ dit ce qui est en place.
 
 - **Catalogue** (`src/domain/segments/catalog.ts`) : 16 segments, des routes et des portions fixes. Placés sur le trajet à
   mesure qu'on avance : changer de route au carrefour change ce qui s'annonce.
-- **Arches** (`src/render/world/segment-arches.ts`) : départ et arrivée, à pois rouges pour une montée, vertes pour un
-  sprint, avec le nom, la longueur et la pente ; une ligne au sol (blanche au départ, à damier à l'arrivée), visibles à
-  600 m. Le vélodrome garde son portique et sa ligne.
+- **Arches** (`src/render/world/segment-arches.ts`) : départ et arrivée, avec une ligne au sol (blanche au départ, à damier
+  à l'arrivée), visibles à 600 m, et des **barrières** des deux côtés sur les 50 m avant la ligne (`barrier.ts`). Près du
+  début d'une route, elles continuent sur celle qui arrive dans son axe ; elles s'interrompent devant une autre route ou
+  une rue transversale. Le vélodrome garde son portique et sa ligne. En ville, rien ne stationne devant une arche sur les
+  70 m qui la précèdent (`archClearings`).
+- **Montées** (`climb-arch.ts`), comme au sommet d'un col du Tour (demande de Tom, 2026-12-30) : un gros boudin gonflable à
+  pois rouges aux épaules rondes, couronné de deux sommets ; une banderole rouge avec la **catégorie** (`category.ts` :
+  longueur × pente, de 4 à HC), le nom, la longueur et la pente ; barrières et oriflammes à pois (dix de chaque côté, jusqu'à 70 m) ; « ALLEZ ! » peint sur
+  la route avant le départ. Ni marque ni logo du Tour ou de ses partenaires.
 - **Départ d'un sprint** (`sprint-arch.ts`) : arche gonflable effilée, arrondie et penchée vers l'avant, deux petites
-  ailes de chaque côté, un éclair au sommet, une banderole courbe (« SPRINT », le lieu, « DÉPART », la longueur), trois
-  oriflammes de chaque côté dans les 21 m qui précèdent et cinq flèches néon animées dans les 24 m avant la ligne (jaune et vert, sans rien de dressé sur les bords).
+  ailes de chaque côté, un éclair au sommet, une banderole courbe (« SPRINT », le lieu, « DÉPART », la longueur), des
+  barrières vertes au liseré jaune, dix
+  oriflammes de chaque côté dans les 70 m qui précèdent et cinq flèches néon animées dans les 24 m avant la ligne (jaune et vert, sans rien de dressé sur les bords).
 - **Chrono** (`timer.ts`) : annonce 250 m avant, départ lancé en franchissant la ligne, instants interpolés entre deux
   pas, sans aspiration pendant l'effort.
 - **À l'écran** (`src/ui/ride/segment-*`) : sur le côté droit, en tête de l'encart de la carte (demande de Tom, 2026-12-27 :

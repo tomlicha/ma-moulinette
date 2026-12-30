@@ -1,17 +1,19 @@
 import * as THREE from 'three/webgpu';
 import { attribute, exp, float, fract, mix, step, time, vec3 } from 'three/tsl';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { BARRIER_BACKS_M, BARRIER_LAT_M, barrierParts, FLAG_BACKS_M } from './barrier';
 import { ASPHALT_LIFT_M, ROAD_HALF } from './world-layout';
 
 /**
  * Le départ d'un sprint (docs/design/segments.md) : une arche gonflable effilée, arrondie et penchée vers l'avant, deux petites
- * ailes de chaque côté, un éclair au sommet, la banderole qui suit la courbe, des oriflammes au bord de la route et des
+ * ailes de chaque côté, un éclair au sommet, la banderole qui suit la courbe, des barrières et des oriflammes au bord de la route et des
  * flèches néon animées avant la ligne. Les géométries sont dans le repère de l'arche : x en travers de la route, z dans le sens de la marche.
  */
 const GREEN = new THREE.Color(0x12a84f);
 const YELLOW = new THREE.Color(0xffd400);
 const DARK = new THREE.Color(0x14171c);
 const WHITE = new THREE.Color(0xf4f6f8);
+const METAL = new THREE.Color(0xc4c8cf);
 
 /** La courbe de l'arche : demi-largeur et hauteur de l’axe du tube, en m ; au-delà de 2, les épaules s'arrondissent. */
 const HALF = ROAD_HALF + 1.3;
@@ -187,17 +189,19 @@ export function drawSprintBanner(ctx: CanvasRenderingContext2D, width: number, h
 }
 
 /** La route à `backM` mètres avant la ligne, dans le repère de l'arche ; rien au-delà du début de la route. */
-export type RoadBefore = (backM: number) => THREE.Matrix4 | undefined;
+export type RoadBefore = (backM: number, lat?: number) => THREE.Matrix4 | undefined;
 
-/** Trois oriflammes de chaque côté, de plus en plus hautes en approchant de la ligne. */
+/** Dix oriflammes de chaque côté, de plus en plus hautes en approchant de la ligne. */
 export function sprintFlags(road: RoadBefore): THREE.BufferGeometry {
-  const flags = [21, 14, 7].flatMap((back, i) => {
-    const at = road(back);
-    if (!at) return [];
-    const tall = 2.7 + i * 0.4;
-    const color = i % 2 ? YELLOW : GREEN;
+  const flags = FLAG_BACKS_M.flatMap((back, i) => {
+    const tall = 2.6 + i * 0.13;
+    // La plus proche de la ligne est verte, puis elles alternent.
+    const jaune = (FLAG_BACKS_M.length - 1 - i) % 2 === 1;
+    const color = jaune ? YELLOW : GREEN;
     return [-1, 1].flatMap((side) => {
       const x = side * (ROAD_HALF + 1.5);
+      const at = road(back, x);
+      if (!at) return [];
       // Une plume étroite, tournée vers l'extérieur.
       const sail = (from: number, width: number) => {
         const shape = new THREE.Shape();
@@ -211,11 +215,25 @@ export function sprintFlags(road: RoadBefore): THREE.BufferGeometry {
         plain(new THREE.CylinderGeometry(0.035, 0.05, tall + 0.5, 5).translate(x, (tall - 0.5) / 2, 0), WHITE),
         plain(sail(0, 0.5).translate(x, 0, 0), color),
         // Le liseré, un doigt devant la voile.
-        plain(sail(0, 0.13).translate(x, 0, -0.01), i % 2 ? GREEN : YELLOW),
+        plain(sail(0, 0.13).translate(x, 0, -0.01), jaune ? GREEN : YELLOW),
       ].map((g) => g.applyMatrix4(at));
     });
   });
-  return mergeGeometries(flags)!;
+  return flags.length ? mergeGeometries(flags)! : new THREE.BufferGeometry();
+}
+
+/** Des barrières vertes au liseré jaune, des deux côtés avant la ligne d'un sprint. */
+export function sprintBarriers(road: RoadBefore): THREE.BufferGeometry {
+  const parts = BARRIER_BACKS_M.flatMap((back) => {
+    return [-1, 1].flatMap((side) => {
+      const at = road(back, side * BARRIER_LAT_M);
+      if (!at) return [];
+      const { panel, rail, frame } = barrierParts(side);
+      return [plain(panel, GREEN), plain(rail, YELLOW), ...frame.map((g) => plain(g, METAL))].map((g) => g.applyMatrix4(at));
+    });
+  });
+  // Une ligne sans rien de libre avant elle : le bord reste nu, sans géométrie vide à fondre.
+  return parts.length ? mergeGeometries(parts)! : new THREE.BufferGeometry();
 }
 
 /** Les flèches au sol : leurs distances avant la ligne (m), de la plus lointaine à la plus proche. */
