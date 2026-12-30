@@ -276,6 +276,16 @@ module.exports = async function account({ playwright, browser, url }) {
       return Math.round(middle('.account') - middle('.home-brand'));
     });
     if (Math.abs(drop) > 24) s.fail(`« séances, visiteur » : le compte est passé à la ligne (${drop} px sous la marque)`);
+
+    // Fenêtre très étroite (zoom fort, fenêtre réduite), à la souris seulement : au toucher, l'invite à tourner l'appareil
+    // couvre l'écran en portrait. L'en-tête passe sur plusieurs lignes, rien ne sort de l'écran.
+    if (await page.evaluate(() => matchMedia('(pointer: coarse)').matches)) return;
+    await page.setViewportSize({ width: 390, height: 844 });
+    await sleep(500);
+    for (const part of ['.home-brand', '.sea-back', '.chip-news', '.chip-calendar', '.chip-devices', '.chip-rider', '.strava-connect', '.account-legal']) {
+      const problem = await page.evaluate(VISIBLE, `[data-view="seances"] .home-top ${part}`);
+      if (problem) s.fail(`« séances, fenêtre étroite » : ${problem}`);
+    }
   });
 
   // iPhone couché en plein écran (844 × 390, sans bordures) : sur chaque écran qui porte le compte, le bouton Strava et le menu
