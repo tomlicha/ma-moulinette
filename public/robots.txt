@@ -2,4 +2,4 @@ User-agent: *
 Allow: /
 Disallow: /api/
 
-Sitemap: https://ma-moulinette-ride.moulinette-ride.workers.dev/sitemap.xml
+Sitemap: https://mamoulinette.com/sitemap.xml
