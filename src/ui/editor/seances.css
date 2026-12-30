@@ -28,9 +28,16 @@ main:has([data-view='seances']:not([hidden])) { max-width: none; padding: 0; }
 .sea .home-top { grid-column: 1 / -1; }
 .sea .sea-back .nav-ico { display: block; }
 .sea .home-top { flex-wrap: wrap; row-gap: 10px; }
-.sea .home-top .account { margin-left: 0; } /* les pastilles (centrées) prennent l'espace libre, le compte reste à droite */
-.sea .account-pitch { display: none; } /* ici, le bouton seul : l'en-tête porte déjà le retour et trois pastilles */
-@media (max-width: 1200px) { .sea .home-top .account { margin-left: auto; } }
+/* Les pastilles prennent l'espace libre et s'y centrent ; le compte reste à droite, même passé seul à la ligne (à gauche, sa
+   mention légale, plus large que le bouton, sortait de l'écran). */
+.sea .home-chips { flex: 1 0 auto; justify-content: center; margin: 0; }
+.sea .home-top .account { margin-left: auto; }
+.sea .account-pitch { display: none; } /* ici, le bouton seul : l'en-tête porte déjà le retour et les pastilles */
+/* Jusqu'à 1400 px, « Nouveautés » et « Calendrier » se réduisent à leur signe, pour que l'en-tête tienne sur une ligne. */
+@media (max-width: 1400px) {
+  .sea .home-chips :is(.chip-news, .chip-calendar) { width: 48px; padding: 0; justify-content: center; }
+  .sea .home-chips :is(.news-label, .calendar-label) { display: none; }
+}
 .sea button { font-family: inherit; }
 .sea button.secondary, .sea .chip { background: var(--tint-2); color: var(--fg); border: 1px solid var(--edge); }
 .sea button.secondary:hover, .sea .chip:hover { background: var(--tint-3); }
@@ -277,7 +284,7 @@ kbd { font: inherit; font-size: .75rem; border: 1px solid var(--ctl-line); borde
   .sea .home-brand { height: auto; padding: 10px 0; justify-content: center; border-radius: 12px; }
   .sea .home-brand .logo-nom { display: none; }
   .sea .home-brand .logo-mark { width: 32px; height: 22px; }
-  .sea .home-chips { flex-direction: column; align-items: center; gap: 6px; margin: 0; }
+  .sea .home-chips { flex: none; flex-direction: column; align-items: center; gap: 6px; margin: 0; }
   .sea .home-chips .home-chip, .sea .sea-back { box-sizing: border-box; width: 44px; height: 44px; padding: 0; justify-content: center; }
   .sea .home-chips .chip-news { border-width: 1px; border-color: var(--glass-line); }
   .sea .sea-back { align-self: center; border-radius: 50%; }
