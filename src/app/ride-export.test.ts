@@ -392,7 +392,7 @@ describe('RideExport', () => {
         exporter.onRide({ speedKmh: 30, distanceM: 100, altitudeM: 10 } as never, HERE);
         road.current = { name: 'Rive du lac', emoji: '🌊' };
         await exporter.sendToStrava();
-        expect(strava.send.mock.calls[0]![1].description).toBe('🍁 Col des Érables\nhttps://ma-moulinette-ride.moulinette-ride.workers.dev');
+        expect(strava.send.mock.calls[0]![1].description).toBe('🍁 Col des Érables\nhttps://mamoulinette.com');
       });
 
       it('le nom donné par le récapitulatif l\'emporte', async () => {
