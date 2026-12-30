@@ -32,7 +32,7 @@ export function redirectFile(configName = APP_CONFIG) {
 export const PREVIEW_CONFIG = 'wrangler.app.preview.toml';
 
 /**
- * Configuration des aperçus : celle de l'application sans les blocs `[[migrations]]`, avec l'export DO requis.
+ * Configuration des aperçus : celle de l'application sans les domaines ni les blocs `[[migrations]]`, avec l'export DO requis.
  *
  * La migration Durable Object `v1` (WorldRoom) est déjà appliquée au Worker parent. `wrangler preview` la renvoyait
  * pourtant à chaque nouvel aperçu, sans `old_tag`, et Cloudflare refusait le déploiement (code 10079, « got tag ''
@@ -43,9 +43,14 @@ export function stripMigrations(toml) {
   return toml.replace(/^\[\[migrations\]\]\r?\n(?:(?!\[)[^\n]*\n?)*/gm, '');
 }
 
+/** Les domaines (`routes`) sont ceux de la production : un aperçu vit sur sa seule adresse workers.dev. */
+export function stripRoutes(toml) {
+  return toml.replace(/^routes\s*=\s*\[[\s\S]*?^\]\r?\n/m, '');
+}
+
 /** Les previews utilisent `exports` à la place de `migrations` pour déclarer le Durable Object. */
 export function previewConfig(toml) {
-  return `${stripMigrations(toml).trimEnd()}\n\n# Déclaration du Durable Object pour les Worker Previews.\n[exports.WorldRoom]\ntype = "durable-object"\nstorage = "sqlite"\n`;
+  return `${stripRoutes(stripMigrations(toml)).trimEnd()}\n\n# Déclaration du Durable Object pour les Worker Previews.\n[exports.WorldRoom]\ntype = "durable-object"\nstorage = "sqlite"\n`;
 }
 
 /** Vrai pour une branche d'aperçu : Workers Builds donne son nom dans WORKERS_CI_BRANCH ; `main` est la production. */
