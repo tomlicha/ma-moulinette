@@ -6,7 +6,7 @@ import { createMemoryAccountStore, createMemorySegmentStore } from '../src/serve
 import type { SegmentStore } from '../src/server/segments.ts';
 import type { D1Database } from './d1-store.ts';
 import { sqliteD1 } from './fake-d1.ts';
-import { createD1SegmentStore } from './segment-store.ts';
+import { createD1SegmentStore, DAY_BESTS_SQL } from './segment-store.ts';
 
 const effort = (id: string, durationMs: number, segmentId = 'sprint-canal'): EffortUpload => ({ id, segmentId, durationMs, splitsMs: [durationMs / 2, durationMs], avgPowerW: 300, massKg: 70, ageMs: 0 });
 
@@ -63,6 +63,19 @@ for (const [name, make] of [
       expect(await store.ranks('sprint-canal', a, 29_000, 9000, 0)).toEqual({ day: 1, all: 1 });
     });
 
+    it('rend le record du jour de chaque segment couru : le plus rapide, à égalité le premier arrivé', async () => {
+      const { store, ids: [a, b] } = await make();
+      await store.put(a, effort('e1', 30_000), 1000);
+      await store.put(a, effort('e2', 38_000), 6000);
+      await store.put(b, effort('e1', 38_000), 7000);
+      await store.put(b, effort('e2', 90_000, 'col-des-erables'), 6000);
+      const bests = await store.dayBests(5000);
+      expect(bests.sort((x, y) => x.segmentId.localeCompare(y.segmentId))).toEqual([
+        { segmentId: 'col-des-erables', userId: b, durationMs: 90_000, atMs: 6000 },
+        { segmentId: 'sprint-canal', userId: a, durationMs: 38_000, atMs: 6000 },
+      ]);
+    });
+
     it('la fenêtre exclut ce qui est plus vieux : le meilleur est celui d’après', async () => {
       const { store, ids: [a] } = await make();
       await store.put(a, effort('e1', 30_000), 1000);
@@ -81,6 +94,15 @@ for (const [name, make] of [
     });
   });
 }
+
+describe('magasin des temps sur segments (D1, maillots)', () => {
+  it('les records du jour ne relisent que les efforts du jour', () => {
+    const db = new DatabaseSync(':memory:');
+    for (const m of ['0003_accounts.sql', '0026_segment_efforts.sql', '0027_segment_efforts_day.sql']) db.exec(readFileSync(new URL(`./migrations/${m}`, import.meta.url), 'utf8'));
+    const plan = db.prepare(`EXPLAIN QUERY PLAN ${DAY_BESTS_SQL}`).all(0) as { detail: string }[];
+    expect(plan.map((p) => p.detail).join(' ')).toContain('segment_efforts_recent (at_ms>?)');
+  });
+});
 
 describe('magasin des temps sur segments (D1, index)', () => {
   it('le classement des 24 h ne relit pas tout l’historique du segment', () => {

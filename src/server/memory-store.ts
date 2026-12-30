@@ -189,6 +189,11 @@ export function createMemorySegmentStore(accounts: { users: Map<string, User> })
     async bests(segmentId, sinceMs, limit) {
       return rankRecords(named(segmentId), sinceMs, limit);
     },
+    async dayBests(sinceMs) {
+      return [...new Set([...rows.values()].map((r) => r.segmentId))].flatMap((segmentId) =>
+        rankRecords(named(segmentId), sinceMs, 1).map((r) => ({ segmentId, userId: r.userId, durationMs: r.durationMs, atMs: r.atMs })),
+      );
+    },
     async ranks(segmentId, userId, durationMs, atMs, daySinceMs) {
       // Comme le SQL : les autres coureurs seulement ; à égalité, ceux arrivés avant.
       const ahead = named(segmentId).filter((r) => r.userId !== userId && (r.durationMs < durationMs || (r.durationMs === durationMs && r.atMs < atMs)));
