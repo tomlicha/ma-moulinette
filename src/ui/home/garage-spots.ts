@@ -25,6 +25,7 @@ export const SPOTS: Record<GarageSpot, SpotSpec> = {
   poster: { label: 'L’affiche : les parcours', tag: 'Parcours' },
   posterPrev: { label: 'Parcours précédent', tag: 'Précédent' },
   posterNext: { label: 'Parcours suivant', tag: 'Suivant' },
+  rides: { label: 'Les affiches : les sorties', tag: 'Sorties' },
   computer: { label: 'L’ordinateur : tes comptes reliés', tag: 'Comptes reliés' },
   door: { label: 'La porte du garage : rouler avec d’autres', tag: 'Amis' },
   envelope: { label: 'Nouveautés', tag: 'Nouveautés' },

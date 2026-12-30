@@ -3,6 +3,7 @@ import { GarageAttention } from '../app/garage-attention';
 import { GarageDressing } from '../app/garage-dressing';
 import { GarageShowcase, type ShowcaseState } from '../app/garage-showcase';
 import { GarageDoor, type DoorState } from '../app/garage-door';
+import type { WallEntry } from '../app/ride-wall';
 import { GarageLoading } from '../app/garage-loading';
 import { GarageScene } from '../app/garage-scene';
 import { GarageStage } from '../app/garage-stage';
@@ -104,9 +105,13 @@ export function composeGarageKit(w: Wiring, style: HomeStyle): OpenSlot {
   /** Les affiches des sorties (composition/ride-wall.ts), gardées pour la scène qui renaît. */
   let posters: readonly (WallPoster | undefined)[] = [];
   let hungPosters = '';
+  /** Les affiches au repos ont leur bouton, quand il y en a : jamais sans la scène. */
+  const showRides = () => spots.setShown('rides', !!view && posters.some((p) => p?.kind === 'ride'));
   const hangPosters = () => {
+    showRides();
     if (view) void view.setWall(posters).then(() => stage.redraw());
   };
+  showRides();
   w.calendar.attachWall({
     hang: (p) => {
       const key = JSON.stringify(p);
@@ -147,10 +152,10 @@ export function composeGarageKit(w: Wiring, style: HomeStyle): OpenSlot {
     ? new GarageDoor(w.garageOnline, { setTimer: (cb, ms) => setTimeout(cb, ms), clearTimer: (id) => clearTimeout(id as ReturnType<typeof setTimeout>) }, showDoor)
     : undefined;
   const visitors = new GarageVisitorsView($('garage-visitors'), home.querySelector<HTMLElement>('.home-top')!, {
-    open: () => openDoor(),
-    sign: (s) => {
-      openDoor(true); // l'enseigne annonce un rendez-vous : droit à eux
-      // Salle ouverte : la toucher entre ; un refus se lit dans le panneau qui vient de s'ouvrir.
+    open: (slot, from) => openDoor(false, from, { friend: slot }),
+    sign: (s, from) => {
+      openDoor(true, from, { ride: s.id }); // l'enseigne annonce un rendez-vous : droit à lui
+      // Salle ouverte : la toucher entre ; un refus se lit dans la barre qui vient de s'ouvrir.
       if (s.open) w.calendar.enter(s.id);
     },
   });
@@ -210,19 +215,20 @@ export function composeGarageKit(w: Wiring, style: HomeStyle): OpenSlot {
     showMenu();
   }
   let doorOpener: HTMLElement | undefined;
-  function openDoor(rendezvous = false, opener?: HTMLElement): void {
+  function openDoor(rendezvous = false, opener?: HTMLElement, at?: WallEntry): void {
     // Pendant un départ, un panneau par-dessus cacherait « Annuler ».
     if (!door || w.departure.phase !== 'idle') return;
     doorOpener = opener;
     door.open();
     stage.visit('door');
     // Le garage à l'écran : le mur de droite. Sans 3D, ou pas encore prête : le panneau.
-    if (view && home.dataset.garage === 'ready') w.calendar.openWall(friendsAtDoor);
+    if (view && home.dataset.garage === 'ready') w.calendar.openWall(friendsAtDoor, at);
     else w.calendar.openWithFriends(friendsAtDoor, rendezvous);
   }
   function closeDoor(): void {
     door?.close();
-    (doorOpener ?? spots.button('door')).focus({ preventScroll: true });
+    // Un nom touché a pu être redessiné entre-temps.
+    (doorOpener?.isConnected ? doorOpener : spots.button('door')).focus({ preventScroll: true });
   }
 
   // --- Les objets touchés ---
@@ -261,7 +267,7 @@ export function composeGarageKit(w: Wiring, style: HomeStyle): OpenSlot {
       if (!openShowcase(opener)) w.challenges?.open(); // sans la scène : l'ancien écran
       return;
     }
-    if (spot === 'door') return openDoor(false, opener);
+    if (spot === 'door' || spot === 'rides') return openDoor(false, opener);
     door?.close();
     // La fiche du coureur, c'est lui : il ne bouge pas.
     // L'affiche ouvre la carte plein cadre : il serait caché en y allant.
@@ -920,6 +926,7 @@ export function composeGarageKit(w: Wiring, style: HomeStyle): OpenSlot {
       resizer?.disconnect();
       resizer = undefined; // son rappel tient la vue
       view = undefined;
+      showRides();
       painted = '';
       stage.detach();
       // Un canevas garde le contexte graphique qu'on vient de détruire : la prochaine scène en prend un neuf.

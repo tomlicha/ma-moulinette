@@ -6,10 +6,10 @@ import { placeNames, placeSignBox, shortName, type Rect } from '../../domain/gar
 import type { SpotRect } from './garage-spots';
 
 export interface VisitorsActions {
-  /** Un nom touché : « Avec les amis ». */
-  open(): void;
+  /** Un nom touché : l'ami à la place `slot`. */
+  open(slot: number, from: HTMLElement): void;
   /** L'enseigne touchée. */
-  sign(s: DoorSign): void;
+  sign(s: DoorSign, from: HTMLElement): void;
 }
 
 const overlaps = (a: Rect, b: Rect) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
@@ -48,7 +48,7 @@ export class GarageVisitorsView {
     this.from.append(this.inviter, Object.assign(document.createElement('span'), { textContent: 't’invite' }));
     body.append(this.what, this.riders, this.from);
     this.board.append(date, body);
-    this.board.addEventListener('click', () => this.content && this.actions.sign(this.content));
+    this.board.addEventListener('click', () => this.content && this.actions.sign(this.content, this.board));
     host.append(this.board, this.names);
     this.setSign(undefined);
     this.render({ open: false, connected: false, friends: [], shown: [], more: 0 });
@@ -61,7 +61,7 @@ export class GarageVisitorsView {
         const b = document.createElement('button');
         b.type = 'button';
         b.className = 'garage-visitor';
-        b.addEventListener('click', () => this.actions.open());
+        b.addEventListener('click', () => this.actions.open(v.slot, b));
         b.dataset.riding = String(v.riding);
         // La pastille est plus petite que la cible du doigt : elle cache moins l'ami qu'elle nomme.
         const pill = document.createElement('span');
