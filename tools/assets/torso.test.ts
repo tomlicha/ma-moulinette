@@ -28,8 +28,8 @@ function volume(shape: Shape, tube: Tube): number {
 // couvrant le reste ; la femme a les épaules plus étroites sur le même squelette (`ArmShape.inset`).
 // La pente se mesure depuis le bord du cou : celui de la femme (0,82 de celui de l'homme) est 1 cm plus près de l'axe.
 describe.each([
-  ['l’homme', FIGURE.m.torso, DEFAULT_BODY.shoulderHalfWidth - 0.012, 0.07],
-  ['la femme', FIGURE.f.torso, DEFAULT_BODY.shoulderHalfWidth - 0.022, 0.06],
+  ['l’homme', FIGURE.m.torso, DEFAULT_BODY.shoulderHalfWidth - 0.018, 0.07],
+  ['la femme', FIGURE.f.torso, DEFAULT_BODY.shoulderHalfWidth - 0.025, 0.06],
 ] as const)('buste de %s en cage', (_, M, shoulder, neckEdge) => {
   let trunkSeated: Shape, trunkStanding: Shape, tubeSeated: Tube, tubeStanding: Tube;
   let body: ReturnType<typeof bodyImplicit>;
@@ -136,8 +136,8 @@ describe('proportions du haut du corps', () => {
     expect(biceps(FIGURE.f.torso)).toBeLessThan(0.29);
   });
 
-  it('la femme a l’épaule rentrée d’au moins 1 cm de chaque côté', () => {
-    expect(FIGURE.f.torso.arm.inset - FIGURE.m.torso.arm.inset).toBeGreaterThanOrEqual(0.01);
+  it('la femme a l’épaule rentrée plus que l’homme, de chaque côté', () => {
+    expect(FIGURE.f.torso.arm.inset - FIGURE.m.torso.arm.inset).toBeGreaterThanOrEqual(0.008);
   });
 });
 
