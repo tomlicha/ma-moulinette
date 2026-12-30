@@ -60,12 +60,12 @@ describe('le balancier du bassin sur la selle', () => {
 
   it('les épaules se balancent légèrement, une fois par tour, vers la jambe qui pousse', () => {
     const roll = (c: number) => full(c).joints.shoulder_l.y - full(c).joints.shoulder_r.y;
-    expect(span(roll)).toBeGreaterThan(0.012);
-    expect(span(roll)).toBeLessThan(0.028);
+    expect(span(roll)).toBeGreaterThan(0.009);
+    expect(span(roll)).toBeLessThan(0.018);
     expect(span((c) => full(c).joints.shoulder_l.y)).toBeLessThan(0.018);
     const side = (c: number) => full(c).joints.neckBase.x;
-    expect(span(side)).toBeGreaterThan(0.007);
-    expect(span(side)).toBeLessThan(0.016);
+    expect(span(side)).toBeGreaterThan(0.004);
+    expect(span(side)).toBeLessThan(0.009);
     // Pédale gauche en bas (π) : le haut du corps penche à gauche.
     expect(side(Math.PI)).toBeGreaterThan(0.002);
     expect(roll(Math.PI)).toBeLessThan(0);
