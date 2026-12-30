@@ -3,10 +3,12 @@
 // adresse ne doit pas y rester. Deux serveurs sur deux ports, donc deux origines : « ancienne » et « nouvelle ».
 // L'ancienne sert d'abord le vrai service worker (tools/offline/sw.js), puis, après la bascule, le script de départ à
 // /sw.js et une redirection 302 pour tout le reste, /api/ excepté, comme le Worker. Il ignore le serveur de dev.
-//   fermeture : après la bascule, F5 sert encore l'ancienne page sans recharger d'elle-même ; onglet fermé puis rouvert,
-//               on arrive au plus au deuxième essai sur la nouvelle adresse, chemin, paramètres et #ancre gardés ; il ne
-//               reste ni service worker ni cache de l'application sur l'ancienne ;
-//   bouton    : la page demande à la version qui attend de prendre la main (le bouton « Mettre à jour ») et recharge.
+//   fermeture : après la bascule, F5 (premier lancement) sert encore l'ancienne page sans recharger d'elle-même ; onglet
+//               fermé puis rouvert (deuxième lancement), on est sur la nouvelle adresse, chemin, paramètres et #ancre
+//               gardés ; il ne reste ni service worker ni cache de l'application sur l'ancienne ;
+//   bouton    : la page demande à la version qui attend de prendre la main et recharge UNE fois, comme le bouton
+//               « Mettre à jour » (src/app/app-updater.ts).
+// Le serveur « ancien » imite les règles de worker/front-door.ts, que ses tests unitaires vérifient.
 const fs = require('node:fs');
 const http = require('node:http');
 const path = require('node:path');
@@ -80,17 +82,14 @@ module.exports = async function demenagement({ browser }) {
       await steps.mark(tag('après la bascule : toujours l’ancienne adresse'), { url: (u) => u.startsWith(old.origin) });
 
       let arrived = '';
-      let tries = 0;
       if (way === 'fermeture') {
         await page.close();
-        while (tries < 2 && arrived !== expected) {
-          tries++;
-          await sleep(1500);
-          const again = await context.newPage();
-          await again.goto(old.origin + PATH, { waitUntil: 'load' });
-          arrived = again.url();
-          await again.close();
-        }
+        // La version en attente s'active une fois le dernier onglet fermé.
+        await sleep(3000);
+        const again = await context.newPage();
+        await again.goto(old.origin + PATH, { waitUntil: 'load' });
+        arrived = again.url();
+        await again.close();
       } else {
         await page.evaluate(async () => {
           const reg = await navigator.serviceWorker.getRegistration();
@@ -99,14 +98,10 @@ module.exports = async function demenagement({ browser }) {
           await Promise.race([taken, new Promise((resolve) => setTimeout(resolve, 3000))]);
           history.replaceState(null, '', '/?renderer=webgl2#accueil');
         });
-        while (tries < 2 && arrived !== expected) {
-          tries++;
-          await page.reload({ waitUntil: 'load' });
-          arrived = page.url();
-          if (arrived !== expected) await sleep(1500);
-        }
+        await page.reload({ waitUntil: 'load' });
+        arrived = page.url();
       }
-      if (arrived !== expected) steps.fail(tag(`après ${tries} essai(s), ${arrived} au lieu de ${expected}`));
+      if (arrived !== expected) steps.fail(tag(`au deuxième lancement, ${arrived} au lieu de ${expected}`));
 
       // Sur l'ancienne origine (une adresse qui n'est pas redirigée) : plus rien de l'application.
       const check = await context.newPage();
@@ -120,7 +115,7 @@ module.exports = async function demenagement({ browser }) {
       if (errors.length) steps.fail(tag(`erreurs de la page : ${errors.join(' | ')}`));
 
       failures.push(...steps.failures);
-      trace[way] = { steps: steps.list, arrived, tries };
+      trace[way] = { steps: steps.list, arrived };
       await context.close();
     }
   } finally {

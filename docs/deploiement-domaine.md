@@ -45,7 +45,8 @@ Ne fusionner la PR que le jour voulu : une fois fusionnée, le déploiement auto
 
 Sur un navigateur qui avait déjà l'application (elle y marche hors ligne), l'ancienne adresse affiche **encore une
 fois l'ancienne page** : toucher « Mettre à jour », ou fermer tous ses onglets et la rouvrir. La visite d'après est
-redirigée. Sur un navigateur neuf, la redirection est immédiate.
+redirigée. Sur un navigateur neuf, la redirection est immédiate. Une fois le script de départ aux commandes, l'ancienne
+adresse ne s'ouvre plus hors ligne : il faut être passé une fois en ligne sur la nouvelle.
 
 ## Après la bascule
 
@@ -53,6 +54,7 @@ redirigée. Sur un navigateur neuf, la redirection est immédiate.
   `https://ma-moulinette-ride.moulinette-ride.workers.dev/`, choisir la validation par fichier HTML, et donner le nom du
   fichier `google….html` : une petite PR le fait servir à l'ancienne adresse (tout le reste y est redirigé).
 - **Search Console** : ajouter la propriété « Domaine » `mamoulinette.com` (validation par un enregistrement DNS dans
-  Cloudflare), envoyer `https://mamoulinette.com/sitemap.xml`, puis, depuis l'ancienne propriété, « Changement d'adresse ».
-- **48 h après** : passer la redirection de 302 à 301.
+  Cloudflare) et envoyer `https://mamoulinette.com/sitemap.xml`.
+- **48 h après** : passer la redirection de 302 à 301 ; **ensuite seulement**, depuis l'ancienne propriété,
+  « Changement d'adresse » (Google attend un 301, et c'est alors que le référencement passe au nouveau nom).
 - Garder la redirection au moins un an, et le nom renouvelé.
