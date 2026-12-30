@@ -125,8 +125,8 @@ module.exports = async function lastride({ browser, url }) {
   await until(async () => (await text('ride-toggle')) === RIDE_START, 10_000);
 
   await page.evaluate(() => dispatchEvent(new Event('online')));
-  await until(async () => !!server.saved, 30_000);
-  await steps.mark('réseau revenu : partie vers le compte', { saved: true, pending: false });
+  // Le serveur la reçoit avant que la page ait lu sa réponse, et l'attente ne s'efface qu'ensuite.
+  await steps.markWhen('réseau revenu : partie vers le compte', { saved: true, pending: false });
   const fit = Buffer.from(server.saved?.fit ?? '', 'base64');
   if (!(server.saved?.timerS >= 120) || fit.subarray(8, 12).toString() !== '.FIT') {
     steps.fail(`envoi : ${server.saved?.timerS} s, en-tête « ${fit.subarray(8, 12)} »`);
