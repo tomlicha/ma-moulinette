@@ -5,9 +5,9 @@ const decimal = (n: number) => n.toFixed(1).replace('.', ',');
 /** « 1,3 km » ou « 380 m ». */
 export const formatLength = (m: number): string => (m >= 1000 ? `${decimal(m / 1000)} km` : `${Math.round(m)} m`);
 
-/** Un segment en quelques chiffres : « 1,3 km · 7,3 % » pour une montée, sa longueur seule pour un sprint, plat. */
+/** Un segment en quelques chiffres : « 1,3 km · 7,3 % » pour ce qui monte, sa longueur seule pour un sprint ou un tour. */
 export const segmentFigures = (s: Segment): string =>
-  s.kind === 'climb' ? `${formatLength(segmentLengthM(s))} · ${decimal(segmentGradePct(s))} %` : formatLength(segmentLengthM(s));
+  s.kind === 'climb' || s.kind === 'bend' ? `${formatLength(segmentLengthM(s))} · ${decimal(segmentGradePct(s))} %` : formatLength(segmentLengthM(s));
 
 /** 38,4 s ; 4:12,3 ; 1:02:03,4. */
 export function formatEffort(ms: number): string {

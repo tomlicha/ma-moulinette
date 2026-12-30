@@ -1,4 +1,5 @@
-import { SEGMENTS } from '../domain/segments/catalog';
+import type { Leg } from '../domain/course/track';
+import { isSection, SEGMENTS } from '../domain/segments/catalog';
 import { placeLaps, placeSegments, type PlacedSegment } from '../domain/segments/placement';
 import { ANNOUNCE_M, SegmentTimer, type CancelReason, type SegmentEvent, type TimerTick } from '../domain/segments/timer';
 import type { Journey } from '../domain/sim/journey';
@@ -25,8 +26,12 @@ export interface SegmentProgress {
 
 /** De quoi poser le plus long segment à plusieurs routes (un tour de vélodrome) au-delà de l'annonce, en m. */
 const LOOK_M = ANNOUNCE_M + 600;
+const SECTIONS = SEGMENTS.filter((s) => isSection(s.kind));
 const LAPS = SEGMENTS.filter((s) => s.kind === 'lap');
-const SECTIONS = SEGMENTS.filter((s) => s.kind !== 'lap');
+const BENDS = SEGMENTS.filter((s) => s.kind === 'bend');
+
+/** Un chrono qui tourne à part, sans rien montrer en route : seul son temps sort à la ligne. */
+const behind = (place: (legs: readonly Leg[]) => PlacedSegment[]) => ({ timer: new SegmentTimer(), place });
 
 /**
  * Le segment de la sortie en cours : à chaque pas, il pose les segments sur le trajet et fait tourner le chrono.
@@ -38,8 +43,8 @@ export class SegmentSession extends TypedEmitter<{
   progress: [progress: SegmentProgress | undefined];
 }> {
   private readonly timer = new SegmentTimer();
-  /** Le tour complet tourne à part, par-dessus les montées et les sprints. */
-  private readonly laps = new SegmentTimer();
+  /** Les tours complets et les virages de l'Alpe, par-dessus les montées et les sprints. */
+  private readonly behind = [behind((legs) => placeLaps(legs, LAPS)), behind((legs) => placeSegments(legs, BENDS))];
   private shown = false;
 
   constructor(private readonly deps: SegmentSessionDeps) {
@@ -58,20 +63,22 @@ export class SegmentSession extends TypedEmitter<{
     const ahead = placeSegments(this.deps.journey.legsAhead(fromM, distanceM - fromM + LOOK_M), SECTIONS);
     const step = { distanceM, tMs: snapshot.elapsedS * 1000, powerW, eligible: this.deps.eligible() };
     const events = this.timer.update({ ...step, ahead });
-    this.publish([...events, ...this.lapTimes(step)], distanceM);
+    // Les temps du fond d'abord : à une ligne commune (l'arrivée à l'Alpe), c'est la montée qui reste à l'écran.
+    this.publish([...this.timesBehind(step), ...events], distanceM);
   }
 
   /** La sortie s'interrompt ou se déplace : le segment en cours est perdu. */
   cancel(reason: CancelReason): void {
-    this.laps.cancel(reason);
+    for (const { timer } of this.behind) timer.cancel(reason);
     this.publish(this.timer.cancel(reason), 0);
   }
 
-  /** Le tour ne montre rien en route : ni bandeau, ni chrono, seul son temps sort à la ligne. */
-  private lapTimes(step: Omit<TimerTick, 'ahead'>): SegmentEvent[] {
-    const fromM = this.laps.running?.placed.startM ?? step.distanceM;
-    const ahead = placeLaps(this.deps.journey.legsAhead(fromM, step.distanceM - fromM), LAPS);
-    return this.laps.update({ ...step, ahead }).filter((e) => e.type === 'finish');
+  private timesBehind(step: Omit<TimerTick, 'ahead'>): SegmentEvent[] {
+    return this.behind.flatMap(({ timer, place }) => {
+      const fromM = timer.running?.placed.startM ?? step.distanceM;
+      const ahead = place(this.deps.journey.legsAhead(fromM, step.distanceM - fromM));
+      return timer.update({ ...step, ahead }).filter((e) => e.type === 'finish');
+    });
   }
 
   private publish(events: SegmentEvent[], distanceM: number): void {

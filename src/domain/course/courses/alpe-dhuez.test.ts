@@ -5,6 +5,7 @@ import { findHairpins } from '../hairpins';
 import { regionToLocal, regionToWorld } from '../network';
 import { validateNetwork } from '../network-check';
 import { ALPE_DATUM_M, ALPE_REGION } from './alpe-dhuez';
+import { ALPE_ORIGIN } from './alpe-dhuez-data';
 import { COL_DES_ERABLES } from './col-des-erables';
 
 const road = COL_DES_ERABLES.edges.get('alpe-d211')!;
@@ -19,8 +20,8 @@ describe("Alpe d'Huez", () => {
   });
 
   it('a la longueur et les altitudes de la vraie montée, du Bourg-d’Oisans à la station', () => {
-    expect(road.lengthM).toBeGreaterThan(14_400);
-    expect(road.lengthM).toBeLessThan(14_900);
+    expect(road.lengthM).toBeGreaterThan(15_000);
+    expect(road.lengthM).toBeLessThan(15_400);
     expect(ALPE_DATUM_M).toBeCloseTo(717, -1);
     expect(road.altitudeAt(0)).toBe(0);
     expect(real(road.lengthM)).toBeGreaterThan(1830);
@@ -44,9 +45,9 @@ describe("Alpe d'Huez", () => {
   });
 
   it('a ses 21 virages, numérotés sur place, de plus en plus haut', () => {
-    expect(road.def.numberedHairpins).toBe(true);
-    const pins = findHairpins(road);
-    expect(pins).toHaveLength(21);
+    expect(road.def.numberedHairpins).toBe(21);
+    // Au-dessus, les lacets des rues de la station ne sont pas numérotés.
+    const pins = findHairpins(road).slice(0, 21);
     const alts = pins.map((h) => real(h.s));
     for (let i = 1; i < alts.length; i++) expect(alts[i]).toBeGreaterThan(alts[i - 1]!);
     // Le virage 21 vers 800 m, le virage 1 sous la station.
@@ -54,6 +55,18 @@ describe("Alpe d'Huez", () => {
     expect(alts[0]).toBeLessThan(850);
     expect(alts[20]).toBeGreaterThan(1650);
     expect(alts[20]).toBeLessThan(1780);
+  });
+
+  it('suit la D 211 jusqu’en haut : les virages 5 à 1 sont à leur vraie place', () => {
+    // Relevés sur la carte : sans les points de passage, le routeur coupe par la D 211F et passe ailleurs.
+    const REAL: [number, number][] = [[45.0837, 6.0576], [45.0836, 6.0626], [45.0881, 6.0559], [45.0887, 6.0605], [45.0915, 6.0554]];
+    const kx = 111_320 * Math.cos((ALPE_ORIGIN.lat * Math.PI) / 180);
+    const pins = findHairpins(road).slice(16, 21);
+    REAL.forEach(([lat, lon], i) => {
+      const [x, z] = regionToWorld(ALPE_REGION, (lon - ALPE_ORIGIN.lon) * kx, -(lat - ALPE_ORIGIN.lat) * 110_540);
+      const p = road.pointAt(pins[i]!.s);
+      expect([5 - i, Math.hypot(p.x - x, p.z - z) < 40]).toEqual([5 - i, true]);
+    });
   });
 
   it('monte à plus de 10 % par endroits, jamais au-delà de 14 %, et ne redescend pas en route', () => {

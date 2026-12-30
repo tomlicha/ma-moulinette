@@ -6,7 +6,7 @@ dit ce qui est en place.
 
 ## En place (lots 1 à 4, 2026-12-30)
 
-- **Catalogue** (`src/domain/segments/catalog.ts`) : 18 segments, des routes et des portions fixes, dont deux tours complets. Placés sur le trajet à
+- **Catalogue** (`src/domain/segments/catalog.ts`) : 39 segments, des routes et des portions fixes, dont deux tours complets et les 21 virages de l'Alpe. Placés sur le trajet à
   mesure qu'on avance : changer de route au carrefour change ce qui s'annonce.
 - **Arches** (`src/render/world/segment-arches.ts`) : départ et arrivée, avec une ligne au sol (blanche au départ, à damier
   à l'arrivée), visibles à 600 m, et des **barrières** des deux côtés sur les 50 m avant la ligne (`barrier.ts`). Près du
@@ -39,6 +39,15 @@ dit ce qui est en place.
 - **Placement** (`placeLaps`) : sur les routes déjà prises, sans regarder plus loin. Quitter le circuit, mettre en pause ou
   devenir inéligible perd le tour en cours ; il repart au passage suivant sur la ligne.
 - Un temps jusqu'à 12 h est accepté (`upload.ts`).
+
+## Virages de l'Alpe d'Huez (2026-12-30)
+
+- **Quoi** : 21 secteurs, d'un panneau de virage au suivant sur la D 211 (`alpe-virage-21` à `alpe-virage-1`, le dernier
+  jusqu'à l'arrivée), de 185 m à 2,4 km. Leurs bornes sont figées dans le catalogue ; un test les compare à `findHairpins`.
+- **Comme un tour complet** : un chrono en fond, rien à l'écran en route, pas d'arche (les panneaux sont là) ni de
+  maillot. La montée entière (`alpe-dhuez-21`) se chronomètre en même temps et garde l'écran : un temps de virage tient en
+  une ligne sous son chrono. À l'arrivée, les deux finissent ensemble et c'est la montée qui s'affiche.
+- **Au Hall of fame**, leur propre groupe, « Virages de l'Alpe ».
 
 ## Records et classement (compte connecté)
 

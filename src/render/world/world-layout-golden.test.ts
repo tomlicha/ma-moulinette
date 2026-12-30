@@ -16,7 +16,9 @@ import { FAR_MARGIN_M, WorldLayout } from './world-layout';
 // la région de Mont-Tremblant, autour de ses lacs.
 // Puis les rivières sous les ponts de Mont-Tremblant (avant elles : 159157ae:2959992).
 // Puis les virages lissés du 26 décembre 2026 (avant eux : fb4a45e4:2959992) : les routes ont bougé d’au plus 1 m.
-const EXPECTED = '127a5ee7:2959992';
+// Puis la montée de l’Alpe remise sur la D 211 (avant elle : 127a5ee7:2959992) : le monde s’élargit de 55 m à l’ouest, la
+// grille aussi, et le sol bouge ailleurs de quelques centimètres (3 m au plus, loin des routes).
+const EXPECTED = '3094cba3:2952936';
 
 /** FNV-1a sur les bits exacts des nombres. */
 function fingerprint(values: number[]): string {

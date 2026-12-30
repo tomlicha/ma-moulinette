@@ -22,11 +22,11 @@ Des routes plus longues (sorties de 45 min à 1 h 30), dans d'autres paysages. D
 
 | | |
 |---|---|
-| Tracé | D 211 du centre du Bourg-d'Oisans (rue de la Petite Rive) à la station (haut de l'avenue du Rif Nel), 14,6 km. Le départ est environ 800 m avant le pied officiel (13,8 km) |
-| Altitudes | 717 m au départ, 1 841 m en haut ; +1 130 m sur l'aller-retour (29,3 km) |
-| Pentes | 7,3 % le premier kilomètre de montée, 10,2 % le deuxième, 13,4 % au plus raide (au 10e kilomètre), 2,4 km au-delà de 10 % |
-| Virages | **21 épingles**, repérées sur le tracé (`findHairpins` : le cap tourne de plus de 120° sur 80 m), de 800 m environ (virage 21) à 1 700 m (virage 1), chacune avec son panneau |
-| Durée | Montée : 1 h 52 à 150 W, 1 h 34 à 180 W, 1 h 19 à 220 W (80 kg) ; aller-retour : 2 h 10, 1 h 52, 1 h 36 |
+| Tracé | D 211 du centre du Bourg-d'Oisans (rue de la Petite Rive) à la station, par les rues des courses (route du Signal, avenue du Rif Nel), 15,2 km. Le départ est environ 1,3 km avant la ligne officielle ; la montée chronométrée (13,8 km) va de cette ligne à l'arrivée |
+| Altitudes | 717 m au départ, 1 837 m en haut ; +1 130 m sur l'aller-retour (30,4 km) |
+| Pentes | 7,3 % le premier kilomètre de montée, 10,2 % le deuxième, 12,2 % au plus raide (au 8e kilomètre), 2,1 km au-delà de 10 % |
+| Virages | **21 épingles**, repérées sur le tracé (`findHairpins` : le cap tourne de plus de 120° sur 80 m), de 800 m environ (virage 21) à 1 720 m (virage 1), chacune avec son panneau. Les lacets des rues de la station, au-dessus, ne sont pas numérotés (`numberedHairpins: 21`) |
+| Durée | Montée : 1 h 50 à 150 W, 1 h 32 à 180 W, 1 h 17 à 220 W (80 kg) ; aller-retour : 2 h 05, 1 h 47, 1 h 31 |
 
 Plus long que la cible de 1 h 30 : c'est la vraie montée, Tom en est averti.
 
@@ -36,7 +36,7 @@ Plus long que la cible de 1 h 30 : c'est la vraie montée, Tom en est averti.
 - Tracé et altitudes au demi-mètre, en écarts d'un point au suivant : ils sont chargés au lancement, dont le poids est compté (3,1 Kio compressés, trois fois moins qu'en clair).
 - Le profil est lissé dans `alpe-dhuez.ts` (moyenne glissante sur ±6 points, deux passes, fenêtre entière jusqu'aux bouts) : plus court, il garde des pics à 17-24 % dans les épingles, où le relief mesuré n'est pas celui de la chaussée ; rétrécie aux bouts, un faux 14 % juste avant l'arrivée.
 - `alpe-terrain.mjs` → `alpe-dhuez-terrain.ts` : le relief IGN autour de la route (tous les 50 m, la boîte de la route élargie de 1,8 km) et jusqu'à l'horizon (tous les 250 m, 32 km de côté). Seule la vue 3D l'importe (chargée à la demande) : le lancement de l'application ne le paie pas.
-- 111 m passent par le « Chemin du Village à l'Alpe » (Huez) au lieu de la D 211 : choix du routeur, laissé tel quel.
+- **Points de passage** : sans eux, le routeur coupe par Huez et la D 211F, et les derniers virages ne sont plus les vrais (corrigé le 30 décembre 2026 ; un test compare les virages 5 à 1 à leur place relevée).
 
 **Crédits**, affichés avec le monde (accueil sur ordinateur, carte du monde partout) : « Tracé © les contributeurs d'OpenStreetMap (ODbL) · relief IGN (Licence Ouverte) ».
 

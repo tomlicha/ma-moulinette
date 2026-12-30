@@ -107,3 +107,29 @@ describe('le tour complet, chronométré en fond', () => {
     expect(laps(events)).toHaveLength(1);
   });
 });
+
+describe('les virages de l’Alpe, chronométrés en fond', () => {
+  const finished = (events: readonly SegmentEvent[]) => events.flatMap((e) => (e.type === 'finish' && e.effort.segmentId.startsWith('alpe-virage-') ? [e.effort.segmentId] : []));
+
+  it('rend un temps à chaque virage, sans annonce ni bandeau : la montée garde l’écran', () => {
+    const { ride, events, seen, progress } = setup('alpe-dhuez');
+    ride(0, 3700, 5);
+    expect(finished(events)).toEqual(['alpe-virage-21', 'alpe-virage-20', 'alpe-virage-19', 'alpe-virage-18']);
+    expect(seen().filter((s) => s.includes('virage') && !s.startsWith('finish:'))).toEqual([]);
+    expect([...new Set(progress.map((p) => p?.placed.segment.id))]).toEqual(['alpe-dhuez-21']);
+  });
+
+  it('une pause ne perd que le virage en cours ; la montée entière se chronomètre toujours à part', () => {
+    const { session, ride, events } = setup('alpe-dhuez');
+    ride(0, 2900, 5);
+    session.cancel('paused');
+    ride(2905, 3700, 5);
+    expect(finished(events)).toEqual(['alpe-virage-21', 'alpe-virage-19', 'alpe-virage-18']);
+  });
+
+  it('à l’arrivée, la montée vient après le dernier virage : c’est son temps qui reste à l’écran', () => {
+    const { ride, seen } = setup('alpe-dhuez');
+    ride(0, 15_160, 10);
+    expect(seen().filter((s) => s.startsWith('finish:')).slice(-2)).toEqual(['finish:alpe-virage-1', 'finish:alpe-dhuez-21']);
+  });
+});

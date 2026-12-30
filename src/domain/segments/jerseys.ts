@@ -2,7 +2,7 @@
  * Les maillots des records du jour (docs/design/segments.md) : à pois rouges pour le meilleur temps d'une montée sur 24 h,
  * vert pour celui d'un sprint. Les deux à la fois : le vert.
  */
-import { segmentById, type SegmentKind } from './catalog';
+import { isSection, segmentById, type SectionKind } from './catalog';
 
 export type JerseyKind = 'polka' | 'green';
 
@@ -14,7 +14,7 @@ export interface JerseyBest {
   atMs: number;
 }
 
-export const jerseyFor = (kind: Exclude<SegmentKind, 'lap'>): JerseyKind => (kind === 'climb' ? 'polka' : 'green');
+export const jerseyFor = (kind: SectionKind): JerseyKind => (kind === 'climb' ? 'polka' : 'green');
 
 /** Qui porte quel maillot : par segment, le plus rapide (à égalité, le premier arrivé). */
 export function jerseyHolders(bests: readonly JerseyBest[]): Map<string, JerseyKind> {
@@ -26,7 +26,7 @@ export function jerseyHolders(bests: readonly JerseyBest[]): Map<string, JerseyK
   const worn = new Map<string, JerseyKind>();
   for (const { segmentId, userId } of first.values()) {
     const segment = segmentById(segmentId);
-    if (segment && segment.kind !== 'lap' && worn.get(userId) !== 'green') worn.set(userId, jerseyFor(segment.kind));
+    if (segment && isSection(segment.kind) && worn.get(userId) !== 'green') worn.set(userId, jerseyFor(segment.kind));
   }
   return worn;
 }
