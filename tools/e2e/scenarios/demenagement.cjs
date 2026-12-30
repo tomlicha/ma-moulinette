@@ -135,9 +135,12 @@ module.exports = async function demenagement({ browser }) {
     // Un cycliste connecté, sans application hors ligne : la session suit à travers les deux redirections.
     state.moved = true;
     const { page, errors } = await openPage(browser, {}, `${old.origin}/api/ping`);
+    // `openPage` répond lui-même à tout `/api/` : WebKit lui présente aussi la redirection vers l'autre domaine, qui
+    // n'atteindrait alors jamais le serveur « nouveau ».
+    await page.unroute('**/api/**');
     await page.context().addCookies([{ name: 'mm_session', value: 'ancienne', url: old.origin }]);
     await page.goto(old.origin + PATH, { waitUntil: 'load' });
-    const account = await page.evaluate(() => document.querySelector('#compte')?.textContent);
+    const account = await page.evaluate(() => document.querySelector('#compte')?.textContent ?? `une autre page (${document.body.textContent.slice(0, 80)})`);
     if (page.url() !== expected) failures.push(`connecté : ${page.url()} au lieu de ${expected}`);
     if (account !== 'connecté') failures.push(`connecté : arrivé ${account} sur la nouvelle adresse`);
     if (errors.length) failures.push(`connecté : erreurs de la page : ${errors.join(' | ')}`);
