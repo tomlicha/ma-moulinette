@@ -129,7 +129,7 @@ Sous Windows, `git stash pop` remet les fichiers en fins de ligne CRLF ; sans co
 - Un scénario est un module `scenarios/<nom>.cjs` qui rend `{ trace, failures }` (voir `lib.cjs` : `openPage`, `Steps`). `Steps.mark(étiquette, attente)` prend un instantané et vérifie l'attente : un objet `{ champ: valeur | RegExp | fonction }`, ou une fonction `(instantané, précédent, relevé) => message d'erreur`.
 - Rendre les attentes sur ce que le geste **fait**, pas sur des chiffres qui dépendent de la FTP ou des modèles livrés (sauf si c'est le but).
 - Pour une attente qui dépend d'un délai (reconnexion du trainer simulé), attendre la condition (`waitText`) plutôt qu'une durée fixe.
-- Les récapitulatifs ne s'ouvrent qu'au-delà de 60 s de sortie enregistrée : le scénario `app` attend (`waitRecording`) que le bouton d'export affiche 62 s.
+- **Ne pas attendre une durée de sortie en temps réel** : `backdateClock(page, secondes)` (lib.cjs) avant de brancher le trainer, puis `backdateClock(page, 0)`, donne une sortie de cette durée (`lastride` : deux minutes sans les attendre). Une étape qui fait attendre 15 s ou plus est écrite au journal.
 - Le HUD ne se met à jour que sur l'écran Sortie (`#sortie`).
 - iPhone : toujours en plein écran (844 × 390 en paysage), jamais dans la fenêtre Safari (voir CLAUDE.md).
 

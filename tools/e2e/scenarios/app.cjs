@@ -24,16 +24,6 @@ module.exports = async function app({ browser, url }) {
     }
   }
 
-  /** Attend que l'enregistrement atteigne ce nombre de secondes (affiché par le bouton d'export). */
-  async function waitRecording(seconds, ms = 120_000) {
-    const t0 = Date.now();
-    while (Date.now() - t0 < ms) {
-      const m = /\((\d+) s/.exec((await text('export-fit')) ?? '');
-      if (m && Number(m[1]) >= seconds) return;
-      await sleep(500);
-    }
-  }
-
   const steps = new Steps((label) =>
     page.evaluate((label) => {
       const t = (id) => document.getElementById(id)?.textContent?.trim() ?? null;
@@ -233,7 +223,6 @@ module.exports = async function app({ browser, url }) {
   await click('wo-stop');
   await sleep(800);
   await steps.mark('séance arrêtée', { rideQuickHidden: true, erg: ERG_OFF, ride: RIDE_STOP });
-  await waitRecording(62); // le récapitulatif n'apparaît qu'au-delà de 60 s de sortie enregistrée
   await page.evaluate(() => (location.hash = '#sortie'));
   await sleep(300);
   await click('ride-toggle');

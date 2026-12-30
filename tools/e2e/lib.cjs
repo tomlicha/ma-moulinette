@@ -223,6 +223,21 @@ async function openPage(browser, contextOptions, url) {
 }
 
 /**
+ * Décale `Date.now()` de la page : l'enregistrement de la sortie (app/ride-export.ts) date ses échantillons avec elle. Reculer
+ * avant de brancher le trainer, puis revenir à 0, donne une sortie de `seconds` secondes sans les attendre. Les minuteries ne
+ * bougent pas. À ne pas mettre dans un enregistrement déjà commencé : il ne prend pas d'échantillon antérieur au dernier.
+ */
+async function backdateClock(page, seconds) {
+  await page.evaluate((ms) => {
+    const real = (window.__e2eRealNow ??= Date.now.bind(Date));
+    Date.now = () => real() - ms;
+  }, seconds * 1000);
+}
+
+/** Au-delà, l'attente avant une étape est écrite au journal : de quoi voir où part le temps d'un scénario. */
+const SLOW_STEP_S = 15;
+
+/**
  * Relevé des étapes d'un scénario. `mark(label, expect)` prend un instantané, le garde, et vérifie l'attente :
  * un objet `{ champ: valeur | RegExp | (valeur) => booléen }`, ou une fonction `(instantané, précédent, relevé) => message d'erreur | undefined`.
  */
@@ -231,6 +246,7 @@ class Steps {
     this.snapshot = snapshot;
     this.list = [];
     this.failures = [];
+    this.since = Date.now();
   }
 
   get last() {
@@ -270,6 +286,9 @@ class Steps {
       throw e;
     }
     this.list.push(snap);
+    const seconds = Math.round((Date.now() - this.since) / 1000);
+    if (seconds >= SLOW_STEP_S) console.log(`    · ${seconds} s avant « ${label} »`);
+    this.since = Date.now();
     if (!expect) return snap;
     if (typeof expect === 'function') {
       const problem = expect(snap, previous, this);
@@ -330,4 +349,4 @@ async function openService(page, id) {
   await page.locator(`.account-menu:visible [data-act="${id}"]`).click();
 }
 
-module.exports = { openComputer, openAccount, openService, ROOT, sleep, loadPlaywright, startServer, openPage, newContext, watchErrors, waitForRender, goToView, screenshot, PROFILES, useProfile, activeProfile, contextFor, Steps };
+module.exports = { backdateClock, openComputer, openAccount, openService, ROOT, sleep, loadPlaywright, startServer, openPage, newContext, watchErrors, waitForRender, goToView, screenshot, PROFILES, useProfile, activeProfile, contextFor, Steps };
