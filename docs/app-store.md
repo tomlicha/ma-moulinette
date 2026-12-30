@@ -54,15 +54,12 @@ Aucun contenu sensible. Répondre oui à l'échange entre utilisateurs : les nom
 
 ## Notes pour la vérification
 
-À compléter une fois le mode démonstration décidé (voir ci-dessous).
-
 ```
-Ma Moulinette is an indoor cycling training app. It connects over Bluetooth to smart trainers, heart rate monitors and power/cadence sensors (native CoreBluetooth). No account is required; signing in with Strava is optional and only used to upload rides. Account deletion: account menu > "Mes données".
+Ma Moulinette is an indoor cycling training app. It connects over Bluetooth to smart trainers, heart rate monitors and power/cadence sensors (native CoreBluetooth). No account is required; signing in with Strava is optional and only used to upload rides. To try it without a trainer: open the "Appareils" screen (button "Brancher" on the home screen), tap "Mode démo (sans home trainer)", go back home and start the ride. Account deletion: account menu > "Mes données".
 ```
 
 ## Risques connus avant de soumettre
 
-1. **L'examinateur n'a pas de home trainer** : le trainer simulé n'est proposé qu'en développement et aux comptes `dev` ([simulator-access.ts](../src/domain/devices/simulator-access.ts)). Sans moyen de rouler, refus probable (règle 2.1).
-2. **Connexion Strava sans « Se connecter avec Apple »** (règle 4.8).
-3. **Site web emballé** (règle 4.2) : le Bluetooth natif est l'argument, à dire dans les notes.
-4. **Jamais essayé sur un vrai appareil.**
+1. **Connexion Strava sans « Se connecter avec Apple »** (règle 4.8).
+2. **Site web emballé** (règle 4.2) : le Bluetooth natif est l'argument, à dire dans les notes.
+3. **Jamais essayé sur un vrai appareil.**

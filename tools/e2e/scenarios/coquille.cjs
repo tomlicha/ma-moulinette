@@ -53,16 +53,22 @@ module.exports = async function coquille({ browser, url }) {
       scans: window.__nativeCalls.filter((c) => c === 'BluetoothLe.requestLEScan').length,
       stops: window.__nativeCalls.filter((c) => c === 'BluetoothLe.stopLEScan').length,
       state: document.getElementById('state').textContent.trim(),
+      demo: document.getElementById('connect-sim').hidden ? '' : document.getElementById('connect-sim').textContent.trim(),
     }), label),
   );
 
-  await steps.mark('au lancement', { chooser: false, scans: 0, state: 'Non connecté' });
+  await steps.mark('au lancement', { chooser: false, scans: 0, state: 'Non connecté', demo: 'Mode démo (sans home trainer)' });
   await page.evaluate(() => document.getElementById('connect-ble').click());
   await page.waitForSelector('.chooser-name');
   await steps.mark('sélecteur de l’application', { chooser: true, devices: 'KICKR E2E', scans: (n) => n >= 1 });
   await page.click('.chooser-dialog button[type=submit]');
   await sleep(500);
   await steps.mark('annulé', { chooser: false, stops: (n) => n >= 1, state: 'Non connecté' });
+
+  // Sans home trainer : le mode démo branche le trainer simulé, propre à l'application.
+  await page.evaluate(() => document.getElementById('connect-sim').click());
+  await page.waitForFunction(() => document.getElementById('state').textContent.trim() === 'Connecté');
+  await steps.mark('mode démo', { state: 'Connecté', demo: '' });
 
   const failures = [...steps.failures];
   if (errors.length) failures.push(`erreurs de la page : ${errors.join(' | ')}`);
