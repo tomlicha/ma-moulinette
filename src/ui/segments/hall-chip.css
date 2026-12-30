@@ -1,0 +1,7 @@
+/* La pastille « Records » de l'ancien menu (au garage, l'entrée « Records » du menu la remplace). */
+.chip-hall svg { width: 22px; height: 22px; }
+.home .chip-hall { width: 48px; padding: 0; justify-content: center; }
+.home .chip-hall[hidden], :root:not([data-home=classic]) .home .chip-hall, [data-view='seances'] .chip-hall { display: none !important; }
+@media (orientation: landscape) and (max-height: 600px) {
+  .home .chip-hall { width: 52px; height: 52px; }
+}

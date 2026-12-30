@@ -24,7 +24,7 @@ function fakeFrames() {
 }
 
 module.exports = async function resolution({ browser, url }) {
-  const { page, errors } = await openPage(browser, { viewport: { width: 1280, height: 800 } }, url);
+  const { page, errors } = await openPage(browser, { viewport: { width: 1280, height: 800 }, fullResolution: true }, url);
   const failures = [];
   await page.addInitScript(fakeFrames);
   await page.reload();

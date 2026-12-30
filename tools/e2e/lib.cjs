@@ -45,12 +45,19 @@ function contextFor(options = {}) {
 const DRAW_EVERY_MS = 30_000;
 
 /**
+ * Densité de pixels des vues 3D (garage et route) pendant les scénarios : le processeur calcule chaque pixel. L'interface
+ * garde celle de l'appareil. `fullResolution: true` : le scénario mesure la densité du canevas (`resolution`).
+ */
+const TEST_PIXEL_RATIO = 0.5;
+
+/**
  * Un contexte neuf pour le profil actif ; sur iOS, l'application se croit installée (plein écran, sans invitation).
  * `fullRender: true` : le scénario teste la vue 3D, qui se redessine à chaque image comme chez le cycliste.
  */
-async function newContext(browser, { fullRender = false, ...options } = {}) {
+async function newContext(browser, { fullRender = false, fullResolution = false, ...options } = {}) {
   const context = await browser.newContext(contextFor(options));
   if (!fullRender) await context.addInitScript((ms) => void (window.__moulinetteDrawEveryMs = ms), DRAW_EVERY_MS);
+  if (!fullResolution) await context.addInitScript((ratio) => void (window.__moulinettePixelRatio = ratio), TEST_PIXEL_RATIO);
   // Le serveur de dev peut mettre plus de 5 s à servir une page (modules à transformer), surtout sur un runner de CI : les
   // navigations (goto, reload) ont un délai large, indépendant de celui des gestes que chaque scénario règle pour sa page.
   const newPage = context.newPage.bind(context);
@@ -223,6 +230,21 @@ async function openPage(browser, contextOptions, url) {
 }
 
 /**
+ * Décale `Date.now()` de la page : l'enregistrement de la sortie (app/ride-export.ts) date ses échantillons avec elle. Reculer
+ * avant de brancher le trainer, puis revenir à 0, donne une sortie de `seconds` secondes sans les attendre. Les minuteries ne
+ * bougent pas. À ne pas mettre dans un enregistrement déjà commencé : il ne prend pas d'échantillon antérieur au dernier.
+ */
+async function backdateClock(page, seconds) {
+  await page.evaluate((ms) => {
+    const real = (window.__e2eRealNow ??= Date.now.bind(Date));
+    Date.now = () => real() - ms;
+  }, seconds * 1000);
+}
+
+/** Au-delà, l'attente avant une étape est écrite au journal : de quoi voir où part le temps d'un scénario. */
+const SLOW_STEP_S = 15;
+
+/**
  * Relevé des étapes d'un scénario. `mark(label, expect)` prend un instantané, le garde, et vérifie l'attente :
  * un objet `{ champ: valeur | RegExp | (valeur) => booléen }`, ou une fonction `(instantané, précédent, relevé) => message d'erreur | undefined`.
  */
@@ -231,6 +253,7 @@ class Steps {
     this.snapshot = snapshot;
     this.list = [];
     this.failures = [];
+    this.since = Date.now();
   }
 
   get last() {
@@ -270,6 +293,9 @@ class Steps {
       throw e;
     }
     this.list.push(snap);
+    const seconds = Math.round((Date.now() - this.since) / 1000);
+    if (seconds >= SLOW_STEP_S) console.log(`    · ${seconds} s avant « ${label} »`);
+    this.since = Date.now();
     if (!expect) return snap;
     if (typeof expect === 'function') {
       const problem = expect(snap, previous, this);
@@ -330,4 +356,4 @@ async function openService(page, id) {
   await page.locator(`.account-menu:visible [data-act="${id}"]`).click();
 }
 
-module.exports = { openComputer, openAccount, openService, ROOT, sleep, loadPlaywright, startServer, openPage, newContext, watchErrors, waitForRender, goToView, screenshot, PROFILES, useProfile, activeProfile, contextFor, Steps };
+module.exports = { backdateClock, openComputer, openAccount, openService, ROOT, sleep, loadPlaywright, startServer, openPage, newContext, watchErrors, waitForRender, goToView, screenshot, PROFILES, useProfile, activeProfile, contextFor, Steps };

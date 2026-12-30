@@ -13,7 +13,7 @@ import { REGION } from '../../src/render/core/asset-contract.ts';
 import type { Pose } from '../../src/render/riders/rider-pose.ts';
 import { MeshBuilder, oval, polyline, smooth, keys, type Skin } from './mesh.ts';
 import { Body, largestPiece, polygonize, simplify, smax, smin, splitRegions, toPolyline, Tube, type Shape, type V3 } from './sdf.ts';
-import { AERO, helmetShell, type Helmet, type HelmetDesign } from './helmet.ts';
+import { AERO, helmetShell, type Helmet } from './helmet.ts';
 import { buildGlasses, type GlassesModel } from './glasses.ts';
 import { DEFAULT_LINEAR, srgbToLinear } from './gltf.ts';
 import { FIGURE, type FaceShape } from './figure.ts';
@@ -407,7 +407,7 @@ export interface HeadOptions {
   /** Le visage et les cheveux (figure.ts) ; par défaut ceux de l'homme. */
   face?: FaceShape;
   /** Une autre coque que celle d'origine (`helmet.ts`) : les cheveux, les sangles et les lunettes ne changent pas. */
-  shell?: HelmetDesign;
+  shell?: Helmet;
 }
 
 /* ---------- Queue de cheval ---------- */
@@ -586,7 +586,7 @@ export async function buildHead(b: MeshBuilder, pose: Pose, neck: Tube, headBone
     return { headTris, helmetTris: capTris, head };
   }
 
-  const worn = opts.shell ? helmetShell(opts.shell) : AERO_SHELL;
+  const worn = opts.shell ?? AERO_SHELL;
   const helmetTris = await extractShell(b, F, worn, headSkin);
   // La molette de serrage, sous la queue ; la queue de cheval passe à sa place.
   if (!f.ponytail) retention(b, F, head, headBone);
@@ -606,12 +606,13 @@ export async function extractShell(b: MeshBuilder, F: Frame, shell: Helmet, skin
   const body = new Body([localShape(F, shell.solid, shell.region, skin)], ([d]) => d!);
   const [lo, hi] = shell.box ?? [[-0.12, -0.06, -0.19], [0.12, 0.17, 0.14]];
   const triangles = await extract(body, F, lo, hi, 0.0016, shell.triangles ?? HELMET_TRIANGLES, 0.003, b, () => skin, 0.5, 0.0016);
-  if (shell.visor) {
-    // Une feuille trop mince pour le champ de distance : ses sommets sont posés tels quels.
-    const { points, normals, paint, tris } = shell.visor;
+  for (const patch of [shell.visor, shell.stitches]) {
+    if (!patch) continue;
+    // Des pièces trop minces pour le champ de distance : leurs sommets sont posés tels quels.
+    const { region, points, normals, paint, tris } = patch;
     const dir = (n: V3) => F.left.clone().multiplyScalar(n[0]).addScaledVector(F.axis, n[1]).addScaledVector(F.face, n[2]).normalize();
     b.addMesh(
-      points.map((p, i) => ({ p: toWorld(F, p), n: dir(normals[i]!), region: REGION.visor, skin, paint: paint[i] })),
+      points.map((p, i) => ({ p: toWorld(F, p), n: dir(normals[i]!), region, skin, paint: paint[i] })),
       tris,
     );
   }

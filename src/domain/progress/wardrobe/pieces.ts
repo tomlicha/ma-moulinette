@@ -7,12 +7,13 @@
 import type { BikeModel } from './bike-model';
 import type { Glasses } from './glasses';
 import type { HelmetModel } from './helmet-model';
+import type { JerseyKind } from '../../segments/jerseys';
 
 /**
  * Le maillot d'abord : une tenue complète est peinte avant les pièces qui la recouvrent (`paintsOf`). Ces noms sont gardés
  * et échangés avec le compte : minuscules, chiffres et tirets seulement, sinon `saved.ts` refuse tout le vestiaire.
  */
-export const SLOTS = ['jersey', 'shorts', 'helmet', 'helmetmodel', 'glasses', 'lens', 'shoe', 'sock', 'glove', 'bike', 'frame', 'tape', 'saddle', 'tyre', 'frontwheel', 'wheel', 'frontbottle', 'rearbottle'] as const;
+export const SLOTS = ['jersey', 'shorts', 'helmet', 'helmetmodel', 'leather', 'glasses', 'lens', 'shoe', 'sock', 'glove', 'bike', 'frame', 'tape', 'saddle', 'tyre', 'frontwheel', 'wheel', 'frontbottle', 'rearbottle'] as const;
 export type Slot = (typeof SLOTS)[number];
 
 /** Le sport dont on porte la tenue : le vélo a tous les emplacements, la course à pied seulement ses vêtements (mains nues, pas de vélo). */
@@ -27,7 +28,7 @@ export const slotsOf = (sport: WardrobeSport): readonly Slot[] => (sport === 'ru
 /** Dans la tenue de quel sport se porte une pièce : celle du sport en cours si l'emplacement y existe, sinon celle du vélo. */
 export const sportFor = (slot: Slot, sport: WardrobeSport): WardrobeSport => (slotsOf(sport).includes(slot) ? sport : 'bike');
 
-export type PaintZone = 'jersey' | 'jerseyAlt' | 'jerseyAccent' | 'shorts' | 'shortsBand' | 'sock' | 'shoe' | 'glove' | 'helmet' | 'helmetAlt' | 'lens' | 'frame' | 'frameAlt' | 'tape' | 'saddle' | 'rubber';
+export type PaintZone = 'jersey' | 'jerseyAlt' | 'jerseyAccent' | 'shorts' | 'shortsBand' | 'sock' | 'shoe' | 'glove' | 'helmet' | 'helmetAlt' | 'lens' | 'frame' | 'frameAlt' | 'tape' | 'saddle' | 'rubber' | 'leather';
 
 export interface Paint {
   color: number;
@@ -57,7 +58,7 @@ export interface Shape {
 }
 
 /** Ce qu'une tenue donne au personnage : ses couleurs, et le modèle de lunettes porté (absent : le grand écran d'origine). */
-export type Paints = ZonePaints & Shape & { logo?: Logo };
+export type Paints = ZonePaints & Shape & { logo?: Logo; /** La couleur des pois du maillot. */ dots?: number };
 
 export interface Piece {
   id: string;
@@ -75,7 +76,7 @@ export interface Piece {
 }
 
 /** Les emplacements dont les pièces de niveau sont des couleurs ; le modèle de casque, le vélo et ses options n'en ont pas. */
-type ColourSlot = Exclude<Slot, 'helmetmodel' | 'bike' | 'frontwheel' | 'wheel' | 'frontbottle' | 'rearbottle'>;
+type ColourSlot = Exclude<Slot, 'helmetmodel' | 'leather' | 'bike' | 'frontwheel' | 'wheel' | 'frontbottle' | 'rearbottle'>;
 
 /** Zone peinte par les pièces de couleur d'un emplacement ; les lunettes n'ont que des pièces de forme (`glasses`). */
 const ZONE: Record<ColourSlot, PaintZone> = { jersey: 'jersey', shorts: 'shorts', helmet: 'helmet', glasses: 'lens', lens: 'lens', shoe: 'shoe', sock: 'sock', glove: 'glove', frame: 'frame', tape: 'tape', saddle: 'saddle', tyre: 'rubber' };
@@ -196,6 +197,10 @@ const BASE: Piece[] = [
   // Le casque de contre-la-montre va avec le vélo de triathlon, comme la roue pleine.
   { id: 'casque-chrono', slot: 'helmetmodel', name: 'Casque chrono', from: 'base', paint: {}, shape: { helmetModel: 'chrono' }, needs: 'velo-triathlon' },
   { id: 'casque-ecran', slot: 'helmetmodel', name: 'Casque à écran', from: 'base', paint: {}, shape: { helmetModel: 'screen' }, needs: 'velo-triathlon' },
+  // Le casque rétro : un cuir noir d'origine, la couleur de casque ne le repeint pas. Ses autres cuirs ont leur emplacement.
+  { id: 'casque-boudins', slot: 'helmetmodel', name: 'Casque à boudins', from: 'base', paint: {}, shape: { helmetModel: 'leather' } },
+  { id: 'casque-80', slot: 'helmetmodel', name: 'Casque 80-90', from: 'base', paint: {}, shape: { helmetModel: 'retro' } },
+  special('base', 'cuir-marron', 'leather', 'Marron', { leather: { color: 0x7a431f, roughness: 0.4 } }),
   { id: 'velo-triathlon', slot: 'bike', name: 'Vélo de triathlon', from: 'base', paint: {}, shape: { bike: 'tri' } },
 ];
 
@@ -214,3 +219,17 @@ const INVITED: Piece[] = [
 export const PIECES: readonly Piece[] = [...BASE, ...LEVEL_PIECES, ...MILESTONE, ...CHALLENGE, ...INVITED];
 
 export const pieceById = (id: string): Piece | undefined => PIECES.find((p) => p.id === id);
+
+/**
+ * Les maillots des records du jour (domain/segments/jerseys.ts) : ni au vestiaire ni au choix, ils se posent par-dessus la
+ * tenue, sous une clé à part que la salle refuse aux autres (`look.ts`). Le vert est uni, pour ne pas se confondre avec le
+ * maillot vert et blanc.
+ */
+export const RECORD_SLOT = 'record';
+export const RECORD_PIECE: Record<JerseyKind, string> = { polka: 'maillot-a-pois', green: 'maillot-sprint' };
+
+const whole = (color: number): ZonePaints => ({ jersey: { color }, jerseyAlt: { color }, jerseyAccent: { color } });
+export const RECORD_PAINTS: Readonly<Record<string, Paints>> = {
+  [RECORD_PIECE.polka]: { ...whole(0xffffff), dots: 0xe0182d },
+  [RECORD_PIECE.green]: whole(0x15a04a),
+};

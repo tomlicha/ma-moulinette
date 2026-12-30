@@ -28,9 +28,16 @@ main:has([data-view='seances']:not([hidden])) { max-width: none; padding: 0; }
 .sea .home-top { grid-column: 1 / -1; }
 .sea .sea-back .nav-ico { display: block; }
 .sea .home-top { flex-wrap: wrap; row-gap: 10px; }
-.sea .home-top .account { margin-left: 0; } /* les pastilles (centrées) prennent l'espace libre, le compte reste à droite */
-.sea .account-pitch { display: none; } /* ici, le bouton seul : l'en-tête porte déjà le retour et trois pastilles */
-@media (max-width: 1200px) { .sea .home-top .account { margin-left: auto; } }
+/* Les pastilles prennent l'espace libre et s'y centrent ; le compte reste à droite, même passé seul à la ligne (à gauche, sa
+   mention légale, plus large que le bouton, sortait de l'écran). */
+.sea .home-chips { flex: 1 0 auto; justify-content: center; margin: 0; }
+.sea .home-top .account { margin-left: auto; }
+.sea .account-pitch { display: none; } /* ici, le bouton seul : l'en-tête porte déjà le retour et les pastilles */
+/* Jusqu'à 1400 px, « Nouveautés » et « Calendrier » se réduisent à leur signe, pour que l'en-tête tienne sur une ligne. */
+@media (max-width: 1400px) {
+  .sea .home-chips :is(.chip-news, .chip-calendar) { width: 48px; padding: 0; justify-content: center; }
+  .sea .home-chips :is(.news-label, .calendar-label) { display: none; }
+}
 .sea button { font-family: inherit; }
 .sea button.secondary, .sea .chip { background: var(--tint-2); color: var(--fg); border: 1px solid var(--edge); }
 .sea button.secondary:hover, .sea .chip:hover { background: var(--tint-3); }
@@ -274,15 +281,26 @@ kbd { font: inherit; font-size: .75rem; border: 1px solid var(--ctl-line); borde
 
   /* Rail de navigation */
   .sea .home-top { grid-column: 1; grid-row: 1; flex-direction: column; align-items: stretch; justify-content: flex-start; gap: 6px; }
-  .sea .home-brand { height: auto; padding: 6px 0; justify-content: center; border-radius: 12px; }
+  .sea .home-brand { height: auto; padding: 10px 0; justify-content: center; border-radius: 12px; }
   .sea .home-brand .logo-nom { display: none; }
-  .sea .home-brand .logo-mark { width: 32px; height: 26px; }
-  .sea .home-chips { flex-direction: column; align-items: center; gap: 6px; margin: 0; }
+  .sea .home-brand .logo-mark { width: 32px; height: 22px; }
+  .sea .home-chips { flex: none; flex-direction: column; align-items: center; gap: 6px; margin: 0; }
   .sea .home-chips .home-chip, .sea .sea-back { box-sizing: border-box; width: 44px; height: 44px; padding: 0; justify-content: center; }
   .sea .home-chips .chip-news { border-width: 1px; border-color: var(--glass-line); }
   .sea .sea-back { align-self: center; border-radius: 50%; }
   .sea .sea-back span { display: none; }
   .sea .nav-ico { display: block; width: 22px; height: 22px; }
+  /* Pas de place pour les mots : le calendrier garde son signe, les appareils leur icône et leurs deux points d'état
+     (Trainer à gauche, Cardio à droite). L'ancien menu masque toujours la pastille des appareils sur téléphone. */
+  .sea .calendar-label { display: none; }
+  :root:not([data-home=classic]) .sea .home-chips .chip-devices { display: grid; grid-template-columns: repeat(2, auto); place-content: center; justify-items: center; gap: 3px 8px; }
+  .sea .chip-devices .nav-ico { display: block; grid-column: 1 / -1; width: 20px; height: 20px; }
+  .sea .chip-devices .dev-pill { gap: 0; font-size: 0; }
+  .sea .chip-devices .dev-pill i { width: 7px; height: 7px; }
+  /* Le portrait et son anneau de niveau (52 px ailleurs, progress.css) à la taille du rail. */
+  .sea .chip-level .lv-portrait { width: 44px; height: 44px; }
+  .sea .chip-level .lv-portrait img { left: 5px; top: 5px; width: 34px; height: 34px; }
+  .sea .chip-level .lv-badge { bottom: 0; }
 
   /* Sans niveau d'empilement propre : ses menus et feuilles passent au-dessus du voile. */
   .sea-main { grid-column: 2; grid-row: 1; gap: 6px; justify-content: flex-start; z-index: auto; }

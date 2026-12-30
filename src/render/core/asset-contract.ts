@@ -118,6 +118,12 @@ export const REGION = {
   shellCore: 38,
   /** La grande visière d'un casque de contre-la-montre : elle suit la teinte des verres. */
   visor: 39,
+  /** Le cuir d'un casque à boudins : noir, sauf si une couleur de casque est choisie ; son fil et ses rivets. */
+  leather: 40,
+  thread: 41,
+  /** Les aplats fluo de la coque des années 80-90 : ils gardent leurs couleurs. */
+  fluoPink: 42,
+  fluoYellow: 43,
 } as const;
 
 export type RegionName = keyof typeof REGION;
@@ -162,6 +168,10 @@ export const DEFAULT_FINISH: Record<RegionName, Finish> = {
   shell: f(0xf4f4f0, 0.3),
   shellAlt: f(0x5be3c9, 0.3),
   shellCore: f(0x565e68, 0.75),
+  leather: f(0x2c292a, 0.34),
+  thread: f(0xa29d94, 0.55),
+  fluoPink: f(0xff3d8b, 0.3),
+  fluoYellow: f(0xffd23a, 0.3),
   lens: f(0xff8a3c, 0.08, 0.6),
   eyewear: f(0x111214, 0.3),
   frame: f(0x5be3c9, 0.22, 0.15),

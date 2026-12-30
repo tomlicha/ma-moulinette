@@ -129,4 +129,12 @@ describe('avec les records', () => {
     screen.ranked('col', 1, 1);
     expect(screen.banner(0)!.lines).toEqual(['4:12,3', '1er au général']);
   });
+
+  it('record du jour battu : le maillot gagné est annoncé', () => {
+    const screen = new SegmentScreen();
+    screen.events([start, finish], 0);
+    screen.ranked('mur', 1, 3);
+    expect(screen.banner(0)!.lines).toEqual(['4:12,3', '1er sur 24 h · 3e au général', 'Le maillot à pois est à toi']);
+    expect(bannerFor(undefined, { segment: tour, durationMs: 40_000, ranks: { day: 1, all: 1 } })!.lines.at(-1)).toBe('Le maillot vert est à toi');
+  });
 });

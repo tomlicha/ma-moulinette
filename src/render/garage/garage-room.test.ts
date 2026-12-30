@@ -3,13 +3,14 @@ import { describe, expect, it } from 'vitest';
 import { OBJECTS, ROOM, type Box } from '../../domain/garage/layout';
 import { placeBoxes, placeFaces, type Showcase } from '../../domain/garage/showcase';
 import { boardCanvasSize } from './garage-textures';
+import { recordsTier } from './garage-records';
 import { buildGarageRoom, showcaseCase } from './garage-room';
 
 const KINDS = ['gold', 'silver', 'medal', 'hidden'] as const;
 const case22: Showcase = { places: Array.from({ length: 22 }, (_, i) => ({ id: `d${i}`, kind: KINDS[i % 4]! })), done: 17, total: 22, glow: 17 / 22 };
 
 const canvas = () => ({ width: 8, height: 8 }) as HTMLCanvasElement;
-const room = () => buildGarageRoom({ board: canvas(), blankBoard: canvas(), poster: canvas(), screen: canvas() });
+const room = () => buildGarageRoom({ board: canvas(), blankBoard: canvas(), poster: canvas(), screen: canvas(), records: canvas() });
 
 /** Les maillages que la caméra peut dessiner : affichés, ainsi que tous leurs parents. */
 function drawn(root: THREE.Object3D): number {
@@ -72,14 +73,13 @@ describe('décor du garage', () => {
     expect(hits((D.min[0] + D.max[0]) / 2, D.max[1] - 0.02)).toBe(0);
   });
 
-  it('la vitrine tient à sa place, au-dessus du tableau', () => {
+  it('la vitrine tient à sa place, au-dessus du tableau : ses deux étages dans une seule caisse', () => {
     const c = showcaseCase();
     c.updateMatrixWorld(true);
     const b = new THREE.Box3().setFromObject(c);
-    const S = OBJECTS.showcase;
     for (let i = 0; i < 3; i++) {
-      expect(b.min.getComponent(i)).toBeGreaterThanOrEqual(S.min[i]! - 0.01);
-      expect(b.max.getComponent(i)).toBeLessThanOrEqual(S.max[i]! + 0.01);
+      expect(b.min.getComponent(i)).toBeCloseTo(OBJECTS.showcase.min[i]!, 1);
+      expect(b.max.getComponent(i)).toBeCloseTo(OBJECTS.records.max[i]!, 1);
     }
   });
 
@@ -233,5 +233,47 @@ describe('le tableau, agrandi à la place du calendrier', () => {
     const { width, height } = (mesh.geometry as THREE.PlaneGeometry).parameters;
     const canvasSize = boardCanvasSize();
     expect(canvasSize.w / canvasSize.h).toBeCloseTo(width / height, 2);
+  });
+});
+
+describe('le Hall of fame, à l’étage de la vitrine', () => {
+  it('est au-dessus des défis, de la même largeur, sous la verrière, et le tableau passe dessous', () => {
+    const { showcase, records, board } = OBJECTS;
+    expect(records.min[1]).toBeCloseTo(showcase.max[1]);
+    for (const i of [0, 2] as const) expect([records.min[i], records.max[i]]).toEqual([showcase.min[i], showcase.max[i]]);
+    expect(records.max[1]).toBeLessThanOrEqual(ROOM.height - 0.03);
+    expect(board.max[1]).toBeLessThan(showcase.min[1]);
+  });
+
+  it('la plaque ne passe devant aucun des deux maillots', () => {
+    const tier = recordsTier(canvas());
+    tier.updateMatrixWorld(true);
+    const jerseys: THREE.Box3[] = [];
+    let plaque: THREE.Box3 | undefined;
+    tier.traverse((o) => {
+      const mesh = o as THREE.Mesh;
+      if (!mesh.isMesh) return;
+      if (mesh.geometry.type === 'ExtrudeGeometry') jerseys.push(new THREE.Box3().setFromObject(mesh));
+      if ((mesh.material as THREE.MeshBasicMaterial).map) plaque = new THREE.Box3().setFromObject(mesh);
+    });
+    expect(jerseys).toHaveLength(2);
+    for (const j of jerseys) expect(j.max.x <= plaque!.min.x || j.min.x >= plaque!.max.x).toBe(true);
+  });
+
+  it('expose les deux maillots, sans sortir de son étage', () => {
+    const tier = recordsTier(canvas());
+    tier.updateMatrixWorld(true);
+    const b = new THREE.Box3().setFromObject(tier);
+    for (let i = 0; i < 3; i++) {
+      expect(b.min.getComponent(i)).toBeGreaterThanOrEqual(OBJECTS.records.min[i]! - 1e-3);
+      expect(b.max.getComponent(i)).toBeLessThanOrEqual(OBJECTS.records.max[i]! + 1e-3);
+    }
+    const colors = new Set<number>();
+    tier.traverse((o) => {
+      const m = (o as THREE.Mesh).material as THREE.MeshStandardMaterial | undefined;
+      if (m) colors.add(m.color.getHex());
+    });
+    expect(colors.has(0x12a84f)).toBe(true); // le vert
+    expect(colors.has(0xd0102a)).toBe(true); // les pois
   });
 });

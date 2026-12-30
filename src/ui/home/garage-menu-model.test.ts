@@ -6,7 +6,7 @@ const quiet = { riding: 0, rendezvous: false, piece: false, level: 1, news: fals
 
 describe('menu du garage', () => {
   it('au calme : le niveau sur « Moi », rien d’autre', () => {
-    expect(menuSigns(quiet)).toEqual({ friends: {}, challenges: {}, outfit: {}, me: { badge: '1' }, settings: {} });
+    expect(menuSigns(quiet)).toEqual({ friends: {}, challenges: {}, records: {}, outfit: {}, me: { badge: '1' }, settings: {} });
   });
 
   it('le nombre d’amis en sortie l’emporte sur le point du rendez-vous', () => {
@@ -33,6 +33,11 @@ describe('menu du garage', () => {
   it('l’entrée et l’étiquette de son objet disent le même mot', () => {
     for (const [entry, spot] of Object.entries(MENU_SPOTS)) expect(SPOTS[spot].tag).toBe(menuLabel(entry as keyof typeof MENU_SPOTS, {}));
     expect(SPOTS.computer.tag).toBe('Comptes reliés');
+  });
+
+  it('« Records » mène à l’étage du Hall of fame, en haut de la vitrine', () => {
+    expect(MENU_SPOTS.records).toBe('records');
+    expect(SPOTS.records.label).toBe('La vitrine : le Hall of fame');
   });
 
   it('au repos, aucun objet ne porte d’étiquette', () => {

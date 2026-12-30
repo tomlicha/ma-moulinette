@@ -63,6 +63,10 @@ export interface HelmetDesign {
   tail: { z: number; slope: number; round: number };
   /** Hauteur du bord selon z, d'avant en arrière, relevé autour de l'oreille. */
   rim: [number, number][];
+  /** Un bord d'un seul jet (spline), et non par paliers adoucis. */
+  smoothRim?: boolean;
+  /** Des aplats peints, par-dessus la couleur de la coque : la zone au point, ou rien. */
+  decal?: (y: number, z: number) => RegionName | undefined;
   /** Hauteur de mousse qui dépasse sous la peinture, selon z. */
   foam: [number, number][];
   /** Arêtes en relief, d'un côté (l'autre est son miroir), en directions depuis le centre. */
@@ -108,6 +112,8 @@ export interface Helmet {
   box?: [V3, V3];
   /** La grande visière : une pièce à part, mince comme un verre de lunettes. */
   visor?: Patch;
+  /** Des piqûres et des rivets, posés sur la coque. */
+  stitches?: Patch;
 }
 
 /** Profondeur et demi-épaisseur des traverses intérieures. */
@@ -117,7 +123,7 @@ const STRUT_R = 0.0019;
 const FOAM_STEP = 0.0028;
 
 /** Courbe lissée par les points donnés (Catmull-Rom). */
-function smoothLine(ctrl: V3[]): V3[] {
+export function smoothLine(ctrl: V3[]): V3[] {
   const out: V3[] = [];
   for (let i = 0; i + 1 < ctrl.length; i++) {
     const [a, b, c, d] = [ctrl[Math.max(0, i - 1)]!, ctrl[i]!, ctrl[i + 1]!, ctrl[Math.min(ctrl.length - 1, i + 2)]!];
@@ -193,7 +199,7 @@ export function helmetShell(h: HelmetDesign): Helmet {
   };
   const shell = h.loft ? lofted(h.loft, N) : egg;
   // Une coque tracée veut un bord sans ondulation : la spline, et non les paliers adoucis.
-  const rim = h.loft ? curve(h.rim) : keys(h.rim);
+  const rim = h.loft || h.smoothRim ? curve(h.rim) : keys(h.rim);
   const visorTop = h.visor && curve(h.visor.top);
   const visorBack = h.visor?.back && curve(h.visor.back);
   const stripe = h.stripe && curve(h.stripe);
@@ -306,7 +312,7 @@ export function helmetShell(h: HelmetDesign): Helmet {
     if (h.dark?.(x, y, z)) return REGION[h.regions.liner];
     if (vents(x, y, z) < 0.0012 || rimCut(y, z) > -foam(z)) return REGION[h.regions.liner];
     if (stripe && y > 0.04 && z < h.stripe!.at(-1)![0] && Math.abs(x) < stripe(z)) return REGION[h.regions.alt];
-    return REGION[z < h.altFront && y < altLine(z) ? h.regions.alt : h.regions.shell];
+    return REGION[h.decal?.(y, z) ?? (z < h.altFront && y < altLine(z) ? h.regions.alt : h.regions.shell)];
   };
   let visor: Patch | undefined;
   if (visorTop && visorBack) {
@@ -525,6 +531,7 @@ const VISOR_TUCK = 0.004;
 
 /** Une pièce en feuille : la face de devant puis la face de derrière, sommet pour sommet, dans le repère de la tête. */
 export interface Patch {
+  region: number;
   points: V3[];
   normals: V3[];
   paint: V3[];
@@ -642,11 +649,11 @@ function visorPatch(shell: Sdf, top: (z: number) => number, bottom: (z: number) 
     tri(a, b, half + b, want);
     tri(a, half + b, half + a, want);
   }
-  return { points, normals, paint: points.map(([, y, z]) => mirror(y, z)), tris };
+  return { region: REGION.visor, points, normals, paint: points.map(([, y, z]) => mirror(y, z)), tris };
 }
 
 /** La spline cubique naturelle par des points (abscisses croissantes) : courbure continue, plate au-delà. */
-function curve(points: [number, number][]): (x: number) => number {
+export function curve(points: [number, number][]): (x: number) => number {
   const n = points.length;
   const h = points.slice(1).map(([x], i) => x - points[i]![0]);
   const slope = points.slice(1).map(([, y], i) => (y - points[i]![1]) / h[i]!);
@@ -798,5 +805,75 @@ export const SCREEN: HelmetDesign = {
   },
   tabs: [{ y: 0.0388, from: 0.1085, to: 0.1215, radius: 0.0035 }, { y: 0.028, from: 0.0628, to: 0.0636, radius: 0.003 }],
   dark: (x, y, z) => (Math.abs(x) > 0.047 && inOutline(z, y, EAR_COVER) < 0) || inOutline(z, y, TAIL_BACK) < 0,
+  regions: { shell: 'shell', alt: 'shellAlt', liner: 'liner' },
+};
+
+// La coque des années 80-90 suit elle aussi le croquis validé : (u, v) du dessin, à l'échelle de la tête.
+const sketched = (u: number, v: number): Point => [(u * 0.0014083 - 0.24288) / 1.07, (0.27544 - v * 0.0014083) / 1.07];
+
+const RETRO_SHELL = { centre: [0, 0.062, 0.006] as V3, r: { x: 0.106, y: 0.104, front: 0.121, back: 0.121 }, n: 2.05 };
+
+/** La direction, depuis le centre de la coque, du point de son flanc (d'un côté `s`) vu de profil en (z, y). */
+function flank(s: 1 | -1, z: number, y: number): V3 {
+  const { centre: C, r: R, n: N } = RETRO_SHELL;
+  const b = (y - C[1]) / R.y;
+  const c = (z - C[2]) / R.front;
+  return [s * Math.pow(Math.max(0.02, 1 - Math.abs(b) ** N - Math.abs(c) ** N), 1 / N), b, c];
+}
+
+/** La largeur d'un trou ovale le long de son grand axe : quelques points suffisent à un contour sans facettes. */
+const OVAL = [-1, -0.8, -0.45, 0, 0.45, 0.8, 1].map((t) => [t, 0.0062 + 0.0038 * Math.sqrt(1 - t * t)] as const);
+
+/** Un trou ovale : son milieu, son inclinaison et sa demi-longueur sur le croquis. */
+function oval(s: 1 | -1, u: number, v: number, degrees: number, half: number): Blade {
+  const a = (degrees * Math.PI) / 180;
+  return OVAL.map(([t, radius]) => {
+    const [z, y] = sketched(u + t * (half - 5) * Math.cos(a), v + t * (half - 5) * Math.sin(a));
+    return [...flank(s, z, y), radius] as Blade[number];
+  });
+}
+
+/** Un trou ovale de la rangée du milieu, entre deux angles (degrés depuis le dessus, vers l'avant). */
+const crown = (from: number, to: number): Blade => OVAL.map(([t, radius]) => [...toward(0, (from + to) / 2 + (t * (to - from)) / 2), radius] as Blade[number]);
+
+/** Un trou ovale de la nuque, presque debout, d'un côté. */
+const nuque = (s: 1 | -1): Blade => OVAL.map(([t, radius]) => [s * (0.3 + 0.02 * t), 0.36 + 0.13 * t, -0.88 + 0.05 * t, radius] as Blade[number]);
+
+/** Les deux aplats fluo du croquis, de l'arrière à l'avant. */
+const PINK: Point[] = ([[86, 160], [156, 120], [170, 142], [206, 108], [244, 132], [290, 132], [290, 170], [230, 168], [192, 180], [156, 168], [132, 192], [110, 206], [82, 202]] as Point[]).map(([u, v]) => sketched(u, v));
+const YELLOW: Point[] = ([[86, 180], [164, 142], [190, 160], [150, 170], [132, 186], [116, 204], [84, 206]] as Point[]).map(([u, v]) => sketched(u, v));
+
+/**
+ * La coque dure des années 80-90 : grosse et ronde, percée de trous ovales, barrée d'aplats fluo.
+ */
+export const RETRO: HelmetDesign = {
+  ...RETRO_SHELL,
+  taper: { rearWidth: 0, rearHeight: 0, frontWidth: 0.04, rearEnd: -0.115 },
+  tail: { z: -0.3, slope: 0, round: 0.01 },
+  // Sans la bosse d'oreille que le bord ajoute, déjà dans le croquis.
+  rim: [[-0.115, 0.004], [-0.098, -0.001], [-0.074, -0.006], [-0.052, 0.01], [-0.018, 0.024], [0.026, 0.023], [0.075, 0.037], [0.123, 0.052], [0.14, 0.056]],
+  smoothRim: true,
+  foam: [[-0.16, 0.003], [0.15, 0.003]],
+  blades: [
+    ...bothSides<Blade>((s) => [
+      oval(s, 222, 100, -38, 20),
+      oval(s, 186, 92, -22, 22),
+      oval(s, 146, 98, -48, 20),
+      oval(s, 118, 128, -64, 18),
+      oval(s, 224, 132, -30, 17),
+      oval(s, 186, 128, -12, 20),
+      oval(s, 146, 146, -40, 17),
+      nuque(s),
+    ]),
+    crown(40, 17),
+    crown(3, -21),
+    crown(-37, -58),
+  ],
+  panels: [],
+  reach: { top: 0, side: () => 0, front: 0, rear: () => 0 },
+  ventDepth: 0.009,
+  altLine: [[0, -1]],
+  altFront: -1,
+  decal: (y, z) => (inOutline(z, y, YELLOW) < 0 ? 'fluoYellow' : inOutline(z, y, PINK) < 0 ? 'fluoPink' : undefined),
   regions: { shell: 'shell', alt: 'shellAlt', liner: 'liner' },
 };

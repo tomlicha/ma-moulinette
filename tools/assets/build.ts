@@ -1,13 +1,14 @@
 /**
  * Génère les modèles 3D du projet dans `src/assets/` (fichiers versionnés ; Vite les publie sous un nom à empreinte).
- * Lancer : `npm run assets` (tous), ou `npm run assets -- runner` (seulement ceux nommés : bike, bike-tri, avatar, runner, garage, shoes, helmet-climb, helmet-chrono, helmet-screen).
+ * Lancer : `npm run assets` (tous), ou `npm run assets -- runner` (seulement ceux nommés : bike, bike-tri, avatar, runner, garage, shoes, helmet-climb, helmet-chrono, helmet-screen, helmet-leather, helmet-retro).
  */
 import { mkdir } from 'node:fs/promises';
 import { buildAvatar } from './avatar.ts';
 import { buildBike } from './bike.ts';
 import { GlbWriter } from './gltf.ts';
 import { buildHelmet } from './helmet-glb.ts';
-import { CHRONO, CLIMB, SCREEN } from './helmet.ts';
+import { LEATHER } from './helmet-cage.ts';
+import { CHRONO, CLIMB, RETRO, SCREEN, helmetShell } from './helmet.ts';
 import { shoePair } from './running-shoe.ts';
 import { buildTriBike } from './tri-bike.ts';
 
@@ -58,17 +59,26 @@ for (const [name, opts] of [['avatar-f', {}], ['runner-f', { runner: true }], ['
 
 // Les autres modèles de casque, au choix au vestiaire : chargés seulement quand on les porte.
 if (wanted('helmet-climb')) {
-  const climb = await buildHelmet(path('helmet-climb.glb'), CLIMB);
+  const climb = await buildHelmet(path('helmet-climb.glb'), helmetShell(CLIMB));
   console.log(`helmet-climb.glb ${kb(climb.bytes)}  ${climb.triangles} triangles`);
 }
 if (wanted('helmet-chrono')) {
-  const chrono = await buildHelmet(path('helmet-chrono.glb'), CHRONO);
+  const chrono = await buildHelmet(path('helmet-chrono.glb'), helmetShell(CHRONO));
   console.log(`helmet-chrono.glb ${kb(chrono.bytes)}  ${chrono.triangles} triangles`);
 }
 
 if (wanted('helmet-screen')) {
-  const screen = await buildHelmet(path('helmet-screen.glb'), SCREEN);
+  const screen = await buildHelmet(path('helmet-screen.glb'), helmetShell(SCREEN));
   console.log(`helmet-screen.glb ${kb(screen.bytes)}  ${screen.triangles} triangles`);
+}
+
+if (wanted('helmet-leather')) {
+  const leather = await buildHelmet(path('helmet-leather.glb'), LEATHER);
+  console.log(`helmet-leather.glb ${kb(leather.bytes)}  ${leather.triangles} triangles`);
+}
+if (wanted('helmet-retro')) {
+  const retro = await buildHelmet(path('helmet-retro.glb'), helmetShell(RETRO));
+  console.log(`helmet-retro.glb ${kb(retro.bytes)}  ${retro.triangles} triangles`);
 }
 
 // La paire de chaussures du paillasson : la chaussure du coureur à pied, posée.

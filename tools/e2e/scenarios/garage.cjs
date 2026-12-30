@@ -88,7 +88,7 @@ module.exports = async function garage({ browser, url }) {
         label,
         garage: document.querySelector('.home').dataset.garage,
         // Les objets qui ouvrent un panneau : visibles, assez grands pour un doigt, dans l'écran.
-        spots: ['wardrobe', 'board', 'showcase', 'poster', 'computer', 'rider'].filter((id) => {
+        spots: ['wardrobe', 'board', 'showcase', 'records', 'poster', 'computer', 'rider'].filter((id) => {
           const el = spot(id);
           if (!vis(el) || !inScreen(el)) return false;
           const r = el.getBoundingClientRect();
@@ -97,7 +97,7 @@ module.exports = async function garage({ browser, url }) {
         ride: vis(document.getElementById('home-ride')) && inScreen(document.getElementById('home-ride')),
         rideDisabled: document.getElementById('home-ride').disabled,
         // L'accueil porte ces pastilles dans la scène (enveloppe, porte, vélo).
-        headerChips: ['home-news-chip', 'home-online-chip', 'home-devices-chip'].filter((id) => vis(document.getElementById(id))).join(','),
+        headerChips: ['home-news-chip', 'home-online-chip', 'home-devices-chip', 'open-hall'].filter((id) => vis(document.getElementById(id))).join(','),
         noScroll: document.scrollingElement.scrollHeight <= innerHeight + 1 && document.scrollingElement.scrollWidth <= innerWidth + 1,
         open: open.join(','),
         // Un panneau ouvert tient dans l'écran, sa croix aussi, et rien n'y défile qu'une liste.
@@ -183,6 +183,14 @@ module.exports = async function garage({ browser, url }) {
           return r ? [innerWidth - r.right, r.top, r.width].map(Math.round).join(',') : '';
         })(),
         oldChips: ['home-style-chip', 'home-rider-open'].filter((id) => vis(document.getElementById(id))).join(','),
+        // Le bouton du son ne couvre pas la vitrine, à aucune taille.
+        soundClear: ['showcase', 'records'].every((spot) => {
+          const sound = document.getElementById('home-sound');
+          const object = document.querySelector(`[data-spot="${spot}"]`);
+          if (!vis(sound) || !object || !vis(object)) return true;
+          const [a, b] = [sound.getBoundingClientRect(), object.getBoundingClientRect()];
+          return a.right <= b.left || a.left >= b.right || a.bottom <= b.top || a.top >= b.bottom;
+        }),
         rideBlocked: document.getElementById('home-ride').getAttribute('aria-disabled') === 'true',
         attached: stage?.attached ?? null,
         dialog: [...document.querySelectorAll('dialog[open]')].map((d) => d.id || d.className).join(','),
@@ -218,7 +226,7 @@ module.exports = async function garage({ browser, url }) {
     }, label),
   );
 
-  await steps.mark('accueil', { garage: /^(ready|failed)$/, loading: false, tripCut: false, spots: 'wardrobe,board,showcase,poster,computer,rider', ride: true, headerChips: '', noScroll: true, open: '', bikeLabel: 'Le vélo : home trainer à brancher', sportSwitch: true, homeSport: 'bike' });
+  await steps.mark('accueil', { garage: /^(ready|failed)$/, loading: false, tripCut: false, spots: 'wardrobe,board,showcase,records,poster,computer,rider', ride: true, headerChips: '', noScroll: true, open: '', soundClear: true, bikeLabel: 'Le vélo : home trainer à brancher', sportSwitch: true, homeSport: 'bike' });
 
   // La barre dit quoi faire : rien n'est branché, le grand bouton y mène d'un toucher, le second lance la recherche.
   await steps.mark('barre au premier lancement', { slots: /^Parcours\|.+\|\d+,\d km.* ; Séance\|Sortie libre\|sans consigne ; Home trainer\|À brancher\|en Bluetooth$/, slotsReady: 'true,true,false', slotsFit: true, rideLabel: 'Brancher', rideBlocked: false });
@@ -249,7 +257,7 @@ module.exports = async function garage({ browser, url }) {
 
   // Le menu du haut : chaque entrée ouvre ce qu'ouvre son objet, puis reprend le focus.
   const scene3d = await page.evaluate(() => document.querySelector('.home').dataset.garage === 'ready');
-  await steps.mark('menu au repos', { menu: 'friends,challenges,outfit,me,settings', menuNames: /^Amis.* ; Défis ; Tenue.* ; Moi.* ; Réglages/, menuFits: true, oldChips: '', ...(scene3d ? { tagsShown: 0 } : {}) });
+  await steps.mark('menu au repos', { menu: 'friends,challenges,records,outfit,me,settings', menuNames: /^Amis.* ; Défis ; Records ; Tenue.* ; Moi.* ; Réglages/, menuFits: true, oldChips: '', ...(scene3d ? { tagsShown: 0 } : {}) });
   const entry = async (name, opened, expected) => {
     await page.locator(`[data-menu="${name}"]`).click();
     await opened();
@@ -273,6 +281,16 @@ module.exports = async function garage({ browser, url }) {
     await steps.mark('niveau : la progression', { open: '', dialog: /progress-screen/ });
     await page.keyboard.press('Escape');
     await sleep(400);
+  }
+  // « Records » : le Hall of fame en fenêtre (ici pour un visiteur ; connecté, dans le scénario des segments).
+  await entry('records', () => waitFor(() => !!document.querySelector('#hall[open] .hall-message'), undefined, 30_000), { dialog: 'hall' });
+  if (scene3d) {
+    // Et son objet, l'étage de la vitrine.
+    await page.locator('[data-spot="records"]').click();
+    await waitFor(() => !!document.querySelector('#hall[open] .hall-message'), undefined, 30_000);
+    await steps.mark('objet : le Hall of fame', { dialog: 'hall' });
+    await page.keyboard.press('Escape');
+    await waitFor(() => !document.querySelector('dialog[open]'));
   }
   await entry('settings', () => panelSettled('garage-settings'), { open: 'garage-settings', menu: '', panelFits: true });
   // Les panneaux de droite se ressemblent : le titre dit la fonction, la croix ne bouge pas, une même largeur (les amis, plus large).
@@ -745,7 +763,7 @@ module.exports = async function garage({ browser, url }) {
   await waitFor(() => !!document.querySelector('.home').dataset.garage, undefined, 60_000);
   await sleep(800);
   // La sortie roule encore : pas d'interrupteur, on ne change pas de sport en route.
-  await steps.mark('retour au garage', { garage: /^(ready|failed)$/, spots: 'wardrobe,board,showcase,poster,computer,rider', noScroll: true, sportSwitch: false, rideLabel: 'Reprendre' });
+  await steps.mark('retour au garage', { garage: /^(ready|failed)$/, spots: 'wardrobe,board,showcase,records,poster,computer,rider', noScroll: true, sportSwitch: false, rideLabel: 'Reprendre' });
 
   // « Démarrer la séance » prend le même chemin que « Rouler » : on reste au garage le temps du trajet, la séance part sur la route.
   await page.evaluate(() => (location.hash = '#sortie'));
@@ -835,7 +853,7 @@ module.exports = async function garage({ browser, url }) {
   await waitFor(() => !!document.querySelector('.home').dataset.garage, undefined, 60_000);
   await sleep(800);
   // La pièce portée au vestiaire est toujours là après le rechargement.
-  await steps.mark('retour au garage depuis l’ancien menu', { garage: /^(ready|failed)$/, loading: false, spots: 'wardrobe,board,showcase,poster,computer,rider', headerChips: '', noScroll: true, open: '', ...(ready ? { worn: /gants-gris/ } : {}) });
+  await steps.mark('retour au garage depuis l’ancien menu', { garage: /^(ready|failed)$/, loading: false, spots: 'wardrobe,board,showcase,records,poster,computer,rider', headerChips: '', noScroll: true, open: '', ...(ready ? { worn: /gants-gris/ } : {}) });
 
   const failures = [...steps.failures];
   if (errors.length) failures.push(`erreurs de la page : ${errors.join(' | ')}`);

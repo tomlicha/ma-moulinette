@@ -4,6 +4,7 @@
  */
 import { DAY_MS, type SegmentBoard, type SegmentRecord } from '../domain/segments/boards';
 import { segmentById, SEGMENTS } from '../domain/segments/catalog';
+import { jerseyHolders, type JerseyBest } from '../domain/segments/jerseys';
 import { checkEffort, type EffortUpload } from '../domain/segments/upload';
 import { EFFORTS_PATH, SEGMENTS_LIMITS, SEGMENTS_PATH, type EffortsResponse, type SegmentsResponse } from '../infra/net/segments';
 import type { User } from './accounts';
@@ -13,6 +14,8 @@ export interface SegmentStore {
   put(userId: string, effort: EffortUpload, atMs: number): Promise<void>;
   /** Le meilleur temps de chaque coureur après `sinceMs`, du plus rapide au plus lent, avec son nom et ses passages. */
   bests(segmentId: string, sinceMs: number, limit: number): Promise<SegmentRecord[]>;
+  /** Le record de chaque segment couru après `sinceMs` : qui porte un maillot. */
+  dayBests(sinceMs: number): Promise<JerseyBest[]>;
   count(userId: string): Promise<number>;
   /** Le rang (1 = premier) d'un temps arrivé à `atMs`, sur les efforts après `daySinceMs` et de toujours, en une requête. */
   ranks(segmentId: string, userId: string, durationMs: number, atMs: number, daySinceMs: number): Promise<{ day: number; all: number }>;
@@ -56,7 +59,8 @@ export function createSegments(accounts: Accounts, store: SegmentStore, clock: (
       const found = await board(id, asked === null ? undefined : user.id);
       if (asked !== null || found.all.length) boards.push(found);
     }
-    const res: SegmentsResponse = { me: user.id, boards };
+    const jersey = jerseyHolders(await store.dayBests(clock() - DAY_MS)).get(user.id);
+    const res: SegmentsResponse = { me: user.id, boards, ...(jersey && { jersey }) };
     return json(res);
   }
 

@@ -25,7 +25,7 @@ export async function offerFigure(w: Wiring, user: User): Promise<void> {
     void w.garageGate.opened
       .then(async () => {
         const [{ riderPortrait }, { kitsOf }] = await Promise.all([import('../render/riders/rider-portrait'), import('../domain/progress/wardrobe/wardrobe')]);
-        const kits = kitsOf(w.wardrobe.current());
+        const kits = kitsOf(w.wardrobe.current(), w.ownJersey?.());
         for (const figure of FIGURES) set(figure, await riderPortrait(256, kits, 'bike', figure));
       })
       .catch(() => {}); // la pastille crème reste

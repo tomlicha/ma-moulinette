@@ -1,7 +1,7 @@
 import './closet.css';
 import { pieceById, slotsOf, type Slot, type WardrobeSport } from '../../domain/progress/wardrobe/pieces';
 import { ClosetTurn } from './closet-turn';
-import { challengeCard, choicesLabel, doneCount, figureChoices, ORIGIN_SWATCH, menuSlotOf, menuSlots, originLabel, slotLabel, subSlots, swatchOf, type ChallengeCard } from './closet-model';
+import { challengeCard, choicesLabel, doneCount, figureChoices, ORIGIN_SWATCH, menuSlotOf, menuSlots, originLabel, shownSlot, slotLabel, subSlots, swatchOf, type ChallengeCard } from './closet-model';
 import type { Figure } from '../../shared/figure';
 import { CLOSET_PER_PAGE, slotPieces, type ClosetContent } from '../../domain/progress/wardrobe/closet-content';
 
@@ -141,6 +141,7 @@ export function setupClosetScreen(deps: ClosetDeps) {
   function renderOutfit(c: ClosetContent) {
     // L'emplacement regardé n'existe pas toujours dans la tenue de ce sport (un cadre en course) : on revient au maillot.
     if (!slotsOf(c.sport).includes(slot)) slot = 'jersey';
+    slot = shownSlot(slot, c.outfit);
     el('slots').replaceChildren(
       ...menuSlots(c.owned, c.sport).map((s) => {
         const b = button('cl-slot', () => {
@@ -158,7 +159,7 @@ export function setupClosetScreen(deps: ClosetDeps) {
     el('choose').hidden = !c.pending;
     el('choose').textContent = c.pending ? `${choicesLabel(c.pending.count)} ›` : '';
     el('slotTitle').textContent = slotLabel(menuSlotOf(slot), c.sport);
-    const parts = subSlots(slot, c.sport);
+    const parts = subSlots(slot, c.sport, c.outfit);
     el('parts').hidden = !parts.length;
     el('parts').setAttribute('aria-label', el('slotTitle').textContent!);
     el('parts').replaceChildren(

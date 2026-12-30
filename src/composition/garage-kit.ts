@@ -230,6 +230,11 @@ export function composeGarageKit(w: Wiring, style: HomeStyle): OpenSlot {
     }
     if (spot === 'door') return openDoor(false, opener);
     door?.close();
+    // Le Hall of fame : une fenêtre par-dessus le garage (composition/segments-kit.ts), sans marche.
+    if (spot === 'records') {
+      panels.close();
+      return $('open-hall').click();
+    }
     // La fiche du coureur, c'est lui : il ne bouge pas.
     // L'affiche ouvre la carte plein cadre : il serait caché en y allant.
     if (spot !== 'rider' && spot !== 'poster') walkTo(spot === 'envelope' ? 'computer' : spot);
@@ -500,14 +505,15 @@ export function composeGarageKit(w: Wiring, style: HomeStyle): OpenSlot {
 
   // --- La tenue ---
   const dress = () => {
-    if (!view || w.prefs.getItem(WardrobeKeeper.KEY) === null) return;
+    if (!view || (w.prefs.getItem(WardrobeKeeper.KEY) === null && !w.ownJersey)) return;
     const v = view;
     void import('../domain/progress/wardrobe/wardrobe').then((m) => {
-      const { bike, run } = m.kitsOf(w.wardrobe.current());
+      const { bike, run } = m.kitsOf(w.wardrobe.current(), w.ownJersey?.());
       void v.dress(bike, run).then(() => stage.redraw());
     });
   };
   w.wardrobe.on('changed', dress);
+  w.garageRedress = dress;
   // La penderie : les maillots qu'on possède, pendus.
   const rack = () => {
     const owned = w.closet?.content().owned;

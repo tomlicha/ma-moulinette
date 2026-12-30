@@ -1,8 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { FIGURE } from './figure.ts';
 import { hairCover, hairPoints } from './head.ts';
-import { AERO, CHRONO, CLIMB, SCREEN, helmetShell } from './helmet.ts';
+import { LEATHER, LEATHER_STRIPS } from './helmet-cage.ts';
+import { AERO, CHRONO, CLIMB, RETRO, SCREEN, helmetShell } from './helmet.ts';
 import { REGION } from '../../src/render/core/asset-contract.ts';
+import { finishesOf } from '../../src/render/core/region-material.ts';
+import { paintsOf } from '../../src/domain/progress/wardrobe/wardrobe.ts';
 
 // Les cheveux des modèles sont tassés pour l'aéro : toute autre coque portée par-dessus doit les couvrir de même.
 describe('les autres coques de casque', () => {
@@ -32,6 +35,68 @@ describe('les autres coques de casque', () => {
       expect(under.filter((p) => screen.cover(...p) >= 0)).toEqual([]);
     });
   }
+
+  for (const [name, face] of Object.entries(FIGURE)) {
+    it(`le casque à boudins passe par-dessus les cheveux (${name}) : aucun ne traverse une bande`, () => {
+      const hair = hairPoints(face.face, hairCover);
+      const through = LEATHER_STRIPS.flatMap(({ path, wide, thick }) =>
+        // Au-dessus du bandeau : dessous, il cache tout.
+        path.filter((q) => LEATHER.rimCut(q[1], q[2]) < -0.028).filter((q) => {
+          // Le sens « dehors » de la bande en ce point, depuis le milieu de la tête, d'équerre avec elle.
+          const i = path.indexOf(q);
+          const step = path[i + 1]!.map((v, k) => v - path[i - 1]![k]!);
+          const along = step.map((v) => v / Math.hypot(...step));
+          const out = [q[0], q[1] - 0.03, q[2] * 0.6];
+          const lean = out.reduce((sum, v, k) => sum + v * along[k]!, 0);
+          const square = out.map((v, k) => v - lean * along[k]!);
+          const n = square.map((v) => v / Math.hypot(...square));
+          return hair.some((p) => {
+            const d = p.map((v, k) => v - q[k]!);
+            const up = d[0]! * n[0]! + d[1]! * n[1]! + d[2]! * n[2]!;
+            return Math.hypot(...d) ** 2 - up * up < (wide / 2) ** 2 && up > thick * 0.6 && up < 0.03;
+          });
+        }),
+      );
+      expect(through).toEqual([]);
+    });
+  }
+
+  it('le casque à boudins est ouvert : on voit entre ses bandes, et ses piqûres sont posées dessus', () => {
+    // En travers du sommet, à hauteur des oreilles : le cuir alterne avec le vide.
+    const radial = (a: number) => Array.from({ length: 80 }, (_, i) => 0.06 + i * 0.001).some((r) => LEATHER.solid(r * Math.sin(a), 0.03 + r * Math.cos(a), 0.0) < 0);
+    const seen = Array.from({ length: 121 }, (_, i) => radial(((i - 60) * Math.PI) / 180));
+    const bands = seen.filter((on, i) => on && !seen[i - 1]).length;
+    expect(bands).toBeGreaterThanOrEqual(5);
+    expect(seen.filter((on) => !on).length).toBeGreaterThan(40);
+    const { points, region } = LEATHER.stitches!;
+    expect(region).toBe(REGION.thread);
+    expect(points.length).toBeGreaterThan(1500);
+    for (const p of points) expect(LEATHER.solid(...p)).toBeGreaterThan(-0.0015);
+  });
+
+  it('le casque à boudins n’a pas de trou sur le dessus : d’une bande à l’autre, jamais plus d’environ 3 cm', () => {
+    for (const z of [-0.04, 0, 0.04]) {
+      // En travers du sommet, degré par degré : le plus large intervalle sans cuir.
+      let [hole, run] = [0, 0];
+      for (let a = -40; a <= 40; a++) {
+        const t = (a * Math.PI) / 180;
+        const leather = Array.from({ length: 100 }, (_, i) => 0.06 + i * 0.001).some((r) => LEATHER.solid(r * Math.sin(t), 0.03 + r * Math.cos(t), z) < 0);
+        run = leather ? 0 : run + 1;
+        hole = Math.max(hole, run);
+      }
+      expect(hole, `z = ${z}`).toBeLessThanOrEqual(15);
+    }
+  });
+
+  it('le cuir des boudins est noir ou marron : la couleur de casque ne le repeint pas, le fil reste clair', () => {
+    const of = (kit: Parameters<typeof finishesOf>[0], region: keyof typeof REGION) => finishesOf(kit)[REGION[region]]!.color;
+    expect(of({}, 'leather')).toBe(0x2c292a);
+    expect(of({ helmet: { color: 0x2f9bff } }, 'leather')).toBe(0x2c292a);
+    const brown = paintsOf({ helmetmodel: 'casque-boudins', leather: 'cuir-marron' });
+    expect(brown.helmetModel).toBe('leather');
+    expect(of(brown, 'leather')).toBe(0x7a431f);
+    expect(of({ helmet: { color: 0x2f9bff } }, 'thread')).toBe(of({}, 'thread'));
+  });
 
   it('le chrono à écran a une visière de 2 mm, droite de haut en bas, du front jusque sous le nez', () => {
     const { points } = screen.visor!;
@@ -121,4 +186,42 @@ describe('les autres coques de casque', () => {
     for (let x = -0.08; x <= 0.08; x += 0.004) for (let z = -0.1; z <= 0.1; z += 0.004) if (climb.vents(x, 0.13, z) < 0 && climb.region(x, 0.13, z) !== 0) open++;
     expect(open).toBeGreaterThan(200);
   });
+});
+
+describe('la coque des années 80-90', () => {
+  const retro = helmetShell(RETRO);
+  /** Le point de la coque (ouvertures non comptées) dans cette direction depuis son centre, enfoncé de `depth`. */
+  const under = (dir: [number, number, number], depth: number): [number, number, number] => {
+    const n = Math.hypot(...dir);
+    const at = (t: number): [number, number, number] => [(dir[0] / n) * t, 0.062 + (dir[1] / n) * t, 0.006 + (dir[2] / n) * t];
+    let lo = 0;
+    let hi = 0.3;
+    for (let i = 0; i < 30; i++) {
+      const t = (lo + hi) / 2;
+      if (retro.cover(...at(t)) < 0) lo = t;
+      else hi = t;
+    }
+    return at(lo - depth);
+  };
+
+  it('ses trous ovales s’ouvrent sur le dessus et la nuque, avec de la coque entre eux', () => {
+    const top = (degrees: number): [number, number, number] => [0, Math.cos((degrees * Math.PI) / 180) * 0.104, Math.sin((degrees * Math.PI) / 180) * 0.121];
+    for (const degrees of [28, -9, -47]) expect(retro.solid(...under(top(degrees), 0.003))).toBeGreaterThan(0);
+    for (const degrees of [10, -29]) expect(retro.solid(...under(top(degrees), 0.003))).toBeLessThan(0);
+    expect(retro.solid(...under([0.032, 0.038, -0.107], 0.003))).toBeGreaterThan(0);
+  });
+
+  it('ses aplats : rose sur le flanc, jaune vers la nuque, le dessus à la couleur choisie', () => {
+    const flankAt = (z: number, y: number) => under([0.1, y - 0.062, z - 0.006], 0);
+    expect(retro.region(...flankAt(0.045, 0.048))).toBe(REGION.fluoPink);
+    expect(retro.region(...flankAt(-0.09, 0.03))).toBe(REGION.fluoYellow);
+    expect(retro.region(...under([0.03, 0.1, 0.03], 0))).toBe(REGION.shell);
+  });
+
+  for (const [name, face] of Object.entries(FIGURE)) {
+    it(`les cheveux (${name}) ne la traversent pas`, () => {
+      const through = hairPoints(face.face, hairCover).filter((p) => retro.rimCut(p[1], p[2]) < -0.006 && retro.cover(...p) > 0);
+      expect(through).toEqual([]);
+    });
+  }
 });

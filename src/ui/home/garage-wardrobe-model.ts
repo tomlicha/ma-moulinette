@@ -3,7 +3,7 @@ import { CLOSET_PER_PAGE, pageCount, slotPieces } from '../../domain/progress/wa
 import { BIKE_PARTS, pieceById, slotsOf, type Paints, type Slot, type WardrobeSport } from '../../domain/progress/wardrobe/pieces';
 import type { Figure } from '../../shared/figure';
 import { figureChoices } from '../shared/figure-choices';
-import { choicesLabel, menuSlotOf, menuSlots, originLabel, slotLabel, subSlots } from '../progress/closet-model';
+import { choicesLabel, menuSlotOf, menuSlots, originLabel, shownSlot, slotLabel, subSlots } from '../progress/closet-model';
 import { tileArt } from '../progress/piece-tile-art';
 import { outfitWith, paintsOf } from '../../domain/progress/wardrobe/wardrobe';
 
@@ -45,7 +45,7 @@ const SPORTS: readonly [WardrobeSport, string][] = [
  */
 export function wardrobePanel(s: DressState): WardrobePanel {
   const c = s.content;
-  const slot = slotsOf(c.sport).includes(s.slot) ? s.slot : 'jersey';
+  const slot = shownSlot(slotsOf(c.sport).includes(s.slot) ? s.slot : 'jersey', c.outfit);
   const pages = pageCount(c.owned, slot);
   const page = Math.max(0, Math.min(s.page, pages - 1));
   const worn = c.outfit[slot] && pieceById(c.outfit[slot])?.slot === slot ? c.outfit[slot] : undefined;
@@ -54,7 +54,7 @@ export function wardrobePanel(s: DressState): WardrobePanel {
   const part = (x: Slot) => BIKE_PARTS.includes(x);
   const all = menuSlots(c.owned, c.sport);
   const menu = menuSlotOf(slot);
-  const parts = subSlots(slot, c.sport);
+  const parts = subSlots(slot, c.sport, c.outfit);
   const grouped = all.some((x) => part(x.slot)) && all.some((x) => !part(x.slot));
   const onBike = part(slot);
   const wornIn = (x: Slot) => {

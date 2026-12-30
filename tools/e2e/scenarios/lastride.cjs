@@ -3,7 +3,7 @@
 // (après un premier échec, au retour du réseau), l'ordinateur du garage (la pastille dans l'ancien menu) la rend à télécharger, un appareil neuf la synchronise
 // (Strava et intervals.icu d'un seul bouton) seulement sur un clic, et un visiteur ne voit rien.
 const path = require('node:path');
-const { openPage, sleep, Steps, screenshot, ROOT, activeProfile, openComputer } = require('../lib.cjs');
+const { openPage, sleep, Steps, screenshot, ROOT, activeProfile, openComputer, backdateClock } = require('../lib.cjs');
 
 const RIDE_START = 'Démarrer la sortie';
 const RIDE_STOP = 'Arrêter la sortie';
@@ -107,22 +107,26 @@ module.exports = async function lastride({ browser, url }) {
       };
     }, ENTRY);
 
+  // Une sortie de moins de deux minutes n'est pas gardée : elle commence dans le passé plutôt que d'être attendue.
+  await backdateClock(page, 130);
   await click('connect-sim');
   await until(async () => (await text('state')) === 'Connecté', 10_000);
   await steps.mark('compte connecté, rien de sauvegardé', { chip: false, entry: false, saved: false });
 
   await goTo('#sortie');
   await until(async () => (await text('ride-toggle')) === RIDE_STOP, 10_000);
-  // Deux minutes de chronomètre : en dessous, rien n'est gardé.
-  await sleep(125_000);
+  // Quelques secondes roulées (avec leur position), l'horloge rendue, puis quelques secondes encore.
+  await sleep(5000);
+  await backdateClock(page, 0);
+  await sleep(2000);
   await click('ride-toggle');
   await until(async () => server.posts >= 1, 60_000);
   await steps.mark('sortie arrêtée, serveur en panne : elle attend sur l’appareil', { pending: true, saved: false });
   await until(async () => (await text('ride-toggle')) === RIDE_START, 10_000);
 
   await page.evaluate(() => dispatchEvent(new Event('online')));
-  await until(async () => !!server.saved, 30_000);
-  await steps.mark('réseau revenu : partie vers le compte', { saved: true, pending: false });
+  // Le serveur la reçoit avant que la page ait lu sa réponse, et l'attente ne s'efface qu'ensuite.
+  await steps.markWhen('réseau revenu : partie vers le compte', { saved: true, pending: false });
   const fit = Buffer.from(server.saved?.fit ?? '', 'base64');
   if (!(server.saved?.timerS >= 120) || fit.subarray(8, 12).toString() !== '.FIT') {
     steps.fail(`envoi : ${server.saved?.timerS} s, en-tête « ${fit.subarray(8, 12)} »`);

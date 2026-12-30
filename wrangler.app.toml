@@ -5,13 +5,19 @@ main = "worker/app.ts"
 compatibility_date = "2026-11-01"
 workers_dev = true
 preview_urls = true
+# Domaines de l'application (zone chez Cloudflare) : les enregistrements DNS et le certificat sont créés au déploiement.
+# L'adresse workers.dev reste active.
+routes = [
+  { pattern = "mamoulinette.com", custom_domain = true },
+  { pattern = "www.mamoulinette.com", custom_domain = true },
+]
 
 [assets]
 directory = "./dist"
 binding = "ASSETS"
-# Passent par worker/app.ts : /api/* (comptes, synchronisation, salle temps réel, passerelle Strava) et /assets/* (un fichier
-# absent y reçoit un vrai 404 : voir worker/assets-guard.ts) ; le reste est servi directement.
-run_worker_first = ["/api/*", "/assets/*"]
+# Toute requête passe d'abord par worker/app.ts (worker/front-door.ts) : la redirection de `www` doit voir les pages aussi.
+# Chaque fichier servi compte comme une requête Worker (offre gratuite : 100 000 par jour).
+run_worker_first = true
 # Une seule page : toute adresse inconnue renvoie index.html (hors /assets/, que le Worker protège).
 not_found_handling = "single-page-application"
 

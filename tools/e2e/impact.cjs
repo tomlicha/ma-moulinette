@@ -13,7 +13,7 @@
 //  3. un fichier de src/ que personne ne désigne réveille la FUMÉE (démarrage + démarrage au pédalage) : on ne laisse
 //     jamais un changement de code sans aucun scénario ;
 //  4. les docs, tests unitaires et le catalogue des nouveautés ne réveillent rien.
-// La nuit, sur main et à la demande, tout est joué (e2e.yml) : c'est le filet de ce qu'une carte incomplète laisserait passer.
+// La nuit et à la demande, tout est joué (e2e.yml) : c'est le filet de ce qu'une carte incomplète laisserait passer.
 
 const { isDeepStrictEqual } = require('node:util');
 
@@ -57,6 +57,7 @@ const SCENARIOS = {
   account: [
     'src/app/{account-session,account-removal,rider-settings-sync,settings-store}.ts', 'src/ui/account/**', 'src/infra/net/{account,account-removal}.ts', 'src/infra/sync/**',
     'src/composition/{account,account-data,rider,garage-kit}.ts', 'src/infra/export/strava/**', 'src/ui/home/garage-*',
+    'src/ui/editor/seances.css', // l'en-tête de Séances loge le bouton Strava
   ],
   garage: [
     'src/domain/garage/**', 'src/app/{garage-stage,garage-departure,view-prepared,first-stride}.ts', 'src/render/garage/**', 'src/render/riders/{garage-pose,rider-pose,run-pose,rider}.ts',
@@ -152,13 +153,13 @@ const SCENARIOS = {
     'src/composition/{progress,progress-kit,ride-log,ride-log-kit}.ts', 'src/ui/ride/{hud.ts,hud.css,sortie.css}',
   ],
   segments: [
-    'src/domain/segments/**', 'src/app/segment-*.ts', 'src/ui/ride/{segment-*,segment.css}', 'src/composition/segments*.ts',
+    'src/domain/segments/**', 'src/app/{segment-*,hall-of-fame}.ts', 'src/ui/ride/{segment-*,segment.css}', 'src/ui/segments/**', 'src/composition/segments*.ts',
     'src/render/world/segment-arches.ts', 'src/ui/ride/ride-map.ts', 'src/composition/ride-log-kit.ts',
   ],
   casque: [
     'src/domain/progress/wardrobe/**', 'src/ui/home/garage-wardrobe-*.ts', 'src/ui/progress/{closet-model,piece-art,piece-tile-art}.ts',
     'src/render/core/{helmet-assets,region-material,asset-contract}.ts', 'src/render/riders/{helmet-swap,rider,light-assets,piece-framing,piece-studio,posed-figure,rider-stage}.ts',
-    'src/render/garage/garage-rider.ts', 'src/assets/helmet-{climb,chrono,screen}.glb', 'tools/assets/{helmet,helmet-glb,head}.ts',
+    'src/render/garage/garage-rider.ts', 'src/assets/helmet-{climb,chrono,screen,leather,retro}.glb', 'tools/assets/{helmet,helmet-cage,helmet-glb,head}.ts',
   ],
   tribike: [
     'src/domain/progress/wardrobe/**', 'src/ui/home/garage-wardrobe-*.ts', 'src/ui/progress/{closet-model,piece-art,piece-tile-art}.ts', 'src/app/garage-dressing.ts',
@@ -264,6 +265,7 @@ const AFTER_GPU = ['tenue'];
 /**
  * Sous WebKit, le job « seuls » durait 40 à 60 min, et plus avec un seul second essai (25 décembre 2026) : ces trois-là, les plus
  * longs (construction de la vue 3D sans carte graphique), y ont leur propre job, joué en parallèle.
+ * Sur mac aussi (30 décembre 2026) : à densité 2, son job « seuls » (29 à 35 min) était le plus long de toute la suite.
  */
 const HEAVY = ['resolution', 'levelup', 'cabines', 'segments'];
 
@@ -436,7 +438,7 @@ function buildMatrix(steps) {
     for (const p of CI_PROFILES) {
       if (only && p.profile !== only) continue;
       const job = (part, list, dir) => include.push({ ...p, part, scenarios: list.join(' '), workers: part === 'rapides' ? RAPIDES_WORKERS : 1, out: `.e2e/${dir}` });
-      const heavy = part === 'seuls' && p.engine === 'webkit' ? names.filter((n) => HEAVY.includes(n)) : [];
+      const heavy = part === 'seuls' && (p.engine === 'webkit' || p.profile === 'mac') ? names.filter((n) => HEAVY.includes(n)) : [];
       const rest = names.filter((n) => !heavy.includes(n));
       if (rest.length) job(part, rest, { rapides: 'last', seuls: '3d', 'perte GPU': 'gpu', 'récapitulatif': 'long' }[part]);
       if (heavy.length) job('seuls lourds', heavy, '3d-lourds');

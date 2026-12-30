@@ -1,6 +1,7 @@
+import * as THREE from 'three/webgpu';
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_FINISH, GLASSES_REGIONS, REGION, type RegionName } from './asset-contract';
-import { finishesOf, fleshOf, shownOf, type Kit } from './region-material';
+import { chestFrameOf, DOTS_FLOOR_M, dottedOf, finishesOf, fleshOf, shownOf, type Kit } from './region-material';
 
 const upper = (kit: Parameters<typeof finishesOf>[0]) => finishesOf(kit)[REGION.runUpper]!.color;
 
@@ -62,5 +63,31 @@ describe('mains nues', () => {
     expect(finishesOf({ skin: { color: 0x8d5a3b } })[REGION.glove]!.color).toBe(0x8d5a3b);
     expect(finishesOf({ skin: { color: 0x8d5a3b }, glove: { color: 7 } })[REGION.glove]!.color).toBe(7);
     expect(finishesOf({})[REGION.glove]).toEqual(finishesOf({})[REGION.skin]);
+  });
+});
+
+describe('maillot à pois', () => {
+  it('les pois ne couvrent que les zones du maillot, et seulement quand la tenue en a', () => {
+    const dotted = dottedOf({ dots: 0xe0182d });
+    const on = (r: RegionName) => dotted[REGION[r]];
+    expect((['jersey', 'jerseyAlt', 'jerseyAccent'] as const).map(on)).toEqual([1, 1, 1]);
+    expect((['skin', 'shorts', 'frame', 'helmet'] as const).map(on)).toEqual([0, 0, 0, 0]);
+    expect(dottedOf({}).every((v) => v === 0)).toBe(true);
+  });
+
+  it('se placent dans le repère du buste, en mètres, quelle que soit l’échelle du maillage', () => {
+    const chest = new THREE.Bone();
+    chest.name = 'chest';
+    const geometry = new THREE.BufferGeometry();
+    const mesh = new THREE.SkinnedMesh(geometry);
+    // Une géométrie quantifiée : ses unités valent 0,5 m, le buste est 1 m plus haut.
+    const inverse = new THREE.Matrix4().makeTranslation(0, -1, 0).multiply(new THREE.Matrix4().makeScale(0.5, 0.5, 0.5));
+    mesh.bind(new THREE.Skeleton([chest], [inverse]), new THREE.Matrix4());
+    const at = new THREE.Vector3(2, 4, 0).applyMatrix4(chestFrameOf(mesh));
+    expect(at.toArray()).toEqual([1, 1, 0]);
+  });
+
+  it('un maillage sans buste (le vélo, les chaussures) reste sous le plancher des pois', () => {
+    expect(new THREE.Vector3(0, 1, 0).applyMatrix4(chestFrameOf(new THREE.Mesh())).y).toBeLessThan(DOTS_FLOOR_M);
   });
 });
