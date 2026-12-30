@@ -89,6 +89,17 @@ describe('routes des segments', () => {
     expect(calls).toBeLessThanOrEqual(41); // le compte des temps, puis pour chacun : l'écrire, et ses deux rangs en une requête
   });
 
+  it('ouvrir les records ne lit pas la base segment par segment', async () => {
+    let calls = 0;
+    const s = server((store) => Object.fromEntries(Object.entries(store).map(([name, f]) => [name, (...args: never[]) => (calls++, (f as (...a: never[]) => unknown)(...args))])) as unknown as SegmentStore);
+    const tom = await s.login('Tom');
+    for (const query of ['', '?ids=sprint-canal,sprint-pres,col']) {
+      calls = 0;
+      expect((await s.boards(tom, query)).status).toBe(200);
+      expect(calls).toBeLessThanOrEqual(3); // le jour, le général, les maillots : autant d'allers-retours que la base en voit
+    }
+  });
+
   it('sans ids : tous les segments courus, sans passages', async () => {
     const s = server();
     const tom = await s.login('Tom');

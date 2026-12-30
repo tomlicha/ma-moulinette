@@ -44,12 +44,25 @@ for (const [name, make] of [
       await store.put(a, effort('e2', 36_000), 2000);
       await store.put(b, effort('e1', 38_000), 1500);
       await store.put(b, effort('e3', 20_000, 'sprint-pres'), 1500);
-      expect(await store.bests('sprint-canal', 0, 10)).toEqual([
+      expect((await store.bests(['sprint-canal'], 0, 10)).get('sprint-canal')).toEqual([
         { userId: a, name: 'Tom', durationMs: 36_000, atMs: 2000, splitsMs: [18_000, 36_000] },
         { userId: b, name: 'Léa', durationMs: 38_000, atMs: 1500, splitsMs: [19_000, 38_000] },
       ]);
-      expect(await store.bests('sprint-canal', 0, 1)).toHaveLength(1);
+      expect((await store.bests(['sprint-canal'], 0, 1)).get('sprint-canal')).toHaveLength(1);
       expect(await store.count(a)).toBe(2);
+    });
+
+    it('rend plusieurs segments d’un coup : chacun son classement, et rien pour celui qui n’a pas de temps', async () => {
+      const { store, ids: [a, b] } = await make();
+      await store.put(a, effort('e1', 40_000), 1000);
+      await store.put(b, effort('e1', 38_000), 1000);
+      await store.put(a, effort('e2', 20_000, 'sprint-pres'), 1000);
+      await store.put(b, effort('e2', 22_000, 'sprint-pres'), 1000);
+      const found = await store.bests(['sprint-canal', 'sprint-pres', 'col'], 0, 1);
+      expect([...found.keys()].sort()).toEqual(['sprint-canal', 'sprint-pres']);
+      expect(found.get('sprint-canal')!.map((r) => r.userId)).toEqual([b]);
+      expect(found.get('sprint-pres')!.map((r) => r.userId)).toEqual([a]);
+      expect(await store.bests([], 0, 10)).toEqual(new Map());
     });
 
     it('compte les rangs d’un temps : un par coureur plus rapide, à égalité le premier arrivé', async () => {
@@ -80,7 +93,7 @@ for (const [name, make] of [
       const { store, ids: [a] } = await make();
       await store.put(a, effort('e1', 30_000), 1000);
       await store.put(a, effort('e2', 39_000), 5000);
-      expect((await store.bests('sprint-canal', 1000, 10)).map((r) => r.durationMs)).toEqual([39_000]);
+      expect((await store.bests(['sprint-canal'], 1000, 10)).get('sprint-canal')!.map((r) => r.durationMs)).toEqual([39_000]);
     });
 
     it('un envoi répété ne compte qu’une fois ; le compte supprimé emporte ses temps', async () => {
@@ -88,9 +101,9 @@ for (const [name, make] of [
       await store.put(a, effort('e1', 40_000), 1000);
       await store.put(a, effort('e1', 10_000), 2000);
       await store.put(b, effort('e1', 45_000), 2000);
-      expect((await store.bests('sprint-canal', 0, 10)).map((r) => r.durationMs)).toEqual([40_000, 45_000]);
+      expect((await store.bests(['sprint-canal'], 0, 10)).get('sprint-canal')!.map((r) => r.durationMs)).toEqual([40_000, 45_000]);
       await erase(a);
-      expect((await store.bests('sprint-canal', 0, 10)).map((r) => r.name)).toEqual(['Léa']);
+      expect((await store.bests(['sprint-canal'], 0, 10)).get('sprint-canal')!.map((r) => r.name)).toEqual(['Léa']);
     });
   });
 }
