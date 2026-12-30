@@ -16,11 +16,15 @@ const ctx = (now = NOW) => ({ now, courseName: 'Col des Érables', confirming: f
 const acts = (b: { buttons: { act: string }[] }) => b.buttons.map((x) => x.act);
 
 describe('la barre d’une sortie', () => {
-  it('dit la séance, le parcours, la durée et les inscrits', () => {
+  it('dit la séance, qui l’organise, le parcours, la durée et les inscrits', () => {
     const b = rideBar(ride(), ctx());
-    expect(b).toMatchObject({ title: 'Sweet spot', sub: 'Col des Érables · 50 min · 2 inscrits', riders: ['L', 'TL'] });
+    expect(b).toMatchObject({ title: 'Sweet spot', sub: 'Par Léa · Col des Érables · 50 min · 2 inscrits', riders: ['L', 'TL'] });
     expect(acts(b)).toEqual(['invite', 'leave', 'ics']);
     expect(b.buttons[1]).toMatchObject({ label: 'Je n’y serai plus', main: false });
+  });
+
+  it('la mienne : « Par toi »', () => {
+    expect(rideBar(ride({ mine: true, name: 'Tom Licha' }), ctx()).sub).toBe('Par toi · Col des Érables · 50 min · 2 inscrits');
   });
 
   it('salle ouverte : « Entrer », avec le temps avant le départ', () => {

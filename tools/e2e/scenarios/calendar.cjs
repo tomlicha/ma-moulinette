@@ -693,6 +693,7 @@ module.exports = async function calendar({ browser, url }) {
     await openWall('.garage-sign');
     await mark('enseigne touchée : le mur, sur l’invitation', (s) => {
       if (!s.wall || s.panel || s.posters.length !== 2) return `mur = ${s.wall}, panneau = ${s.panel}, affiches = ${s.posters}`;
+      if (!s.sub?.startsWith(`Par ${INVITEE.name} · `)) return `organisateur = ${s.sub}`;
       if (s.title !== 'Sweet spot' || s.acts !== 'join,decline,ics' || s.main !== 'J’y serai' || !s.chosen?.includes(`${INVITER} t’invite`)) return `barre = ${s.title} ${s.acts}, choisie = ${s.chosen}`;
     });
     await shot(page, '8-invite');
@@ -739,7 +740,7 @@ module.exports = async function calendar({ browser, url }) {
     });
     await shot(page, '9-mur');
     await poster(2);
-    await mark('la mienne : « Inviter » en orange', (s) => (s.title === 'Seuil' && s.acts === 'invite,cancel,ics' && s.main === 'Inviter' ? undefined : `barre = ${s.title} ${s.acts}`));
+    await mark('la mienne : « Inviter » en orange', (s) => (s.title === 'Seuil' && s.acts === 'invite,cancel,ics' && s.main === 'Inviter' && s.sub?.startsWith('Par toi · ') ? undefined : `barre = ${s.title} ${s.acts}, ${s.sub}`));
     await shot(page, '9-mienne');
     await act('invite');
     await waitFor(page, () => !!document.getElementById('calendar-panel').open);

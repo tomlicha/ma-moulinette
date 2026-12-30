@@ -38,7 +38,8 @@ const LABEL: Record<RideGesture, string> = { enter: 'Entrer', join: 'J’y serai
 export function rideBar(e: GroupEvent, ctx: { now: number; courseName: string; block?: Block | undefined; confirming: boolean }): BarContent {
   const content: BarContent = {
     title: e.workout.name,
-    sub: `${ctx.courseName} · ${durationText(e.durationS)} · ${ridersText(e.riders)}`,
+    // L'organisateur en tête : sur téléphone, la ligne se coupe par la fin.
+    sub: `Par ${e.mine ? 'toi' : e.name} · ${ctx.courseName} · ${durationText(e.durationS)} · ${ridersText(e.riders)}`,
     riders: riderInitials(e.riders),
     buttons: [],
   };
