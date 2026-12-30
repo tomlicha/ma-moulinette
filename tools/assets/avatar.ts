@@ -10,7 +10,7 @@
  */
 import { Matrix4, Quaternion, Vector3 } from 'three';
 import { REGION } from '../../src/render/core/asset-contract.ts';
-import { BIND_CRANK, DEFAULT_BODY, footPitch, SKELETON, solvePose, solveTorsoAngle, type Pose, type V3 } from '../../src/render/riders/rider-pose.ts';
+import { BIND_CRANK, DEFAULT_BODY, footPitch, SKELETON, SEATED_STILL, solvePose, solveTorsoAngle, type Pose, type V3 } from '../../src/render/riders/rider-pose.ts';
 import { bakeAo } from './ao.ts';
 import { BIKE_FIT } from './bike.ts';
 import { GlbWriter } from './gltf.ts';
@@ -690,7 +690,7 @@ export function boneWorld(pose: Pose, def: (typeof SKELETON)[number]) {
 
 export async function buildAvatar(out: string, opts: AvatarOptions = {}) {
   const torsoAngle = solveTorsoAngle(BIKE_FIT);
-  const pose = opts.runner || opts.standing ? solveBindPose() : solvePose(BIKE_FIT, BIND_CRANK, torsoAngle);
+  const pose = opts.runner || opts.standing ? solveBindPose() : solvePose(BIKE_FIT, BIND_CRANK, torsoAngle, undefined, SEATED_STILL);
   const b = new MeshBuilder();
   const hands: HandOptions = { glove: !opts.runner, grip: opts.runner || opts.standing ? 'relaxed' : 'hood' };
   const shape = FIGURE[opts.figure ?? 'm'];

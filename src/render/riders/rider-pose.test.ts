@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { BIND_CRANK, SEATED, SEATED_STILL, solvePose, solveTorsoAngle, v3, type BikeFit } from './rider-pose';
+import { SEATED, SEATED_STILL, solvePose, solveTorsoAngle, v3, type BikeFit } from './rider-pose';
 
 const FIT: BikeFit = { saddle: v3(0, 0.9666, -0.266), hoodL: v3(0.205, 0.892, 0.588), hoodR: v3(-0.205, 0.892, 0.588), bb: v3(0, 0.27, 0), crankLength: 0.1765, pedalHalfWidth: 0.104 };
 const torso = solveTorsoAngle(FIT);
@@ -41,19 +41,68 @@ describe('le balancier du bassin sur la selle', () => {
     expect(top.root.x).toBeLessThan(-0.003);
   });
 
-  it('le dos reste calme : seul le bas suit un peu, le haut et la tête ne bougent pas', () => {
+  const round = Array.from({ length: 72 }, (_, i) => (i / 72) * Math.PI * 2);
+  const full = (crank: number) => solvePose(FIT, crank, torso);
+  const ref = (crank: number) => solvePose(FIT, crank, torso, undefined, SEATED_STILL);
+  /** Écart entre les extrêmes d'une grandeur sur un tour. */
+  const span = (f: (crank: number) => number) => Math.max(...round.map(f)) - Math.min(...round.map(f));
+  /** Angle de pédalier où la grandeur est la plus grande. */
+  const peakAt = (f: (crank: number) => number) => round.reduce((best, c) => (f(c) > f(best) ? c : best), 0);
+  const deg = (rad: number) => (rad * 180) / Math.PI;
+
+  it('le bas du dos reste calme', () => {
     const apart = (p: { x: number; y: number; z: number }, q: { x: number; y: number; z: number }) => Math.hypot(p.x - q.x, p.y - q.y, p.z - q.z);
-    for (let k = 0; k < 24; k++) {
-      const crank = (k / 24) * Math.PI * 2;
-      const [full, ref] = [solvePose(FIT, crank, torso), solvePose(FIT, crank, torso, undefined, SEATED_STILL)];
-      expect(apart(full.joints.lumbar, ref.joints.lumbar), 'bas du dos').toBeLessThan(0.006);
-      expect(apart(full.joints.thorax, ref.joints.thorax), 'milieu du dos').toBeLessThan(0.001);
-      expect(apart(full.joints.neckBase, ref.joints.neckBase), 'cou').toBeLessThan(0.001);
-      expect(apart(full.joints.headTop, ref.joints.headTop), 'tête').toBeLessThan(0.001);
-      // Le bas du dos penche à peine avec la taille (moins de 1,5°) ; il ne suit pas la rotation du bassin (5°).
-      const tilt = Math.acos(Math.min(1, full.bases.spine.x.x * ref.bases.spine.x.x + full.bases.spine.x.y * ref.bases.spine.x.y + full.bases.spine.x.z * ref.bases.spine.x.z));
-      expect((tilt * 180) / Math.PI, 'bas du dos vrillé').toBeLessThan(1.5);
-      expect(Math.abs(full.joints.shoulder_l.y - ref.joints.shoulder_l.y), 'épaule').toBeLessThan(0.002);
+    for (const crank of round) {
+      expect(apart(full(crank).joints.lumbar, ref(crank).joints.lumbar), 'bas du dos').toBeLessThan(0.006);
+      expect(apart(full(crank).joints.thorax, ref(crank).joints.thorax), 'milieu du dos').toBeLessThan(0.001);
+    }
+  });
+
+  it('les épaules se balancent légèrement, une fois par tour, vers la jambe qui pousse', () => {
+    const roll = (c: number) => full(c).joints.shoulder_l.y - full(c).joints.shoulder_r.y;
+    expect(span(roll)).toBeGreaterThan(0.012);
+    expect(span(roll)).toBeLessThan(0.028);
+    expect(span((c) => full(c).joints.shoulder_l.y)).toBeLessThan(0.018);
+    const side = (c: number) => full(c).joints.neckBase.x;
+    expect(span(side)).toBeGreaterThan(0.007);
+    expect(span(side)).toBeLessThan(0.016);
+    // Pédale gauche en bas (π) : le haut du corps penche à gauche.
+    expect(side(Math.PI)).toBeGreaterThan(0.002);
+    expect(roll(Math.PI)).toBeLessThan(0);
+  });
+
+  it('la tête suit à peine, en restant droite : le regard ne penche pas', () => {
+    const side = (c: number) => full(c).joints.headTop.x;
+    expect(span(side)).toBeGreaterThan(0.012);
+    expect(span(side)).toBeLessThan(0.028);
+    for (const crank of round) expect(Math.abs(deg(Math.asin(full(crank).bases.head.x.y))), 'tête penchée').toBeLessThan(0.3);
+  });
+
+  it('la tête pique un peu du nez à chaque coup de pédale, deux fois par tour', () => {
+    /** Hauteur du sommet de la tête au-dessus de sa base : elle baisse quand la tête plonge. */
+    const height = (c: number) => full(c).joints.headTop.y - full(c).joints.headBase.y;
+    const nod = (c: number) => deg(Math.asin(full(c).bases.head.y.y));
+    expect(span(nod)).toBeGreaterThan(1.2);
+    expect(span(nod)).toBeLessThan(3);
+    const lows = round.filter((c) => height(c) < height(c - Math.PI / 36) && height(c) <= height(c + Math.PI / 36));
+    expect(lows).toHaveLength(2);
+  });
+
+  it('le mouvement remonte comme une vague : le bassin d’abord, les épaules ensuite, la tête en dernier', () => {
+    const hip = peakAt((c) => full(c).joints.root.x);
+    const shoulders = peakAt((c) => full(c).joints.neckBase.x);
+    const head = peakAt((c) => full(c).joints.headTop.x - full(c).joints.neckBase.x);
+    expect(deg(shoulders - hip)).toBeGreaterThan(10);
+    expect(deg(shoulders - hip)).toBeLessThan(45);
+    expect(deg(head - shoulders)).toBeGreaterThan(10);
+    expect(deg(head - shoulders)).toBeLessThan(45);
+  });
+
+  it('les bras gardent leur longueur quand les épaules bougent', () => {
+    const length = (p: { x: number; y: number; z: number }, q: { x: number; y: number; z: number }) => Math.hypot(p.x - q.x, p.y - q.y, p.z - q.z);
+    for (const crank of round) {
+      for (const [a, b] of [['shoulder_l', 'elbow_l'], ['elbow_l', 'wrist_l'], ['shoulder_r', 'elbow_r'], ['elbow_r', 'wrist_r']] as const)
+        expect(length(full(crank).joints[a], full(crank).joints[b])).toBeCloseTo(length(ref(crank).joints[a], ref(crank).joints[b]), 6);
     }
   });
 
@@ -88,12 +137,11 @@ describe('le balancier du bassin sur la selle', () => {
     }
   });
 
-  it('sans balancier, le bassin ne bouge pas ; à l’angle de liaison du modèle, les deux poses sont les mêmes', () => {
-    expect(still(0).root).toEqual(still(Math.PI).root);
-    expect(still(0).hip_l).toEqual(still(Math.PI).hip_l);
-    for (const [name, p] of Object.entries(at(BIND_CRANK))) {
-      const q = still(BIND_CRANK)[name as keyof ReturnType<typeof at>];
-      for (const axis of ['x', 'y', 'z'] as const) expect(p[axis], name).toBeCloseTo(q[axis], 12);
-    }
+  it('le balancier ne change pas l’inclinaison du buste, donc ni la position de repos ni le modèle', () => {
+    expect(solveTorsoAngle(FIT, undefined, SEATED)).toBe(solveTorsoAngle(FIT, undefined, SEATED_STILL));
+  });
+
+  it('sans balancier, ni le bassin ni le haut du corps ne bougent', () => {
+    for (const name of ['root', 'hip_l', 'shoulder_l', 'neckBase', 'headTop'] as const) expect(still(1)[name], name).toEqual(still(4)[name]);
   });
 });
