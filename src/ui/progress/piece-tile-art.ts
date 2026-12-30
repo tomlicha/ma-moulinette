@@ -1,6 +1,6 @@
 import type { Paint, PaintZone, Paints, Piece, Slot } from '../../domain/progress/wardrobe/pieces';
 import { hex, shade } from './climb-color';
-import { CLIMB_WINDOWS, GLASSES_ART, LEATHER_COLOUR, leatherArt, VISOR_ART } from './piece-art';
+import { CLIMB_WINDOWS, GLASSES_ART, LEATHER_COLOUR, leatherArt, retroArt, VISOR_ART } from './piece-art';
 import { shoeShape } from './piece-art-shoe';
 
 /**
@@ -123,6 +123,7 @@ function draw(slot: Slot, zone: (z: PaintZone) => string, piece: Piece | undefin
         // La couleur de casque ne repeint pas le cuir.
         return leatherArt(around.leather ? hex(around.leather.color) : LEATHER_COLOUR);
       }
+      if (model === 'retro') return retroArt(zone('helmet'));
       return [
         `<path d="${HELMET}" fill="${zone('helmet')}"/>`,
         `<path d="M9 22 Q14 13 27 12.5 Q38 13.5 42 21 L38.5 22.5 Q33 16.5 27 16.5 Q16.5 16.5 12.5 24 Z" fill="${zone('helmetAlt')}"/>`,
