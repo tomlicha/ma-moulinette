@@ -3,8 +3,8 @@ import type { GarageSpot } from './garage-spots';
 /** Les entrées du menu du garage, de gauche à droite. */
 export type MenuEntry = 'friends' | 'challenges' | 'records' | 'outfit' | 'me' | 'settings';
 
-/** L'objet de la scène qui mène au même endroit ; « Records » et « Réglages » n'en ont pas. */
-export const MENU_SPOTS: Record<Exclude<MenuEntry, 'records' | 'settings'>, GarageSpot> = { friends: 'door', challenges: 'showcase', outfit: 'wardrobe', me: 'rider' };
+/** L'objet de la scène qui mène au même endroit ; « Réglages » n'en a pas. */
+export const MENU_SPOTS: Record<Exclude<MenuEntry, 'settings'>, GarageSpot> = { friends: 'door', challenges: 'showcase', records: 'records', outfit: 'wardrobe', me: 'rider' };
 
 const NAMES: Record<MenuEntry, string> = { friends: 'Amis', challenges: 'Défis', records: 'Records', outfit: 'Tenue', me: 'Moi', settings: 'Réglages' };
 

@@ -22,6 +22,7 @@ export const SPOTS: Record<GarageSpot, SpotSpec> = {
   wardrobe: { label: 'La penderie : ta tenue', tag: 'Tenue' },
   board: { label: 'Le tableau : ta séance', tag: 'Séance' },
   showcase: { label: 'La vitrine : tes défis', tag: 'Défis' },
+  records: { label: 'La vitrine : le Hall of fame', tag: 'Records' },
   poster: { label: 'L’affiche : les parcours', tag: 'Parcours' },
   posterPrev: { label: 'Parcours précédent', tag: 'Précédent' },
   posterNext: { label: 'Parcours suivant', tag: 'Suivant' },
