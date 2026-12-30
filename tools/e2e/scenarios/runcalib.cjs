@@ -42,7 +42,21 @@ module.exports = async function runcalib({ browser, url }) {
   await sleep(1500);
   await steps.mark('course arrêtée : compte à rebours, lien proposé', { open: true, state: 'countdown', link: 'Étalonner', linkHidden: false, sheetHidden: true });
   await click('calibOpen');
-  await page.waitForFunction(() => [...document.querySelectorAll('dialog.recap')].at(-1)?.querySelector('[data-r="calib"]:not([hidden])'), null, { timeout: 20_000 });
+  const t0 = Date.now();
+  try {
+    await page.waitForFunction(() => [...document.querySelectorAll('dialog.recap')].at(-1)?.querySelector('[data-r="calib"]:not([hidden])'), null, { timeout: 20_000 });
+  } catch (e) {
+    const look = () => page.evaluate(() => {
+      const d = [...document.querySelectorAll('dialog.recap')];
+      const f = d.at(-1)?.querySelector('[data-r="calib"]');
+      return JSON.stringify({ now: Math.round(performance.now()), hash: location.hash, dialogs: d.map((x) => [x.open, x.querySelector('[data-r="actions"]')?.dataset.state, x.querySelector('[data-r="calibOpen"]')?.hidden, !!x.querySelector('[data-r="calib"]'), x.querySelector('[data-r="calib"]')?.hidden]), res: performance.getEntriesByType('resource').filter((r) => /recap-calib|recap-demo/.test(r.name)).map((r) => [r.name.split('/').at(-1), Math.round(r.startTime), Math.round(r.responseEnd)]) });
+    });
+    console.log(`  (diag runcalib) après ${Date.now() - t0} ms : ${await look()}`);
+    const t1 = Date.now();
+    const rafs = await page.evaluate(() => new Promise((ok) => { let n = 0; const s = performance.now(); const tick = () => { n++; if (performance.now() - s > 3000) ok(n); else requestAnimationFrame(tick); }; requestAnimationFrame(tick); setTimeout(() => ok(n), 8000); }));
+    console.log(`  (diag runcalib) images en ~3 s : ${rafs} (mesuré en ${Date.now() - t1} ms) ; puis : ${await look()} ; erreurs : ${errors.join(' | ')}`);
+    throw e;
+  }
   await steps.mark('feuille ouverte : envoi suspendu, distance proposée', { sheetHidden: false, state: 'manual', km: /^\d+,\d\d$/, fits: true, target: true });
   await screenshot(page, path.join(ROOT, '.e2e', `runcalib-${profile}.png`));
   const shown = await page.evaluate(() => Number([...document.querySelectorAll('dialog.recap')].at(-1).querySelector('[data-r="calibKm"]').value.replace(',', '.')));

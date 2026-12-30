@@ -25,6 +25,8 @@ export interface AutoStartDeps {
 /** Une mesure du trainer est-elle un coup de pédale ? (Aussi ce qu'attend le départ du garage, composition/departure-kit.ts.) */
 export const isStroke = (m: { powerW?: number; cadenceRpm?: number }) => (m.powerW ?? 0) > 0 || (m.cadenceRpm ?? 0) > 0;
 
+const diag = (...a: unknown[]) => (globalThis as { __diag?: (...a: unknown[]) => void }).__diag?.(...a);
+
 export class AutoStart {
   private armed = false;
 
@@ -32,15 +34,18 @@ export class AutoStart {
 
   /** Ne s'arme que si rien ne tourne : revenir sur l'écran en pleine sortie ne doit pas lancer une séance. */
   arm(): void {
+    diag('arm', this.d.rideSession.active, this.d.workoutSession.running);
     if (!this.d.rideSession.active && !this.d.workoutSession.running) this.armed = true;
   }
 
   /** Séance choisie à la main : elle part au prochain coup de pédale sur l'écran Sortie, même si une sortie libre roule déjà. */
   armChoice(): void {
+    diag('armChoice');
     this.armed = !this.d.workoutSession.running;
   }
 
   disarm(): void {
+    diag('disarm');
     this.armed = false;
   }
 

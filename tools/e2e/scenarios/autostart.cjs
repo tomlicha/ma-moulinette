@@ -162,6 +162,12 @@ async function plannedToday({ browser, url }) {
     const workout = { id: 'jour', name: 'Prévue du jour', blocks: [{ type: 'steady', durationS: 1800, power: 0.65 }], source: { provider: 'nolio', externalId: 'jour', scheduledAt: day }, updatedAt: Date.now() };
     localStorage.setItem('mamoulinette.workouts', JSON.stringify([workout]));
   });
+  await page.addInitScript(() => {
+    window.__diagLog = [];
+    window.__diag = (...a) => window.__diagLog.push(`${Math.round(performance.now())} ${a.join(' ')} @ ${(new Error().stack || '').split('\n').slice(1, 6).map((l) => l.trim().replace(/https?:\/\/[^/]+/, '')).join(' < ')}`);
+    addEventListener('hashchange', (e) => window.__diag('hashchange', new URL(e.oldURL).hash, new URL(e.newURL).hash));
+    document.addEventListener('click', (e) => window.__diag('click', e.target.id), true);
+  });
   await page.reload({ waitUntil: 'load' });
 
   const steps = new Steps((label) =>
@@ -181,7 +187,7 @@ async function plannedToday({ browser, url }) {
     }, label),
   );
   const click = (id) => page.evaluate((id) => document.getElementById(id)?.click(), id);
-  const go = (hash) => page.evaluate((h) => (location.hash = h), hash);
+  const go = (hash) => page.evaluate((h) => { window.__diag?.('go', h); location.hash = h; }, hash);
   const until = async (fn, ms = 15_000) => {
     const t0 = Date.now();
     while (Date.now() - t0 < ms && !(await page.evaluate(fn))) await sleep(200);
@@ -210,6 +216,7 @@ async function plannedToday({ browser, url }) {
   await steps.mark('revenir sur la Sortie la relance au premier coup de pédale', { ride: RIDE_STOP, sessionStarts: 2 });
 
   if (steps.failures.length) console.log(`  (autostart, journal de la page) ${steps.list.at(-1)?.journal?.join(' | ')}`);
+  if (steps.failures.length) console.log((await page.evaluate(() => window.__diagLog.join('\n'))).replace(/^/gm, '  (diag) '));
   if (errors.length) steps.fail(`erreurs de la page (séance du jour) : ${errors.join(' | ')}`);
   await page.context().close();
   return { steps: steps.list, failures: steps.failures };
