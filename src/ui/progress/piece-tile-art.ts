@@ -38,6 +38,7 @@ const ZONES: Record<Slot, readonly PaintZone[]> = {
   helmet: ['helmet', 'helmetAlt'],
   // Le modèle prend la couleur portée.
   helmetmodel: [],
+  leather: ['leather'],
   glasses: [],
   lens: ['lens'],
   shoe: ['shoe'],
@@ -120,8 +121,7 @@ function draw(slot: Slot, zone: (z: PaintZone) => string, piece: Piece | undefin
       }
       if (model === 'leather') {
         // La couleur de casque ne repeint pas le cuir.
-        const leather = slot === 'helmet' ? around.leather : piece?.paint.leather;
-        return leatherArt(leather ? hex(leather.color) : LEATHER_COLOUR);
+        return leatherArt(around.leather ? hex(around.leather.color) : LEATHER_COLOUR);
       }
       return [
         `<path d="${HELMET}" fill="${zone('helmet')}"/>`,
@@ -132,6 +132,8 @@ function draw(slot: Slot, zone: (z: PaintZone) => string, piece: Piece | undefin
         `<path d="M10 34 L28 29 L34 34" fill="none" stroke="#111214" stroke-width="2"/>`,
       ].join('');
     }
+    case 'leather':
+      return leatherArt(zone('leather'));
     case 'glasses': {
       const model = piece?.shape?.glasses ?? 'shield';
       const lens = model === 'none' ? 'none' : zone('lens');

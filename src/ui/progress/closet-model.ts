@@ -13,6 +13,7 @@ const SLOT_LABEL: Record<Slot, string> = {
   shorts: 'Cuissard',
   helmet: 'Casque',
   helmetmodel: 'Modèle de casque',
+  leather: 'Cuir',
   glasses: 'Lunettes',
   lens: 'Verres',
   shoe: 'Chaussures',
@@ -41,8 +42,7 @@ const artSwatch = (svg: string) => `url("data:image/svg+xml,${encodeURIComponent
 export function swatchOf(piece: Piece): string {
   if (piece.shape?.glasses) return glassesSwatch(piece.shape.glasses);
   const paints = Object.values(piece.paint);
-  // Un modèle de casque se dessine, même quand il a sa couleur (le cuir marron).
-  if (!paints.length || piece.shape?.helmetModel) return artSwatch(pieceArt(piece));
+  if (!paints.length) return artSwatch(pieceArt(piece));
   if (paints.length === 1) return finish(paints[0]!);
   const share = 100 / paints.length;
   return `linear-gradient(135deg, ${paints.map((p, i) => `${hex(p.color)} ${Math.round(i * share)}% ${Math.round((i + 1) * share)}%`).join(', ')})`;
@@ -54,6 +54,7 @@ export const ORIGIN_SWATCH: Record<Slot, string> = {
   shorts: '#16181d',
   helmet: '#f4f4f0',
   helmetmodel: artSwatch(slotArt('helmetmodel', '#f4f4f0')),
+  leather: '#2c292a',
   glasses: glassesSwatch('shield'),
   lens: '#ff8a3c',
   shoe: '#f4f4f0',
@@ -72,7 +73,7 @@ export const ORIGIN_SWATCH: Record<Slot, string> = {
 
 /** Le nom de l'origine d'un emplacement : sans gants, on roule mains nues ; les lunettes d'origine sont un grand écran ; sans choix, on roule sur le vélo de route. */
 export const originLabel = (slot: Slot): string => ORIGIN_NAME[slot] ?? 'Origine';
-const ORIGIN_NAME: Partial<Record<Slot, string>> = { helmetmodel: 'Casque aéro', glove: 'Mains nues', glasses: GLASSES_NAME.shield, bike: 'Vélo de route', frontwheel: 'À rayons', wheel: 'À rayons', frontbottle: 'Sans bidon', rearbottle: 'Sans bidon' };
+const ORIGIN_NAME: Partial<Record<Slot, string>> = { helmetmodel: 'Casque aéro', leather: 'Noir', glove: 'Mains nues', glasses: GLASSES_NAME.shield, bike: 'Vélo de route', frontwheel: 'À rayons', wheel: 'À rayons', frontbottle: 'Sans bidon', rearbottle: 'Sans bidon' };
 
 /** Le nom d'un emplacement : le casque est une casquette en course à pied. */
 export const slotLabel = (slot: Slot, sport: WardrobeSport): string => (slot === 'helmet' && sport === 'run' ? 'Casquette' : SLOT_LABEL[slot]);
@@ -84,10 +85,11 @@ export function slotCounts(owned: readonly Piece[], sport: WardrobeSport): { slo
 
 /**
  * Les emplacements réunis sous une seule entrée, avec un sous-menu : le casque (sa couleur, son modèle) et les lunettes
- * (leur modèle, leurs verres). Le premier de chaque paire donne son nom et son dessin à l'entrée.
+ * (leur modèle, leurs verres). Le premier de chaque entrée lui donne son nom et son dessin. La couleur du casque à boudins
+ * est son cuir (`shownSlot`) : des deux volets Couleur, un seul paraît.
  */
 const MERGED: readonly (readonly (readonly [Slot, string])[])[] = [
-  [['helmet', 'Couleur'], ['helmetmodel', 'Modèle']],
+  [['helmet', 'Couleur'], ['leather', 'Couleur'], ['helmetmodel', 'Modèle']],
   [['glasses', 'Modèle'], ['lens', 'Verres']],
 ];
 const mergedWith = (slot: Slot) => MERGED.find((parts) => parts.some(([s]) => s === slot));
@@ -103,9 +105,16 @@ export function menuSlots(owned: readonly Piece[], sport: WardrobeSport): { slot
     .map((s) => ({ ...s, count: all.filter((x) => menuSlotOf(x.slot) === s.slot).reduce((n, x) => n + x.count, 0) }));
 }
 
+/** L'emplacement à montrer pour `slot`, selon ce qu'on porte : la couleur du casque à boudins est celle de son cuir. */
+export function shownSlot(slot: Slot, outfit: Readonly<Partial<Record<Slot, string>>>): Slot {
+  if (slot !== 'helmet' && slot !== 'leather') return slot;
+  const worn = outfit.helmetmodel === undefined ? undefined : pieceById(outfit.helmetmodel);
+  return worn?.shape?.helmetModel === 'leather' ? 'leather' : 'helmet';
+}
+
 /** Le sous-menu de l'emplacement regardé ; vide quand il n'y a qu'une partie (la casquette n'a pas de modèle). */
-export function subSlots(slot: Slot, sport: WardrobeSport): { slot: Slot; label: string; pressed: boolean }[] {
-  const parts = (mergedWith(slot) ?? []).filter(([s]) => slotsOf(sport).includes(s));
+export function subSlots(slot: Slot, sport: WardrobeSport, outfit: Readonly<Partial<Record<Slot, string>>> = {}): { slot: Slot; label: string; pressed: boolean }[] {
+  const parts = (mergedWith(slot) ?? []).filter(([s]) => slotsOf(sport).includes(s) && shownSlot(s, outfit) === s);
   return parts.length < 2 ? [] : parts.map(([s, label]) => ({ slot: s, label, pressed: s === slot }));
 }
 

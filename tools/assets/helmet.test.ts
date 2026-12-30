@@ -92,7 +92,7 @@ describe('les autres coques de casque', () => {
     const of = (kit: Parameters<typeof finishesOf>[0], region: keyof typeof REGION) => finishesOf(kit)[REGION[region]]!.color;
     expect(of({}, 'leather')).toBe(0x2c292a);
     expect(of({ helmet: { color: 0x2f9bff } }, 'leather')).toBe(0x2c292a);
-    const brown = paintsOf({ helmetmodel: 'casque-boudins-marron' });
+    const brown = paintsOf({ helmetmodel: 'casque-boudins', leather: 'cuir-marron' });
     expect(brown.helmetModel).toBe('leather');
     expect(of(brown, 'leather')).toBe(0x7a431f);
     expect(of({ helmet: { color: 0x2f9bff } }, 'thread')).toBe(of({}, 'thread'));

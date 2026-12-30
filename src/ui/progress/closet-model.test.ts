@@ -2,17 +2,33 @@ import { describe, expect, it } from 'vitest';
 import { CHALLENGES, type ChallengeState } from '../../domain/progress/challenges/challenges';
 import { PIECES, pieceById } from '../../domain/progress/wardrobe/pieces';
 import { DEFAULT_FINISH } from '../../render/core/asset-contract';
-import { ORIGIN_SWATCH, challengeCard, choicesLabel, figureChoices, menuSlotOf, menuSlots, originLabel, slotCounts, slotLabel, subSlots, swatchOf } from './closet-model';
+import { ORIGIN_SWATCH, challengeCard, choicesLabel, figureChoices, menuSlotOf, menuSlots, originLabel, shownSlot, slotCounts, slotLabel, subSlots, swatchOf } from './closet-model';
 
 const state = (id: string, over: Partial<ChallengeState> = {}): ChallengeState => ({ challenge: CHALLENGES.find((c) => c.id === id)!, value: 0, done: false, hinted: false, ...over });
 
-describe('pastilles du casque à boudins', () => {
-  it('se dessinent, chacune dans son cuir', () => {
-    const art = (id: string) => decodeURIComponent(swatchOf(pieceById(id)!).split('"')[1]!);
-    expect(art('casque-boudins')).toContain('<svg');
-    expect(art('casque-boudins')).toContain('#2c292a');
-    expect(art('casque-boudins-marron')).toContain('<svg');
-    expect(art('casque-boudins-marron')).toContain('#7a431f');
+describe('le cuir du casque à boudins : une sous-couleur de ce modèle', () => {
+  const boudins = { helmetmodel: 'casque-boudins' };
+
+  it('quand on le porte, le volet Couleur du casque donne ses cuirs, noir d’origine ou marron', () => {
+    expect(shownSlot('helmet', boudins)).toBe('leather');
+    expect(subSlots('helmetmodel', 'bike', boudins).map((s) => [s.slot, s.label, s.pressed])).toEqual([['leather', 'Couleur', false], ['helmetmodel', 'Modèle', true]]);
+    expect(slotLabel('leather', 'bike')).toBe('Cuir');
+    expect(originLabel('leather')).toBe('Noir');
+    expect(ORIGIN_SWATCH.leather).toBe('#2c292a');
+    expect(pieceById('cuir-marron')).toMatchObject({ slot: 'leather', name: 'Marron' });
+    expect(swatchOf(pieceById('cuir-marron')!)).toBe('#7a431f');
+  });
+
+  it('avec un autre casque, le volet Couleur reste la peinture du casque', () => {
+    expect(shownSlot('helmet', { helmetmodel: 'casque-grimpeur' })).toBe('helmet');
+    expect(shownSlot('leather', {})).toBe('helmet');
+    expect(shownSlot('jersey', boudins)).toBe('jersey');
+    expect(subSlots('helmet', 'bike').map((s) => s.slot)).toEqual(['helmet', 'helmetmodel']);
+    expect(menuSlotOf('leather')).toBe('helmet');
+  });
+
+  it('la case du modèle se dessine', () => {
+    expect(decodeURIComponent(swatchOf(pieceById('casque-boudins')!).split('"')[1]!)).toContain('<svg');
   });
 });
 
@@ -51,8 +67,8 @@ describe('pièces', () => {
     expect([choicesLabel(1), choicesLabel(3)]).toEqual(['1 pièce à choisir', '3 pièces à choisir']);
   });
 
-  it('à vélo dix-huit emplacements, à pied sept dans l’ordre de la tenue de course', () => {
-    expect(slotCounts([], 'bike')).toHaveLength(18);
+  it('à vélo dix-neuf emplacements, à pied sept dans l’ordre de la tenue de course', () => {
+    expect(slotCounts([], 'bike')).toHaveLength(19);
     expect(slotCounts([], 'run').map((s) => s.slot)).toEqual(['jersey', 'shorts', 'helmet', 'glasses', 'lens', 'shoe', 'sock']);
     expect(slotCounts([pieceById('jersey-corail')!], 'run').find((s) => s.slot === 'jersey')!.count).toBe(1);
   });
