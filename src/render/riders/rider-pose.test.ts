@@ -73,8 +73,10 @@ describe('le balancier du bassin sur la selle', () => {
 
   it('la tête suit à peine, en restant droite : le regard ne penche pas', () => {
     const side = (c: number) => full(c).joints.headTop.x;
-    expect(span(side)).toBeGreaterThan(0.012);
-    expect(span(side)).toBeLessThan(0.028);
+    expect(span(side)).toBeGreaterThan(0.007);
+    expect(span(side)).toBeLessThan(0.014);
+    // Le cou penche de lui-même à peine : l’essentiel vient des épaules.
+    expect(span((c) => full(c).joints.headBase.x - full(c).joints.neckBase.x)).toBeLessThan(0.004);
     for (const crank of round) expect(Math.abs(deg(Math.asin(full(crank).bases.head.x.y))), 'tête penchée').toBeLessThan(0.3);
   });
 
@@ -82,8 +84,8 @@ describe('le balancier du bassin sur la selle', () => {
     /** Hauteur du sommet de la tête au-dessus de sa base : elle baisse quand la tête plonge. */
     const height = (c: number) => full(c).joints.headTop.y - full(c).joints.headBase.y;
     const nod = (c: number) => deg(Math.asin(full(c).bases.head.y.y));
-    expect(span(nod)).toBeGreaterThan(1.2);
-    expect(span(nod)).toBeLessThan(3);
+    expect(span(nod)).toBeGreaterThan(0.6);
+    expect(span(nod)).toBeLessThan(1.5);
     const lows = round.filter((c) => height(c) < height(c - Math.PI / 36) && height(c) <= height(c + Math.PI / 36));
     expect(lows).toHaveLength(2);
   });

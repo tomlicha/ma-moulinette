@@ -267,9 +267,9 @@ export const SEATED: Stance = {
   pelvisShift: 0.005,
   chestRock: 2.3 * DEG,
   chestTwist: -1.5 * DEG,
-  chestShift: 0.006,
-  headSway: 0.005,
-  headNod: 2.2 * DEG,
+  chestShift: 0.004,
+  headSway: 0.0015,
+  headNod: 1.1 * DEG,
   lag: 22 * DEG,
 };
 /** Assis, immobile : en roue libre ou pied à terre. C'est aussi la pose où le modèle est lié. */
