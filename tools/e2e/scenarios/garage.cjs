@@ -97,7 +97,7 @@ module.exports = async function garage({ browser, url }) {
         ride: vis(document.getElementById('home-ride')) && inScreen(document.getElementById('home-ride')),
         rideDisabled: document.getElementById('home-ride').disabled,
         // L'accueil porte ces pastilles dans la scène (enveloppe, porte, vélo).
-        headerChips: ['home-news-chip', 'home-online-chip', 'home-devices-chip'].filter((id) => vis(document.getElementById(id))).join(','),
+        headerChips: ['home-news-chip', 'home-online-chip', 'home-devices-chip', 'open-hall'].filter((id) => vis(document.getElementById(id))).join(','),
         noScroll: document.scrollingElement.scrollHeight <= innerHeight + 1 && document.scrollingElement.scrollWidth <= innerWidth + 1,
         open: open.join(','),
         // Un panneau ouvert tient dans l'écran, sa croix aussi, et rien n'y défile qu'une liste.
@@ -249,7 +249,7 @@ module.exports = async function garage({ browser, url }) {
 
   // Le menu du haut : chaque entrée ouvre ce qu'ouvre son objet, puis reprend le focus.
   const scene3d = await page.evaluate(() => document.querySelector('.home').dataset.garage === 'ready');
-  await steps.mark('menu au repos', { menu: 'friends,challenges,outfit,me,settings', menuNames: /^Amis.* ; Défis ; Tenue.* ; Moi.* ; Réglages/, menuFits: true, oldChips: '', ...(scene3d ? { tagsShown: 0 } : {}) });
+  await steps.mark('menu au repos', { menu: 'friends,challenges,records,outfit,me,settings', menuNames: /^Amis.* ; Défis ; Records ; Tenue.* ; Moi.* ; Réglages/, menuFits: true, oldChips: '', ...(scene3d ? { tagsShown: 0 } : {}) });
   const entry = async (name, opened, expected) => {
     await page.locator(`[data-menu="${name}"]`).click();
     await opened();
@@ -274,6 +274,8 @@ module.exports = async function garage({ browser, url }) {
     await page.keyboard.press('Escape');
     await sleep(400);
   }
+  // « Records » : le Hall of fame en fenêtre (ici pour un visiteur ; connecté, dans le scénario des segments).
+  await entry('records', () => waitFor(() => !!document.querySelector('#hall[open] .hall-message'), undefined, 30_000), { dialog: 'hall' });
   await entry('settings', () => panelSettled('garage-settings'), { open: 'garage-settings', menu: '', panelFits: true });
   // Les panneaux de droite se ressemblent : le titre dit la fonction, la croix ne bouge pas, une même largeur (les amis, plus large).
   const looks = ['friends', ...(scene3d ? ['challenges', 'outfit', 'me'] : []), 'settings'].map((name) => ({ name, ...steps.byLabel(`menu : ${name}`) }));
