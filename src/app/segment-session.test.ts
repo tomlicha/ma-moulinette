@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { WORLDS } from '../domain/course/courses/worlds';
+import { segmentById, segmentLengthM } from '../domain/segments/catalog';
 import type { SegmentEvent } from '../domain/segments/timer';
 import { Journey } from '../domain/sim/journey';
 import type { RideSnapshot } from '../domain/sim/ride';
@@ -67,5 +68,42 @@ describe('SegmentSession', () => {
     expect(session.timing).toBe(false);
     ride(1705, 2000);
     expect(seen().at(-1)).toBe('cancelled:paused');
+  });
+});
+
+describe('le tour complet, chronométré en fond', () => {
+  const lengthM = segmentLengthM(segmentById('tour-gp-montreal')!);
+  const laps = (events: readonly SegmentEvent[]) => events.flatMap((e) => (e.type === 'finish' && e.effort.segmentId === 'tour-gp-montreal' ? [e] : []));
+
+  it('rend le temps à la ligne, puis repart pour le suivant, sans annonce ni départ', () => {
+    const { ride, events, seen } = setup('montreal');
+    ride(0, lengthM * 2 + 100, 10);
+    expect(laps(events).map((e) => Math.round(e.effort.durationMs / 1000))).toEqual([Math.round(lengthM / 10), Math.round(lengthM / 10)]);
+    expect(seen().filter((s) => s.includes('tour-gp-montreal'))).toEqual(['finish:tour-gp-montreal', 'finish:tour-gp-montreal']);
+    // Les montées du circuit se chronomètrent toujours.
+    expect(seen().filter((s) => s === 'finish:camillien')).toHaveLength(2);
+  });
+
+  it('ne change rien à l’écran en course : ni bandeau, ni chrono, ni aspiration coupée', () => {
+    const { session, ride, progress } = setup('montreal');
+    ride(0, 100, 10);
+    expect(progress).toEqual([]);
+    expect(session.timing).toBe(false);
+  });
+
+  it('le tour de Tremblant aussi, demi-tours compris', () => {
+    const { ride, events } = setup('tremblant');
+    ride(0, segmentLengthM(segmentById('tour-tremblant')!) + 100, 40);
+    expect(events.filter((e) => e.type === 'finish' && e.effort.segmentId === 'tour-tremblant')).toHaveLength(1);
+  });
+
+  it('une pause le perd ; il repart au passage suivant sur la ligne', () => {
+    const { session, ride, events } = setup('montreal');
+    ride(0, 3000, 10);
+    session.cancel('paused');
+    ride(3010, lengthM + 100, 10);
+    expect(laps(events)).toHaveLength(0);
+    ride(lengthM + 110, lengthM * 2 + 100, 10);
+    expect(laps(events)).toHaveLength(1);
   });
 });

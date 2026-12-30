@@ -137,4 +137,9 @@ describe('avec les records', () => {
     expect(screen.banner(0)!.lines).toEqual(['4:12,3', '1er sur 24 h · 3e au général', 'Le maillot à pois est à toi']);
     expect(bannerFor(undefined, { segment: tour, durationMs: 40_000, ranks: { day: 1, all: 1 } })!.lines.at(-1)).toBe('Le maillot vert est à toi');
   });
+
+  it('un tour complet : son temps et ses rangs, sans maillot', () => {
+    const lap = segmentById('tour-gp-montreal')!;
+    expect(bannerFor(undefined, { segment: lap, durationMs: 1_300_000, ranks: { day: 1, all: 1 } })).toEqual({ title: 'Tour du GP de Montréal', lines: ['21:40,0', '1er sur 24 h · 1er au général'], tone: 'result' });
+  });
 });
