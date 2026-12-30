@@ -4,7 +4,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 // @ts-expect-error module JavaScript sans types
-import { inWorkersBuilds, redirectFile, stripMigrations, writeRedirect } from './wrangler-redirect.mjs';
+import { inWorkersBuilds, previewConfig, redirectFile, stripMigrations, writeRedirect } from './wrangler-redirect.mjs';
 
 const script = path.resolve('tools/ci/wrangler-redirect.mjs');
 
@@ -39,6 +39,14 @@ describe('aperçus de branche', () => {
 
   it('retire les migrations Durable Object, rien d’autre', () => {
     expect(stripMigrations(toml)).toBe('name = "x"\n\n[triggers]\ncrons = ["30 3 * * *"]\n');
+  });
+
+  it('un aperçu ne réclame pas les domaines de production', () => {
+    const out = previewConfig(fs.readFileSync('wrangler.app.toml', 'utf8'));
+    expect(out).not.toMatch(/^routes\s*=/m);
+    expect(out).not.toContain('custom_domain');
+    expect(out).toContain('run_worker_first = true');
+    expect(out).toContain('[assets]');
   });
 
   it('une branche autre que main passe par la configuration sans migrations', () => {
