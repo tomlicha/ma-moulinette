@@ -47,7 +47,7 @@ Une fois le lot 2 fusionné, le déploiement de nuit bascule de lui-même : ne l
 
 # Lot 1 : le domaine répond
 
-### Tâche 1 : porte d'entrée du Worker et domaines
+### Task 1 : porte d'entrée du Worker et domaines
 
 **Files:**
 - Create: `worker/front-door.ts`, `worker/front-door.test.ts`
@@ -103,7 +103,7 @@ Ajuster les commentaires. Chaque fichier servi compte désormais comme une requ�
 
 Après la PR : le build d'aperçu Cloudflare doit réussir malgré `routes` (sinon retirer `routes` de la configuration d'aperçu dans `previewConfig`, `tools/ci/wrangler-redirect.mjs`, avec son test). Si le jeton de déploiement ne peut pas créer les domaines, les ajouter dans le tableau de bord et retirer `routes`.
 
-### Tâche 2 : annonce, coquille iOS, mode d'emploi
+### Task 2 : annonce, coquille iOS, mode d'emploi
 
 **Files:**
 - Create: `src/domain/whatsnew/catalog/<date du jour>-nouvelle-adresse.ts`, `docs/deploiement-domaine.md`
@@ -138,7 +138,7 @@ Après déploiement : `curl -sI` sur `https://mamoulinette.com/` (200), `/sw.js`
 
 # Lot 2 : la bascule
 
-### Tâche 3 : redirection de l'ancien hôte et script de départ
+### Task 3 : redirection de l'ancien hôte et script de départ
 
 **Files:**
 - Create: `tools/offline/departure.mjs`, `tools/offline/departure.test.ts`
@@ -226,7 +226,7 @@ describe('script de départ', () => {
 - [ ] **Step 3:** écrire `DEPARTURE_WORKER` (chaîne contenant les écouteurs `message` et `activate` décrits par les tests, préfixe `ma-moulinette-app-`), puis dans `frontDoor`, pour `OLD_HOST` seulement et avant la règle des ressources : `/sw.js`, `/<GOOGLE_FILE>` (200, `text/html`), puis redirection `MOVE_STATUS` de tout ce qui n'est ni `/api/` ni `/assets/`.
 - [ ] **Step 4:** mêmes commandes → tout passe. Commit `feat(domaine): redirection de l'ancienne adresse et script de départ`.
 
-### Tâche 4 : scénario e2e `demenagement`
+### Task 4 : scénario e2e `demenagement`
 
 **Files:**
 - Create: `tools/e2e/scenarios/demenagement.cjs`
@@ -242,7 +242,7 @@ describe('script de départ', () => {
 - [ ] **Step 4:** `npx vitest run tools/e2e` → passe (le bloc et le fichier se répondent). Le scénario se joue sur la CI, cinq profils. Si WebKit de Playwright n'y offre pas de service worker, le dire dans la PR.
 - [ ] **Step 5:** commit `test(e2e): le déménagement d'une version hors ligne`.
 
-### Tâche 5 : adresses publiques
+### Task 5 : adresses publiques
 
 **Files:**
 - Create: `tools/offline/public-address.test.ts`
@@ -275,7 +275,7 @@ describe('adresse publique', () => {
 
 Après la bascule : `curl -sI` sur l'ancienne adresse (302), son `/sw.js` (200) ; connexion Strava, envoi d'une sortie, intervals.icu et Nolio sur le nouveau domaine.
 
-### Tâche 6 (48 h après) : redirection définitive
+### Task 6 (48 h après) : redirection définitive
 
 **Files:** Modify: `worker/front-door.ts`, `worker/front-door.test.ts`
 
