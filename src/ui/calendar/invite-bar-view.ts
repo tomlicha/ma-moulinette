@@ -43,6 +43,10 @@ export class InviteBarView {
     this.back.addEventListener('click', () => actions.back());
     this.note.setAttribute('role', 'status');
     this.list.setAttribute('aria-label', 'Mes amis');
+    // La molette d'une souris fait défiler la rangée, qui n'a pas d'autre prise sans doigt ni pavé.
+    this.list.addEventListener('wheel', (e) => {
+      if (Math.abs(e.deltaY) > Math.abs(e.deltaX)) this.list.scrollLeft += e.deltaY;
+    });
     const text = make('div', 'wall-bar-text');
     text.append(this.title, this.sub, this.note);
     host.replaceChildren(this.back, text, this.list);

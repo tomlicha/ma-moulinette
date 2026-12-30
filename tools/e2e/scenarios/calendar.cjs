@@ -5,8 +5,9 @@
 // (heure refusée, puis acceptée), annuler le sien en deux touches, la salle d'attente (bloquée sans trainer), « À venir » par
 // la pastille de l'ancien menu, l'invitation d'un ami en ligne et celle qu'on reçoit, le choix de la séance gardé après un
 // rechargement, le visiteur sans compte. Puis le mur des sorties du garage
-// (docs/superpowers/specs/2026-12-30-sorties-au-mur-design.md) : les affiches, la barre et ses gestes, l'enseigne (qui
-// annonce l'invitation), les noms à la porte, les pages, la salle d'attente, le visiteur.
+// (docs/superpowers/specs/2026-12-30-sorties-au-mur-design.md) : les affiches, la barre et ses gestes, « Inviter » et
+// « Proposer » sans quitter le mur, l'enseigne (qui annonce l'invitation), les noms à la porte, les pages, la salle
+// d'attente, le visiteur.
 const fs = require('node:fs');
 const path = require('node:path');
 const { ROOT, sleep, Steps, newContext, watchErrors, screenshot } = require('../lib.cjs');
@@ -30,6 +31,7 @@ module.exports = async function calendar({ browser, url }) {
   ];
   const posts = [];
   let online = []; // mes amis en ligne : la liste du compte et la réponse de la salle
+  let away = []; // mes amis hors ligne : dans la liste du compte seulement
   const apply = (body) => {
     if (body.create) events.push({ ...base, ...body.create, id: 'e-new', name: USER.displayName, mine: true, joined: true, riders: [USER.displayName] });
     const invited = body.invite && events.find((x) => x.id === body.invite.id);
@@ -52,7 +54,7 @@ module.exports = async function calendar({ browser, url }) {
     const name = new URL(r.request().url()).pathname.split('/').pop();
     const json = (body, status = 200) => r.fulfill({ status, contentType: 'application/json', body: JSON.stringify(body) });
     if (name === 'me') return json({ user: signedIn ? USER : null, methods: METHODS });
-    if (name === 'friends') return json({ friends: online.map((r) => ({ id: r.uid, name: r.name })) });
+    if (name === 'friends') return json({ friends: [...online.map((r) => ({ id: r.uid, name: r.name })), ...away] });
     if (name !== 'events') return json({}, 404);
     // Sans session, l'adresse refuse : la console du navigateur le note, ce n'est pas une erreur de l'application.
     if (!signedIn) return json({ error: 'unauthorized' }, 401);
@@ -563,6 +565,7 @@ module.exports = async function calendar({ browser, url }) {
     events.splice(0, events.length); // l'invitation n'est pas encore partie
     // Zoé est là dès l'accueil de la salle : un ami qu'elle n'a pas annoncé ne paraîtrait pas à la porte.
     online = [{ slot: 2, name: 'Zoé', uid: 'u-zoe', friend: true, riding: false, open: true }];
+    away = [{ id: 'u-marc', name: 'Marc' }];
     // Ce que le panneau a déjà dit à la salle ne compte pas pour le mur.
     const past = heard.length;
     const said = () => heard.slice(past);
@@ -582,14 +585,15 @@ module.exports = async function calendar({ browser, url }) {
         const text = (n) => n?.textContent.replace(/\s+/g, ' ').trim() ?? null;
         const q = (sel) => root.querySelector(sel);
         const posters = [...root.querySelectorAll('.wall-poster')].filter(shown);
-        const bar = shown(q('.wall-bar')) ? q('.wall-bar') : null;
+        const bar = [...root.querySelectorAll('.wall-bar')].find(shown) ?? null;
+        const hint = [...root.querySelectorAll('.wall-hint')].find(shown) ?? null;
         const on = home.dataset.wall !== undefined;
         // Face au mur : le titre, la croix, les affiches et la barre tiennent dans l'écran sans se chevaucher, et tout ce
         // qui se touche fait 44 px (les flèches se posent exprès sur le bord des affiches).
         const problems = [];
         if (on) {
-          const blocks = [['titre', q('.wall-title')], ['croix', q('.wall-close')], ['barre', bar], ...posters.map((p, i) => [`affiche ${i + 1}`, p])].filter(([, n]) => shown(n));
-          const controls = [...root.querySelectorAll('button')].filter(shown);
+          const blocks = [['titre', q('.wall-title')], ['croix', q('.wall-close')], ['aide', hint], ['barre', bar], ...posters.map((p, i) => [`affiche ${i + 1}`, p])].filter(([, n]) => shown(n));
+          const controls = [...root.querySelectorAll('button, select, input')].filter(shown);
           for (const [name, n] of [...blocks, ...controls.map((c) => [c.className, c])]) {
             const r = box(n);
             if (r.left < -1 || r.top < -1 || r.right > innerWidth + 1 || r.bottom > innerHeight + 1) problems.push(`${name} sort de l’écran`);
@@ -601,6 +605,8 @@ module.exports = async function calendar({ browser, url }) {
             }),
           );
           for (const c of controls) if (box(c).width < 43.5 || box(c).height < 43.5) problems.push(`cible trop petite : ${c.className} ${text(c)}`);
+          // Sous 16 px, iPhone zoome sur la case touchée.
+          for (const c of controls) if (c.matches('select, input') && parseFloat(getComputedStyle(c).fontSize) < 16) problems.push(`case sous 16 px : ${c.getAttribute('aria-label') ?? c.className}`);
         }
         const sign = document.querySelector('.garage-sign');
         const chosen = posters.find((p) => p.getAttribute('aria-pressed') === 'true');
@@ -614,6 +620,8 @@ module.exports = async function calendar({ browser, url }) {
           note: text(bar?.querySelector('.wall-bar-note:not([hidden])')),
           acts: bar ? [...bar.querySelectorAll('.wall-btn')].filter(shown).map((b) => b.dataset.act).join() : '',
           main: text(bar?.querySelector('.wall-btn-main')),
+          hint: text(hint),
+          mates: bar ? [...bar.querySelectorAll('.wall-mate')].filter(shown).map((m) => `${text(m.querySelector('.wall-mate-name'))}:${text(m.querySelector('.wall-mate-state'))}`).join() : '',
           cancel: text(bar?.querySelector('.wall-btn[data-act="cancel"]')),
           arrows: [...root.querySelectorAll('.wall-arrow')].filter(shown).map((a) => a.dataset.dir).join(),
           rides: shown(document.querySelector('[data-spot="rides"]')),
@@ -662,6 +670,16 @@ module.exports = async function calendar({ browser, url }) {
     const poster = (i) => page.evaluate((n) => document.querySelectorAll('#garage-wall .wall-poster')[n].click(), i);
     const act = (name) => tap(`#garage-wall .wall-btn[data-act="${name}"]`);
     const sent = () => JSON.stringify(posts.at(-1));
+    /** Une case de « Proposer », par son nom : une valeur, ou le rang d'une option. */
+    const pick = (name, value) =>
+      page.evaluate(
+        ([label, wanted]) => {
+          const control = document.querySelector(`#garage-wall .wall-plan [aria-label="${label}"]`);
+          control.value = typeof wanted === 'number' ? control.options[wanted].value : wanted;
+          control.dispatchEvent(new Event('change', { bubbles: true }));
+        },
+        [name, value],
+      );
     const hasActs = (acts) => waitFor(page, `[...document.querySelectorAll('#garage-wall .wall-btn')].filter((b) => b.getBoundingClientRect().width).map((b) => b.dataset.act).join() === '${acts}'`);
     /** Le mur quitté, la caméra revenue (1 s de glissé) : le bouton de la porte ne bouge plus. */
     const atRest = async () => {
@@ -743,11 +761,15 @@ module.exports = async function calendar({ browser, url }) {
     await mark('la mienne : « Inviter » en orange', (s) => (s.title === 'Seuil' && s.acts === 'invite,cancel,ics' && s.main === 'Inviter' && s.sub?.startsWith('Par toi · ') ? undefined : `barre = ${s.title} ${s.acts}, ${s.sub}`));
     await shot(page, '9-mienne');
     await act('invite');
-    await waitFor(page, () => !!document.getElementById('calendar-panel').open);
-    await mark('« Inviter » : le panneau par-dessus le mur', (s) => (s.wall && s.panel === 'Avec les amis' ? undefined : `mur = ${s.wall}, panneau = ${s.panel}`));
-    await tap('#calendar-panel [data-c="close"]');
-    await sleep(500);
-    await mark('panneau fermé : le mur est resté', (s) => (s.wall && !s.panel ? undefined : `mur = ${s.wall}, panneau = ${s.panel}`));
+    await waitFor(page, () => document.querySelectorAll('#garage-wall .wall-mate').length === 2);
+    await mark('« Inviter » : tous mes amis, en ligne ou non', (s) => (s.wall && !s.panel && s.title === 'Inviter' && s.sub?.startsWith('Seuil · ') && s.mates === 'Zoé:Inviter,Marc:Inviter' && s.acts === 'back' ? undefined : `barre = ${s.title} · ${s.sub} ${s.acts}, amis = ${s.mates}, panneau = ${s.panel}`));
+    await tap('#garage-wall .wall-mate[data-uid="u-marc"]');
+    await waitFor(page, () => /Invitation envoyée/.test(document.querySelector('#garage-wall .wall-mate[data-uid="u-marc"]')?.textContent ?? ''));
+    await shot(page, '9-amis');
+    await mark('un ami invité : « Invitation envoyée »', (s) => (sent() === JSON.stringify({ invite: { id: 'e-mine', userId: 'u-marc' } }) && s.mates === 'Zoé:Inviter,Marc:Invitation envoyée' ? undefined : `envoi = ${sent()}, amis = ${s.mates}`));
+    await page.keyboard.press('Escape');
+    await hasActs('invite,cancel,ics');
+    await mark('Échap : retour à la sortie, le mur reste', (s) => (s.wall && s.title === 'Seuil' && !s.mates ? undefined : `mur = ${s.wall}, barre = ${s.title}, amis = ${s.mates}`));
     const before = posts.length;
     await act('cancel');
     await mark('« Annuler la sortie » : une confirmation est demandée', (s) => (s.cancel === 'Confirmer l’annulation' && posts.length === before ? undefined : `bouton = ${s.cancel}`));
@@ -759,10 +781,30 @@ module.exports = async function calendar({ browser, url }) {
       if (!said().some((m) => m.type === 'eventCancelled' && m.eventId === 'e-mine')) return 'la salle n’a pas reçu « eventCancelled »';
     });
     await poster(3);
-    await waitFor(page, () => !!document.getElementById('calendar-panel').open);
-    await mark('« Proposer une sortie » : le formulaire par-dessus le mur', (s) => (s.wall && s.panel === 'Programmer une séance' ? undefined : `mur = ${s.wall}, panneau = ${s.panel}`));
-    await tap('#calendar-panel [data-c="close"]');
-    await sleep(500);
+    await hasActs('back,send');
+    await settled();
+    await mark('« Proposer » : quatre cases au mur, l’affiche se dessine', (s) => {
+      if (!s.wall || s.panel || s.main !== 'Afficher' || s.chosen) return `panneau = ${s.panel}, bouton = ${s.main}, choisie = ${s.chosen}`;
+      if (!/^La salle ouvre 10 minutes avant/.test(s.hint ?? '') || !s.posters.at(-1).startsWith('Aperçu de ton affiche')) return `aide = ${s.hint}, affiches = ${s.posters}`;
+    });
+    await pick('Quoi', 'balade:3600');
+    await mark('une balade choisie : l’aide et l’affiche suivent', (s) => (/Chacun roule avec ses watts/.test(s.hint ?? '') && /Balade libre/.test(s.posters.at(-1)) ? undefined : `aide = ${s.hint}, affiche = ${s.posters.at(-1)}`));
+    await shot(page, '9-proposer');
+    await pick('Jour', 0); // le premier jour possible, à minuit : toujours trop tôt
+    await pick('Heure', '00:00');
+    await act('send');
+    await mark('un départ trop proche : on dit pourquoi, les choix restent', (s) => (/au moins 30 minutes/.test(s.hint ?? '') && /Balade libre/.test(s.posters.at(-1)) && s.main === 'Afficher' ? undefined : `aide = ${s.hint}`));
+    await pick('Jour', 2);
+    await pick('Heure', '19:00');
+    await pick('Avec', 'friends');
+    await act('send');
+    await hasActs('invite,cancel,ics');
+    await mark('« Afficher » : la sortie est au mur, choisie', (s) => {
+      const create = posts.at(-1)?.create;
+      if (!create?.workout.freeRide || create.visibility !== 'friends' || new Date(create.startAt).getHours() !== 19) return `envoi = ${sent()}`;
+      if (s.title !== 'Balade libre' || !s.chosen?.includes('Balade libre') || s.hint) return `barre = ${s.title}, choisie = ${s.chosen}, aide = ${s.hint}`;
+    });
+    events.splice(events.findIndex((e) => e.id === 'e-new'), 1); // la suite compte ses sorties
     await page.keyboard.press('Escape');
     await atRest();
     await waitFor(page, () => document.activeElement?.dataset?.spot === 'door', 10_000);
@@ -777,10 +819,30 @@ module.exports = async function calendar({ browser, url }) {
     await openWall('.garage-visitor[aria-label^="Zoé"]');
     await mark('un nom touché : la barre parle de l’ami', (s) => (s.title === 'Zoé' && s.sub === 'en ligne' && s.acts === 'invite-friend' ? undefined : `barre = ${s.title} · ${s.sub} ${s.acts}`));
     await act('invite-friend');
-    await waitFor(page, () => !!document.getElementById('calendar-panel').open);
-    await mark('« Inviter Zoé » par-dessus le mur', (s) => (s.wall && s.panel === 'Inviter Zoé' ? undefined : `panneau = ${s.panel}`));
-    await tap('#calendar-panel [data-c="close"]');
-    await sleep(500);
+    await hasActs('back,send-invite');
+    await mark('« Inviter Zoé » : la sortie choisie, au mur', (s) => (s.wall && !s.panel && s.title === 'Inviter Zoé' && s.sub?.startsWith('Endurance · ') && s.main === 'Inviter' ? undefined : `barre = ${s.title} · ${s.sub}, bouton = ${s.main}, panneau = ${s.panel}`));
+    await act('back');
+    await hasActs('invite-friend');
+    await mark('« Retour » : la barre reparle de l’amie', (s) => (s.title === 'Zoé' ? undefined : `barre = ${s.title}`));
+    await act('invite-friend');
+    await hasActs('back,send-invite');
+    await poster(2);
+    await hasActs('back');
+    await mark('une sortie où je ne peux pas inviter : on le dit', (s) => (s.title === 'Inviter Zoé' && /ne peux pas inviter/.test(s.note ?? '') ? undefined : `barre = ${s.title}, note = ${s.note}`));
+    await poster(0);
+    await hasActs('back,send-invite');
+    await act('send-invite');
+    await waitFor(page, () => document.querySelector('#garage-wall .wall-btn-main')?.textContent === 'Invitation envoyée');
+    await mark('invitée à la sortie choisie', () => (sent() === JSON.stringify({ invite: { id: 'e-open', userId: 'u-zoe' } }) ? undefined : `envoi = ${sent()}`));
+    // Ou à une sortie qu'on propose pour elle : invitée dans la foulée.
+    await poster(3);
+    await hasActs('back,send');
+    await pick('Jour', 2);
+    await pick('Heure', '19:00');
+    await act('send');
+    await waitFor(page, () => /Invitation envoyée à Zoé/.test(document.querySelector('#garage-wall .wall-bar-note:not([hidden])')?.textContent ?? ''));
+    await mark('proposée pour Zoé : prise, et Zoé invitée', (s) => (sent() === JSON.stringify({ invite: { id: 'e-new', userId: 'u-zoe' } }) && s.acts === 'invite,cancel,ics' ? undefined : `envoi = ${sent()}, gestes = ${s.acts}, note = ${s.note}`));
+    events.splice(events.findIndex((e) => e.id === 'e-new'), 1);
     await tap('#garage-wall .wall-title');
     await waitFor(page, () => !!document.getElementById('online-panel')?.open);
     await mark('le titre : tous les coureurs en ligne, le mur quitté', (s) => (s.online && !s.wall ? undefined : `en ligne = ${s.online}, mur = ${s.wall}`));

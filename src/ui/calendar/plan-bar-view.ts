@@ -68,6 +68,9 @@ export class PlanBarView {
     this.hint.setAttribute('role', 'status');
     this.day.setAttribute('aria-label', 'Jour');
     this.time.setAttribute('aria-label', 'Heure');
+    this.workout.setAttribute('aria-label', 'Quoi');
+    this.course.setAttribute('aria-label', 'Où');
+    this.visibility.setAttribute('aria-label', 'Avec');
     this.fill(this.visibility, WITH);
     const controls: [HTMLSelectElement | HTMLInputElement, keyof PlanDraft][] = [
       [this.day, 'date'],
@@ -77,7 +80,9 @@ export class PlanBarView {
       [this.visibility, 'visibility'],
     ];
     for (const [control, key] of controls) control.addEventListener('change', () => actions.set({ [key]: control.value as EventVisibility }));
-    this.bar.append(this.back, this.field('Quand', this.day, this.time), this.field('Quoi', this.workout), this.field('Où', this.course), this.field('Avec', this.visibility), this.send);
+    const withWhom = this.field('Avec', this.visibility);
+    withWhom.classList.add('wall-with');
+    this.bar.append(this.back, this.field('Quand', this.day, this.time), this.field('Quoi', this.workout), this.field('Où', this.course), withWhom, this.send);
     host.replaceChildren(this.hint, this.bar);
   }
 
