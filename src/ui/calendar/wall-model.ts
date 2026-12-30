@@ -1,0 +1,100 @@
+import type { EventsStatus } from '../../app/events-book';
+import type { Visitor } from '../../domain/garage/visitors';
+import { rideGestures, type RideGesture } from '../../domain/group/ride-actions';
+import type { GroupEvent } from '../../infra/net/events-protocol';
+import { roomWindow } from '../../shared/protocol/events';
+import { countdownText, durationText } from '../online/online-model';
+import { failureText, initials, riderInitials, ridersText, shortDay, timeText } from './calendar-model';
+
+/** Les mots du mur des sorties : la barre du bas et les affiches. Sans DOM. */
+
+export type BarAct = RideGesture | 'plug' | 'ics' | 'join-friend' | 'invite-friend' | 'propose';
+
+export interface BarButton {
+  act: BarAct;
+  label: string;
+  /** Sous le mot : « départ dans 5:42 ». */
+  detail?: string | undefined;
+  /** Le bouton orange. */
+  main: boolean;
+}
+
+export interface BarContent {
+  title: string;
+  sub?: string | undefined;
+  riders: string[];
+  buttons: BarButton[];
+  note?: string | undefined;
+}
+
+/** Pourquoi on ne peut pas entrer ; `plug` : il manque le trainer. */
+export interface Block {
+  text: string;
+  plug: boolean;
+}
+
+const LABEL: Record<RideGesture, string> = { enter: 'Entrer', join: 'J’y serai', leave: 'Je n’y serai plus', cancel: 'Annuler la sortie', decline: 'Non merci', invite: 'Inviter' };
+
+export function rideBar(e: GroupEvent, ctx: { now: number; courseName: string; block?: Block | undefined; confirming: boolean }): BarContent {
+  const content: BarContent = {
+    title: e.workout.name,
+    sub: `${ctx.courseName} · ${durationText(e.durationS)} · ${ridersText(e.riders)}`,
+    riders: riderInitials(e.riders),
+    buttons: [],
+  };
+  if (e.cancelled) return { ...content, note: failureText('cancelled') };
+  const { main, others } = rideGestures(e, ctx.now);
+  const button = (act: RideGesture, first: boolean): BarButton => {
+    const detail = act === 'enter' ? (ctx.now < e.startAt ? `départ dans ${countdownText(e.startAt - ctx.now)}` : 'en cours') : undefined;
+    const label = act === 'cancel' && ctx.confirming ? 'Confirmer l’annulation' : LABEL[act];
+    return { act, label, ...(detail !== undefined && { detail }), main: first };
+  };
+  const blocked = main === 'enter' ? ctx.block : undefined;
+  if (blocked) content.note = blocked.text;
+  if (blocked?.plug) content.buttons.push({ act: 'plug', label: 'Brancher', main: true });
+  else if (main && !blocked) content.buttons.push(button(main, true));
+  content.buttons.push(...others.map((a) => button(a, false)), { act: 'ics', label: 'Ajouter à mon agenda', main: false });
+  return content;
+}
+
+export function friendBar(v: Visitor, canInvite: boolean): BarContent {
+  const buttons: BarButton[] = v.riding
+    ? [{ act: 'join-friend', label: 'Rejoindre', main: true }]
+    : v.uid !== undefined && canInvite
+      ? [{ act: 'invite-friend', label: 'Inviter', main: true }]
+      : [];
+  return { title: v.name, sub: v.riding ? 'en sortie' : 'en ligne', riders: [initials(v.name)], buttons };
+}
+
+/** La barre sans sortie choisie : pourquoi il n'y en a pas, ou de quoi en proposer une. */
+export function emptyBar(status: EventsStatus, canPlan: boolean): BarContent {
+  const only = (title: string): BarContent => ({ title, riders: [], buttons: [] });
+  if (status === 'signed-out' || status === 'name') return only(failureText(status));
+  if (status === 'unknown') return only('On cherche les sorties…');
+  if (status === 'unavailable' && !canPlan) return only('Impossible de joindre le serveur.');
+  return { ...only('Aucune sortie prévue'), buttons: [{ act: 'propose', label: 'Proposer une sortie', main: true }] };
+}
+
+/** La pastille d'une affiche : le départ proche, l'invitation, ou la mienne. */
+function badge(e: GroupEvent, now: number): string | undefined {
+  if (e.cancelled) return undefined;
+  if (roomWindow(e, now) === 'open') return now < e.startAt ? `Départ ${countdownText(e.startAt - now)}` : 'En cours';
+  if (e.invitedBy !== undefined && !e.joined && !e.declined) return `${e.invitedBy} t’invite`;
+  return e.mine ? 'Ta sortie' : undefined;
+}
+
+export function posterTexts(e: GroupEvent, now: number): { title: string; when: string; badge?: string | undefined; cancelled: boolean } {
+  return { title: e.workout.name, when: `${shortDay(e.startAt, now)} · ${timeText(e.startAt)}`, badge: badge(e, now), cancelled: e.cancelled };
+}
+
+/** Le nom accessible d'une affiche. */
+export function posterLabel(e: GroupEvent, now: number): string {
+  const said = e.cancelled ? 'annulée' : badge(e, now);
+  return [e.workout.name, `${shortDay(e.startAt, now)} ${timeText(e.startAt)}`, ...(said === undefined ? [] : [said])].join(', ');
+}
+
+export function wallSubtitle(connected: boolean, online: number): string {
+  if (!connected) return '';
+  if (online === 0) return 'aucun ami en ligne';
+  return `${online} ami${online > 1 ? 's' : ''} en ligne`;
+}
