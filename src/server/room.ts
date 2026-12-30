@@ -283,8 +283,7 @@ export class Room {
     const { wasFollowing, followers } = this.follows.drop(slot);
     if (!(keepPlace && gone && this.groups.suspend(slot, gone.userId, this.now() + AWAY_GRACE_MS))) this.leaveGroup(slot);
     this.broadcast(JSON.stringify({ type: 'leave', slot }));
-    // Parti, son maillot avec lui : les pages l'oublient avec son allure, il n'y a rien à redire.
-    if (this.jerseysSaid !== undefined) this.jerseysSaid = JSON.stringify(this.jerseySlots());
+    this.sayJerseys(); // son maillot part avec lui : son numéro peut servir à un autre
     if (wasFollowing !== undefined) this.tell(wasFollowing, { type: 'unfollowedBy', slot });
     for (const f of followers) this.tell(f, { type: 'followEnd', reason: 'left' });
   }

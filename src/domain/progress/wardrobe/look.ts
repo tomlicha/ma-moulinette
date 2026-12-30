@@ -23,8 +23,6 @@ export const DEFAULT_LOOK: Look = { sport: 'bike', outfit: {}, activity: 'idle' 
 export const MAX_LOOK_SLOTS = 32;
 const SLOT = /^[a-z0-9-]{1,16}$/;
 const PIECE = /^[a-z0-9-]{1,48}$/;
-/** La place du maillot de record dans une tenue dessinée : c'est la salle qui le donne, jamais la page qui le porte. */
-export const RECORD_SLOT = 'record';
 
 /** Une allure bien formée, ou `undefined`. Une pièce inconnue est gardée : elle n'est simplement pas dessinée. */
 export function checkLook(raw: unknown): Look | undefined {
@@ -34,7 +32,8 @@ export function checkLook(raw: unknown): Look | undefined {
   if (typeof outfit !== 'object' || outfit === null || Array.isArray(outfit)) return undefined;
   const worn = Object.entries(outfit);
   if (worn.length > MAX_LOOK_SLOTS || !worn.every(([slot, id]) => SLOT.test(slot) && typeof id === 'string' && PIECE.test(id))) return undefined;
-  return { sport, outfit: Object.fromEntries(worn.filter(([slot]) => slot !== RECORD_SLOT)) as Look['outfit'], activity: activity as Activity };
+  // `record` (pieces.ts, `RECORD_SLOT`) : le maillot d'un record, que la salle seule donne ; une page ne le réclame pas.
+  return { sport, outfit: Object.fromEntries(worn.filter(([slot]) => slot !== 'record')) as Look['outfit'], activity: activity as Activity };
 }
 
 /** Mon allure : la tenue du vélo à vélo, celle de la course à pied. */

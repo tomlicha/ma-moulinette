@@ -45,6 +45,7 @@ export function createSegmentsKit(w: Wiring, ride: SegmentRide): void {
     outbox: new SegmentOutbox(w.prefs),
     board: (me, board) => screen.board(me, board),
     ranked: (segmentId, day, all) => screen.ranked(segmentId, day, all),
+    uploaded: () => w.recordsChanged?.(),
   });
   const phone = matchMedia('(pointer: coarse) and (orientation: landscape) and (max-height: 600px)');
   addEventListener('online', () => void records.flush());

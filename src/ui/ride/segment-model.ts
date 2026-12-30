@@ -6,6 +6,7 @@ import type { SegmentProgress } from '../../app/segment-session';
 import type { SegmentBoard } from '../../domain/segments/boards';
 import type { Segment } from '../../domain/segments/catalog';
 import { formatEffort, formatLength, segmentFigures } from '../../domain/segments/format';
+import { jerseyFor } from '../../domain/segments/jerseys';
 import type { SegmentEvent } from '../../domain/segments/timer';
 import { gapEntries, liveRows, recordEntries, type BoardRow, type GapEntry } from './segment-board';
 
@@ -43,6 +44,7 @@ export interface SegmentResult {
 const ordinal = (n: number) => (n === 1 ? '1er' : `${n}e`);
 const rankLine = ({ day, all }: { day: number; all: number }) => `${day ? `${ordinal(day)} sur 24 h · ` : ''}${ordinal(all)} au général`;
 const FIRST = 'Premier temps à poser';
+const WON = { polka: 'Le maillot à pois est à toi', green: 'Le maillot vert est à toi' } as const;
 
 const rounded = (m: number) => Math.round(m / 10) * 10;
 
@@ -61,7 +63,11 @@ export function bannerFor(progress: SegmentProgress | undefined, result?: Segmen
     const live = liveRows(segment, board, me, progress.atM, progress.elapsedMs, size);
     return { ...banner, records, ...(live && { rank: `${ordinal(live.rank)} sur ${live.of} · ${live.day ? '24 h' : 'général'}`, rows: live.rows }) };
   }
-  if (result) return { title: result.segment.name, lines: [formatEffort(result.durationMs), ...(result.ranks ? [rankLine(result.ranks)] : [])], tone: 'result' };
+  if (result) {
+    const { segment, durationMs, ranks } = result;
+    const lines = [formatEffort(durationMs), ...(ranks ? [rankLine(ranks)] : []), ...(ranks?.day === 1 ? [WON[jerseyFor(segment.kind)]] : [])];
+    return { title: segment.name, lines, tone: 'result' };
+  }
   if (!progress) return undefined;
   const { segment } = progress.placed;
   const banner: SegmentBanner = { title: `${segment.name} · ${segmentFigures(segment)}`, lines: [`Départ dans ${rounded(progress.toStartM)} m`], tone: 'approach' };

@@ -18,6 +18,8 @@ export interface SegmentRecordsDeps {
   board: (me: string, board: SegmentBoard) => void;
   /** Les rangs d'un temps envoyé ; `dayRank` 0 : pas de rang sur 24 h. */
   ranked: (segmentId: string, dayRank: number, allRank: number) => void;
+  /** Le serveur a gardé un temps : les maillots ont pu changer. */
+  uploaded: () => void;
   clock?: () => number;
 }
 
@@ -70,5 +72,6 @@ export class SegmentRecords {
     const mine = out?.accepted.find((a) => a.id === id);
     if (!mine) return;
     this.deps.ranked(effort.segmentId, mine.dayRank, mine.allRank);
+    this.deps.uploaded();
   }
 }

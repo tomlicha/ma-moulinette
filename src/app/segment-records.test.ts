@@ -14,6 +14,7 @@ function setup(over: { userId?: string; counts?: boolean } = {}) {
   const sent: EffortUpload[] = [];
   const boards: string[] = [];
   const ranks: unknown[] = [];
+  let uploads = 0;
   const records = new SegmentRecords({
     userId: () => ('userId' in over ? over.userId : 'u1'),
     counts: () => over.counts ?? true,
@@ -30,9 +31,10 @@ function setup(over: { userId?: string; counts?: boolean } = {}) {
     outbox: new SegmentOutbox({ getItem: (k) => map.get(k) ?? null, setItem: (k, v) => void map.set(k, v), removeItem: (k) => void map.delete(k) }, () => 5000),
     board: (me, b) => boards.push(`${me}:${b.segmentId}`),
     ranked: (id, day, all) => ranks.push([id, day, all]),
+    uploaded: () => uploads++,
     clock: () => 5000,
   });
-  return { records, fetched, sent, boards, ranks };
+  return { records, fetched, sent, boards, ranks, uploads: () => uploads };
 }
 
 describe('les records pendant la sortie', () => {
@@ -65,6 +67,7 @@ describe('les records pendant la sortie', () => {
     expect(s.sent).toEqual([{ id: '5000-mur', segmentId: 'mur', rideId: 'r1', durationMs: 240_000, splitsMs: [240_000], avgPowerW: 250, massKg: 72, ageMs: 0 }]);
     expect(s.ranks).toEqual([['mur', 2, 3]]);
     expect(s.fetched).toEqual(['mur']);
+    expect(s.uploads()).toBe(1);
   });
 
   it('visiteur : rien n’est demandé ni envoyé', async () => {
@@ -81,5 +84,6 @@ describe('les records pendant la sortie', () => {
     await tick();
     expect(s.sent).toEqual([]);
     expect(s.fetched).toContain('mur');
+    expect(s.uploads()).toBe(0);
   });
 });

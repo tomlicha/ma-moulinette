@@ -4,7 +4,7 @@ Des portions de route nommées (montées et sprints) qu'on chronomètre en roula
 classements, maillots) est dans la [spec](../superpowers/specs/2026-12-26-segments-classements-design.md) ; ce document
 dit ce qui est en place.
 
-## En place (lots 1 et 2, 2026-12-27)
+## En place (lots 1 à 3, 2026-12-30)
 
 - **Catalogue** (`src/domain/segments/catalog.ts`) : 16 segments, des routes et des portions fixes. Placés sur le trajet à
   mesure qu'on avance : changer de route au carrefour change ce qui s'annonce.
@@ -40,6 +40,21 @@ dit ce qui est en place.
 - Fenêtre d'ordinateur basse (760 px et moins) : la carte se tasse, l'encart ne descend pas sur le bandeau du bas.
 - Un visiteur ou un appareil hors ligne n'a que le chrono.
 
+## Maillots des records (compte connecté)
+
+- **Qui** : le détenteur d'au moins un record du jour en montée porte le maillot à pois rouges, en sprint le vert ; les deux,
+  le vert (`domain/segments/jerseys.ts`). Il part quand le record est battu ou a plus de 24 h.
+- **Où** : partout où le coureur est dessiné à vélo (sa route, chez les autres, garage, portrait), à la place du maillot
+  choisi ou du haut d'une combinaison. Il ne se choisit pas au vestiaire et ne change rien à la physique ; à pied, la tenue
+  ne change pas.
+- **Les autres** : la page ne décide du maillot de personne. La salle relit les records du jour (`dayBests`, `server/room.ts`)
+  à une arrivée, quand une page signale un temps envoyé (au plus toutes les 5 s) et toutes les 60 s tant qu'on roule, et ne
+  diffuse que les changements (`jerseys`).
+- **Le sien** : lu sur `GET /api/segments` à la connexion, au départ d'une sortie, après un temps envoyé et toutes les
+  10 min (`app/record-jersey.ts`). Le résultat d'un record du jour l'annonce.
+- **Dessin** : les pois sont posés par la matière du coureur d'après sa position sur le buste à la pose de liaison
+  (`render/core/region-material.ts`) : sans texture, sur les modèles allégés aussi.
+
 ## Quand un temps ne compte pas
 
 En sortie de groupe (balade comprise), en suivant quelqu'un, en séance de groupe à l'allure imposée, et pendant un palier
@@ -48,4 +63,4 @@ l'abandonnent aussi. La course à pied n'a pas de segments.
 
 ## À venir
 
-Lot 3 : maillots. Lot 4 : hall of fame.
+Lot 4 : hall of fame.

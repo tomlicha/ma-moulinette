@@ -53,6 +53,15 @@ describe('Room : les maillots', () => {
     expect(c.conn.jerseys().at(-1)).toEqual({ [a.slot]: 'polka', [b.slot]: 'green' });
   });
 
+  it('un porteur qui part emporte son maillot', async () => {
+    const t = room([['ana', 'polka']]);
+    const b = t.join('ben');
+    const a = t.join('ana');
+    await flush();
+    t.r.leave(a.slot);
+    expect(b.conn.jerseys().at(-1)).toEqual({});
+  });
+
   it('ne diffuse que les changements', async () => {
     const t = room();
     const a = t.join('ana');
