@@ -15,7 +15,7 @@ const ride = (id: string, startAt: number, over: Partial<GroupEvent> = {}): Grou
 const marc: Visitor = { slot: 2, name: 'Marc', uid: 'm', friend: true, riding: true, open: true };
 
 function setup(events: GroupEvent[] = ['a', 'b', 'c', 'd', 'e'].map((id, i) => ride(id, NOW + (i + 1) * HOUR))) {
-  const state = { events, friends: [marc], answer: { ok: true } as { ok: true } | { ok: false; reason: EventsFailure } };
+  const state = { events, friends: [marc], said: undefined as string | undefined, answer: { ok: true } as { ok: true } | { ok: false; reason: EventsFailure } };
   const change = vi.fn(async (_c: EventChange) => state.answer);
   const book: WallBook = {
     get events() {
@@ -26,7 +26,7 @@ function setup(events: GroupEvent[] = ['a', 'b', 'c', 'd', 'e'].map((id, i) => r
     change,
   };
   const cancelled = vi.fn();
-  const wall = new RideWall({ book, friends: () => state.friends, now: () => NOW, cancelled });
+  const wall = new RideWall({ book, friends: () => state.friends, doorNotice: () => state.said, now: () => NOW, cancelled });
   const changed = vi.fn();
   wall.onChange(changed);
   return { wall, state, change, cancelled, changed };
@@ -126,6 +126,15 @@ describe('le mur des sorties', () => {
     wall.refresh();
     expect(wall.state.friend).toBeUndefined();
     expect(wall.state.selected?.id).toBe('a');
+  });
+
+  it('le refus d’un ami ne se dit que dans sa barre, pas sur les sorties', () => {
+    const { wall, state } = setup();
+    wall.open({ friend: 2 });
+    state.said = 'Marc n’accepte pas d’être rejoint.';
+    expect(wall.state.notice).toBe('Marc n’accepte pas d’être rejoint.');
+    wall.pick('b');
+    expect(wall.state.notice).toBeUndefined();
   });
 
   it('ce qu’il a à dire reste jusqu’au prochain choix ; fermer oublie tout', () => {

@@ -559,8 +559,12 @@ module.exports = async function calendar({ browser, url }) {
     const INVITEE = { ...base, id: 'e-marc', name: INVITER, friend: true, invitedBy: INVITER, startAt: inDays(1, 18, 30), riders: [INVITER] };
     const session = (name) => ({ ...WORKOUT, name });
     events.splice(0, events.length); // l'invitation n'est pas encore partie
-    online = [];
-    let { context, page } = await open(true, { flat: false });
+    // Zoé est là dès l'accueil de la salle : un ami qu'elle n'a pas annoncé ne paraîtrait pas à la porte.
+    online = [{ slot: 2, name: 'Zoé', uid: 'u-zoe', friend: true, riding: false, open: true }];
+    // Ce que le panneau a déjà dit à la salle ne compte pas pour le mur.
+    const past = heard.length;
+    const said = () => heard.slice(past);
+    ({ context, page } = await open(true, { flat: false })); // les mêmes `page` que `tap`
     await waitFor(page, () => !!document.querySelector('[data-view="accueil"] .home')?.dataset.garage, 150_000);
     if (!(await page.evaluate(() => document.querySelector('.home').dataset.garage === 'ready'))) {
       console.log('  mur des sorties : pas de scène 3D, non joué');
@@ -709,7 +713,6 @@ module.exports = async function calendar({ browser, url }) {
       { ...base, id: 'e-open', name: 'Léa', friend: true, joined: true, workout: session('Endurance'), startAt: Date.now() + 8 * 60_000, riders: ['Léa', USER.displayName] },
       { ...base, id: 'e-mine', name: USER.displayName, mine: true, joined: true, workout: session('Seuil'), startAt: inDays(2, 19, 0), riders: [USER.displayName] },
     );
-    online = [{ slot: 2, name: 'Zoé', uid: 'u-zoe', friend: true, riding: false, open: true }];
     await openWall('[data-spot="door"]');
     await waitFor(page, () => document.querySelectorAll('#garage-wall .wall-poster:not([hidden])').length === 4);
     await settled();
@@ -718,8 +721,8 @@ module.exports = async function calendar({ browser, url }) {
     });
     await poster(0);
     await mark('salle ouverte sans trainer : la barre dit pourquoi, « Brancher »', (s) => {
-      if (s.title !== 'Endurance' || s.acts !== 'plug,invite,leave,ics' || s.main !== 'Brancher' || !/Connecte ton home trainer/.test(s.note ?? '')) return `barre = ${s.title} ${s.acts}, note = ${s.note}`;
-      if (!/Départ/.test(s.chosen ?? '') || heard.some((m) => m.type === 'groupOpen')) return `affiche = ${s.chosen}`;
+      if (s.title !== 'Endurance' || s.acts !== 'plug,invite,ics' || s.main !== 'Brancher' || !/Connecte ton home trainer/.test(s.note ?? '')) return `barre = ${s.title} ${s.acts}, note = ${s.note}`;
+      if (!/Départ/.test(s.chosen ?? '') || said().some((m) => m.type === 'groupOpen')) return `affiche = ${s.chosen}`;
     });
     await shot(page, '9-mur');
     await poster(2);
@@ -739,7 +742,7 @@ module.exports = async function calendar({ browser, url }) {
     await mark('annulée : la barre et l’affiche le disent, la salle est prévenue', (s) => {
       if (sent() !== JSON.stringify({ cancel: 'e-mine' })) return `envoi = ${sent()}`;
       if (!/annulé/.test(s.note ?? '') || !/annulée/.test(s.chosen ?? '')) return `note = ${s.note}, affiche = ${s.chosen}`;
-      if (!heard.some((m) => m.type === 'eventCancelled' && m.eventId === 'e-mine')) return 'la salle n’a pas reçu « eventCancelled »';
+      if (!said().some((m) => m.type === 'eventCancelled' && m.eventId === 'e-mine')) return 'la salle n’a pas reçu « eventCancelled »';
     });
     await poster(3);
     await waitFor(page, () => !!document.getElementById('calendar-panel').open);
@@ -748,6 +751,7 @@ module.exports = async function calendar({ browser, url }) {
     await sleep(500);
     await page.keyboard.press('Escape');
     await sleep(800);
+    await waitFor(page, () => document.activeElement?.dataset?.spot === 'door', 10_000); // la caméra revient
     await mark('Échap : le garage revient, le focus à la porte', (s) => (!s.wall && s.focus === 'door' ? undefined : `mur = ${s.wall}, focus = ${s.focus}`));
     await openWall('[data-spot="rides"]');
     await closeWall();
@@ -797,11 +801,12 @@ module.exports = async function calendar({ browser, url }) {
     await waitFor(page, () => document.querySelector('[data-o="lobby"]')?.hidden === false && document.getElementById('online-panel')?.open);
     await mark('l’enseigne « Salle ouverte » : la salle d’attente du rendez-vous', (s) => {
       if (!s.lobby || s.wall) return `salle = ${s.lobby}, mur = ${s.wall}`;
-      if (heard.find((m) => m.type === 'groupOpen')?.eventId !== 'e-open') return 'la salle n’a pas reçu « groupOpen »';
+      if (said().find((m) => m.type === 'groupOpen')?.eventId !== 'e-open') return 'la salle n’a pas reçu « groupOpen »';
     });
     await context.close();
 
     // Sans compte : ni affiches au repos ni au mur, la barre dit quoi faire.
+    online = [];
     ({ context, page } = await open(false, { flat: false }));
     await waitFor(page, () => !!document.querySelector('[data-view="accueil"] .home')?.dataset.garage, 150_000);
     await sleep(1000);

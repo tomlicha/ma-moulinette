@@ -5,6 +5,7 @@ import type { Guest } from '../app/invite-flow';
 import type { GroupEvent } from '../infra/net/events-protocol';
 import type { WallPoster } from '../render/garage/ride-poster';
 import { failureText } from '../ui/calendar/calendar-model';
+import { FocusReturn, type Focusable } from '../ui/calendar/focus-return';
 import { RideBarView } from '../ui/calendar/ride-bar-view';
 import { emptyBar, friendBar, posterLabel, posterTexts, rideBar, wallSubtitle, type BarAct, type BarContent } from '../ui/calendar/wall-model';
 import { WallView, type WallViewState } from '../ui/calendar/wall-view';
@@ -53,10 +54,14 @@ export function composeRideWall(w: Wiring, host: RideWallHost): RideWallKit {
   let door: FriendsAtDoor | undefined;
   let unwatch: (() => void) | undefined;
   let counting: ReturnType<typeof setInterval> | undefined;
+  /** Qui a ouvert le mur : le focus lui revient à la fermeture. */
+  let opener: Focusable | undefined;
+  const back = new FocusReturn(document);
 
   const wall = new RideWall({
     book: host.book,
     friends: () => door?.state().friends ?? [],
+    doorNotice: () => door?.state().notice,
     now: () => Date.now(),
     cancelled: (id) => host.cancelled(id),
   });
@@ -93,13 +98,13 @@ export function composeRideWall(w: Wiring, host: RideWallHost): RideWallKit {
     return [...rides, host.book.canPlan ? { propose: true as const } : undefined];
   }
 
-  function content(s: WallState, f: FriendsAtDoor, now: number): BarContent {
+  function content(s: WallState, now: number): BarContent {
     const b = s.friend
       ? friendBar(s.friend, host.book.canPlan)
       : s.selected
         ? rideBar(s.selected, { now, courseName: host.courseName(s.selected.courseId), block: block(), confirming: s.confirming })
         : emptyBar(host.book.status, host.book.canPlan);
-    const said = s.failure ? failureText(s.failure) : (s.notice ?? f.state().notice);
+    const said = s.failure ? failureText(s.failure) : s.notice;
     return said ? { ...b, note: said } : b;
   }
 
@@ -114,7 +119,7 @@ export function composeRideWall(w: Wiring, host: RideWallHost): RideWallKit {
     const now = Date.now();
     const d = door.state();
     view.render({ subtitle: wallSubtitle(d.connected, d.friends.length), posters: slots(s, now), hasPrev: s.hasPrev, hasNext: s.hasNext });
-    bar.render(content(s, door, now));
+    bar.render(content(s, now));
     place();
   }
   wall.onChange(render);
@@ -122,6 +127,7 @@ export function composeRideWall(w: Wiring, host: RideWallHost): RideWallKit {
   const place = () => {
     const on = scene();
     if (door && on) view.place(on.places());
+    else back.retry(); // la caméra revient
   };
   const face = () => scene()?.face(true, view.band(root.clientHeight));
 
@@ -166,13 +172,18 @@ export function composeRideWall(w: Wiring, host: RideWallHost): RideWallKit {
 
   /** La croix, Échap, ou la salle qui s'ouvre : le garage revient, puis la porte se ferme (le focus lui revient). */
   function close(): void {
-    quit()?.closed();
+    const left = quit();
+    if (!left) return;
+    left.closed();
+    const spot = document.querySelector<HTMLElement>('[data-spot="door"]');
+    if (spot) back.want(opener, spot);
   }
 
   function open(f: FriendsAtDoor, at?: WallEntry): void {
     if (!f.state().open) return; // refermée pendant le chargement
     quit();
     door = f;
+    opener = document.activeElement instanceof HTMLElement ? document.activeElement : undefined;
     unwatch = f.onChange(() => (f.state().open ? wall.refresh() : void quit()));
     wall.open(at);
     face();

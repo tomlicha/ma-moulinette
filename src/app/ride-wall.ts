@@ -16,6 +16,8 @@ export interface WallBook {
 export interface WallDeps {
   book: WallBook;
   friends(): readonly Visitor[];
+  /** Pourquoi la porte vient de refuser de rejoindre un ami. */
+  doorNotice(): string | undefined;
   now(): number;
   /** La mienne vient d'être annulée. */
   cancelled(id: string): void;
@@ -61,14 +63,16 @@ export class RideWall {
     const all = this.rides();
     const selected = this.opened ? this.selected(all) : undefined;
     const page = wallPage(all, selected?.id);
+    const friend = this.present();
     return {
       open: this.opened,
       ...page,
       selected,
-      friend: this.present(),
+      friend,
       confirming: !!selected && this.confirmingId === selected.id,
       failure: this.failed?.id === selected?.id ? this.failed?.reason : undefined,
-      notice: this.notice,
+      // La porte garde son refus jusqu'à sa prochaine ouverture : il ne parle que de l'ami de la barre.
+      notice: this.notice ?? (friend && this.deps.doorNotice()),
     };
   }
 

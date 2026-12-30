@@ -10,6 +10,7 @@ import { plannedDay } from '../domain/workout/schedule';
 import { changeEvents, fetchEvents } from '../infra/net/events';
 import { MAX_AHEAD_MS, MIN_AHEAD_MS } from '../shared/protocol/events';
 import type { DoorSign, EventAction } from '../ui/calendar/calendar-model';
+import { tellRider } from '../ui/calendar/tell-rider';
 import { defaultStart, failureText, inviteMissedText, parseStart, roomOpen, signContent, startError } from '../ui/calendar/calendar-model';
 import { setupCalendarPanel, type CalendarActions } from '../ui/calendar/calendar-panel';
 import { setupCalendarChip } from '../ui/calendar/calendar-chip';
@@ -169,12 +170,8 @@ export function createCalendarKit(w: Wiring, changed: () => void): CalendarKit {
     if (!result.ok) panel.notice(failureText(result.reason));
   }
 
-  /** Dit dans la barre du mur, sinon dans le panneau, en l'ouvrant s'il le faut (la pastille « Salle ouverte »). */
-  const tell = (text: string) => {
-    if (ride.say(text)) return;
-    open();
-    panel.notice(text);
-  };
+  /** Un refus, là où le coureur regarde (la pastille « Salle ouverte » ouvre le panneau). */
+  const tell = (text: string) => tellRider(text, { panel, wall: (t) => ride.say(t), openPanel: () => open() });
 
   async function act(action: EventAction, id: string): Promise<void> {
     panel.notice('');
