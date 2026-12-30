@@ -136,13 +136,14 @@ describe('carte fichiers → scénarios e2e', () => {
     });
   });
 
-  it('sous WebKit, les scénarios seuls les plus longs ont leur propre job : ensemble ils dépassaient les 60 min', () => {
+  it('sous WebKit et sur mac, les scénarios seuls les plus longs ont leur propre job : ensemble ils dépassaient les 60 min', () => {
     const { include } = buildMatrix(splitSteps(['app', 'cabines', 'route', 'resolution', 'levelup']));
     const of = (profile: string) => include.filter((j) => j.profile === profile).map((j) => [j.part, j.scenarios, j.out]);
     expect(of('ipad')).toEqual([
       ['seuls', 'app route', '.e2e/3d'],
       ['seuls lourds', 'cabines resolution levelup', '.e2e/3d-lourds'],
     ]);
+    expect(of('mac')).toEqual(of('ipad'));
     expect(of('desktop')).toEqual([['seuls', 'app cabines route resolution levelup', '.e2e/3d']]);
     expect(buildMatrix(splitSteps(['levelup'])).include.filter((j) => j.profile === 'ipad').map((j) => j.part)).toEqual(['seuls lourds']);
     for (const n of HEAVY) expect([...THREE_D, ...ALONE]).toContain(n);

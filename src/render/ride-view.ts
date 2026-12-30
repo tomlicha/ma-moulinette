@@ -1,5 +1,6 @@
 import * as THREE from 'three/webgpu';
 import type { Journey } from '../domain/sim/journey';
+import { capPixelRatio } from './core/pixel-cap';
 import { createRenderer, gpuLabel, type Backend } from './core/renderer';
 import { ambianceFor, type Mood } from './core/ambiance';
 import type { BikeModel } from '../domain/progress/wardrobe/bike-model';
@@ -267,6 +268,7 @@ export class RideView {
     this.others = new OthersLayer(assets, layout, LANE_M, loadRiderAssets, undefined, loadRunnerInSteps, (o) => this.prepare(o), loadBike);
     this.scene.add(this.rider.group, this.others.group, this.gates.group, this.leader.object);
     const pixelRatio = pixelRatioFor(quality, window.devicePixelRatio);
+    capPixelRatio(renderer);
     renderer.setPixelRatio(pixelRatio);
     if (dynamicResolution) {
       this.governor = new ResolutionGovernor({

@@ -98,6 +98,8 @@ module.exports = async function boot({ playwright, browser, url }) {
     // Chaque écran s'ouvre sans erreur : leurs vues sont toutes créées au démarrage.
     for (const hash of ['#appareils', '#seances', '#sortie', '#accueil']) {
       await page.evaluate((h) => (location.hash = h), hash);
+      // Sur une machine chargée, l'écran peut tarder à s'appliquer : on l'attend, la suite dit ce qui manque.
+      await page.waitForSelector(`[data-view="${hash.slice(1)}"]`, { state: 'visible', timeout: 60_000 }).catch(() => {});
       await sleep(400);
       await s.mark(`${profile.name} : ${hash}`, { hash });
       if (hash === '#accueil' || hash === '#seances') {
@@ -107,6 +109,8 @@ module.exports = async function boot({ playwright, browser, url }) {
         if (!logo.mark || logo.name === rail || !logo.fits) failures.push(`${profile.name} : ${hash}, logo ${JSON.stringify(logo)}`);
       }
       if (hash === '#seances') {
+        // La pastille « Calendrier » vient d'un module chargé à part, après le garage (composition/calendar.ts).
+        await page.waitForSelector('#home-calendar-chip', { state: 'attached', timeout: 180_000 }).catch(() => {});
         const { bad, ids } = await page.evaluate(readChips);
         const missing = ['home-calendar-chip', 'home-devices-chip'].filter((id) => !ids.includes(id));
         if (bad.length || missing.length) failures.push(`${profile.name} : pastilles des Séances : ${[...bad, ...missing.map((id) => `${id} absente`)].join(', ')}`);
