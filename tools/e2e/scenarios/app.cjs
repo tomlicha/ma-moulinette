@@ -1,7 +1,7 @@
 'use strict';
 // Parcours de l'application avec le trainer simulé : connexion, sortie libre, ERG manuel, séance (intensité, pause, palier
 // suivant, ERG relâché puis repris), arrêt, perte du trainer en pleine sortie et reprise, récapitulatif.
-const { openPage, sleep, Steps, waitForRender } = require('../lib.cjs');
+const { openPage, sleep, Steps, waitForRender, goToView } = require('../lib.cjs');
 
 const ERG_ON = "Désengager l'ERG";
 const ERG_OFF = "Engager l'ERG";
@@ -263,8 +263,12 @@ module.exports = async function app({ browser, url }) {
   await steps.mark('sortie reprise, 1,5 s plus tard', { state: 'Connecté', ride: RIDE_STOP });
 
   // En pédalant, le bassin du cycliste se balance sur la selle ; en roue libre, il se remet d'aplomb. Vérifié ici : la vue
-  // 3D s'y redessine à chaque image (`fullRender`), et l'ampleur n'avance que d'un pas par image.
+  // 3D s'y redessine à chaque image (`fullRender`), et l'ampleur n'avance que d'un pas par image. La vue ne dessine que sur
+  // l'écran de sortie : on y va, car un récapitulatif arrivé tard peut avoir ramené à l'accueil.
+  await goToView(page, 'sortie');
   await waitForRender(page);
+  /** Ce que la page montrait quand l'attente a échoué : de quoi lire un échec dans le journal de la CI. */
+  const seen = () => page.evaluate(() => `data-sway=${document.querySelector('canvas[data-sway]')?.dataset.sway ?? 'absent'}, écran ${location.hash}`);
   const swayIs = (rocking) =>
     page
       .waitForFunction((rocking) => {
@@ -274,7 +278,8 @@ module.exports = async function app({ browser, url }) {
       .then(() => true, () => false);
   const stopPedalling = (still) => page.evaluate((still) => void (window.__moulinetteStill = still), still);
   const rocking = await swayIs(true);
-  await steps.mark('en pédalant, le bassin se balance', () => (rocking ? undefined : 'data-sway reste sous 0,5'));
+  const why = rocking ? '' : await seen();
+  await steps.mark('en pédalant, le bassin se balance', () => (rocking ? undefined : `data-sway reste sous 0,5 (${why})`));
   await stopPedalling(true);
   const level = await swayIs(false);
   await steps.mark('en roue libre, le bassin est d’aplomb', () => (level ? undefined : 'data-sway ne revient pas à 0'));
