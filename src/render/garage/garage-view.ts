@@ -411,14 +411,14 @@ export class GarageView {
     return WALL_POSTERS.map((b) => this.project(b));
   }
 
-  /** « Proposer une sortie » ne se montre que face au mur ; le bureau, lui, s'y efface. */
+  /** « Proposer une sortie » ne se montre que face au mur ; le bureau et le montant de la porte s'y effacent. */
   private showWall(): void {
     const facing = this.focus.to === 'wall';
     this.room.wall.forEach((slot, i) => {
       const hung = this.wall[i];
       slot.group.visible = !!hung?.painted && (facing || !hung.propose);
     });
-    this.room.desk.visible = !facing;
+    this.room.desk.visible = this.room.jamb.visible = !facing;
   }
 
   setScreen(screen: MiniScreen): void {

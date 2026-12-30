@@ -208,6 +208,8 @@ export interface GarageRoom {
   wall: { group: THREE.Group; texture: THREE.CanvasTexture }[];
   /** Le coin bureau, à part : on le cache face au mur, qu'il masque. */
   desk: THREE.Group;
+  /** Le montant droit de la porte, à part aussi : au coin, il passerait devant la première affiche. */
+  jamb: THREE.Mesh;
   /** Pose dans la vitrine une coupe, une médaille ou une forme voilée par défi, à la place des précédentes ; sa lumière suit `glow`. */
   setShowcase(s: Showcase): void;
   /** Éclaire la place `index` (une seule) ; aucune sans index. */
@@ -447,7 +449,7 @@ export function buildGarageRoom(canvases: { board: HTMLCanvasElement; blankBoard
   const roll = cylinder(0.1, doorW, C.curtain, root, 10);
   roll.rotation.z = Math.PI / 2;
   roll.position.set(doorX, doorH - 0.1, ROOM.back + 0.07);
-  for (const x of [D.min[0], D.max[0]]) box(0.08, doorH, 0.08, C.frame, x, doorH / 2, ROOM.back + 0.04, root);
+  const [, jamb] = [D.min[0], D.max[0]].map((x) => box(0.08, doorH, 0.08, C.frame, x, doorH / 2, ROOM.back + 0.04, root));
   box(doorW + 0.18, 0.11, 0.12, C.frame, doorX, doorH + 0.05, ROOM.back + 0.06, root);
   const setDoor = (open: number) => {
     slats.forEach((slat, k) => {
@@ -572,7 +574,7 @@ export function buildGarageRoom(canvases: { board: HTMLCanvasElement; blankBoard
 
   for (const part of [...doors, ...slats, shell, roof]) mergeStatic(part);
   mergeStatic(desk, [newsDot]);
-  mergeStatic(root, [shell, roof, ...doors, ...slats, ...hangers.map((h) => h.group), bikeDot, shoeDot, skyShield, front, strip, glowPlate, showcaseHost, desk, ...wall.map((s) => s.group)]);
+  mergeStatic(root, [shell, roof, ...doors, ...slats, ...hangers.map((h) => h.group), bikeDot, shoeDot, skyShield, front, strip, glowPlate, showcaseHost, desk, jamb!, ...wall.map((s) => s.group)]);
 
   forgetMaterials();
 
@@ -589,6 +591,7 @@ export function buildGarageRoom(canvases: { board: HTMLCanvasElement; blankBoard
     screen,
     wall,
     desk,
+    jamb: jamb!,
     setConnected,
     setBikeOnStand,
     setShowcase,

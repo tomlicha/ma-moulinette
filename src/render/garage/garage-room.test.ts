@@ -1,8 +1,9 @@
 import * as THREE from 'three/webgpu';
 import { describe, expect, it } from 'vitest';
-import { OBJECTS, ROOM, type Box } from '../../domain/garage/layout';
+import { OBJECTS, ROOM, WALL_POSTERS, type Box } from '../../domain/garage/layout';
 import { placeBoxes, placeFaces, type Showcase } from '../../domain/garage/showcase';
 import { boardCanvasSize } from './garage-textures';
+import { WALL_BAND, wallFrame } from './garage-camera';
 import { buildGarageRoom, showcaseCase } from './garage-room';
 
 const KINDS = ['gold', 'silver', 'medal', 'hidden'] as const;
@@ -246,4 +247,22 @@ describe('le tableau, agrandi à la place du calendrier', () => {
     expect(drawn(r.root)).toBeLessThan(shut + 2);
     expect(r.screen.mesh.parent).toBe(r.desk);
   });
+
+  it('face au mur, bureau et montant cachés, rien ne passe devant les affiches', () => {
+    const r = room();
+    r.desk.visible = false;
+    r.jamb.visible = false;
+    r.root.updateMatrixWorld(true);
+    const f = wallFrame(844 / 390, WALL_BAND);
+    const from = new THREE.Vector3(f.position.x, f.position.y, f.position.z);
+    const seen = (o: THREE.Object3D | null): boolean => !o || (o.visible && seen(o.parent));
+    for (const b of WALL_POSTERS)
+      for (const z of [b.min[2] + 0.01, b.max[2] - 0.01])
+        for (const y of [b.min[1] + 0.01, b.max[1] - 0.01]) {
+          const ray = new THREE.Raycaster(from, new THREE.Vector3(b.min[0], y, z).sub(from).normalize());
+          const hit = ray.intersectObject(r.root, true).find((h) => seen(h.object));
+          expect(hit!.point.x, `affiche en z = ${z}`).toBeGreaterThan(2.93);
+        }
+  });
 });
+
