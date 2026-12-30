@@ -18,7 +18,7 @@ describe('le cycliste assis', () => {
     const [top, bottom] = [at(0), at(Math.PI)];
     expect(Math.abs(top.hip_l.y - bottom.hip_l.y)).toBeGreaterThan(0.003);
     expect(Math.abs(top.hip_l.y - bottom.hip_l.y)).toBeLessThan(0.02);
-    expect(Math.abs(top.shoulder_l.y - bottom.shoulder_l.y)).toBeGreaterThan(0.003);
+    expect(Math.abs(top.shoulder_l.y - bottom.shoulder_l.y)).toBeGreaterThan(0.001);
     expect(top.wrist_l).toEqual(bottom.wrist_l);
   });
 });
@@ -35,17 +35,26 @@ describe('le balancier du bassin sur la selle', () => {
     expect(top.hip_r.y).toBeLessThan(bottom.hip_r.y);
   });
 
-  it('le bassin se déporte du côté qui pousse, de l’ordre du centimètre', () => {
-    expect(bottom.root.x).toBeGreaterThan(0.006);
-    expect(bottom.root.x).toBeLessThan(0.016);
-    expect(top.root.x).toBeCloseTo(-bottom.root.x, 9);
+  it('le bassin se déporte un peu du côté qui pousse', () => {
+    expect(bottom.root.x).toBeGreaterThan(0.003);
+    expect(bottom.root.x).toBeLessThan(0.008);
+    expect(top.root.x).toBeLessThan(-0.003);
   });
 
-  it('le dos amortit : la tête ne se déporte pas', () => {
-    expect(Math.abs(bottom.lumbar.x)).toBeLessThan(Math.abs(bottom.root.x));
-    expect(Math.abs(bottom.thorax.x)).toBeLessThan(Math.abs(bottom.lumbar.x));
-    expect(bottom.neckBase.x).toBeCloseTo(0, 3);
-    expect(bottom.headTop.x).toBeCloseTo(0, 3);
+  it('le dos reste calme : seul le bas suit un peu, le haut et la tête ne bougent pas', () => {
+    const apart = (p: { x: number; y: number; z: number }, q: { x: number; y: number; z: number }) => Math.hypot(p.x - q.x, p.y - q.y, p.z - q.z);
+    for (let k = 0; k < 24; k++) {
+      const crank = (k / 24) * Math.PI * 2;
+      const [full, ref] = [solvePose(FIT, crank, torso), solvePose(FIT, crank, torso, undefined, SEATED_STILL)];
+      expect(apart(full.joints.lumbar, ref.joints.lumbar), 'bas du dos').toBeLessThan(0.006);
+      expect(apart(full.joints.thorax, ref.joints.thorax), 'milieu du dos').toBeLessThan(0.001);
+      expect(apart(full.joints.neckBase, ref.joints.neckBase), 'cou').toBeLessThan(0.001);
+      expect(apart(full.joints.headTop, ref.joints.headTop), 'tête').toBeLessThan(0.001);
+      // Le bas du dos penche à peine avec la taille (moins de 1,5°) ; il ne suit pas la rotation du bassin (5°).
+      const tilt = Math.acos(Math.min(1, full.bases.spine.x.x * ref.bases.spine.x.x + full.bases.spine.x.y * ref.bases.spine.x.y + full.bases.spine.x.z * ref.bases.spine.x.z));
+      expect((tilt * 180) / Math.PI, 'bas du dos vrillé').toBeLessThan(1.5);
+      expect(Math.abs(full.joints.shoulder_l.y - ref.joints.shoulder_l.y), 'épaule').toBeLessThan(0.002);
+    }
   });
 
   it('à chaque pédale en haut, le bassin bascule un peu vers l’avant et la hanche fléchit davantage', () => {
@@ -63,7 +72,8 @@ describe('le balancier du bassin sur la selle', () => {
       const more = hipAngle(crank, side, flat) - hipAngle(crank, side);
       expect(more).toBeGreaterThan(1.5);
       expect(more).toBeLessThan(5);
-      expect(pose(crank).joints.lumbar.z).toBeGreaterThan(pose(crank, SEATED_STILL).joints.lumbar.z + 0.002);
+      // Il bascule autour de la taille : ce sont les hanches qui reculent, le dos ne bouge pas.
+      expect(pose(crank).joints.root.z).toBeLessThan(pose(crank, SEATED_STILL).joints.root.z - 0.0015);
     }
   });
 

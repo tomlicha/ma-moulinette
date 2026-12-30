@@ -219,9 +219,9 @@ const ELBOW_OUT = 0.08;
 export const elbowPole = (side: 1 | -1): V3 => v3(side * ELBOW_OUT, -0.5, -0.8);
 
 /**
- * Attitude du coureur. Assis, le bassin se balance sur la selle à chaque coup de pédale : la hanche qui pousse descend
- * et avance, le bassin se déporte de son côté, et bascule un peu vers l'avant quand une pédale arrive en haut (la hanche
- * fléchit davantage) ; le dos amortit et la tête reste en place. En danseuse, le bassin se lève
+ * Attitude du coureur. Assis, le bassin se balance sous la taille à chaque coup de pédale : la hanche qui pousse descend
+ * et avance, le bassin se déporte un peu de son côté, et bascule vers l'avant quand une pédale arrive en haut (la hanche
+ * fléchit davantage) ; le dos reste calme, la tête ne bouge pas. En danseuse, le bassin se lève
  * de la selle, les bras se tendent et le bassin bascule vers la jambe qui pousse, les épaules compensant un peu en sens
  * inverse. Tout est nul à l'angle de référence (manivelles à l'horizontale), où le modèle est lié au squelette.
  */
@@ -243,12 +243,10 @@ export interface Stance {
  * Assis, à plein balancier (effort marqué). Les mesures en laboratoire donnent environ 2° de roulis et 3° de lacet à
  * 200 W (Sauer et al., 2007) : un peu plus ici, sinon rien ne se voit à la distance de la caméra de poursuite.
  */
-export const SEATED: Stance = { lift: 0, reach: REACH, pelvisRock: 4 * DEG, pelvisTwist: 5 * DEG, chestRock: -1.5 * DEG, pelvisShift: 0.008, pelvisTilt: 3 * DEG };
+export const SEATED: Stance = { lift: 0, reach: REACH, pelvisRock: 4 * DEG, pelvisTwist: 5 * DEG, chestRock: -0.25 * DEG, pelvisShift: 0.005, pelvisTilt: 2.5 * DEG };
 /** Assis, bassin immobile : en roue libre ou pied à terre. */
 export const SEATED_STILL: Stance = { ...SEATED, pelvisRock: 0, pelvisTwist: 0, chestRock: 0, pelvisShift: 0, pelvisTilt: 0 };
 export const STANDING: Stance = { lift: 0.04, reach: 0.97, pelvisRock: 2.25 * DEG, pelvisTwist: 2.5 * DEG, chestRock: -3 * DEG, pelvisShift: 0, pelvisTilt: 0 };
-/** Part du déport du bassin qui reste au milieu du dos ; au cou, plus rien. */
-const SHIFT_AT_THORAX = 0.25;
 
 const dirAt = (angle: number) => v3(0, Math.sin(angle), Math.cos(angle));
 const LEFT = v3(1, 0, 0);
@@ -295,23 +293,23 @@ function rolledAndTurned(v: V3, roll: number, yaw: number): V3 {
   return v3(x * Math.cos(yaw) + v.z * Math.sin(yaw), y, v.z * Math.cos(yaw) - x * Math.sin(yaw));
 }
 
-/** `rock` : -1 quand la pédale gauche est en bas, 1 quand elle est en haut. */
+/**
+ * `rock` : -1 quand la pédale gauche est en bas, 1 quand elle est en haut. Le bassin tourne autour de la taille (le bas
+ * du dos), comme un balancier : ainsi le dos, les épaules et la tête ne suivent pas.
+ */
 function torso(fit: BikeFit, body: Body, angle: number, stance: Stance, rock = 0): Torso {
   const seat = offset(fit.saddle, [v3(0, 1, 0), body.hipAboveSaddle + stance.lift], [v3(0, 0, 1), body.hipAheadOfSaddle]);
-  const shift = -stance.pelvisShift * rock;
-  // Le bassin roule sur la selle, sous les hanches : basculé vers l'avant, leur centre avance un peu.
-  const tilt = stance.pelvisTilt * rock * rock;
-  const root = offset(seat, [LEFT, shift], [v3(0, 0, 1), body.hipAboveSaddle * Math.sin(tilt)]);
-  // Le bassin tourne d'un bloc ; sans quoi le roulis d'un os penché ne ferait presque pas monter la hanche.
-  const roll = stance.pelvisRock * rock;
-  const yaw = stance.pelvisTwist * rock;
-  const still = aimBasis(dirAt(angle + PELVIS_EXTRA - tilt), LEFT);
-  const pelvis: Basis = { x: rolledAndTurned(still.x, roll, yaw), y: rolledAndTurned(still.y, roll, yaw), z: rolledAndTurned(still.z, roll, yaw) };
-  const lumbar = offset(root, [pelvis.y, body.pelvis]);
-  // Le dos revient vers l'axe du vélo vertèbre après vertèbre : chaque os vise sa place, à sa longueur.
-  const thoraxAt = offset(seat, [dirAt(angle + PELVIS_EXTRA), body.pelvis], [dirAt(angle + SPINE_EXTRA), body.spine]);
+  const waist = offset(seat, [dirAt(angle + PELVIS_EXTRA), body.pelvis]);
+  const lumbar = offset(waist, [LEFT, -stance.pelvisShift * rock]);
+  // D'un bloc ; sans quoi le roulis d'un os penché ne ferait presque pas monter la hanche.
+  const upright = aimBasis(dirAt(angle + PELVIS_EXTRA - stance.pelvisTilt * rock * rock), LEFT);
+  const turned = (v: V3) => rolledAndTurned(v, stance.pelvisRock * rock, stance.pelvisTwist * rock);
+  const pelvis: Basis = { x: turned(upright.x), y: turned(upright.y), z: turned(upright.z) };
+  const root = offset(lumbar, [pelvis.y, -body.pelvis]);
+  // Le dos vise sa place de repos : il absorbe le peu que la taille bouge.
+  const thoraxAt = offset(waist, [dirAt(angle + SPINE_EXTRA), body.spine]);
   const neckAt = offset(thoraxAt, [dirAt(angle + CHEST_EXTRA), body.chest]);
-  const spineDir = normalize(sub(offset(thoraxAt, [LEFT, shift * SHIFT_AT_THORAX]), lumbar));
+  const spineDir = normalize(sub(thoraxAt, lumbar));
   const thorax = offset(lumbar, [spineDir, body.spine]);
   const chestDir = normalize(sub(neckAt, thorax));
   const neckBase = offset(thorax, [chestDir, body.chest]);
@@ -321,7 +319,7 @@ function torso(fit: BikeFit, body: Body, angle: number, stance: Stance, rock = 0
     thorax,
     neckBase,
     pelvis,
-    spine: aimBasis(spineDir, add(pelvis.x, LEFT)),
+    spine: aimBasis(spineDir, LEFT),
     chest: aimBasis(chestDir, leftRolled(stance.chestRock * rock)),
   };
 }
