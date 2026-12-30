@@ -1,8 +1,9 @@
 import * as THREE from 'three/webgpu';
 import { describe, expect, it } from 'vitest';
-import { OBJECTS, ROOM, type Box } from '../../domain/garage/layout';
+import { OBJECTS, ROOM, WALL_POSTERS, type Box } from '../../domain/garage/layout';
 import { placeBoxes, placeFaces, type Showcase } from '../../domain/garage/showcase';
 import { boardCanvasSize } from './garage-textures';
+import { WALL_BAND, wallFrame } from './garage-camera';
 import { recordsTier } from './garage-records';
 import { buildGarageRoom, showcaseCase } from './garage-room';
 
@@ -10,7 +11,7 @@ const KINDS = ['gold', 'silver', 'medal', 'hidden'] as const;
 const case22: Showcase = { places: Array.from({ length: 22 }, (_, i) => ({ id: `d${i}`, kind: KINDS[i % 4]! })), done: 17, total: 22, glow: 17 / 22 };
 
 const canvas = () => ({ width: 8, height: 8 }) as HTMLCanvasElement;
-const room = () => buildGarageRoom({ board: canvas(), blankBoard: canvas(), poster: canvas(), screen: canvas(), records: canvas() });
+const room = () => buildGarageRoom({ board: canvas(), blankBoard: canvas(), poster: canvas(), screen: canvas(), records: canvas(), wall: [canvas(), canvas(), canvas(), canvas()] });
 
 /** Les maillages que la caméra peut dessiner : affichés, ainsi que tous leurs parents. */
 function drawn(root: THREE.Object3D): number {
@@ -233,6 +234,35 @@ describe('le tableau, agrandi à la place du calendrier', () => {
     const { width, height } = (mesh.geometry as THREE.PlaneGeometry).parameters;
     const canvasSize = boardCanvasSize();
     expect(canvasSize.w / canvasSize.h).toBeCloseTo(width / height, 2);
+  });
+
+  it('les affiches du mur de droite sont décrochées au départ, et le bureau peut se cacher', () => {
+    const r = room();
+    expect(r.wall).toHaveLength(4);
+    for (const slot of r.wall) expect(slot.group.visible).toBe(false);
+    const shut = drawn(r.root);
+    r.wall[0]!.group.visible = true;
+    expect(drawn(r.root)).toBe(shut + 2); // son cadre et son dessin
+    r.desk.visible = false;
+    expect(drawn(r.root)).toBeLessThan(shut + 2);
+    expect(r.screen.mesh.parent).toBe(r.desk);
+  });
+
+  it('face au mur, bureau et montant cachés, rien ne passe devant les affiches', () => {
+    const r = room();
+    r.desk.visible = false;
+    r.jamb.visible = false;
+    r.root.updateMatrixWorld(true);
+    const f = wallFrame(844 / 390, WALL_BAND);
+    const from = new THREE.Vector3(f.position.x, f.position.y, f.position.z);
+    const seen = (o: THREE.Object3D | null): boolean => !o || (o.visible && seen(o.parent));
+    for (const b of WALL_POSTERS)
+      for (const z of [b.min[2] + 0.01, b.max[2] - 0.01])
+        for (const y of [b.min[1] + 0.01, b.max[1] - 0.01]) {
+          const ray = new THREE.Raycaster(from, new THREE.Vector3(b.min[0], y, z).sub(from).normalize());
+          const hit = ray.intersectObject(r.root, true).find((h) => seen(h.object));
+          expect(hit!.point.x, `affiche en z = ${z}`).toBeGreaterThan(2.93);
+        }
   });
 });
 

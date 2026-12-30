@@ -1,6 +1,6 @@
 import * as THREE from 'three/webgpu';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { BENCH, centerOf, DESK, OBJECTS, ROOM, type Box } from '../../domain/garage/layout';
+import { BENCH, centerOf, DESK, OBJECTS, ROOM, WALL_POSTERS, type Box } from '../../domain/garage/layout';
 import { buildDesk } from './garage-desk';
 import { box, cylinder, forgetMaterials, mat, paintedPlane } from './garage-parts';
 import { showcasePiece } from './showcase-pieces';
@@ -210,6 +210,12 @@ export interface GarageRoom {
   revealBoard(reveal: number): void;
   poster: { mesh: THREE.Mesh; texture: THREE.CanvasTexture };
   screen: { mesh: THREE.Mesh; texture: THREE.CanvasTexture };
+  /** Les affiches du mur de droite (`WALL_POSTERS`), décrochées : la vue montre celles qu'elle a peintes. */
+  wall: { group: THREE.Group; texture: THREE.CanvasTexture }[];
+  /** Le coin bureau, à part : on le cache face au mur, qu'il masque. */
+  desk: THREE.Group;
+  /** Le montant droit de la porte, à part aussi : au coin, il passerait devant la première affiche. */
+  jamb: THREE.Mesh;
   /** Pose dans la vitrine une coupe, une médaille ou une forme voilée par défi, à la place des précédentes ; sa lumière suit `glow`. */
   setShowcase(s: Showcase): void;
   /** Éclaire la place `index` (une seule) ; aucune sans index. */
@@ -230,7 +236,7 @@ export interface GarageRoom {
   bikeAt: THREE.Vector3;
 }
 
-export function buildGarageRoom(canvases: { board: HTMLCanvasElement; blankBoard: HTMLCanvasElement; poster: HTMLCanvasElement; screen: HTMLCanvasElement; records: HTMLCanvasElement }): GarageRoom {
+export function buildGarageRoom(canvases: { board: HTMLCanvasElement; blankBoard: HTMLCanvasElement; poster: HTMLCanvasElement; screen: HTMLCanvasElement; records: HTMLCanvasElement; wall: readonly HTMLCanvasElement[] }): GarageRoom {
   const root = new THREE.Group();
   const W = ROOM.halfWidth;
   const H = ROOM.height;
@@ -424,7 +430,9 @@ export function buildGarageRoom(canvases: { board: HTMLCanvasElement; blankBoard
   }
 
   // Le coin bureau : le plateau, l'écran, le clavier, l'enveloppe… (garage-desk.ts).
-  const { screen, newsDot } = buildDesk(root, canvases.screen);
+  const desk = new THREE.Group();
+  root.add(desk);
+  const { screen, newsDot } = buildDesk(desk, canvases.screen);
   // Le casque et le bidon, rangés sur le placard.
   const helmet = new THREE.Mesh(new THREE.SphereGeometry(0.13, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2), mat(C.accent));
   helmet.position.set(lx, lh, lz + 0.12);
@@ -447,7 +455,7 @@ export function buildGarageRoom(canvases: { board: HTMLCanvasElement; blankBoard
   const roll = cylinder(0.1, doorW, C.curtain, root, 10);
   roll.rotation.z = Math.PI / 2;
   roll.position.set(doorX, doorH - 0.1, ROOM.back + 0.07);
-  for (const x of [D.min[0], D.max[0]]) box(0.08, doorH, 0.08, C.frame, x, doorH / 2, ROOM.back + 0.04, root);
+  const [, jamb] = [D.min[0], D.max[0]].map((x) => box(0.08, doorH, 0.08, C.frame, x, doorH / 2, ROOM.back + 0.04, root));
   box(doorW + 0.18, 0.11, 0.12, C.frame, doorX, doorH + 0.05, ROOM.back + 0.06, root);
   const setDoor = (open: number) => {
     slats.forEach((slat, k) => {
@@ -555,8 +563,24 @@ export function buildGarageRoom(canvases: { board: HTMLCanvasElement; blankBoard
   );
 
   // Ce qui ne bouge pas seul se dessine d'un bloc ; ce qui bouge ou se cache, d'un bloc par pièce mobile.
+  const wall = WALL_POSTERS.map((b, i) => {
+    const group = new THREE.Group();
+    group.position.set(...centerOf(b));
+    group.visible = false;
+    root.add(group);
+    const [d, h, w] = size(b);
+    box(d - 0.004, h, w, C.darker, 0.002, 0, 0, group); // le cadre, contre le mur
+    const { mesh, texture } = paintedPlane(w - 0.03, h - 0.042, canvases.wall[i]!, group);
+    mesh.rotation.y = -Math.PI / 2;
+    mesh.position.x = -d / 2;
+    // Le mur de droite reçoit peu de jour : l'affiche s'éclaire un peu d'elle-même, pour se lire.
+    Object.assign(mesh.material as THREE.MeshStandardMaterial, { emissiveMap: texture, emissive: new THREE.Color(0xffffff), emissiveIntensity: 0.25 });
+    return { group, texture };
+  });
+
   for (const part of [...doors, ...slats, shell, roof]) mergeStatic(part);
-  mergeStatic(root, [shell, roof, ...doors, ...slats, ...hangers.map((h) => h.group), bikeDot, shoeDot, newsDot, skyShield, front, strip, glowPlate, showcaseHost]);
+  mergeStatic(desk, [newsDot]);
+  mergeStatic(root, [shell, roof, ...doors, ...slats, ...hangers.map((h) => h.group), bikeDot, shoeDot, skyShield, front, strip, glowPlate, showcaseHost, desk, jamb!, ...wall.map((s) => s.group)]);
 
   forgetMaterials();
 
@@ -571,6 +595,9 @@ export function buildGarageRoom(canvases: { board: HTMLCanvasElement; blankBoard
     revealBoard,
     poster,
     screen,
+    wall,
+    desk,
+    jamb: jamb!,
     setConnected,
     setBikeOnStand,
     setShowcase,

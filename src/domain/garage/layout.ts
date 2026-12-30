@@ -18,7 +18,7 @@ export interface Box {
 export const ROOM = { halfWidth: 3, back: -2, front: 2, height: 2.5 } as const;
 
 /** Les objets qu'on peut toucher (le personnage, mobile, à part). */
-export type GarageObject = 'wardrobe' | 'board' | 'poster' | 'computer' | 'envelope' | 'door' | 'bike' | 'shoes' | 'posterPrev' | 'posterNext' | 'showcase' | 'records';
+export type GarageObject = 'wardrobe' | 'board' | 'poster' | 'computer' | 'envelope' | 'door' | 'bike' | 'shoes' | 'posterPrev' | 'posterNext' | 'showcase' | 'records' | 'rides';
 
 export const OBJECTS: Record<GarageObject, Box> = {
   // La penderie, adossée au mur de gauche ; ses portes regardent la pièce (+x).
@@ -44,7 +44,19 @@ export const OBJECTS: Record<GarageObject, Box> = {
   bike: { min: [0.23, 0, -1.0], max: [1.88, 1.1, -0.35] },
   // Les chaussures de course sur leur paillasson, devant le banc.
   shoes: { min: [-1.73, 0, 0.07], max: [-0.87, 0.25, 0.49] },
+  // Les affiches des sorties, au mur de droite.
+  rides: { min: [2.96, 1.29, -1.98], max: [3, 2, -0.45] },
 };
+
+/**
+ * Les quatre affiches du mur de droite, les sorties de groupe (docs/superpowers/specs/2026-12-30-sorties-au-mur-design.md) :
+ * 0,56 × 0,784 m, de gauche à droite vues de face, donc vers +z. Elles partent du coin du fond : au repos, les trois
+ * premières se voient aussi sur ordinateur et tablette.
+ */
+export const WALL_POSTERS: readonly Box[] = [0, 1, 2, 3].map((i) => {
+  const z = -1.7 + i * 0.62;
+  return { min: [ROOM.halfWidth - 0.04, 1.208, z - 0.28], max: [ROOM.halfWidth, 1.992, z + 0.28] };
+});
 
 /** Le bureau sous l'ordinateur (décor). */
 /** La dalle de cet écran, au format large : le trajet s'y dessine en petit, et l'écran de la page s'ouvre dessus. */

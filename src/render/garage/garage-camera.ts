@@ -4,7 +4,7 @@
  * bouton « Rouler » et le haut de l'affiche sous la marque. Sans three.js : se teste seul.
  */
 
-import { cornersOf, OBJECTS, SCREEN_FACE, type Box, type Vec3 } from '../../domain/garage/layout';
+import { cornersOf, OBJECTS, SCREEN_FACE, WALL_POSTERS, type Box, type Vec3 } from '../../domain/garage/layout';
 import { LOOK_AHEAD_M, type ChaseStart } from '../core/ride-feel';
 
 export interface CameraFrame {
@@ -61,7 +61,7 @@ const MARGIN = 0.06;
 /** Plongée de la caméra du vestiaire, comme celle du garage. */
 const PLUNGE = 0.13;
 
-export type GarageFocus = 'room' | 'rider' | 'sheet' | 'bike' | 'showcase' | 'computer';
+export type GarageFocus = 'room' | 'rider' | 'sheet' | 'bike' | 'showcase' | 'computer' | 'wall';
 
 /** Où tombe le point `p` sur l'écran de la caméra `c`, de 0 à 1 (x vers la droite, y vers le bas). */
 function screenOf(c: CameraFrame, aspect: number, p: Vec3): { x: number; y: number } {
@@ -128,11 +128,36 @@ export function computerFrame(aspect: number): CameraFrame {
   return { fov: FOV, position: { ...target, z: target.z + d }, target };
 }
 
+/** La part de la hauteur d'écran laissée aux affiches du mur, de `top` à `bottom` (0 en haut, 1 en bas). */
+export interface Band {
+  top: number;
+  bottom: number;
+}
+/** Sous le titre, au-dessus de la barre d'une sortie. */
+export const WALL_BAND: Band = { top: 0.14, bottom: 0.74 };
+/** Marge de chaque côté des affiches, en part de la largeur. */
+const WALL_MARGIN = 0.04;
+
+/**
+ * Face au mur de droite, de niveau : assez loin pour que les quatre affiches tiennent en largeur et qu'une tienne dans la
+ * bande, à la hauteur qui met leur centre au milieu de celle-ci.
+ */
+export function wallFrame(aspect: number, band: Band): CameraFrame {
+  const [first, last] = [WALL_POSTERS[0]!, WALL_POSTERS.at(-1)!];
+  const front = first.min[0];
+  const z = (first.min[2] + last.max[2]) / 2;
+  const t = Math.tan((FOV * Math.PI) / 360);
+  const d = Math.max((last.max[2] - first.min[2]) / (2 * t * Math.max(0.3, aspect) * (1 - 2 * WALL_MARGIN)), (first.max[1] - first.min[1]) / (2 * t * (band.bottom - band.top)));
+  const y = (first.min[1] + first.max[1]) / 2 - d * t * (1 - (band.top + band.bottom));
+  return { fov: FOV, position: { x: front - d, y, z }, target: { x: front, y, z } };
+}
+
 /**
  * Le cadrage d'un point de vue : tout le garage, le personnage au vestiaire, sa fiche (`sheet` : le même cadrage, `at` étant
- * là où il se tient), le vélo, la vitrine, ou l'ordinateur.
+ * là où il se tient), le vélo, la vitrine, l'ordinateur, ou le mur des sorties (`band`).
  */
-export function frameFor(focus: GarageFocus, aspect: number, at: { x: number; z: number }, freeShare: number): CameraFrame {
+export function frameFor(focus: GarageFocus, aspect: number, at: { x: number; z: number }, freeShare: number, band: Band = WALL_BAND): CameraFrame {
   if (focus === 'computer') return computerFrame(aspect);
+  if (focus === 'wall') return wallFrame(aspect, band);
   return focus === 'room' ? garageCamera(aspect) : focusFrame(aspect, focus === 'sheet' ? 'rider' : focus, at, freeShare);
 }

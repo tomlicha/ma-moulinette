@@ -6,6 +6,8 @@ import type { EventsFailure } from '../../infra/net/events';
 import type { GroupEvent } from '../../infra/net/events-protocol';
 import { MAX_AHEAD_MS, MAX_INVITED, MAX_REGISTERED, MAX_UPCOMING, MIN_AHEAD_MS, roomWindow } from '../../shared/protocol/events';
 
+export { eventActions, type EventAction } from '../../domain/group/ride-actions';
+
 /** Les mots et les choix du calendrier (docs/superpowers/specs/2026-12-23-calendrier-design.md), sans DOM. */
 
 const pad = (n: number) => String(n).padStart(2, '0');
@@ -27,22 +29,6 @@ export function timeText(ms: number): string {
 }
 
 export const ridersText = (riders: readonly string[]): string => `${riders.length} inscrit${riders.length > 1 ? 's' : ''}`;
-
-/** `enter` : rejoindre la salle ; `join` : « J'y serai » ; `leave` : « Je n'y serai plus » ; `cancel` : annuler le sien. */
-export type EventAction = 'enter' | 'join' | 'leave' | 'cancel' | 'decline';
-
-/** Ce qu'on peut faire d'un rendez-vous maintenant, le geste principal d'abord. */
-export function eventActions(e: GroupEvent, now: number): EventAction[] {
-  const window = roomWindow(e, now);
-  if (e.cancelled || window === 'over') return [];
-  const actions: EventAction[] = [];
-  if (window === 'open') actions.push('enter');
-  else if (!e.joined) actions.push('join');
-  else if (!e.mine) actions.push('leave');
-  if (e.mine && now < e.startAt) actions.push('cancel');
-  if (!e.joined && e.invitedBy !== undefined) actions.push('decline');
-  return actions;
-}
 
 /** Le rendez-vous où l'on est inscrit et dont la salle est ouverte, pour l'accueil. */
 export function roomOpen(events: readonly GroupEvent[], now: number): { id: string; text: string } | undefined {
@@ -73,15 +59,24 @@ const SIGN_RIDERS = 4;
 export const initials = (name: string): string =>
   name.trim().split(/\s+/).slice(0, 2).map((word) => Array.from(word)[0] ?? '').join('').toUpperCase() || '?';
 
-export function signContent(e: GroupEvent, open: boolean, now: number): DoorSign {
-  const day = localDay(e.startAt);
+/** Les initiales des premiers inscrits, puis « +2 ». */
+export function riderInitials(riders: readonly string[]): string[] {
+  const shown = riders.slice(0, SIGN_RIDERS).map(initials);
+  if (riders.length > SIGN_RIDERS) shown.push(`+${riders.length - SIGN_RIDERS}`);
+  return shown;
+}
+
+/** « Aujourd’hui », « Demain », puis la date courte (« Sam. 26 ») : l'enseigne et les affiches sont étroites. */
+export function shortDay(startAt: number, now: number): string {
+  const day = localDay(startAt);
   const label = dayLabel(day, localDay(now));
-  // Au-delà de demain, la date courte : l'enseigne est étroite.
-  const short = label === 'Aujourd’hui' || label === 'Demain' ? label : capital(weekDate(day));
-  const riders = e.riders.slice(0, SIGN_RIDERS).map(initials);
-  if (e.riders.length > SIGN_RIDERS) riders.push(`+${e.riders.length - SIGN_RIDERS}`);
+  return label === 'Aujourd’hui' || label === 'Demain' ? label : capital(weekDate(day));
+}
+
+export function signContent(e: GroupEvent, open: boolean, now: number): DoorSign {
+  const riders = riderInitials(e.riders);
   const from = e.joined ? undefined : e.invitedBy;
-  const sign = { id: e.id, open, when: open ? 'Ouverte' : short, time: timeText(e.startAt), name: e.workout.name, riders, ...(from !== undefined && { from }) };
+  const sign = { id: e.id, open, when: open ? 'Ouverte' : shortDay(e.startAt, now), time: timeText(e.startAt), name: e.workout.name, riders, ...(from !== undefined && { from }) };
   return { ...sign, label: signLabel(sign) };
 }
 
