@@ -28,4 +28,11 @@ describe('accord de la coquille iOS au serveur', () => {
     const html = fs.readFileSync(new URL('../../public/offline.html', import.meta.url), 'utf8');
     expect(setOfflineUrl(html, 'https://app.example.dev')).toContain('<meta name="app-url" content="https://app.example.dev"');
   });
+
+  it('la coquille est accordée à mamoulinette.com', () => {
+    const plist = fs.readFileSync(new URL('../../ios/App/App/Info.plist', import.meta.url), 'utf8');
+    const config = fs.readFileSync(new URL('../../capacitor.config.ts', import.meta.url), 'utf8');
+    expect(plist).toContain('<string>mamoulinette.com</string>');
+    expect(config).toContain("?? 'https://mamoulinette.com'");
+  });
 });
