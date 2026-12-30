@@ -27,7 +27,9 @@ import { gzipSync } from 'node:zlib';
 // 167,4 Kio ; main seul : 167,0, sans marge).
 // Relevé à 169 le 26 décembre 2026 sur décision de Tom (virages lissés puis lots du décor proche préparés après la
 // première image : le lancement pesait 168,4 Kio sur main, fusionnés l'un après l'autre).
-const BUDGET_KIB = { js: 169, css: 30 };
+// Relevé à 170 le 30 décembre 2026 sur décision de Tom (main dépassait de 0,06 Kio après des fusions qui tenaient chacune
+// de justesse : le lancement pesait 169,06 Kio).
+const BUDGET_KIB = { js: 170, css: 30 };
 
 // fileURLToPath, pas `.pathname` : sous Windows, `.pathname` donne « /C:/… », que `join` double en « C:\C:\… ».
 const dist = fileURLToPath(new URL('../../dist/', import.meta.url));
