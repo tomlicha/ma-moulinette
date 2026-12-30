@@ -70,8 +70,8 @@ export interface EdgeDef {
   maxGradePct?: number;
   /** Écart minimal avec les autres routes et avec elle-même, en m (défaut `MIN_SEPARATION_M`) : des lacets serrés. */
   minSeparationM?: number;
-  /** Épingles numérotées, de la dernière en bas à 1 en haut, chacune avec son panneau (les 21 virages). */
-  numberedHairpins?: boolean;
+  /** Ses épingles sont numérotées comme sur place : combien, les premières depuis le départ (les lacets au-delà ne le sont pas). */
+  numberedHairpins?: number;
   /** Voir `NodeDef.datumM`. */
   datumM?: number;
 }

@@ -37,7 +37,7 @@ export function hairpinSigns(layout: WorldLayout): HairpinSign[] {
   const out: HairpinSign[] = [];
   for (const e of layout.edges) {
     if (!e.def.numberedHairpins) continue;
-    const pins = findHairpins(e);
+    const pins = findHairpins(e).slice(0, e.def.numberedHairpins);
     pins.forEach((h, i) => {
       const p = e.pointAt(h.s);
       const side = sideOf(e.headingAt(h.s));

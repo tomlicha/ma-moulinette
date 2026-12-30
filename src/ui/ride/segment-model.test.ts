@@ -142,4 +142,13 @@ describe('avec les records', () => {
     const lap = segmentById('tour-gp-montreal')!;
     expect(bannerFor(undefined, { segment: lap, durationMs: 1_300_000, ranks: { day: 1, all: 1 } })).toEqual({ title: 'Tour du GP de Montréal', lines: ['21:40,0', '1er sur 24 h · 1er au général'], tone: 'result' });
   });
+
+  it('un virage de l’Alpe : son temps sans maillot, et sur une ligne sous le chrono de la montée', () => {
+    const bend = segmentById('alpe-virage-21')!;
+    const result = { segment: bend, durationMs: 62_400, ranks: { day: 1, all: 2 } };
+    expect(bannerFor(undefined, result)).toEqual({ title: 'Virage 21 → 20', lines: ['1:02,4', '1er sur 24 h · 2e au général'], tone: 'result' });
+    const placed = { segment: segmentById('alpe-dhuez-21')!, startM: 1330, endM: 15_140 };
+    const banner = bannerFor({ placed, phase: 'running', toStartM: 0, atM: 1500, toEndM: 12_310, elapsedMs: 300_000 }, result)!;
+    expect(banner.lines.at(-1)).toBe('Virage 21 → 20 : 1:02,4 · 1er');
+  });
 });

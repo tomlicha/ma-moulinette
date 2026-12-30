@@ -26,10 +26,17 @@ describe('le hall of fame', () => {
     ]);
   });
 
-  it('tous les segments, rangés en cinq parcours', () => {
+  it('les virages de l’Alpe ont leur groupe, après la montée', () => {
     const { areas } = hallModel(response, undefined, NOW);
-    expect(areas.map((a) => a.name)).toEqual(['Les Érables', 'Montréal', 'Alpe d’Huez', 'Mont-Tremblant', 'Arc-en-ciel']);
-    expect(areas.flatMap((a) => a.segments)).toHaveLength(18);
+    const bends = areas.find((a) => a.name === 'Virages de l’Alpe')!.segments;
+    expect(bends).toHaveLength(21);
+    expect(bends[0]).toMatchObject({ id: 'alpe-virage-21', kind: 'bend', name: 'Virage 21 → 20', summary: '683 m · 10,6 %' });
+  });
+
+  it('tous les segments, rangés par parcours', () => {
+    const { areas } = hallModel(response, undefined, NOW);
+    expect(areas.map((a) => a.name)).toEqual(['Les Érables', 'Montréal', 'Alpe d’Huez', 'Virages de l’Alpe', 'Mont-Tremblant', 'Arc-en-ciel']);
+    expect(areas.flatMap((a) => a.segments)).toHaveLength(39);
   });
 
   it('le tour complet ouvre son parcours, avec sa longueur', () => {

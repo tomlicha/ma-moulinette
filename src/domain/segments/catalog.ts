@@ -6,9 +6,15 @@ import { guideSteps } from '../course/network';
  * dans un sens. Son identifiant ne change jamais : les temps gardés s'y rapportent. Si la route change (longueur ou
  * dénivelé, figés par le test), le segment prend un nouvel identifiant.
  */
-/** `lap` : le tour complet d'un circuit, chronométré en fond par-dessus ses montées et ses sprints ; sans maillot. */
-export type SegmentKind = 'climb' | 'sprint' | 'lap';
-export type SegmentArea = 'erables' | 'arc-en-ciel' | 'alpe' | 'tremblant' | 'montreal';
+/**
+ * `lap` : le tour complet d'un circuit ; `bend` : un virage de l'Alpe d'Huez au suivant. Tous deux se chronomètrent en
+ * fond, par-dessus les montées et les sprints, et ne donnent pas de maillot.
+ */
+export type SegmentKind = 'climb' | 'sprint' | 'lap' | 'bend';
+/** Une montée ou un sprint : annoncé, suivi à l'écran, avec son arche et son maillot. */
+export type SectionKind = 'climb' | 'sprint';
+export const isSection = (kind: SegmentKind): kind is SectionKind => kind === 'climb' || kind === 'sprint';
+export type SegmentArea = 'erables' | 'arc-en-ciel' | 'alpe' | 'virages-alpe' | 'tremblant' | 'montreal';
 
 /** Un tronçon de route, en abscisses `s` depuis son nœud de départ. */
 export interface SegmentLeg {
@@ -40,8 +46,22 @@ const lap = (id: string, name: string, area: SegmentArea, courseId: string): Seg
   return { id, name, kind: 'lap', area, legs: [{ ...first!, from: LAP_LINE_M }, ...rest, { ...first!, to: LAP_LINE_M }] };
 };
 
+/** La ligne d'arrivée de la montée de l'Alpe d'Huez sur la D 211, en m : celle des courses, à la station. */
+const ALPE_FINISH_M = 15_140;
+/** Le sommet de ses 21 virages, du 21 au 1, en m : ceux des panneaux (`findHairpins`, un test le vérifie). */
+const ALPE_BENDS = [2150, 2833, 3018, 3290, 3638, 4513, 4868, 5623, 6085, 6573, 7165, 7703, 8305, 8813, 9273, 9948, 10473, 10918, 11763, 12193, 12730];
+
+/** D'un virage au suivant ; le dernier secteur va du virage 1 à l'arrivée. */
+const bends: Segment[] = ALPE_BENDS.map((from, i) => {
+  const number = ALPE_BENDS.length - i;
+  const name = `Virage ${number} → ${number > 1 ? number - 1 : 'arrivée'}`;
+  return { id: `alpe-virage-${number}`, name, kind: 'bend', area: 'virages-alpe', legs: [on('alpe-d211', from, ALPE_BENDS[i + 1] ?? ALPE_FINISH_M)] };
+});
+
 export const SEGMENTS: readonly Segment[] = [
-  climb('alpe-dhuez', 'Alpe d’Huez', 'alpe', on('alpe-d211', 1320, 14590)),
+  // De la ligne de départ des courses à leur arrivée (13,8 km). Nouvel identifiant : la route a été corrigée en haut.
+  climb('alpe-dhuez-21', 'Alpe d’Huez', 'alpe', on('alpe-d211', 1330, ALPE_FINISH_M)),
+  ...bends,
   climb('col', 'Col des Érables', 'erables', on('col', 110, 6300)),
   climb('spirale', 'La Spirale', 'arc-en-ciel', on('spirale', 70, 3190)),
   lap('tour-gp-montreal', 'Tour du GP de Montréal', 'montreal', 'montreal'),

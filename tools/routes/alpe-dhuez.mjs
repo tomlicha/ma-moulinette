@@ -16,8 +16,12 @@ import { fileURLToPath } from 'node:url';
 
 const OUT = fileURLToPath(new URL('../../src/domain/course/courses/alpe-dhuez-data.ts', import.meta.url));
 const UA = { 'User-Agent': 'route-data-builder/1.0' };
-/** Départ (place du centre du Bourg-d'Oisans) et arrivée (haut de l'avenue du Rif Nel), [lat, lon]. */
-const VIA = [[45.0575, 6.033], [45.0953, 6.0712]];
+/**
+ * Départ (place du centre du Bourg-d'Oisans), arrivée (ligne du haut de la station) et, entre les deux, les points de la
+ * D 211 qui gardent le routeur sur la montée des courses : sans eux, il coupe par Huez et la D 211F et les quatre derniers
+ * virages ne sont plus les vrais. [lat, lon].
+ */
+const VIA = [[45.0575, 6.033], [45.0837, 6.0576], [45.0887, 6.0605], [45.09253, 6.06951], [45.0947, 6.07085]];
 const ALT_STEP_M = 20;
 
 const d = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);

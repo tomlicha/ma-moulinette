@@ -63,7 +63,7 @@ module.exports = async function alpe({ browser, url }) {
     kicker: 'Monde · Oisans · Été',
     credit: /OpenStreetMap.*IGN/,
     selected: ALPE,
-    summary: /29[,.]\d\s*km · \+1[01]\d0 m/,
+    summary: /30[,.]\d\s*km · \+1[01]\d0 m/,
     rank: /Parcours 5 \/ 7/,
     spark: true,
   });

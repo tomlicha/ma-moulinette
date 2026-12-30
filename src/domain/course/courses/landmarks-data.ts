@@ -53,7 +53,7 @@ export const REAL_LANDMARKS: Record<'alpe' | 'montreal' | 'tremblant', MeasuredL
       { road: 'd211', s: 3870, x: 896, z: -1064, name: 'Église Saint-Pierre de La Garde', model: 'church' }, // way/219664661
       { road: 'd211', s: 8846, x: 1608, z: -2214, name: 'Église Saint-Ferréol', model: 'chapel' }, // way/613776579
       { road: 'd211', s: 9528, x: 1948, z: -2599, name: 'Église Sainte-Anne de Huez', model: 'church' }, // way/105756495
-      { road: 'd211', s: 14489, x: 3039, z: -4059, name: 'Les vainqueurs de l’Alpe', model: 'monument' }, // node/13252297953
+      { road: 'd211', s: 15098, x: 3039, z: -4059, name: 'Les vainqueurs de l’Alpe', model: 'monument' }, // node/13252297953
     ],
     entries: [
       { road: 'd211', s: 2487, model: 'entry-fr', name: 'La Garde', back: 'Le Bourg-d’Oisans' },
@@ -62,9 +62,9 @@ export const REAL_LANDMARKS: Record<'alpe' | 'montreal' | 'tremblant', MeasuredL
     stretches: [
       { road: 'd211', from: 0, to: 340, character: 'town' },
       { road: 'd211', from: 700, to: 1440, character: 'town' },
-      { road: 'd211', from: 9320, to: 10400, character: 'town' },
-      { road: 'd211', from: 13600, to: 13760, character: 'town' },
-      { road: 'd211', from: 14000, to: 14624, character: 'town' },
+      { road: 'd211', from: 9320, to: 10600, character: 'town' },
+      { road: 'd211', from: 13200, to: 13500, character: 'town' },
+      { road: 'd211', from: 14920, to: 15176, character: 'town' },
     ],
     bridges: [],
   },
