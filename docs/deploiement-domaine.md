@@ -16,7 +16,7 @@ Les gestes à faire à la main, dans l'ordre. Plan : [superpowers/plans/2026-12-
    `ma-moulinette-ride` → Settings → Domains & Routes) et retirer `routes` de `wrangler.app.toml`.
 2. **Vérifier** :
    - `https://mamoulinette.com` affiche l'application ;
-   - `https://www.mamoulinette.com/conditions` arrive sur `https://mamoulinette.com/conditions` ;
+   - `https://www.mamoulinette.com/conditions` et `http://mamoulinette.com/conditions` arrivent sur `https://mamoulinette.com/conditions` ;
    - l'ancienne adresse marche comme avant.
 3. La **connexion Strava ne marche pas encore** sur le nouveau domaine : ne pas le donner aux cyclistes comme adresse à utiliser.
 4. intervals.icu et Nolio : si l'application peut déclarer **plusieurs** adresses de retour, ajouter dès maintenant

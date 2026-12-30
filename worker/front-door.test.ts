@@ -17,6 +17,18 @@ describe('frontDoor', () => {
     expect(await (await open('https://mamoulinette.com/assets/a.js'))!.text()).toBe('fichier /assets/a.js');
   });
 
+  it('les nouveaux domaines en http passent en https : sans lui, ni Bluetooth ni hors-ligne sur un .com', async () => {
+    for (const host of ['mamoulinette.com', 'www.mamoulinette.com']) {
+      const res = (await open(`http://${host}/conditions?x=1`))!;
+      expect(res.status).toBe(301);
+      expect(res.headers.get('location')).toBe('https://mamoulinette.com/conditions?x=1');
+    }
+  });
+
+  it('en local, http reste en http', async () => {
+    expect((await open('http://localhost:8787/'))!.status).toBe(200);
+  });
+
   it('/api/ continue vers l’application', () => {
     expect(open('https://mamoulinette.com/api/auth/me')).toBeUndefined();
   });
