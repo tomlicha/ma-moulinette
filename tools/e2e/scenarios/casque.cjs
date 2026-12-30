@@ -91,7 +91,7 @@ module.exports = async function casque({ browser, url }) {
   await settled();
   await part('helmetmodel');
   await settled();
-  await steps.mark('les cinq casques', { parts: 'helmet,helmetmodel', pieces: 'origine,casque-grimpeur,casque-chrono,casque-ecran,casque-boudins', photos: true, fits: true, small: '', clipped: '' });
+  await steps.mark('les casques', { parts: 'helmet,helmetmodel', pieces: 'origine,casque-grimpeur,casque-chrono,casque-ecran,casque-boudins,casque-boudins-marron', photos: true, fits: true, small: '', clipped: '' });
   await piece('casque-grimpeur');
   await settled();
   await sleep(1500);
@@ -116,6 +116,11 @@ module.exports = async function casque({ browser, url }) {
   await steps.mark('casque à boudins porté', { outfit: 'bike:velo-triathlon,helmetmodel:casque-boudins', photos: true, fits: true });
   await shot('boudins');
   if (!shells.leather) steps.fail('la coque du casque à boudins n’a pas été chargée');
+  await piece('casque-boudins-marron');
+  await settled();
+  await sleep(1500);
+  await steps.mark('casque à boudins marron porté', { outfit: 'bike:velo-triathlon,helmetmodel:casque-boudins-marron', photos: true, fits: true });
+  await shot('boudins-marron');
   await piece('casque-chrono');
   await settled();
 

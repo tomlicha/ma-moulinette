@@ -44,7 +44,7 @@ export const VISOR_ART = {
   },
 };
 
-/** Le cuir noir du casque à boudins, tant qu'aucune couleur de casque n'est choisie. */
+/** Le cuir noir du casque à boudins ; la version marron a sa peinture. */
 export const LEATHER_COLOUR = '#2c292a';
 
 /** Le casque à boudins, de profil : trois bandes rembourrées sur un bandeau, chacune avec sa piqûre claire. */
@@ -96,7 +96,7 @@ function shapeOf(piece: Piece, colour: string): string {
     const art = VISOR_ART[model];
     return `<path d="${art.shell}"/><path d="${art.visor}" fill="#14171a" fill-opacity=".55"/><path d="${art.cover}" fill="#14171a" stroke="none"/>`;
   }
-  if (model === 'leather') return leatherArt(LEATHER_COLOUR);
+  if (model === 'leather') return leatherArt(piece.paint.leather ? colour : LEATHER_COLOUR);
   if (piece.shape?.helmetModel === 'climb') return `${SHAPE.helmet}<g fill="#14171a" stroke="none">${CLIMB_WINDOWS}</g>`;
   return SHAPE[piece.slot];
 }

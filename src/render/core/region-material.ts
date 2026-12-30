@@ -15,7 +15,7 @@ export type Kit = Partial<Record<RegionName, Partial<Finish>>> &
   };
 
 /** Zones qui suivent la couleur choisie pour une autre : les lunettes pour le grand écran, les autres coques pour le casque. */
-export const FOLLOWS: Partial<Record<RegionName, RegionName>> = { lensHalf: 'lens', lensRound: 'lens', eyewearHalf: 'eyewear', shell: 'helmet', shellAlt: 'helmetAlt', visor: 'lens', leather: 'helmet' };
+export const FOLLOWS: Partial<Record<RegionName, RegionName>> = { lensHalf: 'lens', lensRound: 'lens', eyewearHalf: 'eyewear', shell: 'helmet', shellAlt: 'helmetAlt', visor: 'lens' };
 
 /**
  * Pour chaque zone, 1 si elle se dessine, 0 si elle appartient à une paire de lunettes qu'on ne porte pas, ou si

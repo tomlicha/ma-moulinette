@@ -41,7 +41,8 @@ const artSwatch = (svg: string) => `url("data:image/svg+xml,${encodeURIComponent
 export function swatchOf(piece: Piece): string {
   if (piece.shape?.glasses) return glassesSwatch(piece.shape.glasses);
   const paints = Object.values(piece.paint);
-  if (!paints.length) return artSwatch(pieceArt(piece));
+  // Un modèle de casque se dessine, même quand il a sa couleur (le cuir marron).
+  if (!paints.length || piece.shape?.helmetModel) return artSwatch(pieceArt(piece));
   if (paints.length === 1) return finish(paints[0]!);
   const share = 100 / paints.length;
   return `linear-gradient(135deg, ${paints.map((p, i) => `${hex(p.color)} ${Math.round(i * share)}% ${Math.round((i + 1) * share)}%`).join(', ')})`;

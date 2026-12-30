@@ -28,6 +28,7 @@ const ORIGIN: Record<PaintZone, Paint> = {
   tape: { color: 0x16181d },
   saddle: { color: 0x16181d },
   rubber: { color: 0x141518 },
+  leather: { color: 0x2c292a },
 };
 
 /** Les zones qu'une pièce de l'emplacement peut peindre : les autres restent à l'origine dans sa case. */
@@ -118,9 +119,9 @@ function draw(slot: Slot, zone: (z: PaintZone) => string, piece: Piece | undefin
         ].join('');
       }
       if (model === 'leather') {
-        // Sans couleur de casque choisie, le cuir reste noir.
-        const chosen = slot === 'helmet' ? piece?.paint.helmet : around.helmet;
-        return leatherArt(chosen ? zone('helmet') : LEATHER_COLOUR);
+        // La couleur de casque ne repeint pas le cuir.
+        const leather = slot === 'helmet' ? around.leather : piece?.paint.leather;
+        return leatherArt(leather ? hex(leather.color) : LEATHER_COLOUR);
       }
       return [
         `<path d="${HELMET}" fill="${zone('helmet')}"/>`,

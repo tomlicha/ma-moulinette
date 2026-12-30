@@ -67,11 +67,23 @@ const archX = (z: number, y: number) => {
  * l'avant et l'arrière elle se resserre vers le milieu : vues de dessus, les bandes se rassemblent en faisceau.
  */
 function strip(profile: Point[], front: Point, back: Point): V3[] {
-  const across = profile.map(([z, y]): V3 => [archX(z, y) * (1 - 0.42 * smooth(0.035, 0.1, z)) * (1 - 0.2 * smooth(-0.04, -0.095, z)), y, z]);
-  return smoothLine([onRim(front), ...across.slice(1, -1), onRim(back)]);
+  const [start, end] = [onRim(front), onRim(back)];
+  const across = profile.map(([z, y]): V3 => {
+    const pinched = archX(z, y) * (1 - 0.42 * smooth(0.035, 0.1, z)) * (1 - 0.2 * smooth(-0.04, -0.095, z));
+    // Jamais plus près du milieu que son bout : sinon la bande fait un S et croise sa voisine en une bosse.
+    return [Math.max(pinched, z > 0.04 ? start[0] : z < -0.04 ? end[0] : 0), y, z];
+  });
+  return smoothLine([start, ...across.slice(1, -1), end]);
 }
 
 const sides = (path: V3[]) => [path, path.map(mirrored)];
+
+/**
+ * La paire de bandes du dessus, entre celle du sommet et les flancs : sans elle, le dessus reste troué. À cette part de
+ * la demi-largeur de l'arche ; de profil, elle se confond presque avec le trait du sommet.
+ */
+const INNER_AT = 0.43;
+const INNER = CREST.map(([z, y]): Point => [z, BASE + (y - BASE) * (1 - INNER_AT ** ARCH) ** (1 / ARCH)]);
 
 interface Section {
   /** Demi-largeur (le long de la tête) et demi-épaisseur. */
@@ -185,6 +197,7 @@ const LOOPS = [
 
 const STRIPS: Tube[] = [
   smoothLine([onRim([0.12, 0.05]), ...CREST.slice(1, -1).map(([z, y]): V3 => [0, y, z]), [0, 0.048, -0.103], onRim([-0.105, 0.018])]),
+  ...sides(strip(INNER, [0.113, 0.05], [-0.101, 0.018])),
   ...sides(strip(MIDDLE, [0.108, 0.049], [-0.09, 0.018])),
   ...sides(strip(LOW, [0.09, 0.046], [-0.074, 0.022])),
 ].map((path) => tube(lifted(path, PAD), PAD, overArch));
@@ -308,6 +321,6 @@ export const LEATHER: Helmet = {
   region: () => REGION.leather,
   stitches: threads(),
   rimCut: (y, z) => rimHeight(z) - y,
-  triangles: 20000,
+  triangles: 26000,
   box: [[-0.115, -0.012, -0.128], [0.115, 0.172, 0.14]],
 };

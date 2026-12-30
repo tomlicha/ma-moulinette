@@ -5,6 +5,7 @@ import { LEATHER, LEATHER_STRIPS } from './helmet-cage.ts';
 import { AERO, CHRONO, CLIMB, SCREEN, helmetShell } from './helmet.ts';
 import { REGION } from '../../src/render/core/asset-contract.ts';
 import { finishesOf } from '../../src/render/core/region-material.ts';
+import { paintsOf } from '../../src/domain/progress/wardrobe/wardrobe.ts';
 
 // Les cheveux des modèles sont tassés pour l'aéro : toute autre coque portée par-dessus doit les couvrir de même.
 describe('les autres coques de casque', () => {
@@ -41,9 +42,14 @@ describe('les autres coques de casque', () => {
       const through = LEATHER_STRIPS.flatMap(({ path, wide, thick }) =>
         // Au-dessus du bandeau : dessous, il cache tout.
         path.filter((q) => LEATHER.rimCut(q[1], q[2]) < -0.028).filter((q) => {
-          // Le sens « dehors » de la bande en ce point, depuis le milieu de la tête.
+          // Le sens « dehors » de la bande en ce point, depuis le milieu de la tête, d'équerre avec elle.
+          const i = path.indexOf(q);
+          const step = path[i + 1]!.map((v, k) => v - path[i - 1]![k]!);
+          const along = step.map((v) => v / Math.hypot(...step));
           const out = [q[0], q[1] - 0.03, q[2] * 0.6];
-          const n = out.map((v) => v / Math.hypot(...out));
+          const lean = out.reduce((sum, v, k) => sum + v * along[k]!, 0);
+          const square = out.map((v, k) => v - lean * along[k]!);
+          const n = square.map((v) => v / Math.hypot(...square));
           return hair.some((p) => {
             const d = p.map((v, k) => v - q[k]!);
             const up = d[0]! * n[0]! + d[1]! * n[1]! + d[2]! * n[2]!;
@@ -68,10 +74,27 @@ describe('les autres coques de casque', () => {
     for (const p of points) expect(LEATHER.solid(...p)).toBeGreaterThan(-0.0015);
   });
 
-  it('le cuir des boudins est noir, et prend la couleur de casque choisie ; le fil reste clair', () => {
+  it('le casque à boudins n’a pas de trou sur le dessus : d’une bande à l’autre, jamais plus d’environ 3 cm', () => {
+    for (const z of [-0.04, 0, 0.04]) {
+      // En travers du sommet, degré par degré : le plus large intervalle sans cuir.
+      let [hole, run] = [0, 0];
+      for (let a = -40; a <= 40; a++) {
+        const t = (a * Math.PI) / 180;
+        const leather = Array.from({ length: 100 }, (_, i) => 0.06 + i * 0.001).some((r) => LEATHER.solid(r * Math.sin(t), 0.03 + r * Math.cos(t), z) < 0);
+        run = leather ? 0 : run + 1;
+        hole = Math.max(hole, run);
+      }
+      expect(hole, `z = ${z}`).toBeLessThanOrEqual(15);
+    }
+  });
+
+  it('le cuir des boudins est noir ou marron : la couleur de casque ne le repeint pas, le fil reste clair', () => {
     const of = (kit: Parameters<typeof finishesOf>[0], region: keyof typeof REGION) => finishesOf(kit)[REGION[region]]!.color;
     expect(of({}, 'leather')).toBe(0x2c292a);
-    expect(of({ helmet: { color: 0x2f9bff } }, 'leather')).toBe(0x2f9bff);
+    expect(of({ helmet: { color: 0x2f9bff } }, 'leather')).toBe(0x2c292a);
+    const brown = paintsOf({ helmetmodel: 'casque-boudins-marron' });
+    expect(brown.helmetModel).toBe('leather');
+    expect(of(brown, 'leather')).toBe(0x7a431f);
     expect(of({ helmet: { color: 0x2f9bff } }, 'thread')).toBe(of({}, 'thread'));
   });
 

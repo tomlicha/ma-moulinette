@@ -27,7 +27,7 @@ export const slotsOf = (sport: WardrobeSport): readonly Slot[] => (sport === 'ru
 /** Dans la tenue de quel sport se porte une pièce : celle du sport en cours si l'emplacement y existe, sinon celle du vélo. */
 export const sportFor = (slot: Slot, sport: WardrobeSport): WardrobeSport => (slotsOf(sport).includes(slot) ? sport : 'bike');
 
-export type PaintZone = 'jersey' | 'jerseyAlt' | 'jerseyAccent' | 'shorts' | 'shortsBand' | 'sock' | 'shoe' | 'glove' | 'helmet' | 'helmetAlt' | 'lens' | 'frame' | 'frameAlt' | 'tape' | 'saddle' | 'rubber';
+export type PaintZone = 'jersey' | 'jerseyAlt' | 'jerseyAccent' | 'shorts' | 'shortsBand' | 'sock' | 'shoe' | 'glove' | 'helmet' | 'helmetAlt' | 'lens' | 'frame' | 'frameAlt' | 'tape' | 'saddle' | 'rubber' | 'leather';
 
 export interface Paint {
   color: number;
@@ -196,8 +196,9 @@ const BASE: Piece[] = [
   // Le casque de contre-la-montre va avec le vélo de triathlon, comme la roue pleine.
   { id: 'casque-chrono', slot: 'helmetmodel', name: 'Casque chrono', from: 'base', paint: {}, shape: { helmetModel: 'chrono' }, needs: 'velo-triathlon' },
   { id: 'casque-ecran', slot: 'helmetmodel', name: 'Casque à écran', from: 'base', paint: {}, shape: { helmetModel: 'screen' }, needs: 'velo-triathlon' },
-  // Le casque rétro : un cuir noir, que la couleur de casque choisie remplace.
-  { id: 'casque-boudins', slot: 'helmetmodel', name: 'Casque à boudins', from: 'base', paint: {}, shape: { helmetModel: 'leather' } },
+  // Le casque rétro, en cuir noir ou marron : la couleur de casque ne le repeint pas.
+  { id: 'casque-boudins', slot: 'helmetmodel', name: 'Boudins noirs', from: 'base', paint: {}, shape: { helmetModel: 'leather' } },
+  { id: 'casque-boudins-marron', slot: 'helmetmodel', name: 'Boudins marron', from: 'base', paint: { leather: { color: 0x7a431f, roughness: 0.4 } }, shape: { helmetModel: 'leather' } },
   { id: 'velo-triathlon', slot: 'bike', name: 'Vélo de triathlon', from: 'base', paint: {}, shape: { bike: 'tri' } },
 ];
 

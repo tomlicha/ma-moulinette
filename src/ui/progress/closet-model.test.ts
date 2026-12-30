@@ -6,6 +6,16 @@ import { ORIGIN_SWATCH, challengeCard, choicesLabel, figureChoices, menuSlotOf, 
 
 const state = (id: string, over: Partial<ChallengeState> = {}): ChallengeState => ({ challenge: CHALLENGES.find((c) => c.id === id)!, value: 0, done: false, hinted: false, ...over });
 
+describe('pastilles du casque à boudins', () => {
+  it('se dessinent, chacune dans son cuir', () => {
+    const art = (id: string) => decodeURIComponent(swatchOf(pieceById(id)!).split('"')[1]!);
+    expect(art('casque-boudins')).toContain('<svg');
+    expect(art('casque-boudins')).toContain('#2c292a');
+    expect(art('casque-boudins-marron')).toContain('<svg');
+    expect(art('casque-boudins-marron')).toContain('#7a431f');
+  });
+});
+
 describe('cartes des défis', () => {
   it('ne dévoile ni le nom, ni la condition, ni la pièce d’un défi caché', () => {
     for (const c of CHALLENGES) {
