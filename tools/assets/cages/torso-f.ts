@@ -23,8 +23,8 @@ const ROWS: TorsoRow[] = [
   { s: 0.578, w: 0.152, front: 0.078, back: 0.088, n: 2.6 }, // clavicules
   // Acromion, plus bas et moins large que chez l'homme : l'épaule tombe davantage.
   { s: 0.606, w: 0.156, front: 0.06, back: 0.075, n: 2.5, ds: [-0.008, -0.007, -0.004, -0.002, 0, 0.002, 0.004, 0.006, 0.008] },
-  { s: 0.642, w: 0.098, front: 0.048, back: 0.062, n: 2.2, ds: [-0.004, -0.004, -0.004, -0.006, -0.013, -0.006, -0.002, 0.002, 0.006] }, // trapèzes, en pente
-  { s: 0.662, w: 0.048, front: 0.044, back: 0.048, n: 2 }, // base du cou
+  { s: 0.642, w: 0.098, front: 0.048, back: 0.064, n: 2.2, ds: [-0.013, -0.012, -0.008, -0.006, -0.008, 0.002, 0.008, 0.012, 0.014] }, // trapèzes, en pente
+  { s: 0.662, w: 0.05, front: 0.044, back: 0.048, n: 2, ds: [-0.022, -0.018, -0.009, 0.003, 0.01, 0.012, 0.013, 0.014, 0.014] }, // base du cou, montant vers la nuque
 ];
 
 export const TORSO_F: V3[][] = buildTorsoCage(ROWS);
