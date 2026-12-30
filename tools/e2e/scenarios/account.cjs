@@ -21,6 +21,16 @@ const VISIBLE = (selector) => {
   return null;
 };
 
+// En cas de débordement : les boîtes de l'en-tête des séances, pour savoir qui a poussé le compte hors de l'écran.
+const HEADER = () => {
+  const top = document.querySelector('[data-view="seances"] .home-top');
+  const box = (el) => {
+    const r = el.getBoundingClientRect();
+    return `${el.classList[0] ?? el.tagName} ${Math.round(r.left)}→${Math.round(r.right)} y${Math.round(r.top)}`;
+  };
+  return `en-tête ${box(top)} : ${[...top.children].map(box).join(' | ')}`;
+};
+
 // Chaque ligne du menu (Strava, Final Surge) tient sur une seule ligne : logo à la hauteur du texte, libellé qui ne passe pas dessous.
 const ONE_LINE = (selector) => {
   const el = document.querySelector(selector);
@@ -267,7 +277,7 @@ module.exports = async function account({ playwright, browser, url }) {
     const whole = async (label) => {
       for (const selector of ['[data-view="seances"] .strava-connect', '[data-view="seances"] .account-legal']) {
         const problem = await page.evaluate(VISIBLE, selector);
-        if (problem) s.fail(`« ${label} » : ${problem}`);
+        if (problem) s.fail(`« ${label} » : ${problem} — ${await page.evaluate(HEADER)}`);
       }
     };
     await goToSeances();
