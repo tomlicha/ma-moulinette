@@ -147,7 +147,10 @@ module.exports = async function segments({ browser, url }) {
     return false;
   }, START_MS);
   if (!listed) steps.fail('le Hall of fame ne montre pas les segments');
-  await expectHall('Hall of fame', page, { wearers: 'Personne pour l’instant ; Marie C', segments: 16, title: 'Tour du vélodrome', rows: 1, fits: true, targets: true });
+  await expectHall('Hall of fame', page, { wearers: 'Personne pour l’instant ; Marie C', segments: 18, title: 'Tour du vélodrome', rows: 1, fits: true, targets: true });
+  // Les tours complets ouvrent Montréal et Mont-Tremblant, avec leur damier à la place d'un maillot.
+  const laps = await page.evaluate(() => ['tour-gp-montreal', 'tour-tremblant'].map((id) => document.querySelector(`#hall [data-segment="${id}"] [role="img"]`)?.getAttribute('aria-label')));
+  if (laps.join() !== 'Tour complet,Tour complet') steps.fail(`Hall of fame, les tours complets : ${JSON.stringify(laps)}`);
   await page.locator('[data-segment="mur"]').click();
   await expectHall('Hall of fame, un autre segment', page, { title: 'Le Mur', rows: 0, message: 'Premier temps à poser', fits: true });
   await capture('hall');

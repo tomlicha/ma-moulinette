@@ -29,7 +29,15 @@ describe('le hall of fame', () => {
   it('tous les segments, rangés en cinq parcours', () => {
     const { areas } = hallModel(response, undefined, NOW);
     expect(areas.map((a) => a.name)).toEqual(['Les Érables', 'Montréal', 'Alpe d’Huez', 'Mont-Tremblant', 'Arc-en-ciel']);
-    expect(areas.flatMap((a) => a.segments)).toHaveLength(16);
+    expect(areas.flatMap((a) => a.segments)).toHaveLength(18);
+  });
+
+  it('le tour complet ouvre son parcours, avec sa longueur', () => {
+    const { areas } = hallModel(response, undefined, NOW);
+    const first = (name: string) => areas.find((a) => a.name === name)!.segments[0]!;
+    expect(first('Montréal')).toMatchObject({ id: 'tour-gp-montreal', kind: 'lap' });
+    expect(first('Mont-Tremblant')).toMatchObject({ id: 'tour-tremblant', kind: 'lap' });
+    expect(first('Montréal').summary).toMatch(/^12,\d km$/);
   });
 
   it('un segment dit ses chiffres et le record du jour', () => {

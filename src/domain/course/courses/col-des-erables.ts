@@ -100,6 +100,8 @@ export const COL_DES_ERABLES_DEF: NetworkDef = {
     // La ligne d'arrivée du Grand Prix, avenue du Parc, juste après le départ de chaque tour : assez loin du coude du
     // nœud pour qu'on la lise en arrivant (`race-day-layout.ts`).
     { kind: 'arch', edge: 'montreal-parc', s: 22, text: 'ARRIVÉE · GRAND PRIX' },
+    // La ligne du tour complet de Mont-Tremblant, à la station (segments/catalog.ts).
+    { kind: 'arch', edge: 'tremblant-station', s: 22, text: 'DÉPART · ARRIVÉE · 70.3' },
     { kind: 'fence', edge: 'descente', from: 300, to: 1500 },
     // Les érables roux qui donnent son nom au col : du pied de la montée à la limite des arbres.
     { kind: 'grove', edge: 'col', from: 120, to: 3700, species: 'maple' },

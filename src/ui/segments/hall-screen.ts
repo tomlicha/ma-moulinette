@@ -18,11 +18,14 @@ function el<K extends keyof HTMLElementTagNameMap>(tag: K, className = '', text 
   return node;
 }
 
-/** Un petit maillot : à pois pour les montées, vert pour les sprints. */
+const ICONS: Record<SegmentKind, [className: string, label: string]> = { climb: ['polka', 'Montée'], sprint: ['green', 'Sprint'], lap: ['lap', 'Tour complet'] };
+
+/** Un petit maillot : à pois pour les montées, vert pour les sprints ; un damier pour un tour complet, qui n'en donne pas. */
 function jersey(kind: SegmentKind): HTMLElement {
-  const icon = el('span', `hall-jersey ${kind === 'climb' ? 'polka' : 'green'}`);
+  const [className, label] = ICONS[kind];
+  const icon = el('span', `hall-jersey ${className}`);
   icon.setAttribute('role', 'img');
-  icon.setAttribute('aria-label', kind === 'climb' ? 'Montée' : 'Sprint');
+  icon.setAttribute('aria-label', label);
   return icon;
 }
 

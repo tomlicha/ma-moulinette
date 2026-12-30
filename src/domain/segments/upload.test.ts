@@ -14,6 +14,12 @@ const effort = (over: Partial<EffortUpload> = {}): EffortUpload => {
 };
 
 describe('vraisemblance d’un effort', () => {
+  it('le tour de Tremblant se roule tranquillement : sept heures comptent', () => {
+    const durationMs = 7 * 3_600_000;
+    const lap = { ...effort({ segmentId: 'tour-tremblant', durationMs, avgPowerW: 120 }), splitsMs: Array.from({ length: 200 }, (_, i) => ((i + 1) * durationMs) / 200) };
+    expect(checkEffort(lap)).toEqual(lap);
+  });
+
   it('accepte un effort honnête, avec ou sans sortie, et ne garde que ses champs', () => {
     expect(checkEffort(effort())).toEqual(effort());
     expect(checkEffort({ ...effort({ rideId: 'r1' }), extra: 1 })).toEqual(effort({ rideId: 'r1' }));
@@ -24,7 +30,7 @@ describe('vraisemblance d’un effort', () => {
     ['identifiant vide', effort({ id: '' })],
     ['segment inconnu', effort({ segmentId: 'nulle-part' })],
     ['plus de 126 km/h', effort({ durationMs: 8000 })],
-    ['plus de 6 h', effort({ durationMs: 6 * 3_600_000 + 1 })],
+    ['plus de 12 h', effort({ durationMs: 12 * 3_600_000 + 1 })],
     ['passages en moins', { ...effort(), splitsMs: splits(30_000).slice(1) }],
     ['passages qui reculent', { ...effort(), splitsMs: splits(30_000).map((v, i) => (i === 3 ? 1 : v)) }],
     ['dernier passage différent du temps', { ...effort(), durationMs: 31_000 }],

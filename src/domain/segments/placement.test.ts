@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { WORLDS } from '../course/courses/worlds';
 import { Journey } from '../sim/journey';
-import { placeSegments } from './placement';
+import { LAP_LINE_M, segmentById, segmentLengthM } from './catalog';
+import { placeLaps, placeSegments } from './placement';
 
 const summary = (j: Journey, fromM: number, horizonM: number) =>
   placeSegments(j.legsAhead(fromM, horizonM)).map((p) => [p.segment.id, Math.round(p.startM), Math.round(p.endM)]);
@@ -37,5 +38,24 @@ describe('la place des segments sur le trajet', () => {
     const j = new Journey(WORLDS, 'col');
     j.update(3000);
     expect(summary(j, 3000, 500)).toContainEqual(['col', 2578, 8768]);
+  });
+});
+
+describe('la place des tours complets, sur les routes déjà prises', () => {
+  const lap = segmentById('tour-gp-montreal')!;
+  const lengthM = segmentLengthM(lap);
+  const placed = (j: Journey, fromM: number, atM: number) => {
+    for (let d = fromM; d <= atM; d += 20) j.update(d);
+    j.update(atM);
+    return placeLaps(j.legsAhead(fromM, atM - fromM), [lap]).map((p) => [p.segment.id, Math.round(p.startM), Math.round(p.endM - p.startM)]);
+  };
+
+  it('posé dès la première route, sans attendre d’avoir vu tout le circuit', () => {
+    expect(placed(new Journey(WORLDS, 'montreal'), 0, 100)).toEqual([['tour-gp-montreal', LAP_LINE_M, Math.round(lengthM)]]);
+    expect(placed(new Journey(WORLDS, 'col'), 0, 100)).toEqual([]);
+  });
+
+  it('il reste posé tant qu’on suit le circuit, et le tour suivant part de la ligne', () => {
+    expect(placed(new Journey(WORLDS, 'montreal'), 0, lengthM + 50).map(([, start]) => start)).toEqual([LAP_LINE_M, Math.round(LAP_LINE_M + lengthM)]);
   });
 });
