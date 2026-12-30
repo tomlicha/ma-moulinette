@@ -207,7 +207,7 @@ export class DevicesView {
     const liveH = m.hr.state === 'connected';
     this.connectBle.hidden = liveT;
     this.connectSim.hidden = liveT || !(this.simulator || this.demo);
-    this.connectSim.textContent = this.simulator ? 'Trainer simulé' : 'Mode démo (sans home trainer)';
+    this.connectSim.textContent = this.demo ? 'Mode démo (sans home trainer)' : 'Trainer simulé';
     this.disconnectBtn.hidden = !liveT;
     this.connectHr.hidden = liveH;
     this.disconnectHr.hidden = !liveH;
