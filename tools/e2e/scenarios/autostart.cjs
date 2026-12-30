@@ -95,22 +95,6 @@ module.exports = async function autostart({ browser, url }) {
   await waitHidden('wo-start');
   await steps.mark('séance choisie en sortie libre puis démarrée', { ride: RIDE_STOP, woStartHidden: true });
 
-  // 7. En pédalant, le bassin du cycliste se balance sur la selle ; en roue libre, il se remet d'aplomb.
-  const swayIs = (rocking) =>
-    page
-      .waitForFunction((rocking) => {
-        const v = Number(document.querySelector('canvas[data-sway]')?.dataset.sway);
-        return rocking ? v >= 0.5 : v === 0;
-      }, rocking, { timeout: 180_000 })
-      .then(() => true, () => false);
-  const rocking = await swayIs(true);
-  await steps.mark('en pédalant, le bassin se balance', () => (rocking ? undefined : 'data-sway reste sous 0,5'));
-  await page.evaluate(() => {
-    window.__moulinetteStill = true;
-  });
-  const level = await swayIs(false);
-  await steps.mark('en roue libre, le bassin est d’aplomb', () => (level ? undefined : 'data-sway ne revient pas à 0'));
-
   const raw = await page.evaluate(() => document.getElementById('log')?.textContent ?? '');
   const log = raw
     .split('\n')

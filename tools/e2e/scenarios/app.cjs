@@ -1,7 +1,7 @@
 'use strict';
 // Parcours de l'application avec le trainer simulé : connexion, sortie libre, ERG manuel, séance (intensité, pause, palier
 // suivant, ERG relâché puis repris), arrêt, perte du trainer en pleine sortie et reprise, récapitulatif.
-const { openPage, sleep, Steps } = require('../lib.cjs');
+const { openPage, sleep, Steps, waitForRender } = require('../lib.cjs');
 
 const ERG_ON = "Désengager l'ERG";
 const ERG_OFF = "Engager l'ERG";
@@ -261,6 +261,24 @@ module.exports = async function app({ browser, url }) {
   await steps.mark('trainer revenu, sortie reprise', { state: 'Connecté', ride: RIDE_STOP });
   await sleep(1500);
   await steps.mark('sortie reprise, 1,5 s plus tard', { state: 'Connecté', ride: RIDE_STOP });
+
+  // En pédalant, le bassin du cycliste se balance sur la selle ; en roue libre, il se remet d'aplomb. Vérifié ici : la vue
+  // 3D s'y redessine à chaque image (`fullRender`), et l'ampleur n'avance que d'un pas par image.
+  await waitForRender(page);
+  const swayIs = (rocking) =>
+    page
+      .waitForFunction((rocking) => {
+        const v = Number(document.querySelector('canvas[data-sway]')?.dataset.sway);
+        return rocking ? v >= 0.5 : v === 0;
+      }, rocking, { timeout: 180_000 })
+      .then(() => true, () => false);
+  const stopPedalling = (still) => page.evaluate((still) => void (window.__moulinetteStill = still), still);
+  const rocking = await swayIs(true);
+  await steps.mark('en pédalant, le bassin se balance', () => (rocking ? undefined : 'data-sway reste sous 0,5'));
+  await stopPedalling(true);
+  const level = await swayIs(false);
+  await steps.mark('en roue libre, le bassin est d’aplomb', () => (level ? undefined : 'data-sway ne revient pas à 0'));
+  await stopPedalling(false);
   await click('ride-toggle');
   await sleep(600);
   await steps.mark('2e sortie arrêtée', { ride: RIDE_START });
