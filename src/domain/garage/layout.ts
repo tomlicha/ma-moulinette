@@ -43,7 +43,7 @@ export const OBJECTS: Record<GarageObject, Box> = {
   // Les chaussures de course sur leur paillasson, devant le banc.
   shoes: { min: [-1.73, 0, 0.07], max: [-0.87, 0.25, 0.49] },
   // Les affiches des sorties, au mur de droite.
-  rides: { min: [2.96, 1.2, -1.98], max: [3, 2, -0.45] },
+  rides: { min: [2.96, 1.29, -1.98], max: [3, 2, -0.45] },
 };
 
 /**

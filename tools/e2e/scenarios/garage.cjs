@@ -1,7 +1,7 @@
 'use strict';
 // Le garage de l'accueil (docs/design/accueil-garage.md) : la scène 3D et ses objets touchables (penderie, tableau,
-// affiche, ordinateur, enveloppe, personnage, vélo, chaussures), la vitrine des défis (ses places, les flèches), les panneaux qu'ils ouvrent (bord à bord sur téléphone, sans
-// défiler), Échap et le focus rendu à l'objet, l'ancien menu (scène détruite, rien du garage au rechargement) et le retour, la séance écrite au tableau, l'appareil cherché au placard (recherche
+// affiche, ordinateur, enveloppe, personnage, vélo, chaussures), la vitrine des défis (ses places, les flèches), le mur des
+// sorties que la porte ouvre, les panneaux que les objets ouvrent (bord à bord sur téléphone, sans défiler), Échap et le focus rendu à l'objet, l'ancien menu (scène détruite, rien du garage au rechargement) et le retour, la séance écrite au tableau, l'appareil cherché au placard (recherche
 // annulée : il revient les mains vides), le trainer connecté qui fait choisir le vélo, puis « Rouler » : « Annuler » pendant l'attente, le départ jusqu'à l'écran Sortie (blanc qui monte et redescend), et le départ de l'ancien menu. L'appareil est
 // celui du profil demandé (lib.cjs). Sur un GPU logiciel (runner de CI), la scène ne s'anime pas : les trajets se jouent
 // d'un coup : c'est le chemin SANS trajet du départ qui est vérifié ici (monde prêt, blanc, Sortie) ;  la marche elle-même l'est par les tests unitaires et sur l'appareil.
@@ -100,6 +100,10 @@ module.exports = async function garage({ browser, url }) {
         headerChips: ['home-news-chip', 'home-online-chip', 'home-devices-chip', 'open-hall'].filter((id) => vis(document.getElementById(id))).join(','),
         noScroll: document.scrollingElement.scrollHeight <= innerHeight + 1 && document.scrollingElement.scrollWidth <= innerWidth + 1,
         open: open.join(','),
+        // Face au mur des sorties (la porte, « Amis », un nom), et ce que dit sa barre.
+        wall: document.querySelector('.home').dataset.wall !== undefined,
+        barTitle: document.querySelector('#garage-wall .wall-bar:not([hidden]) .wall-bar-title')?.textContent ?? '',
+        barActs: [...document.querySelectorAll('#garage-wall .wall-bar:not([hidden]) .wall-btn')].map((b) => b.dataset.act).join(),
         // Un panneau ouvert tient dans l'écran, sa croix aussi, et rien n'y défile qu'une liste.
         panelFits: !panel || (inScreen(panel) && [...panel.querySelectorAll('.garage-panel-close, .home-seances-close')].every((b) => !vis(b) || (inScreen(b) && b.getBoundingClientRect().height >= 44))),
         focus: document.activeElement?.dataset?.spot ?? document.activeElement?.id ?? document.activeElement?.className ?? null,
@@ -255,11 +259,13 @@ module.exports = async function garage({ browser, url }) {
     await opened();
     await steps.mark(`menu : ${name}`, expected);
     await page.keyboard.press('Escape');
-    await waitFor(() => !document.querySelector('.garage-panel[data-open], dialog[open]'));
+    await waitFor(() => !document.querySelector('.garage-panel[data-open], dialog[open], .home[data-wall]'));
     await sleep(400);
-    await steps.mark(`menu : ${name}, refermé`, { open: '', dialog: '', menuFocus: name });
+    await steps.mark(`menu : ${name}, refermé`, { open: '', dialog: '', wall: false, menuFocus: name });
   };
-  await entry('friends', () => waitFor(() => !!document.querySelector('#calendar-panel[open]') && document.querySelector('.cal-panel').getAnimations().length === 0, undefined, 30_000), { dialog: /calendar-panel/ });
+  // Au garage, « Amis » mène au mur des sorties ; sans la scène 3D, au panneau.
+  if (scene3d) await entry('friends', () => waitFor(() => !!document.querySelector('.home[data-wall] #garage-wall .wall-bar:not([hidden])'), undefined, 30_000), { wall: true, dialog: '' });
+  else await entry('friends', () => waitFor(() => !!document.querySelector('#calendar-panel[open]') && document.querySelector('.cal-panel').getAnimations().length === 0, undefined, 30_000), { dialog: /calendar-panel/ });
   if (scene3d) {
     await entry('challenges', () => panelSettled('garage-showcase'), { open: 'garage-showcase', menu: '' });
     await entry('outfit', () => panelSettled('garage-wardrobe'), { open: 'garage-wardrobe', menu: '' });
@@ -278,7 +284,7 @@ module.exports = async function garage({ browser, url }) {
   await entry('records', () => waitFor(() => !!document.querySelector('#hall[open] .hall-message'), undefined, 30_000), { dialog: 'hall' });
   await entry('settings', () => panelSettled('garage-settings'), { open: 'garage-settings', menu: '', panelFits: true });
   // Les panneaux de droite se ressemblent : le titre dit la fonction, la croix ne bouge pas, une même largeur (les amis, plus large).
-  const looks = ['friends', ...(scene3d ? ['challenges', 'outfit', 'me'] : []), 'settings'].map((name) => ({ name, ...steps.byLabel(`menu : ${name}`) }));
+  const looks = [...(scene3d ? ['challenges', 'outfit', 'me'] : ['friends']), 'settings'].map((name) => ({ name, ...steps.byLabel(`menu : ${name}`) }));
   const titles = { friends: 'Avec les amis', challenges: 'Tes défis', outfit: 'Ta tenue', me: 'Ta fiche', settings: 'Réglages' };
   const settings = looks.at(-1);
   for (const l of looks) {
@@ -621,24 +627,32 @@ module.exports = async function garage({ browser, url }) {
   await page.keyboard.press('Escape');
   await sleep(300);
 
-  // La porte touchée : « Avec les amis », une tuile par ami, « Rejoindre » pour ceux qui roulent ; Échap ferme et rend le
-  // focus à la porte. Un nom touché ouvre le même panneau, sans lancer de départ.
+  // La porte touchée : au garage, le mur des sorties (le scénario `calendar` en joue les gestes) ; sans la scène, « Avec les
+  // amis ». Échap ferme et rend le focus à la porte. Un nom touché : sa barre au mur, sans lancer de départ.
   await tap('door');
-  await waitFor(() => document.querySelectorAll('#calendar-panel[open] .cal-friend').length === 3, undefined, 30_000);
-  await sleep(400);
-  await steps.mark('porte touchée : « Avec les amis »', (s) => (s.mates === 'Léa▸,Marc▸,Zoé' && s.dialog === 'calendar-panel' ? undefined : `tuiles : ${s.mates}, fenêtre : ${s.dialog}`));
+  if (scene) {
+    await waitFor(() => !!document.querySelector('.home[data-wall] #garage-wall .wall-bar:not([hidden])'), undefined, 30_000);
+    await sleep(800);
+    await steps.mark('porte touchée : le mur des sorties', { wall: true, dialog: '', open: '' });
+  } else {
+    await waitFor(() => document.querySelectorAll('#calendar-panel[open] .cal-friend').length === 3, undefined, 30_000);
+    await sleep(400);
+    await steps.mark('porte touchée : « Avec les amis »', (s) => (s.mates === 'Léa▸,Marc▸,Zoé' && s.dialog === 'calendar-panel' ? undefined : `tuiles : ${s.mates}, fenêtre : ${s.dialog}`));
+  }
   await screenshot(page, path.join(ROOT, '.e2e', `garage-porte-${activeProfile()?.name ?? 'desktop'}.png`));
   await page.keyboard.press('Escape');
   await sleep(400);
-  await steps.mark('panneau fermé', { dialog: '', focus: 'door' });
+  await steps.mark('porte refermée', { dialog: '', wall: false, focus: 'door' });
   if (scene) {
-    await page.locator('.garage-visitor').first().click();
-    await waitFor(() => !!document.querySelector('#calendar-panel[open] .cal-friend'));
+    await page.locator('.garage-visitor[aria-label^="Léa"]').click();
+    await waitFor(() => document.querySelector('#garage-wall .wall-bar:not([hidden]) .wall-bar-title')?.textContent === 'Léa', undefined, 30_000);
+    await steps.mark('nom touché : la barre parle de l’amie', { wall: true, barTitle: 'Léa', barActs: 'join-friend', dialog: '' });
     const phase = await page.evaluate(() => globalThis.__moulinetteDeparture?.phase ?? 'idle');
     if (phase !== 'idle') steps.fail(`un nom touché a lancé un départ : ${phase}`);
     await page.keyboard.press('Escape');
     await sleep(400);
-    await steps.mark('nom touché : le panneau, puis fermé', { dialog: '', focus: 'door' });
+    // Le nom touché a pu être redessiné entre-temps : le focus revient à lui, ou à la porte.
+    await steps.mark('nom touché : le mur, puis fermé', { dialog: '', wall: false, focus: /^(door|garage-visitor)$/ });
   }
 
   // « Annuler » pendant l'attente : tout dans un seul evaluate (le relais ne peut pas partir entre le toucher et l'annulation,

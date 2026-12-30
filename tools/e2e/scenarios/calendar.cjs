@@ -1,11 +1,12 @@
 'use strict';
 // Le calendrier des rendez-vous (docs/superpowers/specs/2026-12-23-calendrier-design.md), compte connecté, serveur de comptes
-// et salle simulés : au garage, la séance du jour au tableau, l'enseigne « Salle ouverte » pendue à la porte, le panneau
-// « Avec les amis » ouvert par la porte, les rendez-vous sur leur écran (sans mes séances), « J'y serai » et son retrait, l'agenda (.ics),
-// programmer sur son propre écran (heure refusée, puis acceptée), annuler le sien en deux touches, la salle d'attente (bloquée
-// sans trainer, rejointe par l'enseigne), « À venir » par la pastille de l'ancien menu, l'invitation d'un ami en ligne (et celle
-// qu'on reçoit, annoncée à la porte), l'enseigne du prochain rendez-vous et le choix de la séance gardés après un
-// rechargement, et le visiteur sans compte.
+// et salle simulés. Le panneau, sans la scène 3D (la porte l'ouvre alors) : la séance du jour, « Avec les amis », les
+// rendez-vous sur leur écran (sans mes séances), « J'y serai » et son retrait, l'agenda (.ics), programmer sur son propre écran
+// (heure refusée, puis acceptée), annuler le sien en deux touches, la salle d'attente (bloquée sans trainer), « À venir » par
+// la pastille de l'ancien menu, l'invitation d'un ami en ligne et celle qu'on reçoit, le choix de la séance gardé après un
+// rechargement, le visiteur sans compte. Puis le mur des sorties du garage
+// (docs/superpowers/specs/2026-12-30-sorties-au-mur-design.md) : les affiches, la barre et ses gestes, l'enseigne (qui
+// annonce l'invitation), les noms à la porte, les pages, la salle d'attente, le visiteur.
 const fs = require('node:fs');
 const path = require('node:path');
 const { ROOT, sleep, Steps, newContext, watchErrors, screenshot } = require('../lib.cjs');
@@ -64,8 +65,11 @@ module.exports = async function calendar({ browser, url }) {
     return json({ events });
   };
 
-  /** Une page neuve, avec une séance prévue aujourd'hui dans la bibliothèque, une autre dans trois jours. */
-  const open = async (signedIn) => {
+  /**
+   * Une page neuve, avec une séance prévue aujourd'hui dans la bibliothèque, une autre dans trois jours. `flat` : la scène 3D
+   * ne se charge pas, la porte ouvre le panneau.
+   */
+  const open = async (signedIn, { flat = true } = {}) => {
     const context = await newContext(browser, { viewport: { width: 1280, height: 800 } });
     await context.addInitScript(() => {
       const dayIn = (n) => {
@@ -79,6 +83,7 @@ module.exports = async function calendar({ browser, url }) {
     const page = await context.newPage();
     page.setDefaultTimeout(10_000);
     watchErrors(page, errors);
+    if (flat) await page.route('**/render/garage/garage-view*', (r) => r.abort());
     await page.route('**/api/**', fakeServer(signedIn));
     await page.routeWebSocket(/\/api\/world\/ws/, (ws) => {
       const send = (m) => ws.send(JSON.stringify(m));
@@ -546,6 +551,270 @@ module.exports = async function calendar({ browser, url }) {
   });
   await shot(page, '5-visiteur');
   await context.close();
+
+  await wall();
+
+  // --- Le mur des sorties, au garage ---
+  async function wall() {
+    const INVITEE = { ...base, id: 'e-marc', name: INVITER, friend: true, invitedBy: INVITER, startAt: inDays(1, 18, 30), riders: [INVITER] };
+    const session = (name) => ({ ...WORKOUT, name });
+    events.splice(0, events.length); // l'invitation n'est pas encore partie
+    online = [];
+    let { context, page } = await open(true, { flat: false });
+    await waitFor(page, () => !!document.querySelector('[data-view="accueil"] .home')?.dataset.garage, 150_000);
+    if (!(await page.evaluate(() => document.querySelector('.home').dataset.garage === 'ready'))) {
+      console.log('  mur des sorties : pas de scène 3D, non joué');
+      return context.close();
+    }
+
+    const wallSnap = (label) =>
+      page.evaluate((label) => {
+        const home = document.querySelector('[data-view="accueil"] .home');
+        const root = document.getElementById('garage-wall');
+        const box = (n) => n.getBoundingClientRect();
+        const shown = (n) => !!n && box(n).width > 0 && getComputedStyle(n).visibility !== 'hidden';
+        const text = (n) => n?.textContent.replace(/\s+/g, ' ').trim() ?? null;
+        const q = (sel) => root.querySelector(sel);
+        const posters = [...root.querySelectorAll('.wall-poster')].filter(shown);
+        const bar = shown(q('.wall-bar')) ? q('.wall-bar') : null;
+        const on = home.dataset.wall !== undefined;
+        // Face au mur : le titre, la croix, les affiches et la barre tiennent dans l'écran sans se chevaucher, et tout ce
+        // qui se touche fait 44 px (les flèches se posent exprès sur le bord des affiches).
+        const problems = [];
+        if (on) {
+          const blocks = [['titre', q('.wall-title')], ['croix', q('.wall-close')], ['barre', bar], ...posters.map((p, i) => [`affiche ${i + 1}`, p])].filter(([, n]) => shown(n));
+          const controls = [...root.querySelectorAll('button')].filter(shown);
+          for (const [name, n] of [...blocks, ...controls.map((c) => [c.className, c])]) {
+            const r = box(n);
+            if (r.left < -1 || r.top < -1 || r.right > innerWidth + 1 || r.bottom > innerHeight + 1) problems.push(`${name} sort de l’écran`);
+          }
+          blocks.forEach(([name, n], i) =>
+            blocks.slice(i + 1).forEach(([other, m]) => {
+              const [a, b] = [box(n), box(m)];
+              if (a.left < b.right - 0.5 && b.left < a.right - 0.5 && a.top < b.bottom - 0.5 && b.top < a.bottom - 0.5) problems.push(`${name} chevauche ${other}`);
+            }),
+          );
+          for (const c of controls) if (box(c).width < 43.5 || box(c).height < 43.5) problems.push(`cible trop petite : ${c.className} ${text(c)}`);
+        }
+        const sign = document.querySelector('.garage-sign');
+        const chosen = posters.find((p) => p.getAttribute('aria-pressed') === 'true');
+        return {
+          label,
+          wall: on,
+          posters: posters.map((p) => p.getAttribute('aria-label')),
+          chosen: chosen?.getAttribute('aria-label') ?? null,
+          title: text(bar?.querySelector('.wall-bar-title')),
+          sub: text(bar?.querySelector('.wall-bar-sub:not([hidden])')),
+          note: text(bar?.querySelector('.wall-bar-note:not([hidden])')),
+          acts: bar ? [...bar.querySelectorAll('.wall-btn')].filter(shown).map((b) => b.dataset.act).join() : '',
+          main: text(bar?.querySelector('.wall-btn-main')),
+          cancel: text(bar?.querySelector('.wall-btn[data-act="cancel"]')),
+          arrows: [...root.querySelectorAll('.wall-arrow')].filter(shown).map((a) => a.dataset.dir).join(),
+          rides: shown(document.querySelector('[data-spot="rides"]')),
+          // Au repos, le bouton des affiches ne passe ni sur l'ordinateur ni sur l'enveloppe.
+          ridesClear: ['computer', 'envelope'].every((id) => {
+            const [a, b] = ['rides', id].map((s) => document.querySelector(`[data-spot="${s}"]`));
+            if (!shown(a) || !shown(b)) return true;
+            const [r, o] = [box(a), box(b)];
+            return r.right <= o.left + 0.5 || o.right <= r.left + 0.5 || r.bottom <= o.top + 0.5 || o.bottom <= r.top + 0.5;
+          }),
+          focus: document.activeElement?.dataset?.spot ?? document.activeElement?.className ?? null,
+          panel: document.getElementById('calendar-panel').open ? text(document.querySelector('#cal-title')) : null,
+          lobby: document.querySelector('[data-o="lobby"]')?.hidden === false && !!document.getElementById('online-panel')?.open,
+          online: !!document.getElementById('online-panel')?.open,
+          sign: shown(sign) ? sign.getAttribute('aria-label') : null,
+          signFits: !shown(sign) || (box(sign).left >= -1 && box(sign).top >= -1 && box(sign).right <= innerWidth + 1 && box(sign).bottom <= innerHeight + 1),
+          signClear:
+            !shown(sign) ||
+            [...document.querySelectorAll('[data-view="accueil"] .home-top > *, [data-view="accueil"] .home-chips > *')].filter(shown).every((n) => {
+              const [a, b] = [box(sign), box(n)];
+              return a.right <= b.left + 0.5 || b.right <= a.left + 0.5 || a.bottom <= b.top + 0.5 || b.bottom <= a.top + 0.5;
+            }),
+          problems,
+        };
+      }, label);
+    const mark = async (label, check) => {
+      steps.snapshot = wallSnap;
+      await steps.mark(label, (s) => (s.problems.length ? `mise en page : ${s.problems.slice(0, 3).join(', ')}` : check(s)));
+    };
+    /** Le mur ouvert, ses affiches posées : la caméra ne bouge plus. */
+    const settled = async () => {
+      let last = '';
+      for (let i = 0; i < 60; i++) {
+        const now = await page.evaluate(() => JSON.stringify([...document.querySelectorAll('#garage-wall .wall-poster')].filter((b) => b.getBoundingClientRect().width && getComputedStyle(b).visibility !== 'hidden').map((b) => { const r = b.getBoundingClientRect(); return [Math.round(r.x), Math.round(r.y), Math.round(r.width)]; })));
+        if (now !== '[]' && now === last) return true;
+        last = now;
+        await sleep(500);
+      }
+      return false;
+    };
+    const openWall = async (selector) => {
+      await tap(selector);
+      await waitFor(page, () => document.querySelector('.home').dataset.wall !== undefined);
+      await settled();
+    };
+    const poster = (i) => page.evaluate((n) => document.querySelectorAll('#garage-wall .wall-poster')[n].click(), i);
+    const act = (name) => tap(`#garage-wall .wall-btn[data-act="${name}"]`);
+    const sent = () => JSON.stringify(posts.at(-1));
+    const hasActs = (acts) => waitFor(page, `[...document.querySelectorAll('#garage-wall .wall-btn')].filter((b) => b.getBoundingClientRect().width).map((b) => b.dataset.act).join() === '${acts}'`);
+    const closeWall = async () => {
+      await tap('#garage-wall .wall-close');
+      await sleep(800);
+    };
+
+    // L'enseigne dit qui invite, sans rien toucher : la liste se relit d'elle-même chaque minute.
+    await sleep(1000); // la première lecture : sans invitation
+    events.push(INVITEE);
+    await waitFor(page, () => !!document.querySelector('.garage-sign:not([hidden])'), 120_000);
+    await sleep(800);
+    await mark('enseigne : qui invite, dans l’écran, hors de l’en-tête', (s) =>
+      s.sign === `${INVITER} t’invite · Demain · 18:30 Sweet spot` && s.signFits && s.signClear && s.rides && s.ridesClear
+        ? undefined
+        : `enseigne = ${s.sign}, dans l’écran : ${s.signFits}, dégagée : ${s.signClear}, affiches : ${s.rides}, dégagées : ${s.ridesClear}`,
+    );
+    await shot(page, '8-invitation');
+    await openWall('.garage-sign');
+    await mark('enseigne touchée : le mur, sur l’invitation', (s) => {
+      if (!s.wall || s.panel || s.posters.length !== 2) return `mur = ${s.wall}, panneau = ${s.panel}, affiches = ${s.posters}`;
+      if (s.title !== 'Sweet spot' || s.acts !== 'join,decline,ics' || s.main !== 'J’y serai' || !s.chosen?.includes(`${INVITER} t’invite`)) return `barre = ${s.title} ${s.acts}, choisie = ${s.chosen}`;
+    });
+    await shot(page, '8-invite');
+    await act('decline');
+    await hasActs('join,ics');
+    await mark('« Non merci » : plus d’invitation, « J’y serai » reste', (s) => (sent() === JSON.stringify({ decline: 'e-marc' }) && !/t’invite/.test(s.chosen) ? undefined : `envoi = ${sent()}, affiche = ${s.chosen}`));
+    await closeWall();
+    await mark('refusé, mur fermé : plus d’enseigne', (s) => (!s.wall && s.sign === null ? undefined : `mur = ${s.wall}, enseigne = ${s.sign}`));
+    await openWall('[data-spot="rides"]');
+    await act('join');
+    await hasActs('invite,leave,ics');
+    await mark('« J’y serai » : inscrit', (s) => (sent() === JSON.stringify({ join: 'e-marc' }) && !s.main ? undefined : `envoi = ${sent()}, bouton orange = ${s.main}`));
+    await act('leave');
+    await hasActs('join,ics');
+    await mark('« Je n’y serai plus » : désinscrit', () => (sent() === JSON.stringify({ leave: 'e-marc' }) ? undefined : `envoi = ${sent()}`));
+    await act('join');
+    await hasActs('invite,leave,ics');
+    try {
+      const [download] = await Promise.all([page.waitForEvent('download', { timeout: 15_000 }), act('ics')]);
+      const ics = fs.readFileSync(await download.path(), 'utf8');
+      if (!/BEGIN:VCALENDAR[\s\S]*SUMMARY:Séance de groupe : Sweet spot/.test(ics)) steps.fail(`agenda du mur = ${ics.slice(0, 200)}`);
+    } catch (e) {
+      steps.fail(`agenda du mur : aucun fichier (${String(e.message).split('\n')[0]})`);
+    }
+    await closeWall();
+    await waitFor(page, () => !!document.querySelector('.garage-sign:not([hidden])'));
+    await mark('l’enseigne ne dit plus « t’invite »', (s) => (s.sign === 'Demain · 18:30 Sweet spot' && s.signClear ? undefined : `enseigne = ${s.sign}, dégagée : ${s.signClear}`));
+
+    // Une salle ouverte (et la mienne après-demain) : le mur relit la liste en s'ouvrant.
+    events.push(
+      { ...base, id: 'e-open', name: 'Léa', friend: true, joined: true, workout: session('Endurance'), startAt: Date.now() + 8 * 60_000, riders: ['Léa', USER.displayName] },
+      { ...base, id: 'e-mine', name: USER.displayName, mine: true, joined: true, workout: session('Seuil'), startAt: inDays(2, 19, 0), riders: [USER.displayName] },
+    );
+    online = [{ slot: 2, name: 'Zoé', uid: 'u-zoe', friend: true, riding: false, open: true }];
+    await openWall('[data-spot="door"]');
+    await waitFor(page, () => document.querySelectorAll('#garage-wall .wall-poster:not([hidden])').length === 4);
+    await settled();
+    await mark('la porte : le mur, trois sorties et « Proposer »', (s) => {
+      if (!s.wall || s.posters.length !== 4 || s.posters[3] !== 'Proposer une sortie') return `affiches = ${s.posters}`;
+    });
+    await poster(0);
+    await mark('salle ouverte sans trainer : la barre dit pourquoi, « Brancher »', (s) => {
+      if (s.title !== 'Endurance' || s.acts !== 'plug,invite,leave,ics' || s.main !== 'Brancher' || !/Connecte ton home trainer/.test(s.note ?? '')) return `barre = ${s.title} ${s.acts}, note = ${s.note}`;
+      if (!/Départ/.test(s.chosen ?? '') || heard.some((m) => m.type === 'groupOpen')) return `affiche = ${s.chosen}`;
+    });
+    await shot(page, '9-mur');
+    await poster(2);
+    await mark('la mienne : « Inviter » en orange', (s) => (s.title === 'Seuil' && s.acts === 'invite,cancel,ics' && s.main === 'Inviter' ? undefined : `barre = ${s.title} ${s.acts}`));
+    await shot(page, '9-mienne');
+    await act('invite');
+    await waitFor(page, () => !!document.getElementById('calendar-panel').open);
+    await mark('« Inviter » : le panneau par-dessus le mur', (s) => (s.wall && s.panel === 'Avec les amis' ? undefined : `mur = ${s.wall}, panneau = ${s.panel}`));
+    await tap('#calendar-panel [data-c="close"]');
+    await sleep(500);
+    await mark('panneau fermé : le mur est resté', (s) => (s.wall && !s.panel ? undefined : `mur = ${s.wall}, panneau = ${s.panel}`));
+    const before = posts.length;
+    await act('cancel');
+    await mark('« Annuler la sortie » : une confirmation est demandée', (s) => (s.cancel === 'Confirmer l’annulation' && posts.length === before ? undefined : `bouton = ${s.cancel}`));
+    await act('cancel');
+    await hasActs('');
+    await mark('annulée : la barre et l’affiche le disent, la salle est prévenue', (s) => {
+      if (sent() !== JSON.stringify({ cancel: 'e-mine' })) return `envoi = ${sent()}`;
+      if (!/annulé/.test(s.note ?? '') || !/annulée/.test(s.chosen ?? '')) return `note = ${s.note}, affiche = ${s.chosen}`;
+      if (!heard.some((m) => m.type === 'eventCancelled' && m.eventId === 'e-mine')) return 'la salle n’a pas reçu « eventCancelled »';
+    });
+    await poster(3);
+    await waitFor(page, () => !!document.getElementById('calendar-panel').open);
+    await mark('« Proposer une sortie » : le formulaire par-dessus le mur', (s) => (s.wall && s.panel === 'Programmer une séance' ? undefined : `mur = ${s.wall}, panneau = ${s.panel}`));
+    await tap('#calendar-panel [data-c="close"]');
+    await sleep(500);
+    await page.keyboard.press('Escape');
+    await sleep(800);
+    await mark('Échap : le garage revient, le focus à la porte', (s) => (!s.wall && s.focus === 'door' ? undefined : `mur = ${s.wall}, focus = ${s.focus}`));
+    await openWall('[data-spot="rides"]');
+    await closeWall();
+    await mark('la croix : le garage revient, le focus aux affiches', (s) => (!s.wall && s.focus === 'rides' ? undefined : `mur = ${s.wall}, focus = ${s.focus}`));
+
+    // Un nom à la porte : la barre parle de l'ami.
+    await waitFor(page, () => !!document.querySelector('.garage-visitor[aria-label^="Zoé"]'), 30_000);
+    await openWall('.garage-visitor[aria-label^="Zoé"]');
+    await mark('un nom touché : la barre parle de l’ami', (s) => (s.title === 'Zoé' && s.sub === 'en ligne' && s.acts === 'invite-friend' ? undefined : `barre = ${s.title} · ${s.sub} ${s.acts}`));
+    await act('invite-friend');
+    await waitFor(page, () => !!document.getElementById('calendar-panel').open);
+    await mark('« Inviter Zoé » par-dessus le mur', (s) => (s.wall && s.panel === 'Inviter Zoé' ? undefined : `panneau = ${s.panel}`));
+    await tap('#calendar-panel [data-c="close"]');
+    await sleep(500);
+    await tap('#garage-wall .wall-title');
+    await waitFor(page, () => !!document.getElementById('online-panel')?.open);
+    await mark('le titre : tous les coureurs en ligne, le mur quitté', (s) => (s.online && !s.wall ? undefined : `en ligne = ${s.online}, mur = ${s.wall}`));
+    await page.keyboard.press('Escape');
+    await sleep(500);
+
+    // Cinq sorties : deux pages, par les flèches et au doigt.
+    events.push(
+      { ...base, id: 'e-4', name: 'Léa', friend: true, workout: session('Bosses'), startAt: inDays(4, 9, 0), riders: ['Léa'] },
+      { ...base, id: 'e-5', name: 'Léa', friend: true, workout: session('Récup'), startAt: inDays(5, 9, 0), riders: ['Léa'] },
+    );
+    await openWall('[data-spot="door"]');
+    await waitFor(page, () => !!document.querySelector('#garage-wall .wall-arrow[data-dir="1"]:not([hidden])'));
+    await mark('cinq sorties : « › » mène aux suivantes', (s) => (s.arrows === '1' && s.posters.length === 4 ? undefined : `flèches = ${s.arrows}, affiches = ${s.posters}`));
+    await tap('#garage-wall .wall-arrow[data-dir="1"]');
+    await settled();
+    await mark('page deux : les deux dernières et « Proposer »', (s) => (s.arrows === '-1' && s.posters.length === 3 ? undefined : `flèches = ${s.arrows}, affiches = ${s.posters}`));
+    await tap('#garage-wall .wall-arrow[data-dir="-1"]');
+    await settled();
+    const from = await page.evaluate(() => { const r = document.querySelectorAll('#garage-wall .wall-poster')[1].getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; });
+    await page.mouse.move(from.x, from.y);
+    await page.mouse.down();
+    await page.mouse.move(from.x - 120, from.y, { steps: 5 });
+    await page.mouse.up();
+    await settled();
+    await mark('glissé vers la gauche : la page suivante', (s) => (s.arrows === '-1' && !s.panel ? undefined : `flèches = ${s.arrows}, panneau = ${s.panel}`));
+    await closeWall();
+
+    // Avec le trainer : l'enseigne « Salle ouverte » mène à la salle d'attente.
+    await tap('#connect-sim');
+    await waitFor(page, () => document.getElementById('state')?.textContent === 'Connecté');
+    await tap('.garage-sign');
+    await waitFor(page, () => document.querySelector('[data-o="lobby"]')?.hidden === false && document.getElementById('online-panel')?.open);
+    await mark('l’enseigne « Salle ouverte » : la salle d’attente du rendez-vous', (s) => {
+      if (!s.lobby || s.wall) return `salle = ${s.lobby}, mur = ${s.wall}`;
+      if (heard.find((m) => m.type === 'groupOpen')?.eventId !== 'e-open') return 'la salle n’a pas reçu « groupOpen »';
+    });
+    await context.close();
+
+    // Sans compte : ni affiches au repos ni au mur, la barre dit quoi faire.
+    ({ context, page } = await open(false, { flat: false }));
+    await waitFor(page, () => !!document.querySelector('[data-view="accueil"] .home')?.dataset.garage, 150_000);
+    await sleep(1000);
+    await tap('[data-spot="door"]');
+    await waitFor(page, () => !!document.querySelector('#garage-wall .wall-bar-title')?.textContent);
+    await waitFor(page, () => /Connecte-toi/.test(document.querySelector('#garage-wall .wall-bar-title').textContent));
+    await sleep(800);
+    await mark('visiteur au mur : aucune affiche, la barre dit quoi faire', (s) =>
+      s.wall && !s.posters.length && !s.rides && /Connecte-toi avec Strava/.test(s.title ?? '') && !s.acts ? undefined : `affiches = ${s.posters}, barre = ${s.title} ${s.acts}`,
+    );
+    await shot(page, '9-visiteur');
+    await context.close();
+  }
   // Ce que le navigateur écrit seul en console : le 401 du visiteur, les adresses non simulées.
   const real = errors.filter((e) => !/Failed to load resource|WebSocket connection/.test(e));
   if (real.length) steps.fail(`erreurs de la page : ${real.slice(0, 3).join(' | ')}`);
