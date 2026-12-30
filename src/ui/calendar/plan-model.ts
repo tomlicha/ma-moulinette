@@ -1,6 +1,7 @@
 import type { InviteState } from '../../app/invite-flow';
 import type { PlanDraft } from '../../app/wall-plan';
-import { parseStart, shortDay, timeText } from './calendar-model';
+import type { EventsFailure } from '../../infra/net/events';
+import { failureText, parseStart, shortDay, timeText } from './calendar-model';
 
 /** Les mots de « Proposer » et d'« Inviter » au mur. Sans DOM. */
 
@@ -33,4 +34,12 @@ export function friendRows(rows: readonly { id: string; name: string; state: Inv
     const label = INVITE_WORD[state];
     return { id, name, label, aria: state === 'ask' ? `Inviter ${name}` : `${name} : ${label}`, disabled: state !== 'ask' };
   });
+}
+
+/** Ce que la rangée dit à la place des amis, ou le refus d'une invitation. */
+export function inviteNote(status: 'loading' | 'ok' | 'unavailable', count: number, failure?: EventsFailure): string | undefined {
+  if (failure) return failureText(failure);
+  if (status === 'loading') return 'On cherche tes amis…';
+  if (status === 'unavailable') return 'Liste d’amis injoignable : réessaie dans un instant.';
+  return count ? undefined : 'Aucun ami pour l’instant : ajoute-les depuis « Rouler avec d’autres ».';
 }

@@ -4,6 +4,8 @@ import type { FriendRow } from './plan-model';
 
 export interface InviteBarState {
   title: string;
+  /** La sortie à laquelle on invite. */
+  sub: string;
   rows: readonly FriendRow[];
   /** À la place des amis (on les cherche, aucun, serveur muet), ou un refus. */
   note?: string | undefined;
@@ -22,6 +24,7 @@ const make = <K extends keyof HTMLElementTagNameMap>(tag: K, cls: string) => {
 
 export class InviteBarView {
   private readonly title = make('b', 'wall-bar-title');
+  private readonly sub = make('span', 'wall-bar-sub');
   private readonly note = make('span', 'wall-bar-note');
   private readonly back = make('button', 'wall-btn wall-back');
   private readonly list = make('ul', 'wall-mates');
@@ -41,7 +44,7 @@ export class InviteBarView {
     this.note.setAttribute('role', 'status');
     this.list.setAttribute('aria-label', 'Mes amis');
     const text = make('div', 'wall-bar-text');
-    text.append(this.title, this.note);
+    text.append(this.title, this.sub, this.note);
     host.replaceChildren(this.back, text, this.list);
   }
 
@@ -49,8 +52,13 @@ export class InviteBarView {
   render(s: InviteBarState | undefined): void {
     this.host.hidden = !s;
     if (!s) return;
-    if (this.title.textContent !== s.title) this.title.textContent = s.title;
-    if (this.note.textContent !== (s.note ?? '')) this.note.textContent = s.note ?? '';
+    for (const [el, text] of [
+      [this.title, s.title],
+      [this.sub, s.sub],
+      [this.note, s.note ?? ''],
+    ] as const)
+      if (el.textContent !== text) el.textContent = text;
+    this.sub.hidden = !!s.note;
     this.note.hidden = !s.note;
     this.list.hidden = !s.rows.length;
     s.rows.forEach((row, i) => {

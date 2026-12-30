@@ -2,7 +2,7 @@
 import { EventsBook } from '../app/events-book';
 import { InviteFlow, type Guest } from '../app/invite-flow';
 import type { WallEntry } from '../app/ride-wall';
-import { BALADE_CHOICES } from '../domain/group/balade';
+import { BALADE_CHOICES, baladeFromValue } from '../domain/group/balade';
 import { calendarDays, joinedToday, signEvent, type PlannedSession } from '../domain/group/calendar';
 import { icsOf } from '../domain/group/ics';
 import { localDay } from '../domain/workout/plan-return';
@@ -12,10 +12,11 @@ import { MAX_AHEAD_MS, MIN_AHEAD_MS } from '../shared/protocol/events';
 import type { DoorSign, EventAction } from '../ui/calendar/calendar-model';
 import { tellRider } from '../ui/calendar/tell-rider';
 import { defaultStart, failureText, inviteMissedText, roomOpen, signContent } from '../ui/calendar/calendar-model';
-import { setupCalendarPanel, type CalendarActions } from '../ui/calendar/calendar-panel';
+import { setupCalendarPanel, type CalendarActions, type PlanForm } from '../ui/calendar/calendar-panel';
 import { setupCalendarChip } from '../ui/calendar/calendar-chip';
 import { leftText } from '../ui/online/online-model';
 import { byId as $ } from '../ui/shared/dom';
+import { fetchFriends } from '../infra/net/friends';
 import { planRide, type PlanRideDeps } from './plan-ride';
 import { composeRideWall } from './ride-wall';
 import type { FriendsAtDoor, Wiring } from './wiring';
@@ -90,10 +91,13 @@ export function createCalendarKit(w: Wiring, changed: () => void): CalendarKit {
     },
   });
 
-  function showPlan(): void {
+  const showPlan = () => panel.showForm(planForm());
+
+  /** Ce que propose le formulaire, au panneau comme au mur. */
+  function planForm(): PlanForm {
     const { mine, samples } = w.catalog.choices('ride');
     const now = Date.now();
-    panel.showForm({
+    return {
       workouts: [...BALADE_CHOICES, ...mine, ...samples],
       courses: w.journey.network.courses.filter((c) => !c.sport),
       workoutValue: w.homeWorkouts.choice,
@@ -101,7 +105,7 @@ export function createCalendarKit(w: Wiring, changed: () => void): CalendarKit {
       ...defaultStart(now),
       min: localDay(now + MIN_AHEAD_MS),
       max: localDay(now + MAX_AHEAD_MS),
-    });
+    };
   }
 
   function invite(guest: Guest): void {
@@ -109,18 +113,19 @@ export function createCalendarKit(w: Wiring, changed: () => void): CalendarKit {
     render();
   }
 
-  // --- Le mur des sorties (composition/ride-wall.ts) ---
+  // --- Le mur des sorties (composition/ride-wall.ts), avec ses propres invitations ---
+  const wallInvites = new InviteFlow(book);
   const ride = composeRideWall(w, {
     book,
     courseName,
     enter: (id) => enter(id),
     ics: (id) => saveIcs(id),
     cancelled: (id) => w.group.eventCancelled(id),
-    panel: (f, what) => {
-      openWithFriends(f);
-      if (what === 'plan') showPlan();
-      else if (what) invite(what.guest);
-    },
+    invites: wallInvites,
+    friends: () => fetchFriends(),
+    planForm,
+    workout: (value) => baladeFromValue(value) ?? w.catalog.resolve(value),
+    plan: (draft) => planRide({ ...planning, invites: wallInvites }, draft),
   });
 
   // --- « Avec les amis », ouvert par la porte du garage ---

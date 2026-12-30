@@ -42,6 +42,8 @@ export class PlanBarView {
   private readonly course = make('select', 'wall-input');
   private readonly visibility = make('select', 'wall-input');
   private readonly filled = new Map<HTMLSelectElement, string>();
+  /** La dernière valeur du brouillon écrite dans chaque case. */
+  private readonly written = new Map<HTMLSelectElement | HTMLInputElement, string>();
 
   constructor(
     private readonly host: HTMLElement,
@@ -82,11 +84,11 @@ export class PlanBarView {
   /** `undefined` : on ne propose pas. */
   render(s: PlanBarState | undefined): void {
     this.host.hidden = !s;
-    if (!s) return;
+    if (!s) return this.written.clear();
     this.fill(this.day, s.days);
     this.fill(this.workout, s.workouts);
     this.fill(this.course, s.courses.map((c) => ({ value: c.id, label: c.name })));
-    // Une valeur n'est réécrite que si elle change : le choix en cours sous le doigt reste.
+    // Une case n'est réécrite que si le brouillon change : une saisie en cours (une heure à moitié tapée) reste.
     const values: [HTMLSelectElement | HTMLInputElement, string][] = [
       [this.day, s.draft.date],
       [this.time, s.draft.time],
@@ -94,7 +96,11 @@ export class PlanBarView {
       [this.course, s.draft.courseId],
       [this.visibility, s.draft.visibility],
     ];
-    for (const [control, value] of values) if (control.value !== value) control.value = value;
+    for (const [control, value] of values) {
+      if (this.written.get(control) === value) continue;
+      this.written.set(control, value);
+      if (control.value !== value) control.value = value;
+    }
     const hint = s.error ?? s.hint;
     if (this.hint.textContent !== hint) this.hint.textContent = hint;
     this.hint.classList.toggle('wall-hint-error', s.error !== undefined);
@@ -103,8 +109,9 @@ export class PlanBarView {
     this.send.setAttribute('aria-disabled', String(s.sending));
   }
 
+  /** Sur « Retour » : donner le focus à une liste ouvrirait la roue d'iPhone. */
   focus(): void {
-    this.day.focus({ preventScroll: true });
+    this.back.focus({ preventScroll: true });
   }
 
   private field(name: string, ...controls: HTMLElement[]): HTMLElement {
@@ -126,8 +133,7 @@ export class PlanBarView {
     const key = JSON.stringify(options);
     if (this.filled.get(select) === key) return;
     this.filled.set(select, key);
-    const kept = select.value;
+    this.written.delete(select);
     select.replaceChildren(...options.map((o) => Object.assign(document.createElement('option'), { value: o.value, textContent: o.label })));
-    select.value = kept;
   }
 }
