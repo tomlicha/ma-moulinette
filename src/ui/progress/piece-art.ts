@@ -55,6 +55,11 @@ export function leatherArt(colour: string): string {
   return `${bands.map(strap).join('')}${strap('M6 32.5 Q24 28.5 43.5 26')}`;
 }
 
+/** La coque des années 80-90, de profil : ronde, ses aplats fluo et ses trous ovales. */
+export function retroArt(colour: string): string {
+  return `<path d="M5 31Q4 9 26 8Q44 9 44 27Q27 26 16 32Q9 37 5 31Z" fill="${colour}"/><path d="M6 25L18 18L20 22L27 16L43 22V26Q27 26 16 32L8 33Z" fill="#ff3d8b" stroke="none"/><path d="M7 29L18 23L23 26L16 32L8 33Z" fill="#ffd23a" stroke="none"/><path d="M11 19l3-4M19 13l5-2M31 12l5 3M25 23l5-1M36 21l4 1" stroke="#14171a" stroke-width="3.2"/>`;
+}
+
 const SHAPE: Record<Exclude<Slot, 'shoe' | 'glasses'>, string> = {
   jersey: '<path d="M14 8 L22 5 Q24 10 26 5 L34 8 L43 17 L37 24 L33 21 L33 43 L15 43 L15 21 L11 24 L5 17 Z"/>',
   shorts: '<path d="M13 8 L35 8 L40 40 L28 41 L24 22 L20 41 L8 40 Z"/>',
@@ -99,6 +104,7 @@ function shapeOf(piece: Piece, colour: string): string {
   }
   if (piece.slot === 'leather') return leatherArt(colour);
   if (model === 'leather') return leatherArt(LEATHER_COLOUR);
+  if (model === 'retro') return retroArt(colour);
   if (piece.shape?.helmetModel === 'climb') return `${SHAPE.helmet}<g fill="#14171a" stroke="none">${CLIMB_WINDOWS}</g>`;
   return SHAPE[piece.slot];
 }

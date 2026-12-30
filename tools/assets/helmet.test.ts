@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { FIGURE } from './figure.ts';
 import { hairCover, hairPoints } from './head.ts';
 import { LEATHER, LEATHER_STRIPS } from './helmet-cage.ts';
-import { AERO, CHRONO, CLIMB, SCREEN, helmetShell } from './helmet.ts';
+import { AERO, CHRONO, CLIMB, RETRO, SCREEN, helmetShell } from './helmet.ts';
 import { REGION } from '../../src/render/core/asset-contract.ts';
 import { finishesOf } from '../../src/render/core/region-material.ts';
 import { paintsOf } from '../../src/domain/progress/wardrobe/wardrobe.ts';
@@ -186,4 +186,42 @@ describe('les autres coques de casque', () => {
     for (let x = -0.08; x <= 0.08; x += 0.004) for (let z = -0.1; z <= 0.1; z += 0.004) if (climb.vents(x, 0.13, z) < 0 && climb.region(x, 0.13, z) !== 0) open++;
     expect(open).toBeGreaterThan(200);
   });
+});
+
+describe('la coque des années 80-90', () => {
+  const retro = helmetShell(RETRO);
+  /** Le point de la coque (ouvertures non comptées) dans cette direction depuis son centre, enfoncé de `depth`. */
+  const under = (dir: [number, number, number], depth: number): [number, number, number] => {
+    const n = Math.hypot(...dir);
+    const at = (t: number): [number, number, number] => [(dir[0] / n) * t, 0.062 + (dir[1] / n) * t, 0.006 + (dir[2] / n) * t];
+    let lo = 0;
+    let hi = 0.3;
+    for (let i = 0; i < 30; i++) {
+      const t = (lo + hi) / 2;
+      if (retro.cover(...at(t)) < 0) lo = t;
+      else hi = t;
+    }
+    return at(lo - depth);
+  };
+
+  it('ses trous ovales s’ouvrent sur le dessus et la nuque, avec de la coque entre eux', () => {
+    const top = (degrees: number): [number, number, number] => [0, Math.cos((degrees * Math.PI) / 180) * 0.104, Math.sin((degrees * Math.PI) / 180) * 0.121];
+    for (const degrees of [28, -9, -47]) expect(retro.solid(...under(top(degrees), 0.003))).toBeGreaterThan(0);
+    for (const degrees of [10, -29]) expect(retro.solid(...under(top(degrees), 0.003))).toBeLessThan(0);
+    expect(retro.solid(...under([0.032, 0.038, -0.107], 0.003))).toBeGreaterThan(0);
+  });
+
+  it('ses aplats : rose sur le flanc, jaune vers la nuque, le dessus à la couleur choisie', () => {
+    const flankAt = (z: number, y: number) => under([0.1, y - 0.062, z - 0.006], 0);
+    expect(retro.region(...flankAt(0.045, 0.048))).toBe(REGION.fluoPink);
+    expect(retro.region(...flankAt(-0.09, 0.03))).toBe(REGION.fluoYellow);
+    expect(retro.region(...under([0.03, 0.1, 0.03], 0))).toBe(REGION.shell);
+  });
+
+  for (const [name, face] of Object.entries(FIGURE)) {
+    it(`les cheveux (${name}) ne la traversent pas`, () => {
+      const through = hairPoints(face.face, hairCover).filter((p) => retro.rimCut(p[1], p[2]) < -0.006 && retro.cover(...p) > 0);
+      expect(through).toEqual([]);
+    });
+  }
 });
