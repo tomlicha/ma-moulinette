@@ -276,7 +276,7 @@ kbd { font: inherit; font-size: .75rem; border: 1px solid var(--ctl-line); borde
   .sea .home-top { grid-column: 1; grid-row: 1; flex-direction: column; align-items: stretch; justify-content: flex-start; gap: 6px; }
   .sea .home-brand { height: auto; padding: 6px 0; justify-content: center; border-radius: 12px; }
   .sea .home-brand .logo-nom { display: none; }
-  .sea .home-brand .logo-mark { width: 32px; height: 26px; }
+  .sea .home-brand .logo-mark { width: 32px; height: 32px; }
   .sea .home-chips { flex-direction: column; align-items: center; gap: 6px; margin: 0; }
   .sea .home-chips .home-chip, .sea .sea-back { box-sizing: border-box; width: 44px; height: 44px; padding: 0; justify-content: center; }
   .sea .home-chips .chip-news { border-width: 1px; border-color: var(--glass-line); }

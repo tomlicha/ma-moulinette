@@ -11,18 +11,15 @@
 
 /*
  * --- Logo « Ma Moulinette » ---
- * Un « m » penché à deux arches, puis le nom en tracés (`#logo-nom-trace`, index.html). Hauteur : `font-size` du parent ;
- * couleur du nom : `color` ; « ma » et la seconde arche : `--accent`. Au survol, le « m » se retrace arche après arche.
+ * « Le M des cols » (l'icône de l'application, `#logo-m-trace`), puis le nom en tracés (`#logo-nom-trace`, index.html).
+ * Hauteur : `font-size` du parent ; couleur du nom : `color` ; « ma » : `--accent`. Au survol, le M fait un petit saut.
  */
-.logo { display: inline-flex; align-items: center; gap: .2em; line-height: 1; }
-.logo-mark { width: .97em; height: .68em; flex: none; fill: none; stroke-width: 15; stroke-linecap: round; overflow: visible; }
-.logo-arche1 { stroke: currentColor; }
-.logo-arche2 { stroke: var(--accent); }
+.logo { display: inline-flex; align-items: center; gap: .3em; line-height: 1; }
+.logo-mark { width: 1.2em; height: 1.2em; flex: none; overflow: visible; }
 .logo-nom { width: 5.147em; height: 0.735em; flex: none; }
-a:hover .logo-arche1, .home-brand:hover .logo-arche1 { animation: logo-trace .45s ease-in both; }
-a:hover .logo-arche2, .home-brand:hover .logo-arche2 { animation: logo-trace .45s ease-out .35s both; }
-@keyframes logo-trace { from { stroke-dasharray: 1 2; stroke-dashoffset: 1; opacity: 0; } 8% { opacity: 1; } to { stroke-dasharray: 1 2; stroke-dashoffset: 0; } }
-@media (prefers-reduced-motion: reduce) { .logo path { animation: none !important; } }
+a:hover .logo-mark, .home-brand:hover .logo-mark { animation: logo-saut .5s ease-out; }
+@keyframes logo-saut { 40% { translate: 0 -.12em; rotate: -6deg; } }
+@media (prefers-reduced-motion: reduce) { .logo-mark { animation: none !important; } }
 
 /* --- Écran Accueil : plein écran, la scène derrière, des cartes claires (bento) par-dessus, la navigation flottante en bas --- */
 main:has([data-view='accueil']:not([hidden])) { max-width: none; padding: 0; }
@@ -46,7 +43,7 @@ main:has([data-view='accueil']:not([hidden])) { max-width: none; padding: 0; }
 .home > .home-top, .sea > .home-top { position: relative; z-index: 20; }
 
 .home-top { grid-column: 1 / -1; display: flex; align-items: center; justify-content: space-between; gap: 16px; }
-.home-brand { display: flex; align-items: center; height: 48px; padding: 0 20px 0 14px; border-radius: 999px; background: var(--glass); border: 1px solid var(--glass-line); box-shadow: var(--shadow-card); backdrop-filter: blur(14px) saturate(1.2); color: var(--fg); font: 700 1.7rem/1 'Barlow Condensed', 'Arial Narrow', system-ui, sans-serif; letter-spacing: .02em; }
+.home-brand { display: flex; align-items: center; height: 48px; padding: 0 20px 0 8px; border-radius: 999px; background: var(--glass); border: 1px solid var(--glass-line); box-shadow: var(--shadow-card); backdrop-filter: blur(14px) saturate(1.2); color: var(--fg); font: 700 1.7rem/1 'Barlow Condensed', 'Arial Narrow', system-ui, sans-serif; letter-spacing: .02em; }
 
 .home-kicker { font-size: .875rem; font-weight: 700; color: var(--kicker, #B8470B); letter-spacing: .08em; text-transform: uppercase; }
 
@@ -137,7 +134,7 @@ button.home-ride { display: flex; align-items: center; gap: 12px; height: 56px; 
 /* Téléphone en paysage : l'accueil garde ses trois cartes sur une ligne, la navigation flottante en dessous. */
 @media (pointer: coarse) and (orientation: landscape) and (max-height: 600px) {
   /* En bas : la hauteur de la barre de navigation (52 px) et sa marge, qui suit la zone sûre de l'iPhone, plus 6 px d'air. */
-  .home-brand { height: 40px; padding: 0 14px 0 10px; font-size: 1.4rem; }
+  .home-brand { height: 40px; padding: 0 14px 0 6px; font-size: 1.4rem; }
   /* Téléphone : bord à bord, plein écran ; le texte se resserre pour tenir dans la hauteur. */
   .map-dialog { margin: 0; }
   .map-card { width: 100vw; max-width: none; height: 100dvh; max-height: none; grid-template-columns: auto minmax(0, 1fr); padding: 10px 16px; gap: 14px; border-radius: 0; }
