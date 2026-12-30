@@ -196,6 +196,8 @@ const BASE: Piece[] = [
   // Le casque de contre-la-montre va avec le vélo de triathlon, comme la roue pleine.
   { id: 'casque-chrono', slot: 'helmetmodel', name: 'Casque chrono', from: 'base', paint: {}, shape: { helmetModel: 'chrono' }, needs: 'velo-triathlon' },
   { id: 'casque-ecran', slot: 'helmetmodel', name: 'Casque à écran', from: 'base', paint: {}, shape: { helmetModel: 'screen' }, needs: 'velo-triathlon' },
+  // Le casque rétro : un cuir noir, que la couleur de casque choisie remplace.
+  { id: 'casque-boudins', slot: 'helmetmodel', name: 'Casque à boudins', from: 'base', paint: {}, shape: { helmetModel: 'leather' } },
   { id: 'velo-triathlon', slot: 'bike', name: 'Vélo de triathlon', from: 'base', paint: {}, shape: { bike: 'tri' } },
 ];
 

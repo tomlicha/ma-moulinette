@@ -1,6 +1,6 @@
 import type { Paint, PaintZone, Paints, Piece, Slot } from '../../domain/progress/wardrobe/pieces';
 import { hex, shade } from './climb-color';
-import { CLIMB_WINDOWS, GLASSES_ART, VISOR_ART } from './piece-art';
+import { CLIMB_WINDOWS, GLASSES_ART, LEATHER_COLOUR, leatherArt, VISOR_ART } from './piece-art';
 import { shoeShape } from './piece-art-shoe';
 
 /**
@@ -116,6 +116,11 @@ function draw(slot: Slot, zone: (z: PaintZone) => string, piece: Piece | undefin
           `<path d="${art.cover}" fill="${DARK}" stroke="none"/>`,
           `<path d="${art.vents}" fill="none" stroke="${DARK}" stroke-width="2.2"/>`,
         ].join('');
+      }
+      if (model === 'leather') {
+        // Sans couleur de casque choisie, le cuir reste noir.
+        const chosen = slot === 'helmet' ? piece?.paint.helmet : around.helmet;
+        return leatherArt(chosen ? zone('helmet') : LEATHER_COLOUR);
       }
       return [
         `<path d="${HELMET}" fill="${zone('helmet')}"/>`,

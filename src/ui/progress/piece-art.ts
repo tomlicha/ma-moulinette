@@ -44,6 +44,17 @@ export const VISOR_ART = {
   },
 };
 
+/** Le cuir noir du casque à boudins, tant qu'aucune couleur de casque n'est choisie. */
+export const LEATHER_COLOUR = '#2c292a';
+
+/** Le casque à boudins, de profil : trois bandes rembourrées sur un bandeau, chacune avec sa piqûre claire. */
+export function leatherArt(colour: string): string {
+  const bands = ['M6.5 31 Q11 9.5 28 10.5 Q40 12.5 43 25', 'M10 31 Q15 17 28 17 Q37 18 41 26', 'M15 31 Q20 23.5 28 23.5 Q34 24 37 27'];
+  const strap = (d: string) =>
+    `<path d="${d}" fill="none" stroke="#14171a" stroke-width="5.8"/><path d="${d}" fill="none" stroke="${colour}" stroke-width="4"/><path d="${d}" fill="none" stroke="#cfcac0" stroke-width=".7" stroke-dasharray="1.6 1.4"/>`;
+  return `${bands.map(strap).join('')}${strap('M6 32.5 Q24 28.5 43.5 26')}`;
+}
+
 const SHAPE: Record<Exclude<Slot, 'shoe' | 'glasses'>, string> = {
   jersey: '<path d="M14 8 L22 5 Q24 10 26 5 L34 8 L43 17 L37 24 L33 21 L33 43 L15 43 L15 21 L11 24 L5 17 Z"/>',
   shorts: '<path d="M13 8 L35 8 L40 40 L28 41 L24 22 L20 41 L8 40 Z"/>',
@@ -85,6 +96,7 @@ function shapeOf(piece: Piece, colour: string): string {
     const art = VISOR_ART[model];
     return `<path d="${art.shell}"/><path d="${art.visor}" fill="#14171a" fill-opacity=".55"/><path d="${art.cover}" fill="#14171a" stroke="none"/>`;
   }
+  if (model === 'leather') return leatherArt(LEATHER_COLOUR);
   if (piece.shape?.helmetModel === 'climb') return `${SHAPE.helmet}<g fill="#14171a" stroke="none">${CLIMB_WINDOWS}</g>`;
   return SHAPE[piece.slot];
 }

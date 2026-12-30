@@ -13,7 +13,7 @@ Le casque unique faisait casque urbain : dôme lisse, trous en gélule, cheveux 
 | 3 | Aéro caréné bicolore | route | abandonné (la forme n'a pas plu) |
 | 4 | Chrono à grand écran | contre-la-montre | modélisé et au vestiaire (« Casque à écran ») |
 | 5 | Chrono en goutte d'eau (ex « chrono large ») | contre-la-montre | modélisé et au vestiaire : silhouettes relevées sur les photos de deux casques de chrono du peloton |
-| 6 | Boudins en cuir | rétro | croquis validé |
+| 6 | Boudins en cuir | rétro | modélisé et au vestiaire (« Casque à boudins ») |
 | 7 | Coque 80-90 | rétro | croquis validé |
 | 8 | Chrono 1989 | rétro | croquis validé |
 
@@ -23,6 +23,7 @@ Le casque unique faisait casque urbain : dôme lisse, trous en gélule, cheveux 
 - Un casque à grande visière (le chrono) prend la teinte des verres et remplace les lunettes.
 - La visière est mince comme un verre de lunettes (2 mm) : une feuille posée sur la coque, jamais un volume taillé dedans, enroulée autour de la tête mais droite de haut en bas, aux bords nets (demande de Tom). Vaut pour les prochains casques à visière.
 - Le chrono à grand écran (4) suit son croquis trait pour trait (contour de la coque, de la visière et du cache-oreille), sauf sur un point : sa visière est droite, comme les autres.
+- Le casque à boudins (6) prend pour référence un vrai casque à boudins de cuir noir à piqûres claires (choix de Tom, avant le croquis) : bandeau large et son jonc, bandes plates rembourrées, traverse, attaches rivetées. De profil, les bandes suivent le croquis. Son cuir est noir ; une couleur de casque choisie le remplace, pas le fil.
 - Les casques de chrono (4, 5, 8) vont avec le vélo de triathlon, comme la roue pleine (`needs`).
 - Tous les modèles sont disponibles sans niveau à atteindre.
 - Seul le casque porté est chargé : les embarquer tous dans chaque coureur, comme les lunettes, coûterait environ 10 000 triangles par modèle.
