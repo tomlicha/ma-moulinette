@@ -1,0 +1,31 @@
+# TEMPORAIRE (vérification de boot sous charge) : retiré ensuite, jamais dans une pull request.
+name: diag-tmp
+on:
+  push:
+    branches: [claude/brave-wright-7lpu6w]
+jobs:
+  diag:
+    runs-on: ubuntu-latest
+    container:
+      image: mcr.microsoft.com/playwright:v1.65.2-noble
+      options: --ipc=host
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        profile: [iphone13, ipad]
+        shard: [1, 2]
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm i --no-save playwright@1.65.2
+      # boot (avec ses attentes) et bootavant (sans) côte à côte, processeur chargé, serveur de dev neuf à chaque tour.
+      - run: |
+          for i in 1 2 3 4; do (timeout 1800 sh -c 'while :; do :; done' >/dev/null 2>&1 &); done
+          for tour in 1 2 3 4 5 6; do
+            npm run e2e -- boot bootavant boot bootavant boot bootavant --profile ${{ matrix.profile }} --workers 3 || true
+          done
