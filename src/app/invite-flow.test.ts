@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import type { EventChange, NewEventFields } from '../infra/net/events';
 import type { GroupEvent } from '../infra/net/events-protocol';
 import { MAX_REGISTERED } from '../shared/protocol/events';
-import { InviteFlow, type InviteResult } from './invite-flow';
+import { InviteFlow, inviteState, type InviteResult } from './invite-flow';
 
 const NOW = 1_000_000;
 const ZOE = { uid: 'u-zoe', name: 'Zoé' };
@@ -22,6 +22,21 @@ function setup(events: GroupEvent[] = [event('ev1')]) {
 }
 
 describe('inviter un ami', () => {
+  it('dit ce qu’il en est d’un ami pour une sortie', () => {
+    const full = Array.from({ length: MAX_REGISTERED }, (_, i) => `R${i}`);
+    expect(inviteState(event('a'), 'u-zoe')).toBe('ask');
+    expect(inviteState(event('b', { asked: ['u-zoe'] }), 'u-zoe')).toBe('asked');
+    expect(inviteState(event('c', { going: ['u-zoe'], asked: ['u-zoe'] }), 'u-zoe')).toBe('going');
+    expect(inviteState(event('d', { riders: full }), 'u-zoe')).toBe('full');
+  });
+
+  it('invite une personne donnée, sans la choisir', async () => {
+    const { book, flow } = setup();
+    expect(await flow.sendTo('ev1', ZOE)).toEqual({ ok: true });
+    expect(book.change).toHaveBeenCalledWith({ invite: { id: 'ev1', userId: 'u-zoe' } });
+    expect(flow.guest).toBeUndefined();
+  });
+
   it('propose mes rendez-vous, avec l’état de chacun', () => {
     const full = Array.from({ length: MAX_REGISTERED }, (_, i) => `R${i}`);
     const { flow } = setup([

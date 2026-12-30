@@ -2,7 +2,7 @@
 import { EventsBook } from '../app/events-book';
 import { InviteFlow, type Guest } from '../app/invite-flow';
 import type { WallEntry } from '../app/ride-wall';
-import { BALADE_CHOICES, baladeFromValue } from '../domain/group/balade';
+import { BALADE_CHOICES } from '../domain/group/balade';
 import { calendarDays, joinedToday, signEvent, type PlannedSession } from '../domain/group/calendar';
 import { icsOf } from '../domain/group/ics';
 import { localDay } from '../domain/workout/plan-return';
@@ -11,11 +11,12 @@ import { changeEvents, fetchEvents } from '../infra/net/events';
 import { MAX_AHEAD_MS, MIN_AHEAD_MS } from '../shared/protocol/events';
 import type { DoorSign, EventAction } from '../ui/calendar/calendar-model';
 import { tellRider } from '../ui/calendar/tell-rider';
-import { defaultStart, failureText, inviteMissedText, parseStart, roomOpen, signContent, startError } from '../ui/calendar/calendar-model';
+import { defaultStart, failureText, inviteMissedText, roomOpen, signContent } from '../ui/calendar/calendar-model';
 import { setupCalendarPanel, type CalendarActions } from '../ui/calendar/calendar-panel';
 import { setupCalendarChip } from '../ui/calendar/calendar-chip';
 import { leftText } from '../ui/online/online-model';
 import { byId as $ } from '../ui/shared/dom';
+import { planRide, type PlanRideDeps } from './plan-ride';
 import { composeRideWall } from './ride-wall';
 import type { FriendsAtDoor, Wiring } from './wiring';
 
@@ -42,6 +43,13 @@ export interface CalendarKit {
 export function createCalendarKit(w: Wiring, changed: () => void): CalendarKit {
   const book = new EventsBook({ list: () => fetchEvents(), change: (c) => changeEvents(c) });
   const invites = new InviteFlow(book);
+  const planning: PlanRideDeps = {
+    invites,
+    book,
+    workout: (value) => w.catalog.resolve(value),
+    rider: () => ({ ftpW: w.readFtp(), massKg: w.riderInputs.rideMassKg }),
+    now: () => Date.now(),
+  };
   const courseName = (id: string) => w.journey.network.course(id)?.name ?? id;
   const eventOf = (id: string) => book.events.find((e) => e.id === id);
 
@@ -142,26 +150,10 @@ export function createCalendarKit(w: Wiring, changed: () => void): CalendarKit {
   }
 
   async function create(form: Parameters<CalendarActions['create']>[0]): Promise<void> {
-    const startAt = parseStart(form.date, form.time);
-    const error = startError(startAt, Date.now());
-    if (error) return panel.formError(error);
-    const workout = baladeFromValue(form.workoutValue) ?? w.catalog.resolve(form.workoutValue);
-    if (!workout) return panel.formError('Choisis une séance.');
-    const fields = {
-      // Les bornes du serveur (domain/workout/wire.ts) : un nom ou une description trop longs ne refusent pas le rendez-vous.
-      workout: { ...workout, name: workout.name.slice(0, 80), ...(workout.description && { description: workout.description.slice(0, 400) }) },
-      courseId: form.courseId,
-      startAt: startAt!,
-      visibility: form.visibility,
-      // Comme un groupe créé sur le moment : le groupe roulera à l'allure de son créateur.
-      ftpW: w.readFtp(),
-      massKg: w.riderInputs.rideMassKg,
-    };
-    // Programmé depuis « Inviter » : la personne y est invitée dans la foulée.
-    const result = await invites.create(fields);
-    if (!result.ok) return panel.formError(failureText(result.reason));
+    const result = await planRide(planning, form);
+    if (!result.ok) return panel.formError(result.error);
     panel.formDone();
-    if (!result.invited.ok) panel.notice(inviteMissedText(result.invited.reason));
+    if (result.missed) panel.notice(inviteMissedText(result.missed));
   }
 
   async function sendInvite(id: string): Promise<void> {
