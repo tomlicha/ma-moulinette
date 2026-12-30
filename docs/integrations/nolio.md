@@ -16,7 +16,7 @@ npx wrangler secret put NOLIO_CLIENT_SECRET -c wrangler.app.toml
 npx wrangler secret put NOLIO_ENCRYPTION_KEY -c wrangler.app.toml   # 32 caractères au moins
 ```
 
-Adresse de retour à déclarer : `https://ma-moulinette-ride.moulinette-ride.workers.dev/api/integrations/nolio/callback`.
+Adresse de retour à déclarer : `https://mamoulinette.com/api/integrations/nolio/callback`.
 
 L'entrée « Nouveautés » est `src/domain/whatsnew/catalog/2026-12-04-nolio.ts` : la redater si la fusion tarde.
 
