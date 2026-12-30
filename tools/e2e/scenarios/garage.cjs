@@ -88,7 +88,7 @@ module.exports = async function garage({ browser, url }) {
         label,
         garage: document.querySelector('.home').dataset.garage,
         // Les objets qui ouvrent un panneau : visibles, assez grands pour un doigt, dans l'écran.
-        spots: ['wardrobe', 'board', 'showcase', 'poster', 'computer', 'rider'].filter((id) => {
+        spots: ['wardrobe', 'board', 'showcase', 'records', 'poster', 'computer', 'rider'].filter((id) => {
           const el = spot(id);
           if (!vis(el) || !inScreen(el)) return false;
           const r = el.getBoundingClientRect();
