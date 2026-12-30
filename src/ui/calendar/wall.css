@@ -3,6 +3,8 @@
  * croix en haut, un bouton sur chaque affiche, la barre en bas, à la place de « Ta sortie ».
  */
 
+/* La pastille « Salle ouverte » : la barre du mur dit déjà « Entrer ». */
+body:has(.home[data-wall]) .cal-room { display: none; }
 #garage-wall { position: absolute; inset: 0; z-index: 8; pointer-events: none; color: var(--fg); }
 #garage-wall > * { --wall-left: max(16px, env(safe-area-inset-left)); --wall-right: max(16px, env(safe-area-inset-right)); --wall-top: max(16px, env(safe-area-inset-top)); --wall-reserve: 132px; }
 #garage-wall [hidden] { display: none !important; }
@@ -19,7 +21,7 @@ button.wall-close { position: absolute; right: var(--wall-right); top: var(--wal
 button.wall-poster { position: absolute; padding: 0; border: 0; border-radius: 6px; background: transparent; box-shadow: none; }
 button.wall-poster[aria-pressed='true'] { box-shadow: 0 0 0 2px #fff, 0 0 0 7px var(--accent), 0 0 0 9px #fff; }
 button.wall-poster:hover { background: rgb(255 255 255 / .08); }
-button.wall-poster:focus-visible { outline: 3px solid var(--fg); outline-offset: 12px; }
+button.wall-poster:focus-visible { outline: 3px solid var(--fg); outline-offset: 9px; }
 button.wall-arrow { position: absolute; translate: -50% -50%; display: grid; place-items: center; width: 44px; height: 44px; padding: 0 0 4px; border: 0; border-radius: 50%; background: #fff; color: var(--fg); font-size: 1.8rem; line-height: 1; box-shadow: var(--shadow-card); }
 
 /* La barre : la même place et la même taille que « Ta sortie ». */

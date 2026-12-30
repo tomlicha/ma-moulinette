@@ -125,13 +125,15 @@ export class WallView {
     const top = this.title.getBoundingClientRect().bottom - this.host.getBoundingClientRect().top;
     const reserve = parseFloat(getComputedStyle(this.host).getPropertyValue('--wall-reserve')) || 0;
     const clamp = (v: number, min: number, max: number) => Math.min(max, Math.max(min, v));
-    return { top: clamp((top + 8) / sceneHeight, 0.05, 0.3), bottom: clamp((sceneHeight - reserve - 10) / sceneHeight, 0.5, 0.92) };
+    return { top: clamp((top + 16) / sceneHeight, 0.05, 0.3), bottom: clamp((sceneHeight - reserve - 10) / sceneHeight, 0.5, 0.92) };
   }
 
   private touch(i: number): void {
     if (this.dragged) return;
     const p = this.state?.posters[i];
     if (!p) return;
+    // Safari ne donne pas le focus au bouton touché : sans cela, l'anneau resterait sur l'affiche quittée.
+    this.posters[i]!.focus({ preventScroll: true });
     if ('id' in p) this.actions.pick(p.id);
     else this.actions.propose();
   }

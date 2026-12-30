@@ -16,6 +16,7 @@ import type { GarageItem, SpotId } from '../domain/garage/layout';
 import { showcaseLabel, showcaseOf } from '../domain/garage/showcase';
 import { scaleFor } from '../domain/workout/scale';
 import type { GarageView } from '../render/garage/garage-view';
+import type { WallPoster } from '../render/garage/ride-poster';
 import type { GarageShowcaseView } from '../ui/home/garage-showcase-view';
 import { posterProfile } from '../render/garage/poster-art';
 import { courseSummary } from '../ui/home/course-selection';
@@ -99,6 +100,36 @@ export function composeGarageKit(w: Wiring, style: HomeStyle): OpenSlot {
     },
   );
   const gear = new GarageGearView($('garage-gear-list'), { kicker: $('garage-gear-kicker'), title: $('garage-gear-title') }, (item) => add(item));
+
+  /** Les affiches des sorties (composition/ride-wall.ts), gardées pour la scène qui renaît. */
+  let posters: readonly (WallPoster | undefined)[] = [];
+  let hungPosters = '';
+  const hangPosters = () => {
+    if (view) void view.setWall(posters).then(() => stage.redraw());
+  };
+  w.calendar.attachWall({
+    hang: (p) => {
+      const key = JSON.stringify(p);
+      if (key === hungPosters) return;
+      hungPosters = key;
+      posters = p;
+      hangPosters();
+    },
+    face: (on, band) => {
+      if (on) home.dataset.wall = '';
+      else delete home.dataset.wall;
+      if (band) view?.setWallBand(band);
+      view?.setFocus(on ? 'wall' : 'room', 1, reducedMotion || !!view.slow);
+      stage.redraw();
+    },
+    places: () => {
+      if (!view) return [];
+      const [at, box] = [canvas.getBoundingClientRect(), home.getBoundingClientRect()];
+      return view.wallRects().map((r) => r && { ...r, x: r.x + at.left - box.left, y: r.y + at.top - box.top });
+    },
+    onFrame: (cb) => frameHooks.add(cb),
+    plug: () => pick('bike'),
+  });
 
   const placeAll = (v: GarageView) => {
     const rects = v.rects();
@@ -185,7 +216,9 @@ export function composeGarageKit(w: Wiring, style: HomeStyle): OpenSlot {
     doorOpener = opener;
     door.open();
     stage.visit('door');
-    w.calendar.openWithFriends(friendsAtDoor, rendezvous);
+    // Le garage à l'écran : le mur de droite. Sans 3D, ou pas encore prête : le panneau.
+    if (view && home.dataset.garage === 'ready') w.calendar.openWall(friendsAtDoor);
+    else w.calendar.openWithFriends(friendsAtDoor, rendezvous);
   }
   function closeDoor(): void {
     door?.close();
@@ -854,6 +887,7 @@ export function composeGarageKit(w: Wiring, style: HomeStyle): OpenSlot {
       await showPoster();
       showScreen();
       showChips();
+      hangPosters();
       labelDoor();
       showSign();
       dress();

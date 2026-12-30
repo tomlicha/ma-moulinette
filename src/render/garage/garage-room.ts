@@ -565,6 +565,8 @@ export function buildGarageRoom(canvases: { board: HTMLCanvasElement; blankBoard
     const { mesh, texture } = paintedPlane(w - 0.03, h - 0.042, canvases.wall[i]!, group);
     mesh.rotation.y = -Math.PI / 2;
     mesh.position.x = -d / 2;
+    // Le mur de droite reçoit peu de jour : l'affiche s'éclaire un peu d'elle-même, pour se lire.
+    Object.assign(mesh.material as THREE.MeshStandardMaterial, { emissiveMap: texture, emissive: new THREE.Color(0xffffff), emissiveIntensity: 0.25 });
     return { group, texture };
   });
 
