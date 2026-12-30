@@ -45,12 +45,19 @@ function contextFor(options = {}) {
 const DRAW_EVERY_MS = 30_000;
 
 /**
+ * Densité de pixels des vues 3D (garage et route) pendant les scénarios : le processeur calcule chaque pixel. L'interface
+ * garde celle de l'appareil. `fullResolution: true` : le scénario mesure la densité du canevas (`resolution`).
+ */
+const TEST_PIXEL_RATIO = 0.5;
+
+/**
  * Un contexte neuf pour le profil actif ; sur iOS, l'application se croit installée (plein écran, sans invitation).
  * `fullRender: true` : le scénario teste la vue 3D, qui se redessine à chaque image comme chez le cycliste.
  */
-async function newContext(browser, { fullRender = false, ...options } = {}) {
+async function newContext(browser, { fullRender = false, fullResolution = false, ...options } = {}) {
   const context = await browser.newContext(contextFor(options));
   if (!fullRender) await context.addInitScript((ms) => void (window.__moulinetteDrawEveryMs = ms), DRAW_EVERY_MS);
+  if (!fullResolution) await context.addInitScript((ratio) => void (window.__moulinettePixelRatio = ratio), TEST_PIXEL_RATIO);
   // Le serveur de dev peut mettre plus de 5 s à servir une page (modules à transformer), surtout sur un runner de CI : les
   // navigations (goto, reload) ont un délai large, indépendant de celui des gestes que chaque scénario règle pour sa page.
   const newPage = context.newPage.bind(context);

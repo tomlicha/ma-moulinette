@@ -14,6 +14,7 @@ import { placeFaces, type Showcase } from '../../domain/garage/showcase';
 import type { Kit } from '../core/region-material';
 import { paintsOf } from '../../domain/progress/wardrobe/wardrobe';
 import { releasable } from '../core/release';
+import { capPixelRatio } from '../core/pixel-cap';
 import { createRenderer } from '../core/renderer';
 import { BIKE_NODE } from '../core/asset-contract';
 import { RegionMaterial } from '../core/region-material';
@@ -234,6 +235,7 @@ export class GarageView {
   static async create(canvas: HTMLCanvasElement, character: Character = 'm'): Promise<GarageView> {
     const [{ renderer }, { avatar, bike, shoes }] = await Promise.all([createRenderer(canvas, false, { alpha: true }), loadGarageAssets(character)]);
     const coarse = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
+    capPixelRatio(renderer);
     renderer.setPixelRatio(Math.min(devicePixelRatio || 1, coarse ? 1.5 : 2));
     const release = releasable(renderer);
     const view = new GarageView(renderer, avatar, bike, shoes);

@@ -71,6 +71,8 @@ Un appareil en échec ne cache pas les autres (`fail-fast: false`) ; les traces 
 
 Sans GPU, le navigateur dessine la 3D avec le processeur et la page ne répond pas pendant ce temps (mesure du 27 novembre 2026 sur un runner : une image en 1,3 s sur `desktop`, 3,4 s sur `mac`, qui a quatre fois plus de pixels). `newContext` demande donc à l'application (en développement seulement) de ne redessiner la scène que toutes les 30 s, à l'ouverture de la sortie et au changement de taille. Un scénario qui teste la vue 3D passe `fullRender: true` (`app`, `gpu`). Le rendu continu n'est donc vérifié que par ces deux-là.
 
+Les vues 3D (garage et route) se dessinent aussi en **basse définition** (densité 0,5 au plus, `TEST_PIXEL_RATIO` de lib.cjs, lue par `src/render/core/pixel-cap.ts` en développement seulement) : sans carte graphique, le processeur calcule chaque pixel. L'interface garde la densité de l'appareil ; les captures de la 3D sont donc plus floues. Un scénario qui mesure la densité du canevas demande `fullResolution: true` (`resolution`).
+
 ## Les cinq appareils
 
 Chaque fonctionnalité se teste sur cinq profils (règle de CLAUDE.md) : `desktop` (Chromium 1280 × 800), `mac` (Chromium sous macOS : Chrome et Edge ; Safari n'a pas de Bluetooth web, 1280 × 800), `pixel9` (Chromium Android, 915 × 412 paysage plein écran, tactile), `iphone13` (WebKit iOS, 844 × 390 plein écran, tactile) et `ipad` (WebKit iPadOS, 1194 × 834, tactile). Les profils sont définis dans [lib.cjs](lib.cjs) (`PROFILES`).
