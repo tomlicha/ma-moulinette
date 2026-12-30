@@ -59,13 +59,6 @@ describe('le focus revient à qui a ouvert le mur', () => {
     expect(doc.activeElement).toBe(door);
   });
 
-  it('un mur ouvert sans focus (Safari au doigt) : la page n’est pas un ouvreur, la porte le reçoit', () => {
-    const { doc, button, back } = page();
-    const door = button();
-    back.want(doc.body as never, door);
-    expect(doc.activeElement).toBe(door);
-  });
-
   it('le focus resté sur un bouton du mur caché (WebKit ne l’a pas encore retiré) ne compte pas', () => {
     const { doc, button, onWall, back } = page();
     const [poster, opener, door] = [button(), button(), button()];

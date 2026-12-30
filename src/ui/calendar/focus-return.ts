@@ -18,9 +18,9 @@ export class FocusReturn {
     private readonly left: { contains(node: never): boolean },
   ) {}
 
-  /** `opener` qui n'est plus là (enseigne retirée, nom redessiné) ou qui n'en était pas un : `fallback`. */
+  /** `opener` qui n'est plus là (enseigne retirée, nom redessiné) : `fallback`. */
   want(opener: Focusable | undefined, fallback: Focusable): void {
-    this.target = opener && opener !== this.page.body && opener.isConnected && !opener.hidden ? opener : fallback;
+    this.target = opener?.isConnected && !opener.hidden ? opener : fallback;
     this.retry();
   }
 

@@ -5,7 +5,7 @@ import type { Guest } from '../app/invite-flow';
 import type { GroupEvent } from '../infra/net/events-protocol';
 import type { WallPoster } from '../render/garage/ride-poster';
 import { failureText } from '../ui/calendar/calendar-model';
-import { FocusReturn, type Focusable } from '../ui/calendar/focus-return';
+import { FocusReturn } from '../ui/calendar/focus-return';
 import { RideBarView } from '../ui/calendar/ride-bar-view';
 import { emptyBar, friendBar, posterLabel, posterTexts, rideBar, wallSubtitle, type BarAct, type BarContent } from '../ui/calendar/wall-model';
 import { WallView, type WallViewState } from '../ui/calendar/wall-view';
@@ -54,8 +54,6 @@ export function composeRideWall(w: Wiring, host: RideWallHost): RideWallKit {
   let door: FriendsAtDoor | undefined;
   let unwatch: (() => void) | undefined;
   let counting: ReturnType<typeof setInterval> | undefined;
-  /** Qui a ouvert le mur : le focus lui revient à la fermeture. */
-  let opener: Focusable | undefined;
   const back = new FocusReturn(document, root);
 
   const wall = new RideWall({
@@ -174,16 +172,15 @@ export function composeRideWall(w: Wiring, host: RideWallHost): RideWallKit {
   function close(): void {
     const left = quit();
     if (!left) return;
-    left.closed();
+    const opener = left.closed();
     const spot = document.querySelector<HTMLElement>('[data-spot="door"]');
-    if (spot) back.want(opener, spot);
+    if (spot) back.want(opener || undefined, spot);
   }
 
   function open(f: FriendsAtDoor, at?: WallEntry): void {
     if (!f.state().open) return; // refermée pendant le chargement
     quit();
     door = f;
-    opener = document.activeElement instanceof HTMLElement ? document.activeElement : undefined;
     unwatch = f.onChange(() => (f.state().open ? wall.refresh() : void quit()));
     wall.open(at);
     face();

@@ -227,10 +227,12 @@ export function composeGarageKit(w: Wiring, style: HomeStyle): OpenSlot {
     if (view && home.dataset.garage === 'ready') w.calendar.openWall(friendsAtDoor, at);
     else w.calendar.openWithFriends(friendsAtDoor, rendezvous);
   }
-  function closeDoor(): void {
+  function closeDoor(): HTMLElement {
     door?.close();
     // Un nom touché a pu être redessiné entre-temps.
-    (doorOpener?.isConnected ? doorOpener : spots.button('door')).focus({ preventScroll: true });
+    const to = doorOpener?.isConnected ? doorOpener : spots.button('door');
+    to.focus({ preventScroll: true });
+    return to;
   }
 
   // --- Les objets touchés ---

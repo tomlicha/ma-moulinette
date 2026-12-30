@@ -66,8 +66,8 @@ export interface FriendsAtDoor {
   join(slot: number): void;
   /** « Tous les coureurs » : le panneau « Rouler avec d'autres ». */
   everyone(): void;
-  /** Le panneau s'est fermé : la porte aussi. */
-  closed(): void;
+  /** Le panneau s'est fermé : la porte aussi. Rend ce qui doit reprendre le focus (le mur le lui redonne, la caméra revenue). */
+  closed(): HTMLElement | void;
 }
 
 /** La scène du garage vue par le mur des sorties (composition/garage-kit.ts la tient, ride-wall.ts s'en sert). */
