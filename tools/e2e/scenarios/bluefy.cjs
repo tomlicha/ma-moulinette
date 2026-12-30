@@ -215,6 +215,8 @@ async function bluefy({ playwright, browser, url }) {
   await page.evaluate(() => document.querySelector('#recap')?.close?.());
 
   // Sans `getDevices`, Bluefy ne retrouve pas le trainer au lancement : la page le dit, et « Reconnecter » suffit.
+  // Recharger pendant que la vue 3D charge encore ses modules coupe leurs requêtes, et WebKit compte ces coupures en erreurs.
+  await lib.waitForRender(page);
   await page.reload({ waitUntil: 'load' });
   await sleep(2000);
   await steps.mark('rechargé : trainer connu, reconnexion à la main', {
