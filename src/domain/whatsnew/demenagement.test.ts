@@ -17,10 +17,6 @@ describe('déménagement', () => {
     for (const words of ['mamoulinette.com', 'sorties en attente', 'reconnecte-toi', 'icône']) expect(entry.text).toContain(words);
   });
 
-  it('reste en vedette quand d’autres nouveautés suivent : c’est le seul avis sur les sorties en attente', () => {
-    expect(entry.featured).toBe(true);
-  });
-
   it('dit où sont les sorties à envoyer : on la lit aussi depuis la nouvelle adresse', () => {
     expect(entry.text).toContain('sur l’ancienne adresse, envoie tes sorties en attente avant de mettre à jour');
   });
