@@ -1,6 +1,6 @@
 'use strict';
 // Le casque au vestiaire du garage : une seule entrée « Casque », avec les volets Couleur et Modèle (l'aéro d'origine, le
-// grimpeur ajouré, les deux chronos, le casque à boudins et la coque 80-90, à tous ; la couleur de celui-ci est son cuir, noir ou marron), et « Lunettes » avec les volets Modèle et Verres. Vérifie que les cases tiennent
+// grimpeur ajouré, les deux chronos, le casque à boudins, la coque 80-90 et le chrono de 1989, à tous ; la couleur de celui-ci est son cuir, noir ou marron), et « Lunettes » avec les volets Modèle et Verres. Vérifie que les cases tiennent
 // dans le panneau (cibles de 44 px, sans défilement), que les coques à part ne sont pas chargées au lancement, qu'elles le
 // sont quand on les porte, que les chronos enfourchent le vélo de triathlon, que le choix est gardé après un rechargement,
 // qu'on part avec (trainer simulé) et que la course à pied n'a ni modèle ni sous-menu au casque.
@@ -13,10 +13,10 @@ module.exports = async function casque({ browser, url }) {
   page.setDefaultTimeout(60_000);
   const profile = activeProfile()?.name ?? 'desktop';
   const shot = (name) => screenshot(page, path.join(ROOT, '.e2e', `casque-${profile}-${name}.png`));
-  const shells = { climb: 0, chrono: 0, screen: 0, leather: 0, retro: 0 };
+  const shells = { climb: 0, chrono: 0, screen: 0, leather: 0, retro: 0, tt89: 0 };
   page.on('request', (r) => {
     // Le serveur de dev sert aussi le chemin du fichier comme module (`?import`) : ce n'est pas le modèle.
-    const model = !r.url().includes('?import') && /\/helmet-(climb|chrono|screen|leather|retro)(?:-[\w-]+)?\.glb/.exec(r.url())?.[1];
+    const model = !r.url().includes('?import') && /\/helmet-(climb|chrono|screen|leather|retro|tt89)(?:-[\w-]+)?\.glb/.exec(r.url())?.[1];
     if (model) shells[model]++;
   });
   const home = () => page.waitForFunction(() => document.querySelector('[data-view="accueil"] .home')?.dataset.garage, null, { timeout: 60_000 });
@@ -133,6 +133,19 @@ module.exports = async function casque({ browser, url }) {
   await steps.mark('coque 80-90 portée', { parts: 'helmet,helmetmodel', outfit: 'bike:velo-triathlon,helmetmodel:casque-80,leather:cuir-marron', photos: true, fits: true });
   await shot('80');
   if (!shells.retro) steps.fail('la coque du casque 80-90 n’a pas été chargée');
+  // Le septième casque est sur la deuxième page.
+  const turn = (name) => page.locator(`#garage-wardrobe .gw-foot button[aria-label="${name}"]`).click();
+  await turn('Pièces suivantes');
+  await settled();
+  await steps.mark('les casques, page 2', { pieces: 'casque-1989', photos: true, fits: true, small: '', clipped: '' });
+  await piece('casque-1989');
+  await settled();
+  await sleep(1500);
+  await steps.mark('chrono de 1989 porté', { outfit: 'bike:velo-triathlon,helmetmodel:casque-1989,leather:cuir-marron', photos: true, fits: true });
+  await shot('1989');
+  if (!shells.tt89) steps.fail('la coque du casque de 1989 n’a pas été chargée');
+  await turn('Pièces précédentes');
+  await settled();
   await piece('casque-chrono');
   await settled();
   await steps.mark('un autre casque : le volet Couleur redevient sa peinture', { parts: 'helmet,helmetmodel', fits: true });

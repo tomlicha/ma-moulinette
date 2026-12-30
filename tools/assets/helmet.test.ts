@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { FIGURE } from './figure.ts';
 import { hairCover, hairPoints } from './head.ts';
 import { LEATHER, LEATHER_STRIPS } from './helmet-cage.ts';
-import { AERO, CHRONO, CLIMB, RETRO, SCREEN, helmetShell } from './helmet.ts';
+import { AERO, CHRONO, CLIMB, PURSUIT, RETRO, SCREEN, helmetShell } from './helmet.ts';
 import { REGION } from '../../src/render/core/asset-contract.ts';
 import { finishesOf } from '../../src/render/core/region-material.ts';
 import { paintsOf } from '../../src/domain/progress/wardrobe/wardrobe.ts';
@@ -221,6 +221,29 @@ describe('la coque des années 80-90', () => {
   for (const [name, face] of Object.entries(FIGURE)) {
     it(`les cheveux (${name}) ne la traversent pas`, () => {
       const through = hairPoints(face.face, hairCover).filter((p) => retro.rimCut(p[1], p[2]) < -0.006 && retro.cover(...p) > 0);
+      expect(through).toEqual([]);
+    });
+  }
+});
+
+describe('le chrono de 1989', () => {
+  const pursuit = helmetShell(PURSUIT);
+
+  it('sa queue finit en pointe, à hauteur du front, et dépasse de loin la nuque', () => {
+    const wide = (z: number) => Array.from({ length: 160 }, (_, i) => i * 0.001).filter((x) => Array.from({ length: 120 }, (_, j) => j * 0.0015).some((y) => pursuit.solid(x, y, z) < 0)).length * 0.001;
+    expect(wide(-0.19)).toBeGreaterThan(0);
+    expect(wide(-0.19)).toBeLessThan(0.025);
+    expect(wide(0)).toBeGreaterThan(0.085);
+    expect(wide(-0.215)).toBe(0);
+  });
+
+  it('il laisse les oreilles libres : son bord passe au-dessus d’elles', () => {
+    for (let y = -0.02; y < 0.025; y += 0.004) expect(pursuit.solid(0.085, y, -0.005)).toBeGreaterThan(0);
+  });
+
+  for (const [name, face] of Object.entries(FIGURE)) {
+    it(`les cheveux (${name}) ne le traversent pas`, () => {
+      const through = hairPoints(face.face, hairCover).filter((p) => pursuit.rimCut(p[1], p[2]) < -0.006 && pursuit.cover(...p) > 0);
       expect(through).toEqual([]);
     });
   }

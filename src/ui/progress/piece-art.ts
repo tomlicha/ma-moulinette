@@ -60,6 +60,11 @@ export function retroArt(colour: string): string {
   return `<path d="M5 31Q4 9 26 8Q44 9 44 27Q27 26 16 32Q9 37 5 31Z" fill="${colour}"/><path d="M6 25L18 18L20 22L27 16L43 22V26Q27 26 16 32L8 33Z" fill="#ff3d8b" stroke="none"/><path d="M7 29L18 23L23 26L16 32L8 33Z" fill="#ffd23a" stroke="none"/><path d="M11 19l3-4M19 13l5-2M31 12l5 3M25 23l5-1M36 21l4 1" stroke="#14171a" stroke-width="3.2"/>`;
 }
 
+/** Le chrono de 1989, de profil : la goutte à queue pointue, sa bande et ses deux fentes. */
+export function pursuitArt(colour: string, band: string): string {
+  return `<path d="M3 26L17 17Q27 9 37 12Q45 16 45 28Q37 28 31 31Q26 28 22 31L18 34Q12 28 3 26Z" fill="${colour}"/><path d="M3 26Q22 17 45 24" fill="none" stroke="${band}" stroke-width="4"/><path d="M32 15l4 3M38 15l3 4" stroke="#14171a" stroke-width="2"/>`;
+}
+
 const SHAPE: Record<Exclude<Slot, 'shoe' | 'glasses'>, string> = {
   jersey: '<path d="M14 8 L22 5 Q24 10 26 5 L34 8 L43 17 L37 24 L33 21 L33 43 L15 43 L15 21 L11 24 L5 17 Z"/>',
   shorts: '<path d="M13 8 L35 8 L40 40 L28 41 L24 22 L20 41 L8 40 Z"/>',
@@ -105,6 +110,7 @@ function shapeOf(piece: Piece, colour: string): string {
   if (piece.slot === 'leather') return leatherArt(colour);
   if (model === 'leather') return leatherArt(LEATHER_COLOUR);
   if (model === 'retro') return retroArt(colour);
+  if (model === 'tt89') return pursuitArt(colour, '#f4f4f0');
   if (piece.shape?.helmetModel === 'climb') return `${SHAPE.helmet}<g fill="#14171a" stroke="none">${CLIMB_WINDOWS}</g>`;
   return SHAPE[piece.slot];
 }
