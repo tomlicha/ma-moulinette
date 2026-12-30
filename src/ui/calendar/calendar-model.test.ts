@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { localDay } from '../../domain/workout/plan-return';
 import type { GroupEvent } from '../../infra/net/events-protocol';
-import { dayLabel, defaultStart, eventActions, failureText, parseStart, ridersText, roomOpen, initials, signContent, startError, timeText, panelScreen, inviteRows, inviteMissedText, planHint } from './calendar-model';
+import { dayLabel, defaultStart, failureText, parseStart, ridersText, roomOpen, initials, signContent, startError, timeText, panelScreen, inviteRows, inviteMissedText, planHint } from './calendar-model';
 
 const at = (h: number, m = 0, day = 23) => new Date(2026, 11, day, h, m).getTime();
 const event = (over: Partial<GroupEvent> = {}) =>
@@ -27,31 +27,8 @@ describe('les mots du calendrier', () => {
   });
 });
 
-describe('les boutons d’un rendez-vous', () => {
+describe('la salle ouverte à l’accueil', () => {
   const noon = at(12);
-  it('avant l’ouverture : s’inscrire, se désinscrire, ou annuler le sien', () => {
-    expect(eventActions(event(), noon)).toEqual(['join']);
-    expect(eventActions(event({ joined: true }), noon)).toEqual(['leave']);
-    expect(eventActions(event({ joined: true, mine: true }), noon)).toEqual(['cancel']);
-  });
-
-  it('salle ouverte : y entrer ; le créateur peut encore annuler avant l’heure', () => {
-    expect(eventActions(event(), at(18, 21))).toEqual(['enter']);
-    expect(eventActions(event({ joined: true, mine: true }), at(18, 21))).toEqual(['enter', 'cancel']);
-    expect(eventActions(event({ joined: true, mine: true }), at(18, 40))).toEqual(['enter']);
-  });
-
-  it('invité : répondre oui, ou « Non merci », salle ouverte comprise ; plus après « J’y serai »', () => {
-    expect(eventActions(event({ invitedBy: 'Marc' }), noon)).toEqual(['join', 'decline']);
-    expect(eventActions(event({ invitedBy: 'Marc' }), at(18, 21))).toEqual(['enter', 'decline']);
-    expect(eventActions(event({ invitedBy: 'Marc', joined: true }), noon)).toEqual(['leave']);
-  });
-
-  it('annulé ou fini : plus rien à faire', () => {
-    expect(eventActions(event({ cancelled: true, joined: true }), noon)).toEqual([]);
-    expect(eventActions(event(), at(20))).toEqual([]);
-  });
-
   it('l’accueil signale la salle ouverte où l’on est inscrit', () => {
     const events = [event({ id: 'a' }), event({ id: 'b', joined: true })];
     expect(roomOpen(events, noon)).toBeUndefined();

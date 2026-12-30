@@ -6,6 +6,8 @@ import type { EventsFailure } from '../../infra/net/events';
 import type { GroupEvent } from '../../infra/net/events-protocol';
 import { MAX_AHEAD_MS, MAX_INVITED, MAX_REGISTERED, MAX_UPCOMING, MIN_AHEAD_MS, roomWindow } from '../../shared/protocol/events';
 
+export { eventActions, type EventAction } from '../../domain/group/ride-actions';
+
 /** Les mots et les choix du calendrier (docs/superpowers/specs/2026-12-23-calendrier-design.md), sans DOM. */
 
 const pad = (n: number) => String(n).padStart(2, '0');
@@ -27,22 +29,6 @@ export function timeText(ms: number): string {
 }
 
 export const ridersText = (riders: readonly string[]): string => `${riders.length} inscrit${riders.length > 1 ? 's' : ''}`;
-
-/** `enter` : rejoindre la salle ; `join` : « J'y serai » ; `leave` : « Je n'y serai plus » ; `cancel` : annuler le sien. */
-export type EventAction = 'enter' | 'join' | 'leave' | 'cancel' | 'decline';
-
-/** Ce qu'on peut faire d'un rendez-vous maintenant, le geste principal d'abord. */
-export function eventActions(e: GroupEvent, now: number): EventAction[] {
-  const window = roomWindow(e, now);
-  if (e.cancelled || window === 'over') return [];
-  const actions: EventAction[] = [];
-  if (window === 'open') actions.push('enter');
-  else if (!e.joined) actions.push('join');
-  else if (!e.mine) actions.push('leave');
-  if (e.mine && now < e.startAt) actions.push('cancel');
-  if (!e.joined && e.invitedBy !== undefined) actions.push('decline');
-  return actions;
-}
 
 /** Le rendez-vous où l'on est inscrit et dont la salle est ouverte, pour l'accueil. */
 export function roomOpen(events: readonly GroupEvent[], now: number): { id: string; text: string } | undefined {
