@@ -237,6 +237,12 @@ describe('le chrono de 1989', () => {
     expect(wide(-0.215)).toBe(0);
   });
 
+  it('il se porte enfoncé : son bord arrive sur le front, juste au-dessus des lunettes', () => {
+    // `rimCut` est positif sous le bord (retiré), négatif au-dessus (gardé) ; avant, le bord était à 0,05.
+    expect(pursuit.rimCut(0.042, 0.11)).toBeLessThan(0);
+    expect(pursuit.rimCut(0.03, 0.11)).toBeGreaterThan(0);
+  });
+
   it('il laisse les oreilles libres : son bord passe au-dessus d’elles', () => {
     for (let y = -0.02; y < 0.025; y += 0.004) expect(pursuit.solid(0.085, y, -0.005)).toBeGreaterThan(0);
   });

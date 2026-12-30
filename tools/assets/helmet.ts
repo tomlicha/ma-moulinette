@@ -880,16 +880,23 @@ export const RETRO: HelmetDesign = {
 
 // Le chrono de 1989 : la goutte à queue pointue, d'après le croquis validé (profil) et les photos d'un casque de
 // l'époque (dessus, face). Silhouettes en (z, hauteur), du bout de la queue au front.
-const PURSUIT_WAIST: [number, number][] = [[-0.2, 0.062], [-0.17, 0.058], [-0.13, 0.059], [-0.07, 0.055], [-0.02, 0.058], [0.05, 0.061], [0.1, 0.066], [0.124, 0.068]];
+/** La coque se porte enfoncée : tout le dessin (silhouettes, bord, fentes, bande) descend d'autant sur la tête. */
+const PURSUIT_DROP = 0.013;
+const pursuitLow = (line: [number, number][]): [number, number][] => line.map(([z, y]) => [z, y - PURSUIT_DROP]);
+const pursuitPoint = (u: number, v: number): Point => {
+  const [z, y] = sketched(u, v);
+  return [z, y - PURSUIT_DROP];
+};
+const PURSUIT_WAIST = pursuitLow([[-0.2, 0.062], [-0.17, 0.058], [-0.13, 0.059], [-0.07, 0.055], [-0.02, 0.058], [0.05, 0.061], [0.1, 0.066], [0.124, 0.068]]);
 const PURSUIT_UP: [number, number][] = [[-0.2, 0.004], [-0.17, 0.026], [-0.13, 0.051], [-0.1, 0.073], [-0.043, 0.094], [0.02, 0.095], [0.061, 0.083], [0.092, 0.059], [0.113, 0.038], [0.126, 0.028]];
 /** Vu de dessus : une goutte, la plus large juste derrière le front. */
 const PURSUIT_HALF: [number, number][] = [[-0.2, 0.004], [-0.17, 0.034], [-0.13, 0.064], [-0.09, 0.083], [-0.04, 0.096], [0.01, 0.1], [0.05, 0.096], [0.09, 0.084], [0.113, 0.072], [0.126, 0.052]];
-const PURSUIT_EGG = { centre: [0, 0.06, -0.01] as V3, r: { x: 0.1, y: 0.095, front: 0.136, back: 0.19 }, n: 2.2 };
+const PURSUIT_EGG = { centre: [0, 0.06 - PURSUIT_DROP, -0.01] as V3, r: { x: 0.1, y: 0.095, front: 0.136, back: 0.19 }, n: 2.2 };
 
 /** La direction, depuis le centre, du point du flanc (d'un côté `s`) vu de profil en (u, v) du croquis. */
 function pursuitFlank(s: 1 | -1, u: number, v: number): V3 {
   const { centre: C, r: R, n: N } = PURSUIT_EGG;
-  const [z, y] = sketched(u, v);
+  const [z, y] = pursuitPoint(u, v);
   const b = Math.abs(y - curve(PURSUIT_WAIST)(z)) / curve(PURSUIT_UP)(z);
   const x = curve(PURSUIT_HALF)(z) * Math.pow(Math.max(0.04, 1 - b ** N), 1 / N);
   return [(s * x) / R.x, (y - C[1]) / R.y, (z - C[2]) / (z > C[2] ? R.front : R.back)];
@@ -899,7 +906,7 @@ function pursuitFlank(s: 1 | -1, u: number, v: number): V3 {
 const slit = (s: 1 | -1, points: Point[]): Blade => points.map(([u, v], i) => [...pursuitFlank(s, u, v), i === 0 || i === points.length - 1 ? 0.0018 : 0.0058] as Blade[number]);
 
 /** La bande du flanc, de la pointe de la queue au front. */
-const SWOOSH: Point[] = ([[10, 148], [10, 148], [58, 133], [96, 122], [132, 113], [170, 111], [216, 118], [262, 136], [284, 156], [284, 156], [250, 149], [204, 145], [156, 151], [108, 164], [72, 153]] as Point[]).map(([u, v]) => sketched(u, v));
+const SWOOSH: Point[] = ([[10, 148], [10, 148], [58, 133], [96, 122], [132, 113], [170, 111], [216, 118], [262, 136], [284, 156], [284, 156], [250, 149], [204, 145], [156, 151], [108, 164], [72, 153]] as Point[]).map(([u, v]) => pursuitPoint(u, v));
 const SWOOSH_LINE = closedCurve(SWOOSH);
 
 export const PURSUIT: HelmetDesign = {
@@ -909,7 +916,7 @@ export const PURSUIT: HelmetDesign = {
   box: [[-0.13, -0.03, -0.22], [0.13, 0.19, 0.15]],
   tail: { z: -0.3, slope: 0, round: 0.01 },
   // Les oreilles libres ; derrière elles le bord descend, puis remonte droit jusqu'à la pointe.
-  rim: [[-0.2, 0.061], [-0.161, 0.054], [-0.127, 0.044], [-0.098, 0.032], [-0.074, 0.018], [-0.05, 0.029], [-0.022, 0.036], [0.003, 0.038], [0.026, 0.031], [0.074, 0.045], [0.123, 0.052], [0.14, 0.055]],
+  rim: pursuitLow([[-0.2, 0.061], [-0.161, 0.054], [-0.127, 0.044], [-0.098, 0.032], [-0.074, 0.018], [-0.05, 0.029], [-0.022, 0.036], [0.003, 0.038], [0.026, 0.031], [0.074, 0.045], [0.123, 0.052], [0.14, 0.055]]),
   foam: [[-0.2, 0.0035], [0.15, 0.0035]],
   blades: bothSides<Blade>((s) => [slit(s, [[239, 113], [226, 103], [209, 96]]), slit(s, [[211, 112], [197, 102], [179, 95]])]),
   panels: [],
