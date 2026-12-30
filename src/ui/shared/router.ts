@@ -12,7 +12,6 @@ export function setupRouter(onChange: (v: View) => void) {
   };
   const apply = () => {
     const v = current();
-    (globalThis as { __diag?: (...a: unknown[]) => void }).__diag?.('router apply', v);
     document.querySelectorAll<HTMLElement>('[data-view]').forEach((el) => (el.hidden = el.dataset.view !== v));
     document.querySelectorAll<HTMLAnchorElement>('[data-nav]').forEach((a) => {
       if (a.dataset.nav === v) a.setAttribute('aria-current', 'page');

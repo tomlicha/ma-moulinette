@@ -4,7 +4,7 @@
 // le pédalage qui continue (le trainer simulé pédale en continu). Une séance choisie pendant une sortie libre part au
 // retour sur l'écran Sortie. Une séance prévue aujourd'hui est choisie d'office à l'ouverture et part de même ; arrêtée, ni
 // le pédalage sur la Sortie ni l'accueil ne la relancent, mais un nouveau passage sur la Sortie, oui.
-const { openPage, sleep, Steps } = require('../lib.cjs');
+const { openPage, goToView, sleep, Steps } = require('../lib.cjs');
 
 const RIDE_START = 'Démarrer la sortie';
 const RIDE_STOP = 'Arrêter la sortie';
@@ -15,7 +15,10 @@ module.exports = async function autostart({ browser, url }) {
 
   const click = (id) => page.evaluate((id) => document.getElementById(id)?.click(), id);
   const text = (id) => page.evaluate((id) => document.getElementById(id)?.textContent?.trim() ?? null, id);
-  const go = (hash) => page.evaluate((h) => (location.hash = h), hash);
+  // Attendre l'écran affiché, pas seulement l'adresse : sur une machine chargée, WebKit livre `hashchange` des secondes plus
+  // tard, alors que le coup de pédale a déjà lancé la sortie. Un arrêt cliqué dans cet intervalle, sur un écran que personne ne
+  // voit, serait suivi de l'arrivée sur la Sortie, qui réarme le démarrage (app/auto-start.ts) : tout repartirait.
+  const go = (view) => goToView(page, view);
   /** Attend que le texte d'un élément corresponde (le démarrage automatique suit la première mesure). */
   async function waitText(id, want, ms = 8000) {
     const t0 = Date.now();
@@ -49,7 +52,7 @@ module.exports = async function autostart({ browser, url }) {
   await steps.mark('trainer simulé connecté', { state: 'Connecté', ride: RIDE_START });
 
   // 1. Sortie libre : on arrive sur l'écran Sortie, la première puissance la démarre.
-  await go('#sortie');
+  await go('sortie');
   await waitText('ride-toggle', RIDE_STOP);
   await steps.mark('sortie démarrée au premier coup de pédale', { ride: RIDE_STOP, woStartHidden: false });
 
@@ -59,14 +62,14 @@ module.exports = async function autostart({ browser, url }) {
   await steps.mark('arrêt volontaire non défait', { ride: RIDE_START });
 
   // 3. Séance choisie sur l'accueil, puis écran Sortie : la première puissance démarre la séance.
-  await go('#accueil');
+  await go('accueil');
   await sleep(300);
   await page.evaluate(() => {
     document.querySelector('[data-wo="sample:sweet-spot"]').click();
   });
   await sleep(300);
   await steps.mark('séance choisie', { woName: /sweet spot/i, ride: RIDE_START });
-  await go('#sortie');
+  await go('sortie');
   await waitText('ride-toggle', RIDE_STOP);
   await sleep(500);
   await steps.mark('séance démarrée au premier coup de pédale', { ride: RIDE_STOP, woStartHidden: true });
@@ -77,20 +80,20 @@ module.exports = async function autostart({ browser, url }) {
   await steps.mark('séance arrêtée, pas relancée', { woStartHidden: false });
 
   // 5. La sortie roule encore, sans séance : l'aller-retour par l'accueil ne relance pas celle qu'on a arrêtée.
-  await go('#accueil');
+  await go('accueil');
   await sleep(300);
-  await go('#sortie');
+  await go('sortie');
   await sleep(1500);
   await steps.mark('retour sur la sortie libre, séance toujours arrêtée', { ride: RIDE_STOP, woStartHidden: false });
 
   // 6. Choisie à nouveau sur l'accueil pendant cette sortie libre : elle part au coup de pédale suivant sur la route.
-  await go('#accueil');
+  await go('accueil');
   await sleep(300);
   await page.evaluate(() => {
     document.querySelector('[data-wo="sample:sweet-spot"]').click();
   });
   await sleep(300);
-  await go('#sortie');
+  await go('sortie');
   // La sortie roule déjà : seul le bouton de la séance dit qu'elle est partie, plus ou moins vite selon la charge de la CI.
   await waitHidden('wo-start');
   await steps.mark('séance choisie en sortie libre puis démarrée', { ride: RIDE_STOP, woStartHidden: true });
@@ -140,7 +143,7 @@ async function waitingAtStart({ browser, url }) {
   await wait(() => document.getElementById('state')?.textContent?.trim() === 'Connecté');
   await click('[data-wo="sample:sweet-spot"]');
   await click('.wo-start');
-  await wait(() => location.hash === '#sortie' && !document.getElementById('ride-start-prompt').hidden);
+  await wait(() => document.querySelector('[data-view="sortie"]')?.hidden === false && !document.getElementById('ride-start-prompt').hidden);
   // Le panneau se redessine après la phrase ; sur une machine lente, pas tout de suite.
   await wait(() => /^Séance : /.test(document.querySelector('#hud [data-h="kind"]')?.textContent ?? ''));
   await steps.mark('au départ, la séance est annoncée', { prompt: 'Pédale pour lancer ta séance', kind: /^Séance : /, ride: 'Démarrer la séance', woStartHidden: false });
@@ -162,12 +165,6 @@ async function plannedToday({ browser, url }) {
     const workout = { id: 'jour', name: 'Prévue du jour', blocks: [{ type: 'steady', durationS: 1800, power: 0.65 }], source: { provider: 'nolio', externalId: 'jour', scheduledAt: day }, updatedAt: Date.now() };
     localStorage.setItem('mamoulinette.workouts', JSON.stringify([workout]));
   });
-  await page.addInitScript(() => {
-    window.__diagLog = [];
-    window.__diag = (...a) => window.__diagLog.push(`${Math.round(performance.now())} ${a.join(' ')} @ ${(new Error().stack || '').split('\n').slice(1, 6).map((l) => l.trim().replace(/https?:\/\/[^/]+/, '')).join(' < ')}`);
-    addEventListener('hashchange', (e) => window.__diag('hashchange', new URL(e.oldURL).hash, new URL(e.newURL).hash));
-    document.addEventListener('click', (e) => window.__diag('click', e.target.id), true);
-  });
   await page.reload({ waitUntil: 'load' });
 
   const steps = new Steps((label) =>
@@ -187,7 +184,7 @@ async function plannedToday({ browser, url }) {
     }, label),
   );
   const click = (id) => page.evaluate((id) => document.getElementById(id)?.click(), id);
-  const go = (hash) => page.evaluate((h) => { window.__diag?.('go', h); location.hash = h; }, hash);
+  const go = (view) => goToView(page, view); // l'écran affiché, comme plus haut
   const until = async (fn, ms = 15_000) => {
     const t0 = Date.now();
     while (Date.now() - t0 < ms && !(await page.evaluate(fn))) await sleep(200);
@@ -198,7 +195,7 @@ async function plannedToday({ browser, url }) {
 
   await click('connect-sim');
   await until(() => document.getElementById('state')?.textContent?.trim() === 'Connecté');
-  await go('#sortie');
+  await go('sortie');
   await until(() => document.getElementById('wo-start')?.hidden === true);
   await steps.mark('séance du jour démarrée au premier coup de pédale', { ride: RIDE_STOP, woStartHidden: true, sessionStarts: 1 });
 
@@ -207,16 +204,15 @@ async function plannedToday({ browser, url }) {
   await click('ride-toggle');
   await sleep(1500);
   await steps.mark('arrêtée sur la Sortie : le pédalage ne relance rien', { ride: RIDE_START, sessionStarts: 1 });
-  await go('#accueil');
+  await go('accueil');
   await sleep(1500);
   await steps.mark('à l’accueil, elle reste choisie et rien ne part', { trip: /^Prévu aujourd’hui/, ride: RIDE_START, sessionStarts: 1 });
   // Revenir sur la Sortie réarme le démarrage (app/auto-start.ts), pour elle comme pour une séance choisie à la main.
-  await go('#sortie');
+  await go('sortie');
   await until(() => document.getElementById('wo-start')?.hidden === true);
   await steps.mark('revenir sur la Sortie la relance au premier coup de pédale', { ride: RIDE_STOP, sessionStarts: 2 });
 
   if (steps.failures.length) console.log(`  (autostart, journal de la page) ${steps.list.at(-1)?.journal?.join(' | ')}`);
-  if (steps.failures.length) console.log((await page.evaluate(() => window.__diagLog.join('\n'))).replace(/^/gm, '  (diag) '));
   if (errors.length) steps.fail(`erreurs de la page (séance du jour) : ${errors.join(' | ')}`);
   await page.context().close();
   return { steps: steps.list, failures: steps.failures };
