@@ -24,6 +24,11 @@ export interface TorsoShape {
   chest: Bump[];
   /** Deltoïde : demi-axes (vers l'extérieur, le long du bras, vers l'avant). */
   deltoid: V3;
+  /**
+   * Arrière de l'épaule, entre le dos et le bras : sans lui, un sillon sépare le bras du buste, très visible de dos.
+   * `side` et `back` : son centre, à côté de la colonne et en arrière d'elle ; `radii` : vers l'extérieur, le haut, l'arrière.
+   */
+  rearShoulder: { side: number; back: number; radii: V3 };
   /** Trapèze : part de la demi-largeur d'épaules, demi-hauteur, demi-profondeur. */
   trapezius: V3;
   /** Échelle du cou, et sa pomme d'Adam. */
@@ -36,8 +41,17 @@ export interface TorsoShape {
    * et le trapèze (les profils ci-dessus ne servent plus qu'aux zones du maillot et au repli).
    */
   cage?: CageV3[][];
-  /** Épaisseur des bras (facteur sur leur profil) ; par défaut celle de l'homme (`CHUNK.arm`, avatar.ts). */
-  arm?: number;
+  /** Épaisseur des bras : facteurs sur leur profil (avatar.ts). */
+  arm: ArmShape;
+}
+
+/** Facteurs sur le profil du bras : haut du bras, avant-bras, et poignet (qui doit rester raccordé à la main). */
+export interface ArmShape {
+  /** De combien le haut du bras et le deltoïde sont rentrés vers l'axe (m), sans déplacer l'épaule du squelette. */
+  inset: number;
+  upper: number;
+  forearm: number;
+  wrist: number;
 }
 
 export interface FaceShape {
@@ -75,11 +89,14 @@ const MALE: FigureShape = {
       { s: 0.5, theta: 0.5, h: 0.003, ws: 0.06, wt: 0.45 }, // pectoraux
       { s: 0.5, theta: -0.5, h: 0.003, ws: 0.06, wt: 0.45 },
     ],
-    deltoid: [0.041, 0.076, 0.05],
+    deltoid: [0.031, 0.068, 0.044],
+    rearShoulder: { side: 0.135, back: 0.028, radii: [0.052, 0.074, 0.045] },
     trapezius: [0.82, 0.052, 0.062],
     neck: 1,
     adamsApple: true,
     cage: TORSO_M,
+    // Bras de cycliste : secs, sans la masse d'un haltérophile (tour de bras d'environ 31 cm).
+    arm: { inset: 0.009, upper: 0.98, forearm: 1.06, wrist: 1 },
   },
   face: { head: 'm', eye: { x: 0.0323, radius: 0.01364, iris: 0.539, colour: 0x407a86 }, mouth: { y: -0.0616, half: 0.0262, smile: 0.004 }, hairColour: 0x62361e, ponytail: false, nape: [-0.03, 0.02] },
 };
@@ -97,7 +114,8 @@ const FEMALE: FigureShape = {
       { s: 0.455, theta: 0.42, h: 0.034, ws: 0.05, wt: 0.36 }, // poitrine, sous le maillot
       { s: 0.455, theta: -0.42, h: 0.034, ws: 0.05, wt: 0.36 },
     ],
-    deltoid: [0.036, 0.07, 0.045],
+    deltoid: [0.026, 0.062, 0.038],
+    rearShoulder: { side: 0.118, back: 0.022, radii: [0.048, 0.068, 0.04] },
     trapezius: [0.76, 0.043, 0.055],
     neckRelief: 0, // cou lisse : trois bosses par côté, sur un cou plus fin, s'y lisaient en bosses
     neck: 0.82, // cou de femme : 31 à 33 cm de tour contre 38 à 40 pour l'homme ; plus large, il débordait de la mâchoire
@@ -105,7 +123,7 @@ const FEMALE: FigureShape = {
     // La cage porte la forme visible ; les profils et les bosses de poitrine ci-dessus restent la référence du tube
     // (zones du maillot, repli sans cage).
     cage: TORSO_F,
-    arm: 1.09, // bras plus fins que ceux de l'homme (Tom : à 1,2, trop costauds pour une femme)
+    arm: { inset: 0.018, upper: 0.9, forearm: 0.96, wrist: 0.91 }, // plus fins que ceux de l'homme (Tom : trop costauds pour une femme)
   },
   face: { head: 'f', eye: { x: 0.0329, radius: 0.01452, iris: 0.535, colour: 0x7a502a }, mouth: { y: -0.0536, half: 0.0245, smile: 0.0035 }, hairColour: 0x6c3a1e, ponytail: true, nape: [-0.012, 0.045] },
 };
