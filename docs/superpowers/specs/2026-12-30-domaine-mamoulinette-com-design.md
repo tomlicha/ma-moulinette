@@ -1,6 +1,6 @@
 # Passage à mamoulinette.com
 
-Statut : à approuver.
+Statut : approuvé le 30 décembre 2026.
 
 ## Pourquoi
 
@@ -38,7 +38,9 @@ Acheter `mamoulinette.com` chez Cloudflare Registrar (11,17 $ US par an au 30 d�
 - `www` renvoie vers le domaine sans `www`.
 - Le jeton de déploiement devra peut-être recevoir des droits sur la zone (à vérifier ; sinon, ajout à la main).
 - Déclarer les nouvelles adresses de retour chez intervals.icu et Nolio si elles en acceptent plusieurs, sinon à l'étape 2.
-- La connexion Strava ne marche pas encore sur le nouveau domaine : ne pas l'annoncer.
+- La connexion Strava ne marche pas encore sur le nouveau domaine : ne pas l'annoncer comme disponible.
+- Une entrée « Nouveautés » prévient du déménagement à venir, tant que les cyclistes sont sur l'ancienne adresse
+  (sur la nouvelle, un nouveau venu ne voit pas la carte).
 
 Avant l'étape 2 : si l'application iOS est installée chez des testeurs, leur livrer une version qui pointe vers
 `mamoulinette.com` (`capacitor.config.ts`, `Info.plist` via `tools/ios/sync.mjs`). Sinon la redirection les sort vers Safari.
@@ -60,7 +62,7 @@ Dans le Worker, pour le seul hôte exact de l'ancienne adresse :
 Redirection en 302 pendant 48 h, puis en 301 : un 301 reste en mémoire dans les navigateurs.
 
 Dans le même changement : `SITE_URL` (`deploy-production.yml`, `src/domain/course/activity-description.ts`),
-`robots.txt`, `sitemap.xml`, `llms.txt`, une entrée « Nouveautés » (nouvelle adresse, se reconnecter).
+`robots.txt`, `sitemap.xml`, `llms.txt`.
 
 ### 3. Google (Tom, avec mode d'emploi)
 
