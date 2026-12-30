@@ -13,6 +13,12 @@ describe('framingOf : la photo d’une pièce seule', () => {
     }
   });
 
+  it('le casque de 1989 se photographie de profil, pour sa queue pointue ; les autres de trois quarts', () => {
+    expect(framingOf('helmetmodel', 'bike', 'tt89').view).toEqual([1, 0.3, 0.2]);
+    expect(framingOf('helmetmodel', 'bike', 'chrono').view).toEqual(framingOf('helmetmodel', 'bike').view);
+    expect(framingOf('glasses', 'bike', 'tt89').view).toEqual(framingOf('glasses', 'bike').view);
+  });
+
   it('le maillot seul : ses trois zones, sur le personnage debout, même à vélo', () => {
     expect(framingOf('jersey', 'bike')).toMatchObject({ regions: ['jersey', 'jerseyAlt', 'jerseyAccent'], figure: 'run', logo: true });
     expect(framingOf('shorts', 'bike').logo).toBe(false);

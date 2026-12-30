@@ -3,7 +3,7 @@ import { Matrix4, Vector3 } from 'three';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { BIND_CRANK, DEFAULT_BODY, SKELETON, solvePose, solveTorsoAngle } from '../../src/render/riders/rider-pose.ts';
 import { solveBindPose } from '../../src/render/riders/run-pose.ts';
-import { bodyImplicit, cageTorso, torsoTube } from './avatar.ts';
+import { armTube, bodyImplicit, cageTorso, torsoTube } from './avatar.ts';
 import { BIKE_FIT } from './bike.ts';
 import { FIGURE } from './figure.ts';
 import { createIO } from './gltf.ts';
@@ -24,12 +24,12 @@ function volume(shape: Shape, tube: Tube): number {
   return n * 1e-6;
 }
 
-// Demi-largeur attendue à l'acromion : celle du squelette chez l'homme ; la femme a les épaules plus étroites sur le
-// même squelette (le deltoïde et le bras couvrent la différence).
+// Demi-largeur attendue du buste à l'acromion : un peu en dedans de l'épaule du squelette, le bras et le deltoïde
+// couvrant le reste ; la femme a les épaules plus étroites sur le même squelette (`ArmShape.inset`).
 // La pente se mesure depuis le bord du cou : celui de la femme (0,82 de celui de l'homme) est 1 cm plus près de l'axe.
 describe.each([
-  ['l’homme', FIGURE.m.torso, DEFAULT_BODY.shoulderHalfWidth, 0.07],
-  ['la femme', FIGURE.f.torso, DEFAULT_BODY.shoulderHalfWidth - 0.01, 0.06],
+  ['l’homme', FIGURE.m.torso, DEFAULT_BODY.shoulderHalfWidth - 0.018, 0.07],
+  ['la femme', FIGURE.f.torso, DEFAULT_BODY.shoulderHalfWidth - 0.025, 0.06],
 ] as const)('buste de %s en cage', (_, M, shoulder, neckEdge) => {
   let trunkSeated: Shape, trunkStanding: Shape, tubeSeated: Tube, tubeStanding: Tube;
   let body: ReturnType<typeof bodyImplicit>;
@@ -116,6 +116,58 @@ describe.each([
     }
     expect(same / N).toBeGreaterThanOrEqual(0.98);
   }, 120_000);
+});
+
+// Mensurations d'un cycliste d'1,75 m : au-delà, les épaules paraissent massives de face.
+describe('proportions du haut du corps', () => {
+  /** Tour du bras à mi-biceps (m), lu sur le profil du tube. */
+  const biceps = (shape: typeof FIGURE.m.torso) => {
+    const tube = armTube(standing, 'l', 1, false, shape.arm);
+    const s = tube.points[0]!.distanceTo(tube.points[1]!) + 0.12;
+    let sum = 0;
+    for (let i = 0; i < 90; i++) sum += tube.radius(s, (2 * Math.PI * i) / 90);
+    return (sum * 2 * Math.PI) / 90;
+  };
+
+  it('des bras de cycliste, pas d’haltérophile, plus fins chez la femme', () => {
+    expect(biceps(FIGURE.m.torso)).toBeGreaterThan(0.27);
+    expect(biceps(FIGURE.m.torso)).toBeLessThan(0.32);
+    expect(biceps(FIGURE.f.torso)).toBeGreaterThan(0.24);
+    expect(biceps(FIGURE.f.torso)).toBeLessThan(0.29);
+  });
+
+  it('la femme a l’épaule rentrée plus que l’homme, de chaque côté', () => {
+    expect(FIGURE.f.torso.arm.inset - FIGURE.m.torso.arm.inset).toBeGreaterThanOrEqual(0.008);
+  });
+});
+
+// Vu de dos, sur le vélo : la peau va du dos au bras sans sillon (`TorsoShape.rearShoulder`).
+describe.each([
+  ['l’homme', FIGURE.m.torso, 0.16],
+  ['la femme', FIGURE.f.torso, 0.15],
+] as const)('arrière de l’épaule de %s', (_, shape, arm) => {
+  it('le dos reste bombé jusqu’au bras, sans creux', () => {
+    const { implicit } = bodyImplicit(seated, true, { glove: true, grip: 'hood' }, shape);
+    const v = (p: { x: number; y: number; z: number }) => new Vector3(p.x, p.y, p.z);
+    const { x, y, z } = seated.bases.chest;
+    const [side, up, front] = [v(x), v(y), v(z)];
+    const neck = v(seated.joints.neckBase);
+    const fromNeck = v(seated.joints.shoulder_l).sub(neck);
+    const [sign, height] = [Math.sign(fromNeck.dot(side)), fromNeck.dot(up) - 0.04];
+    /** Profondeur de la peau du dos (m), à `out` m de la colonne, 4 cm sous l'épaule. */
+    const depth = (out: number) => {
+      const p = new Vector3();
+      for (let back = 0.2; back > -0.05; back -= 0.0005) {
+        p.copy(neck).addScaledVector(up, height).addScaledVector(side, sign * out).addScaledVector(front, -back);
+        if (implicit.sdf(p.x, p.y, p.z) < 0) return back;
+      }
+      return NaN;
+    };
+    // Jusqu'au bras (`arm`, m de la colonne), tous les centimètres.
+    const profile = Array.from({ length: Math.round((arm - 0.1) / 0.01) + 1 }, (_, i) => depth(0.1 + i * 0.01));
+    // Un creux, c'est une pente qui s'adoucit après avoir plongé : différence seconde positive.
+    for (let i = 1; i < profile.length - 1; i++) expect(profile[i + 1]! - 2 * profile[i]! + profile[i - 1]!).toBeLessThan(0.0022);
+  }, 600_000);
 });
 
 describe('poitrine de la femme', () => {

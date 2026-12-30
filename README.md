@@ -107,7 +107,7 @@ En ligne : les migrations D1 (`worker/migrations/`) sont appliquées **par la CI
 
 Gestion d'intérêt : au-delà de 33 coureurs, chacun ne reçoit que ses 32 voisins les plus proches (20 kbit/s par client quelle que soit la salle) ; mesures avec `npm run load`, décisions et limites dans [docs/design/salle.md](docs/design/salle.md).
 
-Vérifié : tests unitaires (dont deux clients reliés par une salle, sans réseau), et `wrangler dev` avec un vrai Durable Object : robots connectés directement et à travers Vite, refus lisibles sans session et pour une mauvaise version. Validé en ligne : la vraie connexion Strava. Déployé le 17 novembre 2026 sur https://ma-moulinette-ride.moulinette-ride.workers.dev (migration `0003` appliquée à la base de production). Les autres coureurs sont dessinés dans la vue 3D, avec un encart des 7 coureurs devant et 3 derrière ; pas encore essayé avec deux vrais comptes en ligne en même temps, ni sur un vrai GPU.
+Vérifié : tests unitaires (dont deux clients reliés par une salle, sans réseau), et `wrangler dev` avec un vrai Durable Object : robots connectés directement et à travers Vite, refus lisibles sans session et pour une mauvaise version. Validé en ligne : la vraie connexion Strava. Déployé le 17 novembre 2026, aujourd’hui sur https://mamoulinette.com (migration `0003` appliquée à la base de production). Les autres coureurs sont dessinés dans la vue 3D, avec un encart des 7 coureurs devant et 3 derrière ; pas encore essayé avec deux vrais comptes en ligne en même temps, ni sur un vrai GPU.
 
 ### Hors ligne et cache
 

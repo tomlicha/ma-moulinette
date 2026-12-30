@@ -1,5 +1,5 @@
 /** Adresse publique de Ma Moulinette, jointe à chaque activité exportée. */
-export const SITE_URL = 'https://ma-moulinette-ride.moulinette-ride.workers.dev';
+export const SITE_URL = 'https://mamoulinette.com';
 
 /** La route roulée, telle qu'elle se présente dans une activité. */
 export interface RiddenRoute {

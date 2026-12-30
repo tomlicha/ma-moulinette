@@ -160,7 +160,7 @@ const SCENARIOS = {
   casque: [
     'src/domain/progress/wardrobe/**', 'src/ui/home/garage-wardrobe-*.ts', 'src/ui/progress/{closet-model,piece-art,piece-tile-art}.ts',
     'src/render/core/{helmet-assets,region-material,asset-contract}.ts', 'src/render/riders/{helmet-swap,rider,light-assets,piece-framing,piece-studio,posed-figure,rider-stage}.ts',
-    'src/render/garage/garage-rider.ts', 'src/assets/helmet-{climb,chrono,screen,leather,retro}.glb', 'tools/assets/{helmet,helmet-cage,helmet-glb,head}.ts',
+    'src/render/garage/garage-rider.ts', 'src/assets/helmet-{climb,chrono,screen,leather,retro,tt89}.glb', 'tools/assets/{helmet,helmet-cage,helmet-glb,head}.ts',
   ],
   tribike: [
     'src/domain/progress/wardrobe/**', 'src/ui/home/garage-wardrobe-*.ts', 'src/ui/progress/{closet-model,piece-art,piece-tile-art}.ts', 'src/app/garage-dressing.ts',
@@ -203,6 +203,7 @@ const SCENARIOS = {
   ],
   journey: ['src/ui/home/garage-journey*', 'src/ui/account/{account-chip,connection-rows,integration-events}.ts', 'src/composition/{garage-kit,account}.ts'],
   news: ['src/ui/whatsnew/**', 'src/app/{whats-new,whats-new-marks}.ts', 'src/composition/{whatsnew,whatsnew-ready}.ts', 'src/domain/whatsnew/{entries,unseen}.ts'],
+  demenagement: ['worker/front-door.ts', 'tools/offline/departure.mjs', 'tools/offline/sw.js'],
   update: [
     'src/app/app-updater.ts', 'src/infra/offline/**', 'src/ui/shared/update-chip.*', 'src/ui/shared/update-invite*', 'src/app/{update-invite,incoming-news}.ts', 'src/composition/{update,update-invite,platform}.ts', 'tools/offline/**',
     'tools/news/**', 'src/infra/net/news-feed.ts', 'src/domain/whatsnew/incoming.ts', 'src/ui/whatsnew/{news-card-body.ts,whats-new-art.ts,whatsnew.css}',

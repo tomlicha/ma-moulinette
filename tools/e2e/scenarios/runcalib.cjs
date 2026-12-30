@@ -3,7 +3,7 @@
 // (distance proposée, envoi automatique suspendu), une distance absurde est refusée en clair, une distance plausible corrige la course
 // (distance du bilan, coefficient « Étalonné × … » sur le lien), et la feuille tient sur l'écran de chaque appareil sans défiler.
 const path = require('node:path');
-const { ROOT, openPage, sleep, screenshot, activeProfile, Steps } = require('../lib.cjs');
+const { ROOT, openPage, screenshot, activeProfile, Steps } = require('../lib.cjs');
 
 module.exports = async function runcalib({ browser, url }) {
   const { page, errors } = await openPage(browser, { viewport: { width: 1280, height: 800 } }, new URL('?recap=course', url).href);
@@ -39,10 +39,14 @@ module.exports = async function runcalib({ browser, url }) {
   const fill = (v) => page.evaluate(`(() => { const i = ${dlg}.querySelector('[data-r="calibKm"]'); i.value = ${JSON.stringify(v)}; i.dispatchEvent(new Event('input', { bubbles: true })); })()`);
   const submit = () => page.evaluate(`${dlg}.querySelector('[data-r="calib"]').requestSubmit()`);
 
-  await sleep(1500);
+  // L'aperçu `?recap=course` se charge à la demande puis demande la Sortie : on attend son bilan ouvert ET l'écran affiché, pas un
+  // délai. Trop tôt, le seul `dialog.recap` est celui de l'application, vide et fermé : « Étalonner » y lève une erreur et la
+  // feuille du bilan d'aperçu ne s'ouvre jamais.
+  await page.waitForFunction(() => document.querySelector('dialog.recap[open]') && document.querySelector('[data-view="sortie"]')?.hidden === false, null, { timeout: 60_000 });
+  const sheetOpen = () => page.waitForFunction(() => [...document.querySelectorAll('dialog.recap')].at(-1)?.querySelector('[data-r="calib"]:not([hidden])'), null, { timeout: 20_000 });
   await steps.mark('course arrêtée : compte à rebours, lien proposé', { open: true, state: 'countdown', link: 'Étalonner', linkHidden: false, sheetHidden: true });
   await click('calibOpen');
-  await page.waitForFunction(() => [...document.querySelectorAll('dialog.recap')].at(-1)?.querySelector('[data-r="calib"]:not([hidden])'), null, { timeout: 20_000 });
+  await sheetOpen();
   await steps.mark('feuille ouverte : envoi suspendu, distance proposée', { sheetHidden: false, state: 'manual', km: /^\d+,\d\d$/, fits: true, target: true });
   await screenshot(page, path.join(ROOT, '.e2e', `runcalib-${profile}.png`));
   const shown = await page.evaluate(() => Number([...document.querySelectorAll('dialog.recap')].at(-1).querySelector('[data-r="calibKm"]').value.replace(',', '.')));
@@ -56,6 +60,9 @@ module.exports = async function runcalib({ browser, url }) {
   await submit();
   await steps.mark('distance plausible : course corrigée, coefficient retenu', { sheetHidden: true, link: /^Étalonné × 0,9\d\d$/, distance: new RegExp(`^${String(Math.round(shown * 0.97 * 100) / 100).replace('.', ',')}$`) });
   await click('calibOpen');
+  // La feuille se rouvre après le clic (import à la demande, puis `then`) : une touche envoyée avant la trouverait fermée,
+  // et l'ouverture qui suit la laisserait à l'écran.
+  await sheetOpen();
   await page.evaluate(`${dlg}.querySelector('[data-r="calib"]').dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }))`);
   await steps.mark('Échap ferme la feuille sans fermer le bilan', { open: true, sheetHidden: true });
 

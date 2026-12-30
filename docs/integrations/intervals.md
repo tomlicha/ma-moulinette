@@ -20,7 +20,7 @@ Application OAuth approuvée le 26 novembre 2026 ([fil officiel](https://forum.i
 - Déconnexion : `DELETE /api/v1/disconnect-app`, puis effacement chez nous quoi qu'il réponde.
 - **Comptes reliés par clé d'API** (avant le 26 novembre) : ils continuent de marcher jusqu'à leur déconnexion ; plus de nouvelle clé acceptée.
 
-Adresse de retour déclarée chez intervals.icu : `https://ma-moulinette-ride.moulinette-ride.workers.dev/api/integrations/intervals/callback` (`http://localhost/*` est toujours accepté). Les aperçus de branche, à adresse variable, ne peuvent pas se connecter. Webhooks : aucun. Coquille native iOS : la fenêtre d'autorisation s'ouvrirait hors de l'application, sans la session ; relier le compte depuis le navigateur (le lien vit sur le serveur et vaut ensuite partout).
+Adresse de retour déclarée chez intervals.icu : `https://mamoulinette.com/api/integrations/intervals/callback` (`http://localhost/*` est toujours accepté). Les aperçus de branche, à adresse variable, ne peuvent pas se connecter. Webhooks : aucun. Coquille native iOS : la fenêtre d'autorisation s'ouvrirait hors de l'application, sans la session ; relier le compte depuis le navigateur (le lien vit sur le serveur et vaut ensuite partout).
 
 ```sh
 npx wrangler secret put INTERVALS_CLIENT_SECRET -c wrangler.app.toml
