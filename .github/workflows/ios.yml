@@ -1,0 +1,62 @@
+# Coquille iOS (ios/) compilée sur une machine macOS, sans Mac ni compte Apple : build non signé pour le simulateur, puis
+# lancement sur un iPhone et un iPad simulés avec une capture de chacun (artefact « captures-ios »).
+# La coquille charge l'application depuis le serveur de production (capacitor.config.ts) : les captures montrent le code
+# natif de la branche avec les écrans en ligne. Le simulateur n'a pas de Bluetooth.
+name: iOS
+
+on:
+  pull_request:
+    paths:
+      - 'ios/**'
+      - 'tools/ios/**'
+      - 'capacitor.config.ts'
+      - 'package.json'
+      - 'package-lock.json'
+      - '.github/workflows/ios.yml'
+  workflow_dispatch:
+
+concurrency:
+  group: ios-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  simulateur:
+    runs-on: macos-26
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run ios:sync
+      - name: Compiler pour le simulateur
+        run: |
+          xcodebuild -version
+          xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Debug \
+            -destination 'generic/platform=iOS Simulator' -derivedDataPath "$RUNNER_TEMP/dd" \
+            CODE_SIGNING_ALLOWED=NO build
+      - name: Lancer sur iPhone et iPad simulés
+        run: |
+          app="$RUNNER_TEMP/dd/Build/Products/Debug-iphonesimulator/App.app"
+          mkdir -p captures
+          for famille in iPhone iPad; do
+            id=$(xcrun simctl list devices available --json | jq -r --arg f "$famille" \
+              '[.devices | to_entries | sort_by(.key)[] | select(.key | test("SimRuntime.iOS")) | .value[] | select(.name | startswith($f))] | last | .udid')
+            xcrun simctl bootstatus "$id" -b
+            xcrun simctl install "$id" "$app"
+            xcrun simctl launch "$id" app.moulinette.ride
+            # Le temps de charger l'application depuis le serveur et de construire l'accueil.
+            sleep 45
+            # L'application doit tourner encore : un plantage au lancement fait échouer le job.
+            xcrun simctl spawn "$id" launchctl list | grep -q app.moulinette.ride
+            xcrun simctl io "$id" screenshot "captures/$famille.png"
+            xcrun simctl shutdown "$id"
+          done
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: captures-ios
+          path: captures/
+          if-no-files-found: ignore

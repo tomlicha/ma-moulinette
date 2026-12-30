@@ -184,4 +184,6 @@ npm run ios:sync   # build, cap sync, puis tools/ios/sync.mjs ; sur un Mac : npm
 - **Hors ligne** : `WKAppBoundDomains` (Info.plist) donne le service worker à la WKWebView ; au tout premier lancement sans réseau, la page embarquée `offline.html` attend le retour du réseau. `tools/ios/sync.mjs` accorde ces deux réglages à l'adresse du serveur.
 - **iPad** : paysage seulement, sans écran partagé (`UIRequiresFullScreen`). Dans Safari sur iPad, une fenêtre partagée demande d'élargir la fenêtre plutôt que de tourner l'appareil.
 
+**Sans Mac** : le workflow [`iOS`](.github/workflows/ios.yml) compile la coquille sur une machine macOS (sans signature), la lance sur un iPhone et un iPad simulés et publie une capture de chacun (artefact `captures-ios`). Il part sur les pull requests qui touchent la coquille, ou à la demande (« Run workflow »). Le simulateur n'a pas de Bluetooth.
+
 Vérifié ici : tests du pont, du sélecteur, du ticket et de l'écran allumé ; rendu simulé dans Chromium. Pas encore vérifié : la compilation Xcode et un vrai iPad (voir [l'audit iPad](docs/audit/2026-11-17/ipad.md) et [son suivi](docs/audit/2026-11-17/ipad-suivi.md)).
