@@ -283,6 +283,17 @@ kbd { font: inherit; font-size: .75rem; border: 1px solid var(--ctl-line); borde
   .sea .sea-back { align-self: center; border-radius: 50%; }
   .sea .sea-back span { display: none; }
   .sea .nav-ico { display: block; width: 22px; height: 22px; }
+  /* Pas de place pour les mots : le calendrier garde son signe, les appareils leur icône et leurs deux points d'état
+     (Trainer à gauche, Cardio à droite). L'ancien menu masque toujours la pastille des appareils sur téléphone. */
+  .sea .calendar-label { display: none; }
+  :root:not([data-home=classic]) .sea .home-chips .chip-devices { display: grid; grid-template-columns: repeat(2, auto); place-content: center; justify-items: center; gap: 3px 8px; }
+  .sea .chip-devices .nav-ico { display: block; grid-column: 1 / -1; width: 20px; height: 20px; }
+  .sea .chip-devices .dev-pill { gap: 0; font-size: 0; }
+  .sea .chip-devices .dev-pill i { width: 7px; height: 7px; }
+  /* Le portrait et son anneau de niveau (52 px ailleurs, progress.css) à la taille du rail. */
+  .sea .chip-level .lv-portrait { width: 44px; height: 44px; }
+  .sea .chip-level .lv-portrait img { left: 5px; top: 5px; width: 34px; height: 34px; }
+  .sea .chip-level .lv-badge { bottom: 0; }
 
   /* Sans niveau d'empilement propre : ses menus et feuilles passent au-dessus du voile. */
   .sea-main { grid-column: 2; grid-row: 1; gap: 6px; justify-content: flex-start; z-index: auto; }

@@ -779,6 +779,8 @@ body:has(.ride-underlay) [data-view="accueil"] { position: relative; z-index: 1;
    `[hidden]` doit valoir dès le lancement. Dans l'ancien menu seulement (au garage, elle est dans l'ordinateur), et
    l'icône seule là où la place manque. */
 :root:not([data-home=classic]) .chip-lastride { display: none !important; }
+/* L'icône des appareils ne sert qu'au rail des Séances (seances.css, chargée plus tard : on la masque dès le lancement). */
+.chip-devices .nav-ico { display: none; }
 .chip-lastride { gap: 8px; padding: 0 16px 0 12px; }
 .chip-lastride[hidden], [data-view="seances"] .chip-lastride { display: none !important; }
 .lastride-ico svg { display: block; width: 22px; height: 22px; color: var(--accent); }
