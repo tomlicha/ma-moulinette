@@ -167,7 +167,7 @@ Réglées le 14 novembre 2026 d'après la maquette « Col des Érables » (premi
 - **Relief exagéré** : toute altitude est multipliée par 1,6 à l'image (route, sol, décor, cycliste), pas dans la physique ni le HUD : un 6 % se voit comme un 10 %. Réglable dans l'application par `?relief=1` à `?relief=3`.
 - **Caméra** ([`src/render/core/ride-feel.ts`](../../src/render/core/ride-feel.ts)) : le regard se pose sur la route 14 m devant et en suit 70 % de la montée : en côte la vue se redresse et la route se dresse ; en descente elle plonge.
 - **Champ de vision** : 58° de base ; 53° à 10 % de montée, 63° à 10 % de descente, jusqu'à 3° de plus vers 60 km/h.
-- **Balancement** : le cycliste (et un peu la caméra) bascule au rythme du pédalage, au plus 3,3°, d'autant plus que la côte est raide et la cadence basse.
+- **Balancier du bassin** ([`rider-pose.ts`](../../src/render/riders/rider-pose.ts)) : assis, la hanche qui pousse descend et avance, le bassin se déporte de son côté (8 mm au plus), et bascule de 3° vers l'avant à chaque pédale en haut ; le dos amortit, la tête reste en place. L'ampleur suit l'effort (`pelvisSway`, puissance rapportée au FTP) et s'éteint en roue libre. La caméra, elle, ne bouge pas.
 
 ## Ce qui reste
 

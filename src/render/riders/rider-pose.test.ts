@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { SEATED, solvePose, solveTorsoAngle, v3, type BikeFit } from './rider-pose';
+import { BIND_CRANK, SEATED, SEATED_STILL, solvePose, solveTorsoAngle, v3, type BikeFit } from './rider-pose';
 
 const FIT: BikeFit = { saddle: v3(0, 0.9666, -0.266), hoodL: v3(0.205, 0.892, 0.588), hoodR: v3(-0.205, 0.892, 0.588), bb: v3(0, 0.27, 0), crankLength: 0.1765, pedalHalfWidth: 0.104 };
 const torso = solveTorsoAngle(FIT);
@@ -20,5 +20,70 @@ describe('le cycliste assis', () => {
     expect(Math.abs(top.hip_l.y - bottom.hip_l.y)).toBeLessThan(0.02);
     expect(Math.abs(top.shoulder_l.y - bottom.shoulder_l.y)).toBeGreaterThan(0.003);
     expect(top.wrist_l).toEqual(bottom.wrist_l);
+  });
+});
+
+describe('le balancier du bassin sur la selle', () => {
+  const [top, bottom] = [at(0), at(Math.PI)]; // pédale gauche en haut, puis en bas
+  const still = (crank: number) => solvePose(FIT, crank, torso, undefined, SEATED_STILL).joints;
+
+  it('la hanche qui pousse descend et avance', () => {
+    expect(top.hip_l.y - bottom.hip_l.y).toBeGreaterThan(0.008);
+    expect(top.hip_l.y - bottom.hip_l.y).toBeLessThan(0.025);
+    expect(bottom.hip_l.z - top.hip_l.z).toBeGreaterThan(0.01);
+    expect(bottom.hip_l.z - top.hip_l.z).toBeLessThan(0.025);
+    expect(top.hip_r.y).toBeLessThan(bottom.hip_r.y);
+  });
+
+  it('le bassin se déporte du côté qui pousse, de l’ordre du centimètre', () => {
+    expect(bottom.root.x).toBeGreaterThan(0.006);
+    expect(bottom.root.x).toBeLessThan(0.016);
+    expect(top.root.x).toBeCloseTo(-bottom.root.x, 9);
+  });
+
+  it('le dos amortit : la tête ne se déporte pas', () => {
+    expect(Math.abs(bottom.lumbar.x)).toBeLessThan(Math.abs(bottom.root.x));
+    expect(Math.abs(bottom.thorax.x)).toBeLessThan(Math.abs(bottom.lumbar.x));
+    expect(bottom.neckBase.x).toBeCloseTo(0, 3);
+    expect(bottom.headTop.x).toBeCloseTo(0, 3);
+  });
+
+  it('à chaque pédale en haut, le bassin bascule un peu vers l’avant et la hanche fléchit davantage', () => {
+    const pose = (crank: number, stance = SEATED) => solvePose(FIT, crank, torso, undefined, stance);
+    /** Angle entre le bassin et la cuisse, en degrés : plus il est petit, plus la hanche est fléchie. */
+    const hipAngle = (crank: number, side: 'l' | 'r', stance = SEATED) => {
+      const { joints, bases } = pose(crank, stance);
+      const [hip, knee] = [joints[`hip_${side}`], joints[`knee_${side}`]];
+      const thigh = { x: knee.x - hip.x, y: knee.y - hip.y, z: knee.z - hip.z };
+      const up = bases.pelvis.y;
+      return (Math.acos((thigh.x * up.x + thigh.y * up.y + thigh.z * up.z) / Math.hypot(thigh.x, thigh.y, thigh.z)) * 180) / Math.PI;
+    };
+    const flat = { ...SEATED, pelvisTilt: 0 };
+    for (const [crank, side] of [[0, 'l'], [Math.PI, 'r']] as const) {
+      const more = hipAngle(crank, side, flat) - hipAngle(crank, side);
+      expect(more).toBeGreaterThan(1.5);
+      expect(more).toBeLessThan(5);
+      expect(pose(crank).joints.lumbar.z).toBeGreaterThan(pose(crank, SEATED_STILL).joints.lumbar.z + 0.002);
+    }
+  });
+
+  it('les pieds restent sur les pédales et les mains sur les cocottes', () => {
+    for (let k = 0; k < 12; k++) {
+      const crank = (k / 12) * Math.PI * 2;
+      const [j, ref] = [at(crank), still(crank)];
+      expect(j.ball_l).toEqual(ref.ball_l);
+      expect(j.ball_r).toEqual(ref.ball_r);
+      expect(j.wrist_l).toEqual(ref.wrist_l);
+      expect(j.wrist_r).toEqual(ref.wrist_r);
+    }
+  });
+
+  it('sans balancier, le bassin ne bouge pas ; à l’angle de liaison du modèle, les deux poses sont les mêmes', () => {
+    expect(still(0).root).toEqual(still(Math.PI).root);
+    expect(still(0).hip_l).toEqual(still(Math.PI).hip_l);
+    for (const [name, p] of Object.entries(at(BIND_CRANK))) {
+      const q = still(BIND_CRANK)[name as keyof ReturnType<typeof at>];
+      for (const axis of ['x', 'y', 'z'] as const) expect(p[axis], name).toBeCloseTo(q[axis], 12);
+    }
   });
 });

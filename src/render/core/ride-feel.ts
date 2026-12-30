@@ -2,7 +2,7 @@ import { smoothstep } from './noise';
 
 /**
  * Ce qui fait sentir la pente et l'effort dans la vue de poursuite. Tout est calculé ici, sans GPU : la vue ne fait
- * qu'appliquer ces valeurs (champ de vision, point visé, balancement).
+ * qu'appliquer ces valeurs (champ de vision, point visé, balancier du bassin).
  */
 
 /** Champ de vision de base de la caméra de poursuite, en degrés. */
@@ -54,21 +54,19 @@ export function chaseStart(riderY: number, aheadRoadY: number): ChaseStart {
   return { backM: CHASE_BACK_M, upM: CHASE_UP_M, pitchRad, fovDeg: FOV_BASE };
 }
 
-/**
- * Roulis du cycliste en radians au plus fort du balancement. Il grandit avec l'effort : une côte raide, et une
- * cadence basse pour la puissance (on tire sur le guidon). Nul à l'arrêt.
- */
-export function swayRoll(gradePct: number, cadenceRpm: number): number {
-  const climb = clamp(gradePct, 0, FEEL_GRADE_PCT) / FEEL_GRADE_PCT;
-  const lowCadence = 1 - clamp(cadenceRpm / 100, 0, 1) * 0.5; // 1 à bas régime, 0,5 à 100 tr/min
-  const load = climb * lowCadence;
-  const moving = smoothstep(5, 40, cadenceRpm);
-  return (0.0015 + 0.006 * load) * moving;
-}
+/** Balancier d'un coureur dont on ne connaît pas l'effort. */
+const SWAY_UNKNOWN = 0.75;
+/** Part du balancier en pédalant sans forcer. */
+const SWAY_EASY = 0.6;
 
-/** Phase du balancement : une oscillation par deux tours de pédalier, une bascule par coup de pédale. */
-export function swayPhaseStep(cadenceRpm: number, dtS: number): number {
-  return Math.PI * (cadenceRpm / 60) * dtS;
+/**
+ * Ampleur du balancier du bassin sur la selle, de 0 (immobile) à 1 (plein) : nulle en roue libre, elle grandit avec la
+ * puissance rapportée au FTP (de la moitié du FTP à 120 %).
+ */
+export function pelvisSway(cadenceRpm: number, powerW = 0, ftpW = 0): number {
+  const pedalling = smoothstep(10, 45, cadenceRpm);
+  const effort = ftpW > 0 ? SWAY_EASY + (1 - SWAY_EASY) * smoothstep(0.5, 1.2, powerW / ftpW) : SWAY_UNKNOWN;
+  return pedalling * effort;
 }
 
 /** Pente à partir de laquelle on se met en danseuse, en %, et pente en dessous de laquelle on se rassoit. */

@@ -7,7 +7,7 @@
  * Aucun import de three.js : le calcul se teste seul.
  */
 import { BIKE_AHEAD_M, BIKE_SIDE_M, mountShift } from '../../domain/garage/director';
-import { add, aimBasis, DEFAULT_BODY, elbowPole, HOOD_DIR, hoodWrist, normalize, dist, dot, footPitch, offset, scale, solvePose, solveTorsoAngle, sub, turnedHand, twoBone, v3, type BikeFit, type Body, type Pose, type V3 } from './rider-pose';
+import { add, aimBasis, DEFAULT_BODY, elbowPole, HOOD_DIR, hoodWrist, normalize, dist, dot, footPitch, offset, scale, SEATED_STILL, solvePose, solveTorsoAngle, sub, turnedHand, twoBone, v3, type BikeFit, type Body, type Pose, type V3 } from './rider-pose';
 import { solveStandPose } from './run-pose';
 
 export type Side = 'l' | 'r';
@@ -355,14 +355,15 @@ export function solveStraddlePose(bike: BikeFit, body: Body = DEFAULT_BODY): Pos
   // Arrêté, il tient le cintre de base : on ne s'allonge sur les prolongateurs qu'en roulant.
   const { aero: _aero, ...fit } = bike;
   const toe = body.foot * Math.sin(TIPTOE) + body.ankleHeight * Math.cos(TIPTOE);
-  const probe = solvePose(fit, STRADDLE_CRANK, solveTorsoAngle(fit, body), body);
+  // À l'arrêt, le bassin est d'aplomb : pas de balancier.
+  const probe = solvePose(fit, STRADDLE_CRANK, solveTorsoAngle(fit, body), body, SEATED_STILL);
   const hip = probe.joints.hip_l;
   const ankle = v3(hip.x + 0.1, toe, hip.z + 0.02);
   const reach = body.thigh + body.shin;
   const across = Math.hypot(ankle.x - hip.x, ankle.z - hip.z);
   const drop = Math.max(0, hip.y - (toe + 0.985 * Math.sqrt(reach * reach - across * across)));
   const lowered: BikeFit = { ...fit, saddle: v3(fit.saddle.x, fit.saddle.y - drop, fit.saddle.z) };
-  const seated = solvePose(lowered, STRADDLE_CRANK, solveTorsoAngle(lowered, body), body);
+  const seated = solvePose(lowered, STRADDLE_CRANK, solveTorsoAngle(lowered, body), body, SEATED_STILL);
   return withLeg(seated, 'l', ankle, TIPTOE, v3(0.1, 0.3, 1), body);
 }
 
