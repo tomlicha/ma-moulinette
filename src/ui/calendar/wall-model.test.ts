@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { Visitor } from '../../domain/garage/visitors';
 import type { GroupEvent } from '../../infra/net/events-protocol';
 import { failureText } from './calendar-model';
-import { emptyBar, friendBar, posterLabel, posterTexts, rideBar, wallSubtitle } from './wall-model';
+import { emptyBar, friendBar, guestBar, posterLabel, posterTexts, rideBar, wallSubtitle } from './wall-model';
 
 const START = new Date(2027, 0, 10, 18, 30).getTime();
 const NOW = new Date(2027, 0, 9, 12).getTime();
@@ -110,5 +110,37 @@ describe('sous le titre du mur', () => {
     expect(wallSubtitle(true, 1)).toBe('1 ami en ligne');
     expect(wallSubtitle(true, 0)).toBe('aucun ami en ligne');
     expect(wallSubtitle(false, 3)).toBe('');
+  });
+});
+
+describe('la barre quand on invite un ami vu à la porte', () => {
+  const ctx2 = { now: NOW, sending: false };
+
+  it('la sortie choisie, et « Inviter » si je peux', () => {
+    const b = guestBar('Zoé', ride({ mine: true, asked: [] }), 'ask', ctx2);
+    expect(b).toMatchObject({ title: 'Inviter Zoé', sub: 'Sweet spot · Demain · 18:30' });
+    expect(acts(b)).toEqual(['back', 'send-invite']);
+    expect(b.buttons[1]).toMatchObject({ label: 'Inviter', main: true });
+    expect(b.buttons[1]!.disabled).toBeUndefined();
+  });
+
+  it('déjà fait, déjà là, complet ou en cours : le bouton le dit et ne répond plus', () => {
+    const said = (state: 'asked' | 'going' | 'full') => guestBar('Zoé', ride(), state, ctx2).buttons[1];
+    expect(said('asked')).toMatchObject({ label: 'Invitation envoyée', disabled: true });
+    expect(said('going')).toMatchObject({ label: 'Y sera déjà', disabled: true });
+    expect(said('full')).toMatchObject({ label: 'Complet', disabled: true });
+    expect(guestBar('Zoé', ride(), 'ask', { ...ctx2, sending: true }).buttons[1]).toMatchObject({ label: 'Envoi…', disabled: true });
+  });
+
+  it('une sortie où je ne peux pas inviter : on le dit', () => {
+    const b = guestBar('Zoé', ride({ joined: false }), undefined, ctx2);
+    expect(b.note).toBe('Tu ne peux pas inviter à ce rendez-vous.');
+    expect(acts(b)).toEqual(['back']);
+  });
+
+  it('aucune sortie : en proposer une', () => {
+    const b = guestBar('Zoé', undefined, undefined, ctx2);
+    expect(b.sub).toBe('Aucune sortie prévue');
+    expect(acts(b)).toEqual(['back', 'propose']);
   });
 });

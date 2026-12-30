@@ -1,14 +1,16 @@
 import type { EventsStatus } from '../../app/events-book';
+import type { InviteState } from '../../app/invite-flow';
 import type { Visitor } from '../../domain/garage/visitors';
 import { rideGestures, type RideGesture } from '../../domain/group/ride-actions';
 import type { GroupEvent } from '../../infra/net/events-protocol';
 import { roomWindow } from '../../shared/protocol/events';
 import { countdownText, durationText } from '../online/online-model';
 import { failureText, initials, riderInitials, ridersText, shortDay, timeText } from './calendar-model';
+import { INVITE_WORD } from './plan-model';
 
 /** Les mots du mur des sorties : la barre du bas et les affiches. Sans DOM. */
 
-export type BarAct = RideGesture | 'plug' | 'ics' | 'join-friend' | 'invite-friend' | 'propose';
+export type BarAct = RideGesture | 'plug' | 'ics' | 'join-friend' | 'invite-friend' | 'propose' | 'back' | 'send-invite';
 
 export interface BarButton {
   act: BarAct;
@@ -17,6 +19,8 @@ export interface BarButton {
   detail?: string | undefined;
   /** Le bouton orange. */
   main: boolean;
+  /** Il dit où l'on en est, sans répondre. */
+  disabled?: boolean;
 }
 
 export interface BarContent {
@@ -65,6 +69,18 @@ export function friendBar(v: Visitor, canInvite: boolean): BarContent {
       ? [{ act: 'invite-friend', label: 'Inviter', main: true }]
       : [];
   return { title: v.name, sub: v.riding ? 'en sortie' : 'en ligne', riders: [initials(v.name)], buttons };
+}
+
+/** On invite un ami vu à la porte : la sortie choisie, et ce qu'on peut y faire pour lui (`state` absent : on ne peut pas). */
+export function guestBar(guest: string, e: GroupEvent | undefined, state: InviteState | undefined, ctx: { now: number; sending: boolean }): BarContent {
+  const back: BarButton = { act: 'back', label: 'Retour', main: false };
+  const title = `Inviter ${guest}`;
+  if (!e) return { title, sub: 'Aucune sortie prévue', riders: [], buttons: [back, { act: 'propose', label: 'Proposer une sortie', main: true }] };
+  const content: BarContent = { title, sub: `${e.workout.name} · ${shortDay(e.startAt, ctx.now)} · ${timeText(e.startAt)}`, riders: riderInitials(e.riders), buttons: [back] };
+  if (!state) return { ...content, note: failureText('not_allowed') };
+  const now = ctx.sending ? 'sending' : state;
+  content.buttons.push({ act: 'send-invite', label: INVITE_WORD[now], main: true, ...(now !== 'ask' && { disabled: true }) });
+  return content;
 }
 
 /** La barre sans sortie choisie : pourquoi il n'y en a pas, ou de quoi en proposer une. */
