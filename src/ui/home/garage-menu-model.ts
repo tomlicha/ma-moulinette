@@ -1,12 +1,12 @@
 import type { GarageSpot } from './garage-spots';
 
 /** Les entrées du menu du garage, de gauche à droite. */
-export type MenuEntry = 'friends' | 'challenges' | 'outfit' | 'me' | 'settings';
+export type MenuEntry = 'friends' | 'challenges' | 'records' | 'outfit' | 'me' | 'settings';
 
-/** L'objet de la scène qui mène au même endroit ; « Réglages » n'en a pas. */
-export const MENU_SPOTS: Record<Exclude<MenuEntry, 'settings'>, GarageSpot> = { friends: 'door', challenges: 'showcase', outfit: 'wardrobe', me: 'rider' };
+/** L'objet de la scène qui mène au même endroit ; « Records » et « Réglages » n'en ont pas. */
+export const MENU_SPOTS: Record<Exclude<MenuEntry, 'records' | 'settings'>, GarageSpot> = { friends: 'door', challenges: 'showcase', outfit: 'wardrobe', me: 'rider' };
 
-const NAMES: Record<MenuEntry, string> = { friends: 'Amis', challenges: 'Défis', outfit: 'Tenue', me: 'Moi', settings: 'Réglages' };
+const NAMES: Record<MenuEntry, string> = { friends: 'Amis', challenges: 'Défis', records: 'Records', outfit: 'Tenue', me: 'Moi', settings: 'Réglages' };
 
 /** Ce qu'une entrée porte sur son icône : un nombre, ou un point ; `says` le dit aux lecteurs d'écran. */
 export interface MenuSign {
@@ -35,6 +35,7 @@ export function menuSigns(f: MenuFacts): Record<MenuEntry, MenuSign> {
   return {
     friends: f.riding ? { badge: String(f.riding), says: `${f.riding} en sortie${f.rendezvous ? `, ${soon}` : ''}` } : dot(f.rendezvous, soon),
     challenges: {},
+    records: {},
     outfit: dot(f.piece, 'une pièce à choisir'),
     me: f.level === undefined ? {} : { badge: String(f.level) },
     settings: dot(f.news, 'des nouveautés'),
