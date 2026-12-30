@@ -27,6 +27,34 @@ function readLogo() {
   };
 }
 
+/**
+ * Dans la page : les pastilles de l'en-tête des Séances (un rail sur téléphone). Rend celles qui ne montrent ni icône ni texte,
+ * ou dont le contenu déborde de la pastille ou de l'écran.
+ */
+function readChips() {
+  const chips = [...document.querySelectorAll('[data-view="seances"] .home-top :is(.home-chip, .account-chip)')].filter((e) => e.getClientRects().length > 0);
+  const rectsOf = (chip) => {
+    const icons = [...chip.querySelectorAll('svg, img, i')].map((e) => e.getBoundingClientRect());
+    const walker = document.createTreeWalker(chip, NodeFilter.SHOW_TEXT);
+    for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+      const style = getComputedStyle(node.parentElement);
+      if (!node.textContent.trim() || parseFloat(style.fontSize) === 0 || style.visibility === 'hidden') continue;
+      const range = document.createRange();
+      range.selectNodeContents(node);
+      icons.push(...range.getClientRects());
+    }
+    return icons.filter((r) => r.width > 0 && r.height > 0);
+  };
+  const bad = chips.flatMap((chip) => {
+    const box = chip.getBoundingClientRect();
+    const rects = rectsOf(chip);
+    const inside = rects.every((r) => r.left >= box.left - 1 && r.right <= box.right + 1 && r.top >= box.top - 1 && r.bottom <= box.bottom + 1);
+    const onScreen = box.left >= 0 && box.right <= innerWidth && box.top >= 0 && box.bottom <= innerHeight;
+    return rects.length && inside && onScreen ? [] : [`${chip.id || chip.className} (${rects.length ? (inside ? 'hors de l’écran' : 'contenu qui déborde') : 'vide'})`];
+  });
+  return { bad, ids: chips.map((c) => c.id) };
+}
+
 module.exports = async function boot({ playwright, browser, url }) {
   const steps = [];
   const failures = [];
@@ -77,6 +105,11 @@ module.exports = async function boot({ playwright, browser, url }) {
         // Le « m » partout, le nom avec lui, sauf sur le rail des séances d'un téléphone ; rien ne sort de sa pastille.
         const rail = hash === '#seances' && logo.phone;
         if (!logo.mark || logo.name === rail || !logo.fits) failures.push(`${profile.name} : ${hash}, logo ${JSON.stringify(logo)}`);
+      }
+      if (hash === '#seances') {
+        const { bad, ids } = await page.evaluate(readChips);
+        const missing = ['home-calendar-chip', 'home-devices-chip'].filter((id) => !ids.includes(id));
+        if (bad.length || missing.length) failures.push(`${profile.name} : pastilles des Séances : ${[...bad, ...missing.map((id) => `${id} absente`)].join(', ')}`);
       }
       if (hash !== '#sortie') continue;
       // Le menu de la sortie : ni séance, ni enregistrement, ni moteur de rendu, ni journal (docs/design/sortie.md).

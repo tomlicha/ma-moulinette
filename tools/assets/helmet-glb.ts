@@ -9,13 +9,13 @@ import { bakeAo } from './ao.ts';
 import { boneWorld } from './avatar.ts';
 import { GlbWriter } from './gltf.ts';
 import { extractShell, headFrame } from './head.ts';
-import { helmetShell, type HelmetDesign } from './helmet.ts';
+import type { Helmet } from './helmet.ts';
 import { MeshBuilder } from './mesh.ts';
 
-export async function buildHelmet(out: string, design: HelmetDesign) {
+export async function buildHelmet(out: string, shell: Helmet) {
   const pose = solveBindPose();
   const b = new MeshBuilder();
-  await extractShell(b, headFrame(pose), helmetShell(design), { joints: [0], weights: [1] });
+  await extractShell(b, headFrame(pose), shell, { joints: [0], weights: [1] });
   bakeAo({ mesh: b }, [{ mesh: b }], { radius: 0.11 });
 
   const toBone = boneWorld(pose, SKELETON.find((def) => def.bone === 'head')!).invert();
