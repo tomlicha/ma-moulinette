@@ -200,6 +200,7 @@ const BASE: Piece[] = [
   // Le casque rétro : un cuir noir d'origine, la couleur de casque ne le repeint pas. Ses autres cuirs ont leur emplacement.
   { id: 'casque-boudins', slot: 'helmetmodel', name: 'Casque à boudins', from: 'base', paint: {}, shape: { helmetModel: 'leather' } },
   { id: 'casque-80', slot: 'helmetmodel', name: 'Casque 80-90', from: 'base', paint: {}, shape: { helmetModel: 'retro' } },
+  { id: 'casque-1989', slot: 'helmetmodel', name: 'Casque 1989', from: 'base', paint: {}, shape: { helmetModel: 'tt89' }, needs: 'velo-triathlon' },
   special('base', 'cuir-marron', 'leather', 'Marron', { leather: { color: 0x7a431f, roughness: 0.4 } }),
   { id: 'velo-triathlon', slot: 'bike', name: 'Vélo de triathlon', from: 'base', paint: {}, shape: { bike: 'tri' } },
 ];

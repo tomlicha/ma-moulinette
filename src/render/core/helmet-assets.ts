@@ -10,9 +10,10 @@ import climbUrl from '../../assets/helmet-climb.glb?url';
 import leatherUrl from '../../assets/helmet-leather.glb?url';
 import retroUrl from '../../assets/helmet-retro.glb?url';
 import screenUrl from '../../assets/helmet-screen.glb?url';
+import tt89Url from '../../assets/helmet-tt89.glb?url';
 import type { OtherHelmet } from '../../domain/progress/wardrobe/helmet-model';
 
-const URLS: Record<OtherHelmet, string> = { climb: climbUrl, chrono: chronoUrl, screen: screenUrl, leather: leatherUrl, retro: retroUrl };
+const URLS: Record<OtherHelmet, string> = { climb: climbUrl, chrono: chronoUrl, screen: screenUrl, leather: leatherUrl, retro: retroUrl, tt89: tt89Url };
 
 type Key = `${OtherHelmet}${'' | ':light'}`;
 const ready = new Map<Key, THREE.Mesh>();

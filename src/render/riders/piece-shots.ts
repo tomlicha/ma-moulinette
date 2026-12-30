@@ -24,7 +24,7 @@ let generation = 0;
  * pour le personnage `figure` qui fait du `sport` : son adresse tout de suite si elle est déjà faite, sinon une promesse.
  */
 export function pieceShot(slot: Slot, kit: Kit, sport: WardrobeSport, figure: Figure): string | Promise<string> {
-  const framing = framingOf(slot, sport);
+  const framing = framingOf(slot, sport, kit.helmetModel);
   const own = pieceKit(kit, framing);
   const key = `${framing.figure}|${figure}|${slot}|${JSON.stringify(own)}`;
   const now = ready.get(key);

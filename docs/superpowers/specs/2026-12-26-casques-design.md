@@ -15,7 +15,7 @@ Le casque unique faisait casque urbain : dôme lisse, trous en gélule, cheveux 
 | 5 | Chrono en goutte d'eau (ex « chrono large ») | contre-la-montre | modélisé et au vestiaire : silhouettes relevées sur les photos de deux casques de chrono du peloton |
 | 6 | Boudins en cuir | rétro | modélisé et au vestiaire (« Casque à boudins », cuir noir ou marron) |
 | 7 | Coque 80-90 | rétro | modélisé et au vestiaire (« Casque 80-90 ») |
-| 8 | Chrono 1989 | rétro | croquis validé |
+| 8 | Chrono 1989 | rétro | modélisé et au vestiaire (« Casque 1989 ») |
 
 ## Choix proposés pour l'ajout des modèles (à partir du casque 2)
 
@@ -25,6 +25,7 @@ Le casque unique faisait casque urbain : dôme lisse, trous en gélule, cheveux 
 - Le chrono à grand écran (4) suit son croquis trait pour trait (contour de la coque, de la visière et du cache-oreille), sauf sur un point : sa visière est droite, comme les autres.
 - Le casque à boudins (6) prend pour référence un vrai casque à boudins de cuir noir à piqûres claires (choix de Tom, avant le croquis) : bandeau large et son jonc, bandes plates rembourrées, traverse, attaches rivetées. De profil, les bandes suivent le croquis. Son cuir est noir ou marron : une sous-couleur de ce modèle (retour de Tom), son propre emplacement (`leather`), que le volet Couleur du casque montre quand on le porte ; la couleur de casque ne le repeint pas. Sur le dessus, sept bandes : sans la paire ajoutée entre le sommet et les flancs, il restait un trou (retour de Tom).
 - La coque 80-90 (7) suit le croquis : grosse coque ronde, trous ovales, aplats rose et jaune fluo. Sa coque prend la couleur de casque choisie ; les aplats gardent leurs couleurs. Le croquis ne montre que le profil : le dessus (trois trous au milieu) et la nuque (deux trous) sont un choix de modélisation.
+- Le chrono de 1989 (8) suit le croquis de profil : queue pointue, oreilles libres, sans visière, deux fentes sur le front, bande de la seconde couleur. Le dessus (une goutte) vient des photos d'un casque de l'époque.
 - Les casques de chrono (4, 5, 8) vont avec le vélo de triathlon, comme la roue pleine (`needs`).
 - Tous les modèles sont disponibles sans niveau à atteindre.
 - Seul le casque porté est chargé : les embarquer tous dans chaque coureur, comme les lunettes, coûterait environ 10 000 triangles par modèle.
