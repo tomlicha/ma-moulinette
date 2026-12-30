@@ -44,6 +44,15 @@ export const OBJECTS: Record<GarageObject, Box> = {
   shoes: { min: [-1.73, 0, 0.07], max: [-0.87, 0.25, 0.49] },
 };
 
+/**
+ * Les quatre affiches du mur de droite, les sorties de groupe (docs/superpowers/specs/2026-12-30-sorties-au-mur-design.md) :
+ * 0,56 × 0,784 m, de gauche à droite vues de face, donc vers +z.
+ */
+export const WALL_POSTERS: readonly Box[] = [0, 1, 2, 3].map((i) => {
+  const z = -1.52 + i * 0.66;
+  return { min: [ROOM.halfWidth - 0.04, 1.208, z - 0.28], max: [ROOM.halfWidth, 1.992, z + 0.28] };
+});
+
 /** Le bureau sous l'ordinateur (décor). */
 /** La dalle de cet écran, au format large : le trajet s'y dessine en petit, et l'écran de la page s'ouvre dessus. */
 export const SCREEN_FACE: Box = { min: [2.13, 0.84, -0.281], max: [2.79, 1.24, -0.281] };

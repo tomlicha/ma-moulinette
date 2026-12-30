@@ -1,10 +1,10 @@
 import * as THREE from 'three/webgpu';
-import { BENCH, centerOf, cornersOf, OBJECTS, SCREEN_FACE, SPOTS, VISITOR_PLACES, type Box } from '../../domain/garage/layout';
+import { BENCH, centerOf, cornersOf, OBJECTS, SCREEN_FACE, SPOTS, VISITOR_PLACES, WALL_POSTERS, type Box } from '../../domain/garage/layout';
 import { placeFaces } from '../../domain/garage/showcase';
 import { describe, expect, it } from 'vitest';
 import { CHASE_BACK_M, chaseStart, LOOK_AHEAD_M } from '../core/ride-feel';
 import { CHASE_BACK_M as PORTAL_CHASE_BACK_M, passagePose, toWorld } from '../../domain/garage/portal';
-import { blendFrames, chaseFrame, computerFrame, focusFrame, frameFor, garageCamera, HALF_HEIGHT, HALF_WIDTH, RIDER_BOX, type CameraFrame } from './garage-camera';
+import { blendFrames, chaseFrame, computerFrame, focusFrame, frameFor, garageCamera, HALF_HEIGHT, HALF_WIDTH, RIDER_BOX, wallFrame, type CameraFrame } from './garage-camera';
 
 /** Demi-largeur et demi-hauteur vues à la distance de la cible. */
 function seen(aspect: number) {
@@ -252,5 +252,45 @@ describe('computerFrame : la caméra devant l’écran de l’ordinateur', () =>
 
   it('c’est le cadrage du point de vue « ordinateur »', () => {
     expect(frameFor('computer', 1.6, SPOTS.dressing, 1)).toEqual(computerFrame(1.6));
+  });
+});
+
+describe('le mur des sorties', () => {
+  const band = { top: 0.14, bottom: 0.74 };
+  /** Où tombent les coins des affiches à l’écran, de 0 à 1. */
+  const corners = (aspect: number) => {
+    const frame = wallFrame(aspect, band);
+    const camera = new THREE.PerspectiveCamera(frame.fov, aspect, 0.01, 100);
+    camera.position.set(frame.position.x, frame.position.y, frame.position.z);
+    camera.lookAt(frame.target.x, frame.target.y, frame.target.z);
+    camera.updateMatrixWorld();
+    return WALL_POSTERS.flatMap(cornersOf).map(([x, y, z]) => {
+      const v = new THREE.Vector3(x, y, z).project(camera);
+      return { x: (v.x + 1) / 2, y: (1 - v.y) / 2 };
+    });
+  };
+
+  for (const [name, w, h] of [['desktop', 1280, 800], ['pixel9', 915, 412], ['iphone13', 844, 390], ['ipad', 1194, 834], ['fenêtre étroite', 750, 1000]] as const) {
+    it(`${name} : les quatre affiches tiennent dans la bande`, () => {
+      for (const p of corners(w / h)) {
+        expect(p.x).toBeGreaterThanOrEqual(0);
+        expect(p.x).toBeLessThanOrEqual(1);
+        expect(p.y).toBeGreaterThanOrEqual(band.top - 0.005);
+        expect(p.y).toBeLessThanOrEqual(band.bottom + 0.005);
+      }
+    });
+  }
+
+  it('de niveau, face au mur, la première à gauche', () => {
+    const f = wallFrame(844 / 390, band);
+    expect(f.target.y).toBe(f.position.y);
+    expect(f.target.z).toBe(f.position.z);
+    expect(f.position.x).toBeLessThan(f.target.x);
+    const c = corners(844 / 390);
+    expect(c[0]!.x).toBeLessThan(c.at(-1)!.x);
+  });
+
+  it('frameFor le donne sous « wall »', () => {
+    expect(frameFor('wall', 2, { x: 0, z: 0 }, 1, band)).toEqual(wallFrame(2, band));
   });
 });

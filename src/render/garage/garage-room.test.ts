@@ -9,7 +9,7 @@ const KINDS = ['gold', 'silver', 'medal', 'hidden'] as const;
 const case22: Showcase = { places: Array.from({ length: 22 }, (_, i) => ({ id: `d${i}`, kind: KINDS[i % 4]! })), done: 17, total: 22, glow: 17 / 22 };
 
 const canvas = () => ({ width: 8, height: 8 }) as HTMLCanvasElement;
-const room = () => buildGarageRoom({ board: canvas(), blankBoard: canvas(), poster: canvas(), screen: canvas() });
+const room = () => buildGarageRoom({ board: canvas(), blankBoard: canvas(), poster: canvas(), screen: canvas(), wall: [canvas(), canvas(), canvas(), canvas()] });
 
 /** Les maillages que la caméra peut dessiner : affichés, ainsi que tous leurs parents. */
 function drawn(root: THREE.Object3D): number {
@@ -233,5 +233,17 @@ describe('le tableau, agrandi à la place du calendrier', () => {
     const { width, height } = (mesh.geometry as THREE.PlaneGeometry).parameters;
     const canvasSize = boardCanvasSize();
     expect(canvasSize.w / canvasSize.h).toBeCloseTo(width / height, 2);
+  });
+
+  it('les affiches du mur de droite sont décrochées au départ, et le bureau peut se cacher', () => {
+    const r = room();
+    expect(r.wall).toHaveLength(4);
+    for (const slot of r.wall) expect(slot.group.visible).toBe(false);
+    const shut = drawn(r.root);
+    r.wall[0]!.group.visible = true;
+    expect(drawn(r.root)).toBe(shut + 2); // son cadre et son dessin
+    r.desk.visible = false;
+    expect(drawn(r.root)).toBeLessThan(shut + 2);
+    expect(r.screen.mesh.parent).toBe(r.desk);
   });
 });

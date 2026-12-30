@@ -1,7 +1,7 @@
 import * as THREE from 'three/webgpu';
 import type { GarageFrame } from '../../domain/garage/director';
 import type { WardrobeSport } from '../../domain/progress/wardrobe/pieces';
-import { cornersOf, OBJECTS, SPOTS, VISITOR_PLACES, type Box, type GarageItem, type GarageObject, SCREEN_FACE } from '../../domain/garage/layout';
+import { cornersOf, OBJECTS, SPOTS, VISITOR_PLACES, WALL_POSTERS, type Box, type GarageItem, type GarageObject, SCREEN_FACE } from '../../domain/garage/layout';
 import type { BikeModel } from '../../domain/progress/wardrobe/bike-model';
 import { loadGarageAssets, loadGarageAvatar, loadGarageBike, loadGarageFriendAvatar, loadGarageRunnerAvatar } from '../core/assets';
 import { showBikeOptions } from '../core/bike-options';
@@ -22,7 +22,8 @@ import { mountLean } from '../riders/garage-pose';
 import { readBikeFit } from '../riders/rider';
 import { v3 } from '../riders/rider-pose';
 import { DetachedBike } from './garage-bike';
-import { blendFrames, chaseFrame, frameFor, garageCamera, type CameraFrame, type GarageFocus } from './garage-camera';
+import { blendFrames, chaseFrame, frameFor, garageCamera, WALL_BAND, type Band, type CameraFrame, type GarageFocus } from './garage-camera';
+import { drawWallPoster, WALL_POSTER_SIZE, type WallPoster } from './ride-poster';
 import { doorOpening, doorWarp } from './garage-opening';
 import { DOOR_RATE, Doorway, type PortalState } from './garage-doorway';
 import { GarageOutside, type OutsideFriend } from './garage-outside';
@@ -33,6 +34,13 @@ import { buildGarageRoom, SKY, WARDROBE_REST, type GarageRoom } from './garage-r
 import { boardCanvasSize, drawBoard, drawPoster, drawScreen, makeCanvas, type BoardPage, type MiniScreen, type PosterContent } from './garage-textures';
 
 export type { ScreenRect };
+
+/** Ce qu'un emplacement du mur porte : son contenu, et s'il est peint. */
+interface Hanging {
+  key: string | undefined;
+  propose: boolean;
+  painted: boolean;
+}
 
 export type GarageTarget = GarageObject | 'rider';
 
@@ -56,6 +64,10 @@ export class GarageView {
   private readonly blankCanvas = makeCanvas(boardCanvasSize().w, boardCanvasSize().h);
   private readonly posterCanvas = makeCanvas(700, 980);
   private readonly screenCanvas = makeCanvas(528, 320);
+  /** Les affiches du mur de droite : leur canevas, ce qui y est peint, et la place qui leur est laissée à l'écran. */
+  private readonly wallCanvases = WALL_POSTERS.map(() => makeCanvas(WALL_POSTER_SIZE.w, WALL_POSTER_SIZE.h));
+  private readonly wall: (Hanging | undefined)[] = [];
+  private band: Band = WALL_BAND;
   private readonly room: GarageRoom;
   /** Le cycliste, et le coureur à pied (chargé à la première course) : un seul se montre, selon le sport. */
   private readonly rider: GarageRider;
@@ -116,7 +128,7 @@ export class GarageView {
   ) {
     this.scene.background = this.sky;
     drawBoard(this.blankCanvas, null, 0);
-    this.room = buildGarageRoom({ board: this.boardCanvas, blankBoard: this.blankCanvas, poster: this.posterCanvas, screen: this.screenCanvas });
+    this.room = buildGarageRoom({ board: this.boardCanvas, blankBoard: this.blankCanvas, poster: this.posterCanvas, screen: this.screenCanvas, wall: this.wallCanvases });
     this.scene.add(this.room.root);
 
     // Lumière : le jour de la rue (de face, en hauteur), la lampe chaude au-dessus de l’affiche, un fond doux.
@@ -368,6 +380,47 @@ export class GarageView {
     this.posterPop = 0;
   }
 
+  /** Les affiches du mur de droite, une par emplacement (`undefined` : vide). Ne repeint que ce qui change. */
+  async setWall(posters: readonly (WallPoster | undefined)[]): Promise<void> {
+    await Promise.all(
+      this.room.wall.map(async (slot, i) => {
+        const p = posters[i];
+        const key = p && JSON.stringify(p);
+        if (key === this.wall[i]?.key) return;
+        const hung: Hanging = { key, propose: p?.kind === 'propose', painted: false };
+        this.wall[i] = hung;
+        this.showWall();
+        if (!p) return;
+        await drawWallPoster(this.wallCanvases[i]!, p);
+        if (this.disposed || this.wall[i] !== hung) return;
+        hung.painted = true;
+        slot.texture.needsUpdate = true;
+        this.showWall();
+      }),
+    );
+  }
+
+  /** La part de la hauteur laissée aux affiches, entre le titre et la barre du mur. */
+  setWallBand(band: Band): void {
+    this.band = band;
+    if (this.focus.to === 'wall') this.placeCamera(this.lastFrame);
+  }
+
+  /** Où sont les quatre emplacements du mur à l'écran. */
+  wallRects(): (ScreenRect | null)[] {
+    return WALL_POSTERS.map((b) => this.project(b));
+  }
+
+  /** « Proposer une sortie » ne se montre que face au mur ; le bureau, lui, s'y efface. */
+  private showWall(): void {
+    const facing = this.focus.to === 'wall';
+    this.room.wall.forEach((slot, i) => {
+      const hung = this.wall[i];
+      slot.group.visible = !!hung?.painted && (facing || !hung.propose);
+    });
+    this.room.desk.visible = !facing;
+  }
+
   setScreen(screen: MiniScreen): void {
     drawScreen(this.screenCanvas, screen);
     this.room.screen.texture.needsUpdate = true;
@@ -565,7 +618,10 @@ export class GarageView {
    */
   setFocus(focus: GarageFocus, freeShare: number, instant: boolean): void {
     if (focus === this.focus.to && freeShare === this.focus.freeShare) return;
+    const facedWall = this.focus.to === 'wall';
     this.focus = { to: focus, freeShare, from: instant ? undefined : this.lastCamera, t: instant ? 1 : 0 };
+    this.showWall();
+    if (facedWall) this.showFigure(); // face au mur, on ne le voyait pas
     this.placeCamera(this.lastFrame);
   }
 
@@ -597,7 +653,7 @@ export class GarageView {
     const aspect = this.size.w / this.size.h;
     // Sa fiche le cadre là où il est ; le vestiaire cadre la place devant la penderie, où il se rend.
     const at = this.focus.to === 'sheet' && f ? f : SPOTS.dressing;
-    let c: CameraFrame = frameFor(this.focus.to, aspect, at, this.focus.freeShare);
+    let c: CameraFrame = frameFor(this.focus.to, aspect, at, this.focus.freeShare, this.band);
     if (this.focus.from && this.focus.t < 1) {
       const k = this.focus.t * this.focus.t * (3 - 2 * this.focus.t);
       c = blendFrames(this.focus.from, c, k);
@@ -636,8 +692,9 @@ export class GarageView {
     this.outside.setGlow(this.glow);
     this.outside.step(this.departing, dtS);
     this.showDoor();
-    if (this.riderHidden) this.rider.group.visible = this.rideBike.group.visible = false;
-    if (this.riderHidden && this.runnerRider) this.runnerRider.group.visible = false;
+    const hidden = this.riderHidden || this.focus.to === 'wall';
+    if (hidden) this.rider.group.visible = this.rideBike.group.visible = false;
+    if (hidden && this.runnerRider) this.runnerRider.group.visible = false;
     this.posterPop = Math.min(1, this.posterPop + dtS * 3);
     const k = 1 - 0.08 * Math.sin(Math.PI * this.posterPop);
     this.room.poster.mesh.scale.set(k, k, 1);
@@ -741,7 +798,7 @@ export class GarageView {
     if (this.runnerSource) disposeTree(this.runnerSource);
     this.scene.clear();
     this.boards.clear();
-    for (const c of [this.boardCanvas, this.blankCanvas, this.posterCanvas, this.screenCanvas]) c.width = c.height = 0;
+    for (const c of [this.boardCanvas, this.blankCanvas, this.posterCanvas, this.screenCanvas, ...this.wallCanvases]) c.width = c.height = 0;
     this.release();
   }
 }
