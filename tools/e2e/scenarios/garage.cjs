@@ -642,6 +642,8 @@ module.exports = async function garage({ browser, url }) {
   await screenshot(page, path.join(ROOT, '.e2e', `garage-porte-${activeProfile()?.name ?? 'desktop'}.png`));
   await page.keyboard.press('Escape');
   await sleep(400);
+  // Face au mur, la porte est hors champ : son bouton reprend le focus quand la caméra revient (1 s de glissé).
+  await waitFor(() => document.activeElement?.dataset?.spot === 'door', undefined, 30_000);
   await steps.mark('porte refermée', { dialog: '', wall: false, focus: 'door' });
   if (scene) {
     await page.locator('.garage-visitor[aria-label^="Léa"]').click();
@@ -651,7 +653,8 @@ module.exports = async function garage({ browser, url }) {
     if (phase !== 'idle') steps.fail(`un nom touché a lancé un départ : ${phase}`);
     await page.keyboard.press('Escape');
     await sleep(400);
-    // Le nom touché a pu être redessiné entre-temps : le focus revient à lui, ou à la porte.
+    // Le nom touché a pu être redessiné entre-temps : le focus revient à lui, ou à la porte, la caméra revenue.
+    await waitFor(() => document.activeElement?.dataset?.spot === 'door' || !!document.activeElement?.classList.contains('garage-visitor'), undefined, 30_000);
     await steps.mark('nom touché : le mur, puis fermé', { dialog: '', wall: false, focus: /^(door|garage-visitor)$/ });
   }
 

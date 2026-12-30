@@ -661,9 +661,20 @@ module.exports = async function calendar({ browser, url }) {
     const act = (name) => tap(`#garage-wall .wall-btn[data-act="${name}"]`);
     const sent = () => JSON.stringify(posts.at(-1));
     const hasActs = (acts) => waitFor(page, `[...document.querySelectorAll('#garage-wall .wall-btn')].filter((b) => b.getBoundingClientRect().width).map((b) => b.dataset.act).join() === '${acts}'`);
+    /** Le mur quitté, la caméra revenue (1 s de glissé) : le bouton de la porte ne bouge plus. */
+    const atRest = async () => {
+      let last = '';
+      for (let i = 0; i < 60; i++) {
+        await sleep(500);
+        const now = await page.evaluate(() => { const r = document.querySelector('[data-spot="door"]')?.getBoundingClientRect(); return r?.width ? `${Math.round(r.x)},${Math.round(r.y)},${Math.round(r.width)}` : ''; });
+        if (now && now === last) return true;
+        last = now;
+      }
+      return false;
+    };
     const closeWall = async () => {
       await tap('#garage-wall .wall-close');
-      await sleep(800);
+      await atRest();
     };
 
     // L'enseigne dit qui invite, sans rien toucher : la liste se relit d'elle-même chaque minute.
@@ -750,11 +761,12 @@ module.exports = async function calendar({ browser, url }) {
     await tap('#calendar-panel [data-c="close"]');
     await sleep(500);
     await page.keyboard.press('Escape');
-    await sleep(800);
-    await waitFor(page, () => document.activeElement?.dataset?.spot === 'door', 10_000); // la caméra revient
+    await atRest();
+    await waitFor(page, () => document.activeElement?.dataset?.spot === 'door', 10_000);
     await mark('Échap : le garage revient, le focus à la porte', (s) => (!s.wall && s.focus === 'door' ? undefined : `mur = ${s.wall}, focus = ${s.focus}`));
     await openWall('[data-spot="rides"]');
     await closeWall();
+    await waitFor(page, () => document.activeElement?.dataset?.spot === 'rides', 10_000);
     await mark('la croix : le garage revient, le focus aux affiches', (s) => (!s.wall && s.focus === 'rides' ? undefined : `mur = ${s.wall}, focus = ${s.focus}`));
 
     // Un nom à la porte : la barre parle de l'ami.
