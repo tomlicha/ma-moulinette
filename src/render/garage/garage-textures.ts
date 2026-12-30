@@ -33,6 +33,28 @@ export function boardCanvasSize(): { w: number; h: number } {
   return { w, h: Math.round((w * (max[1] - min[1] - 0.06)) / (max[0] - min[0] - 0.06)) };
 }
 
+/** La plaque du Hall of fame, à l'étage de la vitrine (garage-records.ts) : son canevas, au rapport de la plaque. */
+export const RECORDS_PLAQUE = { w: 1024, h: 212 } as const;
+
+export function drawRecordsPlaque(c: HTMLCanvasElement): void {
+  const g = c.getContext('2d')!;
+  const { width: W, height: H } = c;
+  g.fillStyle = '#f6b91f';
+  g.fillRect(0, 0, W, H);
+  g.strokeStyle = g.fillStyle = '#3a2410';
+  g.lineWidth = H * 0.06;
+  g.strokeRect(H * 0.08, H * 0.08, W - H * 0.16, H * 0.84);
+  g.textAlign = 'center';
+  g.textBaseline = 'middle';
+  let size = Math.round(H * 0.72);
+  g.font = `700 ${size}px ${SANS}`;
+  // La police de secours est plus large : resserrée pour rester dans la plaque.
+  const { width } = g.measureText('HALL OF FAME');
+  if (width > W * 0.86) size = Math.floor((size * W * 0.86) / width);
+  g.font = `700 ${size}px ${SANS}`;
+  g.fillText('HALL OF FAME', W / 2, H * 0.54);
+}
+
 export interface PosterContent {
   courseId: string;
   name: string;

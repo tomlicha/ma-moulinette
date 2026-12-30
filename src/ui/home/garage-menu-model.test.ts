@@ -35,6 +35,11 @@ describe('menu du garage', () => {
     expect(SPOTS.computer.tag).toBe('Comptes reliés');
   });
 
+  it('« Records » mène à l’étage du Hall of fame, en haut de la vitrine', () => {
+    expect(MENU_SPOTS.records).toBe('records');
+    expect(SPOTS.records.label).toBe('La vitrine : le Hall of fame');
+  });
+
   it('au repos, aucun objet ne porte d’étiquette', () => {
     expect(Object.values(SPOTS).filter((s) => 'always' in s)).toEqual([]);
   });

@@ -30,7 +30,7 @@ import { GarageRider, type GarageBike } from './garage-rider';
 import { GarageShoes } from './garage-shoes';
 import { runnerSteps } from '../riders/runner';
 import { buildGarageRoom, SKY, WARDROBE_REST, type GarageRoom } from './garage-room';
-import { boardCanvasSize, drawBoard, drawPoster, drawScreen, makeCanvas, type BoardPage, type MiniScreen, type PosterContent } from './garage-textures';
+import { boardCanvasSize, drawBoard, drawPoster, drawRecordsPlaque, RECORDS_PLAQUE, drawScreen, makeCanvas, type BoardPage, type MiniScreen, type PosterContent } from './garage-textures';
 
 export type { ScreenRect };
 
@@ -56,6 +56,7 @@ export class GarageView {
   private readonly blankCanvas = makeCanvas(boardCanvasSize().w, boardCanvasSize().h);
   private readonly posterCanvas = makeCanvas(700, 980);
   private readonly screenCanvas = makeCanvas(528, 320);
+  private readonly recordsCanvas = makeCanvas(RECORDS_PLAQUE.w, RECORDS_PLAQUE.h);
   private readonly room: GarageRoom;
   /** Le cycliste, et le coureur à pied (chargé à la première course) : un seul se montre, selon le sport. */
   private readonly rider: GarageRider;
@@ -116,7 +117,8 @@ export class GarageView {
   ) {
     this.scene.background = this.sky;
     drawBoard(this.blankCanvas, null, 0);
-    this.room = buildGarageRoom({ board: this.boardCanvas, blankBoard: this.blankCanvas, poster: this.posterCanvas, screen: this.screenCanvas });
+    drawRecordsPlaque(this.recordsCanvas);
+    this.room = buildGarageRoom({ board: this.boardCanvas, blankBoard: this.blankCanvas, poster: this.posterCanvas, screen: this.screenCanvas, records: this.recordsCanvas });
     this.scene.add(this.room.root);
 
     // Lumière : le jour de la rue (de face, en hauteur), la lampe chaude au-dessus de l’affiche, un fond doux.
@@ -741,7 +743,7 @@ export class GarageView {
     if (this.runnerSource) disposeTree(this.runnerSource);
     this.scene.clear();
     this.boards.clear();
-    for (const c of [this.boardCanvas, this.blankCanvas, this.posterCanvas, this.screenCanvas]) c.width = c.height = 0;
+    for (const c of [this.boardCanvas, this.blankCanvas, this.posterCanvas, this.screenCanvas, this.recordsCanvas]) c.width = c.height = 0;
     this.release();
   }
 }

@@ -18,15 +18,17 @@ export interface Box {
 export const ROOM = { halfWidth: 3, back: -2, front: 2, height: 2.5 } as const;
 
 /** Les objets qu'on peut toucher (le personnage, mobile, à part). */
-export type GarageObject = 'wardrobe' | 'board' | 'poster' | 'computer' | 'envelope' | 'door' | 'bike' | 'shoes' | 'posterPrev' | 'posterNext' | 'showcase';
+export type GarageObject = 'wardrobe' | 'board' | 'poster' | 'computer' | 'envelope' | 'door' | 'bike' | 'shoes' | 'posterPrev' | 'posterNext' | 'showcase' | 'records';
 
 export const OBJECTS: Record<GarageObject, Box> = {
   // La penderie, adossée au mur de gauche ; ses portes regardent la pièce (+x).
   wardrobe: { min: [-3, 0, -1.75], max: [-2.54, 2.15, -1.05] },
   // Le tableau blanc, au mur du fond, à gauche de la porte : grand, il porte la séance du jour.
-  board: { min: [-1.4, 0.66, -2], max: [-0.26, 1.875, -1.96] },
-  // La vitrine des défis, au mur au-dessus du tableau, de sa largeur (choix de Tom, 15/12/2026).
-  showcase: { min: [-1.43, 1.93, -2], max: [-0.23, 2.41, -1.8] },
+  board: { min: [-1.4, 0.66, -2], max: [-0.26, 1.6, -1.96] },
+  // La vitrine, au mur au-dessus du tableau, de sa largeur (choix de Tom, 15/12/2026) : les défis en bas…
+  showcase: { min: [-1.43, 1.65, -2], max: [-0.23, 2.06, -1.8] },
+  // … et à l'étage, sous la verrière, le Hall of fame (choix de Tom, 30/12/2026).
+  records: { min: [-1.43, 2.06, -2], max: [-0.23, 2.46, -1.8] },
   // La grande affiche du parcours, au mur du fond à gauche.
   poster: { min: [-2.65, 0.58, -2], max: [-1.51, 2.18, -1.95] },
   // Les flèches ‹ › dessinées sur l'affiche.
