@@ -47,7 +47,9 @@ export class SegmentRecords {
   /** Envoie les temps qui attendent (arrivée, départ d'une sortie, retour du réseau). */
   async flush(): Promise<EffortsResponse | undefined> {
     const userId = this.deps.userId();
-    return userId ? this.deps.outbox.flush(userId, this.deps.send) : undefined;
+    const out = userId ? await this.deps.outbox.flush(userId, this.deps.send) : undefined;
+    if (out?.accepted.length) this.deps.uploaded();
+    return out;
   }
 
   private async load(segmentId: string): Promise<void> {
@@ -72,6 +74,5 @@ export class SegmentRecords {
     const mine = out?.accepted.find((a) => a.id === id);
     if (!mine) return;
     this.deps.ranked(effort.segmentId, mine.dayRank, mine.allRank);
-    this.deps.uploaded();
   }
 }

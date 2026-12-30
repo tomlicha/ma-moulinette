@@ -49,9 +49,10 @@ dit ce qui est en place.
   ne change pas.
 - **Les autres** : la page ne décide du maillot de personne. La salle relit les records du jour (`dayBests`, `server/room.ts`)
   à une arrivée, quand une page signale un temps envoyé (au plus toutes les 5 s) et toutes les 60 s tant qu'on roule, et ne
-  diffuse que les changements (`jerseys`).
+  diffuse que les changements (`jerseys`). Neuve ou réveillée, elle n'en dit rien tant qu'elle n'a pas lu la base.
 - **Le sien** : lu sur `GET /api/segments` à la connexion, au départ d'une sortie, après un temps envoyé et toutes les
-  10 min (`app/record-jersey.ts`). Le résultat d'un record du jour l'annonce.
+  10 min (`app/record-jersey.ts`), et dès que la salle en dit un autre. En roulant, seule la route se rhabille : le
+  portrait et le garage suivent à la fin. Le résultat d'un record du jour l'annonce.
 - **Dessin** : les pois sont posés par la matière du coureur d'après sa position sur le buste à la pose de liaison
   (`render/core/region-material.ts`) : sans texture, sur les modèles allégés aussi.
 

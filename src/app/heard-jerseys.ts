@@ -17,6 +17,11 @@ export class HeardJerseys {
     return true;
   }
 
+  /** Le maillot que la salle donne au coureur `slot`. */
+  of(slot: number): JerseyKind | undefined {
+    return this.slots[slot];
+  }
+
   dress(slot: number, look: Look, dress: Dress): Look {
     const kind = look.sport === 'bike' ? this.slots[slot] : undefined;
     if (!kind) return look;

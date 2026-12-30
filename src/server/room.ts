@@ -179,9 +179,10 @@ export class Room {
   private readonly events: ReadRoomEvent | undefined;
   private readonly defer: (work: Promise<void>) => void;
   private readonly readJerseys: RoomOptions['jerseys'];
-  private holders = new Map<string, JerseyKind>();
-  /** La dernière carte des maillots dite à tous ; inconnue après une mise en veille : la prochaine part, même vide. */
-  private jerseysSaid: string | undefined = '{}';
+  /** Qui porte quoi, par compte ; inconnu tant que la base n'a pas répondu (salle neuve ou réveillée) : on n'en dit rien. */
+  private holders: Map<string, JerseyKind> | undefined;
+  /** La dernière carte des maillots dite à tous ; la première lue part toujours, même vide. */
+  private jerseysSaid: string | undefined;
   private jerseysReadAt = -Infinity;
   /** Une relecture est demandée, ou en cours. */
   private jerseysAsked = false;
@@ -250,7 +251,6 @@ export class Room {
       this.place(live, state.pos);
     }
     this.members.set(member.slot, live);
-    this.jerseysSaid = undefined;
     this.nextSlot = Math.max(this.nextSlot, member.slot + 1);
   }
 
@@ -284,6 +284,7 @@ export class Room {
     if (!(keepPlace && gone && this.groups.suspend(slot, gone.userId, this.now() + AWAY_GRACE_MS))) this.leaveGroup(slot);
     this.broadcast(JSON.stringify({ type: 'leave', slot }));
     this.sayJerseys(); // son maillot part avec lui : son numéro peut servir à un autre
+    if (!this.holders) this.refreshJerseys(); // au réveil, un départ ne fait tourner aucun instantané : relire ici
     if (wasFollowing !== undefined) this.tell(wasFollowing, { type: 'unfollowedBy', slot });
     for (const f of followers) this.tell(f, { type: 'followEnd', reason: 'left' });
   }
@@ -458,7 +459,7 @@ export class Room {
   private jerseySlots(): Record<number, JerseyKind> {
     const slots: Record<number, JerseyKind> = {};
     for (const m of this.members.values()) {
-      const kind = this.holders.get(m.userId);
+      const kind = this.holders?.get(m.userId);
       if (kind) slots[m.slot] = kind;
     }
     return slots;
@@ -466,12 +467,12 @@ export class Room {
 
   /** La carte connue, à un seul (un arrivant, une page qui la redemande). */
   private tellJerseys(conn: Connection): void {
-    if (this.readJerseys) deliver(conn, JSON.stringify({ type: 'jerseys', slots: this.jerseySlots() }));
+    if (this.holders) deliver(conn, JSON.stringify({ type: 'jerseys', slots: this.jerseySlots() }));
   }
 
   /** La carte, à tous, si elle a changé. */
   private sayJerseys(): void {
-    if (!this.readJerseys) return;
+    if (!this.holders) return;
     const slots = this.jerseySlots();
     const said = JSON.stringify(slots);
     if (said === this.jerseysSaid) return;

@@ -129,6 +129,35 @@ describe('Room : les maillots', () => {
     expect(conn.jerseys().at(-1)).toEqual({ [slot]: 'polka' });
   });
 
+  it('au réveil, ne dit rien de ce qu’elle n’a pas encore relu : un départ relit d’abord', async () => {
+    const t = room([['ana', 'polka']]);
+    const ana = new FakeConn();
+    const ben = new FakeConn();
+    const cleo = new FakeConn();
+    t.r.restore({ slot: 1, userId: 'ana', name: 'Ana' }, ana);
+    t.r.restore({ slot: 2, userId: 'ben', name: 'Ben' }, ben);
+    t.r.restore({ slot: 3, userId: 'cleo', name: 'Cléo' }, cleo);
+    t.r.leave(3);
+    expect(ben.jerseys()).toEqual([]);
+    await flush();
+    expect(t.reads()).toBe(1);
+    expect(ben.jerseys()).toEqual([{ 1: 'polka' }]);
+  });
+
+  it('au réveil, une base qui échoue ne retire aucun maillot', async () => {
+    const r = new Room(COL_DES_ERABLES, () => 0, {
+      jerseys: async () => {
+        throw new Error('base indisponible');
+      },
+    });
+    const ana = new FakeConn();
+    r.restore({ slot: 1, userId: 'ana', name: 'Ana' }, ana);
+    const ben = new FakeConn();
+    r.join({ id: 'ben', name: 'Ben' }, ben);
+    await flush();
+    expect([ana.jerseys(), ben.jerseys()]).toEqual([[], []]);
+  });
+
   it('sans base, aucun message', async () => {
     const r = new Room(COL_DES_ERABLES);
     const conn = new FakeConn();

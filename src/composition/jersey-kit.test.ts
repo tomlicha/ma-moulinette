@@ -15,14 +15,15 @@ function setup() {
     return new Response(JSON.stringify({ me: 'u1', boards: [], jersey: server.jersey }));
   });
   const said: unknown[] = [];
-  const world = { lookOf: (_slot: number) => look, onOther: undefined as undefined | ((m: Record<string, unknown>) => void), onLook: vi.fn(), sendGroup: (m: unknown) => said.push(m) };
-  let started = () => {};
+  const world = { slot: 1 as number | undefined, lookOf: (_slot: number) => look, onOther: undefined as undefined | ((m: Record<string, unknown>) => void), onLook: vi.fn(), sendGroup: (m: unknown) => said.push(m) };
+  const events = new Map<string, () => void>();
   let ready = () => {};
-  const rideSession = { on: (_: string, fn: () => void) => (started = fn) };
-  const rideViews = { on: (_: string, fn: () => void) => (ready = fn) };
-  const w = { world, accountUserId: 'u1' as string | undefined, dressSport: vi.fn(), garageRedress: vi.fn(), rideSession, rideViews } as unknown as Wiring;
+  const rideSession = { active: false, on: (name: string, fn: () => void) => events.set(name, fn) };
+  const road = { dress: vi.fn() };
+  const rideViews = { view: road, on: (_: string, fn: () => void) => (ready = fn) };
+  const w = { world, accountUserId: 'u1' as string | undefined, wardrobe: { current: () => ({ choices: {}, outfit: {} }) }, dressSport: vi.fn(), garageRedress: vi.fn(), rideSession, rideViews } as unknown as Wiring;
   const own = startJerseys(w);
-  return { w, world, said, asked, own, server, start: () => started(), viewReady: () => ready() };
+  return { w, world, said, asked, own, server, road, rideSession, start: () => events.get('started')!(), stop: () => events.get('stopped')!(), viewReady: () => ready() };
 }
 
 afterEach(() => vi.unstubAllGlobals());
@@ -60,6 +61,35 @@ describe('les maillots dans la page', () => {
     expect(s.w.dressSport).toHaveBeenCalledTimes(2);
     s.viewReady();
     expect(s.w.dressSport).toHaveBeenCalledTimes(3);
+  });
+
+  it('la salle me donne ou me reprend un maillot : je relis le mien sans attendre', async () => {
+    const s = setup();
+    s.own.check();
+    await flush();
+    s.server.jersey = undefined;
+    s.world.onOther!({ type: 'jerseys', slots: { 1: 'green' } }); // ce que je sais déjà : rien à relire
+    expect(s.asked).toHaveLength(1);
+    s.world.onOther!({ type: 'jerseys', slots: { 2: 'green' } });
+    await flush();
+    expect(s.asked).toHaveLength(2);
+    expect(s.w.ownJersey!()).toBeUndefined();
+  });
+
+  it('en roulant, seule la route se rhabille ; le portrait et le garage à la fin', async () => {
+    const s = setup();
+    s.rideSession.active = true;
+    s.own.check();
+    await flush();
+    expect(s.road.dress).toHaveBeenCalledTimes(1);
+    expect(s.road.dress.mock.calls[0]![0].jersey.color).toBe(0x15a04a);
+    expect(s.w.dressSport).not.toHaveBeenCalled();
+    s.rideSession.active = false;
+    s.stop();
+    expect(s.w.dressSport).toHaveBeenCalledTimes(1);
+    expect(s.w.garageRedress).toHaveBeenCalledTimes(1);
+    s.stop(); // rien à refaire
+    expect(s.w.dressSport).toHaveBeenCalledTimes(1);
   });
 
   it('un temps envoyé : je relis le mien et le signale à la salle', async () => {
