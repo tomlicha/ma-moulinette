@@ -39,7 +39,7 @@ import { buildCityBuildings } from './city-buildings';
 import { inflateChristmas } from './baked-christmas';
 import { inflateStartTerrain } from './baked-start-terrain';
 import { inflateTerrain } from './baked-terrain';
-import { buildSegmentArches } from './segment-arches';
+import { archClearings, buildSegmentArches } from './segment-arches';
 import { inflateCityBuildings, inflateCityStreets } from './baked-city';
 import type { BakedWorld, BakeSink } from './baked-world';
 import { inflateSpots } from './baked-spots';
@@ -814,7 +814,7 @@ export function* buildWorldSteps(layout: WorldLayout, scene: THREE.Scene, opts: 
       ]
     : [];
   const bakedStreets = opts.baked?.cityStreets ? inflateCityStreets(opts.baked.cityStreets, winter) : undefined;
-  const cityStreets = bakedStreets ?? (yield* buildCityStreets(layout, footprints, winter, festive, mouths, alleys, (cityBuildings.userData.storefronts ?? []) as Storefront[], raced));
+  const cityStreets = bakedStreets ?? (yield* buildCityStreets(layout, footprints, winter, festive, mouths, alleys, (cityBuildings.userData.storefronts ?? []) as Storefront[], [...raced, ...archClearings(layout)]));
   if (!bakedStreets) opts.capture?.cityStreets(cityStreets);
   yield;
   const raceDay = layout.network.edges.has(FINISH_LINE.edge) ? yield* buildRaceDay(layout) : undefined;

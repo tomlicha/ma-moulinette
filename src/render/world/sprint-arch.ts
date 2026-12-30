@@ -1,17 +1,19 @@
 import * as THREE from 'three/webgpu';
 import { attribute, exp, float, fract, mix, step, time, vec3 } from 'three/tsl';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { BARRIER_BACKS_M, barrierParts } from './barrier';
 import { ASPHALT_LIFT_M, ROAD_HALF } from './world-layout';
 
 /**
  * Le départ d'un sprint (docs/design/segments.md) : une arche gonflable effilée, arrondie et penchée vers l'avant, deux petites
- * ailes de chaque côté, un éclair au sommet, la banderole qui suit la courbe, des oriflammes au bord de la route et des
+ * ailes de chaque côté, un éclair au sommet, la banderole qui suit la courbe, des barrières et des oriflammes au bord de la route et des
  * flèches néon animées avant la ligne. Les géométries sont dans le repère de l'arche : x en travers de la route, z dans le sens de la marche.
  */
 const GREEN = new THREE.Color(0x12a84f);
 const YELLOW = new THREE.Color(0xffd400);
 const DARK = new THREE.Color(0x14171c);
 const WHITE = new THREE.Color(0xf4f6f8);
+const METAL = new THREE.Color(0xc4c8cf);
 
 /** La courbe de l'arche : demi-largeur et hauteur de l’axe du tube, en m ; au-delà de 2, les épaules s'arrondissent. */
 const HALF = ROAD_HALF + 1.3;
@@ -216,6 +218,20 @@ export function sprintFlags(road: RoadBefore): THREE.BufferGeometry {
     });
   });
   return mergeGeometries(flags)!;
+}
+
+/** Des barrières vertes au liseré jaune, des deux côtés avant la ligne d'un sprint. */
+export function sprintBarriers(road: RoadBefore): THREE.BufferGeometry {
+  const parts = BARRIER_BACKS_M.flatMap((back) => {
+    const at = road(back);
+    if (!at) return [];
+    return [-1, 1].flatMap((side) => {
+      const { panel, rail, frame } = barrierParts(side);
+      return [plain(panel, GREEN), plain(rail, YELLOW), ...frame.map((g) => plain(g, METAL))].map((g) => g.applyMatrix4(at));
+    });
+  });
+  // Une ligne posée au tout début de sa route n'a rien avant elle : le bord reste nu, sans géométrie vide à fondre.
+  return parts.length ? mergeGeometries(parts)! : new THREE.BufferGeometry();
 }
 
 /** Les flèches au sol : leurs distances avant la ligne (m), de la plus lointaine à la plus proche. */

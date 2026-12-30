@@ -1,7 +1,7 @@
 import * as THREE from 'three/webgpu';
 import { describe, expect, it } from 'vitest';
 import { COL_DES_ERABLES } from '../../domain/course/courses/col-des-erables';
-import { buildSegmentArches, SEGMENT_ARCH_REACH_M, segmentMarks } from './segment-arches';
+import { archClearings, buildSegmentArches, SEGMENT_ARCH_REACH_M, segmentMarks } from './segment-arches';
 import { ROAD_HALF, WorldLayout } from './world-layout';
 
 const edges = new Set(COL_DES_ERABLES.edges.keys());
@@ -54,6 +54,74 @@ describe('les arches des segments', () => {
     const y = layout.roadY('mur', edge.altitudeAt(590), p.x, p.z);
     expect(box.min.y).toBeGreaterThan(y - 0.2);
     expect(box.max.y).toBeLessThan(y + 0.3);
+  });
+
+  it('rien ne stationne devant une arche, côté barrières', () => {
+    const edge = COL_DES_ERABLES.edges.get('mur')!;
+    const zones = archClearings(layout);
+    /** La place d'une voiture garée à `back` m avant le départ du Mur. */
+    const parked = (back: number, side: number) => {
+      const p = edge.pointAt(590 - back);
+      const h = edge.headingAt(590 - back);
+      return { x: p.x + Math.sin(h) * 4.65 * side, z: p.z - Math.cos(h) * 4.65 * side };
+    };
+    const inside = (at: { x: number; z: number }) => zones.some((c) => Math.hypot(c.x - at.x, c.z - at.z) < c.r + 1.1);
+    for (const side of [-1, 1]) {
+      for (const back of [0, 3, 8, 13]) expect(inside(parked(back, side)), `${back}`).toBe(true);
+      expect(inside(parked(40, side))).toBe(false);
+    }
+  });
+
+  describe('les arches d’une montée, façon Tour de France', () => {
+    const arch = (name: string) => {
+      arches.updateMatrixWorld(true);
+      return arches.children.find((c) => c.name === name)!;
+    };
+    const points = (of: string, name: string) => {
+      const mesh = arch(of).getObjectByName(name) as THREE.Mesh;
+      const at = mesh.geometry.getAttribute('position');
+      return Array.from({ length: at.count }, (_, i) => new THREE.Vector3().fromBufferAttribute(at, i).applyMatrix4(mesh.matrix));
+    };
+    const top = (list: THREE.Vector3[], from: number, to: number) => Math.max(...list.filter((p) => Math.abs(p.x) >= from && Math.abs(p.x) < to).map((p) => p.y));
+
+    for (const name of ['segment-start-mur', 'segment-finish-mur']) {
+      it(`${name} : un gros boudin aux épaules rondes, couronné de sommets`, () => {
+        const body = points(name, 'body');
+        // Au coin, le boudin retombe : un portique carré resterait à la même hauteur jusqu'au bord.
+        expect(top(body, 3, 3.5) - top(body, 5.4, 5.7)).toBeGreaterThan(0.6);
+        // Les sommets dépassent nettement la poutre, au milieu.
+        expect(top(body, 0, 2) - top(body, 3, 3.5)).toBeGreaterThan(1);
+        // Un boudin épais, pas un tube de clôture.
+        const post = body.filter((p) => p.x > 0 && p.y > 2 && p.y < 3);
+        expect(Math.max(...post.map((p) => p.x)) - Math.min(...post.map((p) => p.x))).toBeGreaterThan(1.3);
+      });
+
+      it(`${name} : on passe dessous, et la banderole fait face à qui arrive`, () => {
+        for (const part of ['body', 'text']) expect(points(name, part).filter((p) => Math.abs(p.x) <= ROAD_HALF && p.y < 4)).toEqual([]);
+        const geometry = (arch(name).getObjectByName('text') as THREE.Mesh).geometry;
+        const at = geometry.getAttribute('position');
+        const [a, b, c] = [0, 1, 2].map((k) => new THREE.Vector3().fromBufferAttribute(at, geometry.index!.getX(k))) as [THREE.Vector3, THREE.Vector3, THREE.Vector3];
+        expect(new THREE.Vector3().subVectors(b, a).cross(new THREE.Vector3().subVectors(c, a)).normalize().z).toBeLessThan(-0.9);
+        // La banderole est devant le boudin, pas dedans.
+        const front = Math.min(...points(name, 'body').filter((p) => Math.abs(p.x) < 1 && p.y > 6 && p.y < 7).map((p) => p.z));
+        expect(Math.max(...points(name, 'text').map((p) => p.z))).toBeLessThanOrEqual(front);
+      });
+
+      it(`${name} : barrières et oriflammes au bord, rien sur la chaussée, et reste léger`, () => {
+        const side = points(name, 'roadside');
+        expect(Math.min(...side.map((p) => p.z))).toBeLessThan(-18);
+        expect(side.filter((p) => Math.abs(p.x) < ROAD_HALF && p.z > -8)).toEqual([]);
+        const triangles = (arch(name).children as THREE.Mesh[]).reduce((sum, m) => sum + (m.geometry.index?.count ?? m.geometry.getAttribute('position').count) / 3, 0);
+        expect(triangles).toBeLessThan(6000);
+      });
+    }
+
+    it('des encouragements peints sur la route avant le départ seulement', () => {
+      const paint = points('segment-start-mur', 'paint');
+      expect(Math.max(...paint.map((p) => p.z))).toBeLessThan(-3);
+      expect(Math.max(...paint.map((p) => Math.abs(p.x)))).toBeLessThan(ROAD_HALF + 0.5);
+      expect(arch('segment-finish-mur').getObjectByName('paint')).toBeUndefined();
+    });
   });
 
   describe('le départ d’un sprint', () => {
@@ -173,6 +241,24 @@ describe('les arches des segments', () => {
       const road = fromRoad('neon');
       const first = flat.filter((_, i) => rank.getX(i) === 0 && color.getW(i) === 1 && Math.abs(road[i]!.side) <= ROAD_HALF).map((p) => p.z);
       expect(Math.max(...first) - Math.min(...first)).toBeGreaterThan(4);
+    });
+
+    it('des barrières vertes et jaunes des deux côtés, sans rien sur la chaussée', () => {
+      const barriers = (name: string) => {
+        const mesh = arches.children.find((c) => c.name === name)!.getObjectByName(name.includes('start') ? 'flags' : 'roadside') as THREE.Mesh;
+        const at = mesh.geometry.getAttribute('position');
+        const color = mesh.geometry.getAttribute('color');
+        return Array.from({ length: at.count }, (_, i) => ({ p: new THREE.Vector3().fromBufferAttribute(at, i).applyMatrix4(mesh.matrix), c: new THREE.Color(color.getX(i), color.getY(i), color.getZ(i)).getHexString() })).filter(
+          ({ p }) => p.y < 1.2 && p.z < -2 && p.z > -12 && Math.abs(p.x) < ROAD_HALF + 1.1,
+        );
+      };
+      arches.updateMatrixWorld(true);
+      for (const name of ['segment-start-sprint-vallee', 'segment-finish-sprint-vallee']) {
+        const low = barriers(name);
+        for (const side of [-1, 1]) expect(low.filter(({ p }) => p.x * side > ROAD_HALF).length, name).toBeGreaterThan(20);
+        expect(low.filter(({ p }) => Math.abs(p.x) <= ROAD_HALF), name).toEqual([]);
+        expect(new Set(low.map(({ c }) => c)), name).toEqual(new Set(['12a84f', 'ffd400', 'c4c8cf']));
+      }
     });
 
     it('reste léger', () => {
