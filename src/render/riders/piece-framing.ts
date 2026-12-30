@@ -34,7 +34,7 @@ export interface Framing {
 const GLASSES: readonly RegionName[] = ['lens', 'eyewear', 'lensHalf', 'eyewearHalf', 'lensRound', 'eyewearRound'];
 
 /** La coque d'origine et les autres, avec les sangles. */
-const HELMET: readonly RegionName[] = ['helmet', 'helmetAlt', 'liner', 'helmetLiner', 'shell', 'shellAlt', 'shellCore', 'visor', 'leather', 'thread'];
+const HELMET: readonly RegionName[] = ['helmet', 'helmetAlt', 'liner', 'helmetLiner', 'shell', 'shellAlt', 'shellCore', 'visor', 'leather', 'thread', 'fluoPink', 'fluoYellow'];
 
 const UPPER = [BONE.pelvis, BONE.spine, BONE.chest, BONE.neck, BONE.upperArmL, BONE.forearmL, BONE.upperArmR, BONE.forearmR];
 

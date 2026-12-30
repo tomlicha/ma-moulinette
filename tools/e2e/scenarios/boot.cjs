@@ -11,11 +11,6 @@ const PROFILES = (devices) => activeProfile() ? [{ name: activeProfile().label, 
   { name: 'iPhone 13 paysage', options: { ...devices['iPhone 13 landscape'], viewport: { width: 844, height: 390 }, screen: { width: 844, height: 390 } } },
 ];
 
-/** Dans la page : la pastille « Calendrier » est affichée sur les Séances. */
-function calendarChipShown() {
-  return !!document.querySelector('[data-view="seances"] .home-top #home-calendar-chip')?.getClientRects().length;
-}
-
 /** Dans la page : le logo de la barre du haut affichée (« m » et nom visibles, dans la pastille et dans l'écran). */
 function readLogo() {
   const brand = [...document.querySelectorAll('.home-brand')].find((e) => e.getClientRects().length > 0);
@@ -103,10 +98,9 @@ module.exports = async function boot({ playwright, browser, url }) {
     // Chaque écran s'ouvre sans erreur : leurs vues sont toutes créées au démarrage.
     for (const hash of ['#appareils', '#seances', '#sortie', '#accueil']) {
       await page.evaluate((h) => (location.hash = h), hash);
+      // Sur une machine chargée, l'écran peut tarder à s'appliquer : on l'attend, la suite dit ce qui manque.
+      await page.waitForSelector(`[data-view="${hash.slice(1)}"]`, { state: 'visible', timeout: 60_000 }).catch(() => {});
       await sleep(400);
-      // « Calendrier » arrive avec un morceau chargé après le garage et le compte : l'attendre, pas un délai fixe.
-      // S'il ne vient jamais, les pastilles ci-dessous le disent.
-      if (hash === '#seances') await page.waitForFunction(calendarChipShown, null, { timeout: 30000 }).catch(() => {});
       await s.mark(`${profile.name} : ${hash}`, { hash });
       if (hash === '#accueil' || hash === '#seances') {
         const logo = await page.evaluate(readLogo);
@@ -115,6 +109,8 @@ module.exports = async function boot({ playwright, browser, url }) {
         if (!logo.mark || logo.name === rail || !logo.fits) failures.push(`${profile.name} : ${hash}, logo ${JSON.stringify(logo)}`);
       }
       if (hash === '#seances') {
+        // La pastille « Calendrier » vient d'un module chargé à part, après le garage (composition/calendar.ts).
+        await page.waitForSelector('#home-calendar-chip', { state: 'attached', timeout: 180_000 }).catch(() => {});
         const { bad, ids } = await page.evaluate(readChips);
         const missing = ['home-calendar-chip', 'home-devices-chip'].filter((id) => !ids.includes(id));
         if (bad.length || missing.length) failures.push(`${profile.name} : pastilles des Séances : ${[...bad, ...missing.map((id) => `${id} absente`)].join(', ')}`);

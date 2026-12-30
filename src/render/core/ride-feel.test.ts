@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { chaseStart, FOV_BASE, fovFor, LOOK_FOLLOW, lookHeight, SEATED_STATE, standingStep, swayPhaseStep, swayRoll, type StandingInput, type StandingState } from './ride-feel';
+import { chaseStart, FOV_BASE, fovFor, LOOK_FOLLOW, lookHeight, pelvisSway, SEATED_STATE, standingStep, swayVariation, type StandingInput, type StandingState } from './ride-feel';
 
 describe('fovFor', () => {
   it('vaut le champ de base à plat et à vitesse tranquille', () => {
@@ -38,25 +38,44 @@ describe('lookHeight', () => {
   });
 });
 
-describe('swayRoll', () => {
-  it("est nul à l'arrêt", () => {
-    expect(swayRoll(8, 0)).toBe(0);
+describe('pelvisSway', () => {
+  it('le bassin ne bouge pas quand on ne pédale pas', () => {
+    expect(pelvisSway(0, 250, 250)).toBe(0);
   });
 
-  it('grandit avec la pente et avec une cadence basse', () => {
-    expect(swayRoll(8, 80)).toBeGreaterThan(swayRoll(0, 80));
-    expect(swayRoll(8, 60)).toBeGreaterThan(swayRoll(8, 100));
+  it('il bouge davantage quand on appuie, sans jamais dépasser le plein balancier', () => {
+    const easy = pelvisSway(90, 100, 250);
+    const hard = pelvisSway(90, 300, 250);
+    expect(easy).toBeGreaterThan(0.5);
+    expect(hard).toBeGreaterThan(easy);
+    expect(pelvisSway(90, 900, 250)).toBe(1);
   });
 
-  it('reste petit : moins de 4°', () => {
-    expect(swayRoll(30, 30)).toBeLessThan((4 * Math.PI) / 180);
+  it('sans FTP (autres coureurs), il a une ampleur moyenne', () => {
+    expect(pelvisSway(90)).toBeGreaterThan(pelvisSway(90, 50, 250));
+    expect(pelvisSway(90)).toBeLessThan(1);
   });
 });
 
-describe('swayPhaseStep', () => {
-  it('fait un tour de balancement en deux tours de pédalier', () => {
-    // 60 tr/min pendant 2 s = 2 tours de pédalier = 2π de phase.
-    expect(swayPhaseStep(60, 2)).toBeCloseTo(2 * Math.PI, 9);
+describe('swayVariation', () => {
+  /** Une minute de route, à 30 images par seconde. */
+  const minute = (seed: number) => Array.from({ length: 1800 }, (_, i) => swayVariation(i / 30, seed));
+
+  it('fait varier l’ampleur sans jamais dépasser le réglage, ni trop l’affaiblir', () => {
+    for (const seed of [0, 1.3, 4, 250]) {
+      const values = minute(seed);
+      expect(Math.max(...values)).toBeLessThanOrEqual(1);
+      expect(Math.min(...values)).toBeGreaterThanOrEqual(0.7);
+      expect(Math.max(...values)).toBeGreaterThan(0.95);
+      expect(Math.min(...values)).toBeLessThan(0.76);
+    }
+  });
+
+  it('change en douceur, et pas au même moment d’un coureur à l’autre', () => {
+    const values = minute(0);
+    for (let i = 1; i < values.length; i++) expect(Math.abs(values[i]! - values[i - 1]!)).toBeLessThan(0.02);
+    const other = minute(2.4);
+    expect(Math.max(...values.map((v, i) => Math.abs(v - other[i]!)))).toBeGreaterThan(0.1);
   });
 });
 

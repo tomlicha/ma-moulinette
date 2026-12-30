@@ -10,7 +10,7 @@
  */
 import { Matrix4, Quaternion, Vector3 } from 'three';
 import { REGION } from '../../src/render/core/asset-contract.ts';
-import { BIND_CRANK, DEFAULT_BODY, footPitch, SKELETON, solvePose, solveTorsoAngle, type Pose, type V3 } from '../../src/render/riders/rider-pose.ts';
+import { BIND_CRANK, DEFAULT_BODY, footPitch, SKELETON, SEATED_STILL, solvePose, solveTorsoAngle, type Pose, type V3 } from '../../src/render/riders/rider-pose.ts';
 import { bakeAo } from './ao.ts';
 import { BIKE_FIT } from './bike.ts';
 import { GlbWriter } from './gltf.ts';
@@ -70,6 +70,34 @@ const ridge = (s: number, at: number, h = 0.0018, w = 0.0035) => h * Math.exp(-(
 /** Plateau surélevé (bande de maintien), aux bords adoucis. */
 const plateau = (s: number, a: number, b: number, h: number) => h * smooth(a - 0.002, a + 0.002, s) * (1 - smooth(b - 0.002, b + 0.002, s));
 
+/** Jusqu'où, de part et d'autre du genou, la jambe se règle sur le repère du genou (m). */
+const KNEE_REACH = 0.12;
+/** Demi-largeur du passage des poids de la cuisse au tibia : derrière (le creux) et devant (la rotule), en m. */
+const KNEE_BLEND = { back: 0.045, front: 0.055 };
+/** Congé au creux du genou (m) : assez large pour que la peau n'y forme pas d'arête qui se froisse en pédalant. */
+const KNEE_FILLET = 0.05;
+
+/** Repère du genou : `along` le long de la jambe, de part et d'autre du plan bissecteur ; `front` de 0 (creux) à 1 (rotule). */
+function kneeFrame(knee: Vector3, thighDir: Vector3, shinDir: Vector3) {
+  const a = thighDir.clone().add(shinDir).normalize();
+  const f = thighDir.clone().sub(shinDir).normalize();
+  const at = (x: number, y: number, z: number) => {
+    const dx = x - knee.x;
+    const dy = y - knee.y;
+    const dz = z - knee.z;
+    const along = dx * a.x + dy * a.y + dz * a.z;
+    const radial = Math.hypot(dx - along * a.x, dy - along * a.y, dz - along * a.z);
+    const facing = radial > 1e-6 ? (dx * f.x + dy * f.y + dz * f.z) / radial : 0;
+    return { along, facing, front: (facing + 1) / 2, dist: Math.hypot(dx, dy, dz) };
+  };
+  // Derrière seulement : devant, les deux segments sont à égale distance et le congé gonflerait la rotule.
+  const fillet = (x: number, y: number, z: number) => {
+    const { facing, dist } = at(x, y, z);
+    return KNEE_FILLET * smooth(0, 0.6, -facing) * (1 - smooth(KNEE_REACH, KNEE_REACH + 0.04, dist));
+  };
+  return { at, fillet };
+}
+
 export function legTube(pose: Pose, s: 'l' | 'r', mirror: 1 | -1): TubeSpec {
   const J = pose.joints;
   const hip = vec(J[`hip_${s}`]);
@@ -97,6 +125,10 @@ export function legTube(pose: Pose, s: 'l' | 'r', mirror: 1 | -1): TubeSpec {
       { s: sh + 0.18, theta: Math.PI, h: 0.005, ws: 0.1, wt: 0.6 }, // ischio-jambiers
       { s: sk + 0.005, theta: 0, h: 0.005, ws: 0.025, wt: 0.42 }, // rotule
       { s: sk - 0.02, theta: 0.9, h: -0.002, ws: 0.025, wt: 0.3 }, // creux latéral du genou
+      // Derrière le genou : le creux, bordé par les tendons des ischio-jambiers de chaque côté.
+      { s: sk, theta: Math.PI, h: -0.007, ws: 0.05, wt: 0.3 },
+      { s: sk - 0.035, theta: Math.PI - 0.68, h: 0.009, ws: 0.06, wt: 0.2 },
+      { s: sk - 0.035, theta: 0.68 - Math.PI, h: 0.009, ws: 0.06, wt: 0.2 },
       { s: sk + 0.13, theta: -2.45, h: 0.011, ws: 0.06, wt: 0.5 }, // jumeau interne
       { s: sk + 0.11, theta: 2.4, h: 0.007, ws: 0.055, wt: 0.45 }, // jumeau externe
       { s: sk + 0.12, theta: 0.35, h: 0.003, ws: 0.12, wt: 0.2 }, // crête du tibia
@@ -108,11 +140,13 @@ export function legTube(pose: Pose, s: 'l' | 'r', mirror: 1 | -1): TubeSpec {
   const band = shortsEnd - 0.032;
   const sockTop = sa - 0.15;
   const r = profileRadius(prof);
-  const skin = chainSkin(
+  const chain = chainSkin(
     [bone('pelvis'), bone(`thigh_${s}`), bone(`shin_${s}`), bone(`foot_${s}`)],
     [{ s: sh + 0.02, w: 0.07 }, { s: sk, w: 0.05 }, { s: sa, w: 0.025 }],
   );
+  const joint = kneeFrame(knee, thighDir, shinDir);
   return {
+    fillet: joint.fillet,
     // Pas de point à la hanche, alignée avec le départ et le genou : la distance y prenait aussi une sphère de rayon
     // inégal selon l'angle, pincée en étoile sur la fesse.
     points: [start, knee, ankle, end],
@@ -132,7 +166,14 @@ export function legTube(pose: Pose, s: 'l' | 'r', mirror: 1 | -1): TubeSpec {
       if (ss > sockTop + 0.018 && ss < sockTop + 0.026) return REGION.jerseyAccent;
       return REGION.sock;
     },
-    skin,
+    // Près du genou, l'abscisse sur l'axe saute d'un segment à l'autre derrière le pli : on la mesure le long du genou.
+    skin: (ss, p) => {
+      if (!p || Math.abs(ss - sk) > KNEE_REACH) return chain(ss);
+      const { along, front } = joint.at(p.x, p.y, p.z);
+      const w = lerp(KNEE_BLEND.back, KNEE_BLEND.front, front);
+      const t = smooth(-w, w, along);
+      return { joints: [bone(`thigh_${s}`), bone(`shin_${s}`)], weights: [1 - t, t] };
+    },
   };
 }
 
@@ -649,7 +690,7 @@ export function boneWorld(pose: Pose, def: (typeof SKELETON)[number]) {
 
 export async function buildAvatar(out: string, opts: AvatarOptions = {}) {
   const torsoAngle = solveTorsoAngle(BIKE_FIT);
-  const pose = opts.runner || opts.standing ? solveBindPose() : solvePose(BIKE_FIT, BIND_CRANK, torsoAngle);
+  const pose = opts.runner || opts.standing ? solveBindPose() : solvePose(BIKE_FIT, BIND_CRANK, torsoAngle, undefined, SEATED_STILL);
   const b = new MeshBuilder();
   const hands: HandOptions = { glove: !opts.runner, grip: opts.runner || opts.standing ? 'relaxed' : 'hood' };
   const shape = FIGURE[opts.figure ?? 'm'];

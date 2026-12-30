@@ -41,3 +41,8 @@
   .garage-menu svg { width: 22px; height: 22px; }
   .garage-menu i { top: 2px; }
 }
+/* Téléphone couché : la barre du haut est pleine ; le son passe sous le menu, pour ne pas couvrir la vitrine. */
+@media (orientation: landscape) and (max-height: 600px) {
+  :root:not([data-home=classic]) .home:has(.garage-menu:not([hidden])) .home-sound { position: absolute; top: 100%; right: max(44px, env(safe-area-inset-right)); }
+  :root:not([data-home=classic]) .home:has(.garage-panel[data-open], .home-seances[data-open], .home-ride[data-departing]) .home-sound { visibility: hidden; }
+}

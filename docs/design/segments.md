@@ -71,7 +71,8 @@ l'abandonnent aussi. La course à pied n'a pas de segments.
 
 ## Hall of fame (compte connecté)
 
-Ouvert depuis l'accueil : « Records » au menu du garage, la pastille du podium avec l'ancien menu. En tête, qui porte chaque
+Ouvert depuis l'accueil : au garage, l'étage du haut de la vitrine (les deux maillots, un podium, sa plaque) ou « Records »
+au menu ; avec l'ancien menu, la pastille du podium. En tête, qui porte chaque
 maillot en ce moment ; dessous, les 16 segments rangés par parcours (chiffres et record du jour) et, pour le segment choisi,
 les dix meilleurs temps de tous les temps (un par coureur, avec la date, sa ligne marquée) — jamais le poids ni la puissance
 des autres. Un visiteur est invité à se connecter ; sans réponse du serveur, « Réessayer ». La fenêtre

@@ -8,7 +8,7 @@
  *     posée sur le cou debout (coureur, garage) au lieu du cou du cycliste.
  */
 import { mkdir } from 'node:fs/promises';
-import { solvePose, solveTorsoAngle, BIND_CRANK } from '../../src/render/riders/rider-pose.ts';
+import { SEATED_STILL, solvePose, solveTorsoAngle, BIND_CRANK } from '../../src/render/riders/rider-pose.ts';
 import { bakeAo } from './ao.ts';
 import { buildAvatar, neckTube } from './avatar.ts';
 import { solveBindPose } from '../../src/render/riders/run-pose.ts';
@@ -28,7 +28,7 @@ const out = new URL(`${name}.glb`, dir).pathname.replace(/^\/(\w:)/, '$1');
 
 if (flags.includes('head')) {
   const t0 = performance.now();
-  const pose = flags.includes('standing') ? solveBindPose() : solvePose(BIKE_FIT, BIND_CRANK, solveTorsoAngle(BIKE_FIT));
+  const pose = flags.includes('standing') ? solveBindPose() : solvePose(BIKE_FIT, BIND_CRANK, solveTorsoAngle(BIKE_FIT), undefined, SEATED_STILL);
   const shape = FIGURE[fig];
   const b = new MeshBuilder();
   await buildHead(b, pose, new Tube(neckTube(pose, false, shape.torso)), 0, { bare: true, face: shape.face });

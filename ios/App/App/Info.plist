@@ -75,7 +75,7 @@
 	<key>WKAppBoundDomains</key>
 	<array>
 		<string>localhost</string>
-		<string>ma-moulinette-ride.moulinette-ride.workers.dev</string>
+		<string>mamoulinette.com</string>
 	</array>
 	<key>UIViewControllerBasedStatusBarAppearance</key>
 	<true/>

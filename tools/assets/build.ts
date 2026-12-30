@@ -1,6 +1,6 @@
 /**
  * Génère les modèles 3D du projet dans `src/assets/` (fichiers versionnés ; Vite les publie sous un nom à empreinte).
- * Lancer : `npm run assets` (tous), ou `npm run assets -- runner` (seulement ceux nommés : bike, bike-tri, avatar, runner, garage, shoes, helmet-climb, helmet-chrono, helmet-screen, helmet-leather).
+ * Lancer : `npm run assets` (tous), ou `npm run assets -- runner` (seulement ceux nommés : bike, bike-tri, avatar, runner, garage, shoes, helmet-climb, helmet-chrono, helmet-screen, helmet-leather, helmet-retro).
  */
 import { mkdir } from 'node:fs/promises';
 import { buildAvatar } from './avatar.ts';
@@ -8,7 +8,7 @@ import { buildBike } from './bike.ts';
 import { GlbWriter } from './gltf.ts';
 import { buildHelmet } from './helmet-glb.ts';
 import { LEATHER } from './helmet-cage.ts';
-import { CHRONO, CLIMB, SCREEN, helmetShell } from './helmet.ts';
+import { CHRONO, CLIMB, RETRO, SCREEN, helmetShell } from './helmet.ts';
 import { shoePair } from './running-shoe.ts';
 import { buildTriBike } from './tri-bike.ts';
 
@@ -75,6 +75,10 @@ if (wanted('helmet-screen')) {
 if (wanted('helmet-leather')) {
   const leather = await buildHelmet(path('helmet-leather.glb'), LEATHER);
   console.log(`helmet-leather.glb ${kb(leather.bytes)}  ${leather.triangles} triangles`);
+}
+if (wanted('helmet-retro')) {
+  const retro = await buildHelmet(path('helmet-retro.glb'), helmetShell(RETRO));
+  console.log(`helmet-retro.glb ${kb(retro.bytes)}  ${retro.triangles} triangles`);
 }
 
 // La paire de chaussures du paillasson : la chaussure du coureur à pied, posée.

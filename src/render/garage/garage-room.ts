@@ -4,6 +4,7 @@ import { BENCH, centerOf, DESK, OBJECTS, ROOM, WALL_POSTERS, type Box } from '..
 import { buildDesk } from './garage-desk';
 import { box, cylinder, forgetMaterials, mat, paintedPlane } from './garage-parts';
 import { showcasePiece } from './showcase-pieces';
+import { recordsTier } from './garage-records';
 import { placeBoxes, placeFaces, SHOWCASE_COLS, SHOWCASE_FRAME, type Showcase } from '../../domain/garage/showcase';
 import { mergeStatic } from '../core/merge-static';
 import { tint, veilMaterial } from './garage-veil';
@@ -109,18 +110,23 @@ function buildRoof(): THREE.Group {
   return roof;
 }
 
-/** La caisse de la vitrine des défis (docs/superpowers/specs/2026-12-15-vestiaire-garage-design.md), au mur au-dessus du
- * tableau : bois et fond bleu de la penderie. Fusionnée avec la pièce ; le verre, la lumière et les places viennent à part. */
+/** La vitrine entière : les défis, et le Hall of fame à l'étage. */
+const CASE: Box = { min: OBJECTS.showcase.min, max: OBJECTS.records.max };
+
+/** La caisse de la vitrine (docs/superpowers/specs/2026-12-15-vestiaire-garage-design.md), au mur au-dessus du tableau :
+ * bois et fond bleu de la penderie, une tablette entre ses deux étages. Fusionnée avec la pièce ; le verre, la lumière et
+ * les places viennent à part, l'étage du haut de garage-records.ts. */
 export function showcaseCase(): THREE.Group {
   const g = new THREE.Group();
-  const { min, max } = OBJECTS.showcase;
-  const [cx, cy, cz] = centerOf(OBJECTS.showcase);
+  const { min, max } = CASE;
+  const [cx, cy, cz] = centerOf(CASE);
   const [w, h, d] = [max[0] - min[0], max[1] - min[1], max[2] - min[2]];
   const t = SHOWCASE_FRAME;
   box(w, t, d, C.wood, cx, min[1] + t / 2, cz, g);
   box(w, t, d, C.wood, cx, max[1] - t / 2, cz, g);
   for (const sx of [-1, 1]) box(t, h - 2 * t, d, C.wood, cx + sx * (w / 2 - t / 2), cy, cz, g);
   box(w - 2 * t, h - 2 * t, 0.012, C.lockerDoor, cx, cy, min[2] + 0.006, g);
+  box(w - 2 * t, t, d, C.wood, cx, OBJECTS.showcase.max[1] - t / 2, cz, g);
   return g;
 }
 
@@ -230,7 +236,7 @@ export interface GarageRoom {
   bikeAt: THREE.Vector3;
 }
 
-export function buildGarageRoom(canvases: { board: HTMLCanvasElement; blankBoard: HTMLCanvasElement; poster: HTMLCanvasElement; screen: HTMLCanvasElement; wall: readonly HTMLCanvasElement[] }): GarageRoom {
+export function buildGarageRoom(canvases: { board: HTMLCanvasElement; blankBoard: HTMLCanvasElement; poster: HTMLCanvasElement; screen: HTMLCanvasElement; records: HTMLCanvasElement; wall: readonly HTMLCanvasElement[] }): GarageRoom {
   const root = new THREE.Group();
   const W = ROOM.halfWidth;
   const H = ROOM.height;
@@ -384,11 +390,11 @@ export function buildGarageRoom(canvases: { board: HTMLCanvasElement; blankBoard
   }
 
   // La vitrine des défis : la caisse rejoint la pièce ; le verre, la lumière et les places restent à part (`setShowcase`).
-  root.add(showcaseCase());
+  root.add(showcaseCase(), recordsTier(canvases.records));
   const SC = OBJECTS.showcase;
-  const [scx, scy] = centerOf(SC);
-  const front = new THREE.Mesh(glass(new THREE.PlaneGeometry(SC.max[0] - SC.min[0], SC.max[1] - SC.min[1])), veilMaterial());
-  front.position.set(scx, scy, SC.max[2] - 0.004);
+  const [scx] = centerOf(SC);
+  const front = new THREE.Mesh(glass(new THREE.PlaneGeometry(CASE.max[0] - CASE.min[0], CASE.max[1] - CASE.min[1])), veilMaterial());
+  front.position.set(scx, centerOf(CASE)[1], CASE.max[2] - 0.004);
   root.add(front);
   const strip = new THREE.Mesh(new THREE.BoxGeometry(SC.max[0] - SC.min[0] - 2 * SHOWCASE_FRAME, 0.012, 0.012), new THREE.MeshBasicMaterial({ color: SHOWCASE_DIM }));
   strip.position.set(scx, SC.max[1] - SHOWCASE_FRAME - 0.01, SC.max[2] - 0.04);

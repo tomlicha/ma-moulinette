@@ -1,5 +1,6 @@
 import * as THREE from 'three/webgpu';
 import type { Journey } from '../domain/sim/journey';
+import { capPixelRatio } from './core/pixel-cap';
 import { createRenderer, gpuLabel, type Backend } from './core/renderer';
 import { ambianceFor, type Mood } from './core/ambiance';
 import type { BikeModel } from '../domain/progress/wardrobe/bike-model';
@@ -33,7 +34,7 @@ import { ASPHALT_LIFT_M, DEFAULT_RELIEF, forwardOf, ROAD_HALF, sideOf, WorldLayo
 import { IntervalGates } from './world/interval-gate';
 import { SurroundingsProbe } from './world/surroundings';
 import { WinterMask } from './world/winter';
-import { CHASE_BACK_M, CHASE_UP_M, chaseStart, fovFor, FOV_BASE, LOOK_AHEAD_M, lookHeight, SEATED_STATE, standingStep, type ChaseStart, type StandingState } from './core/ride-feel';
+import { CHASE_BACK_M, CHASE_UP_M, chaseStart, fovFor, FOV_BASE, LOOK_AHEAD_M, lookHeight, pelvisSway, SEATED_STATE, standingStep, type ChaseStart, type StandingState } from './core/ride-feel';
 import { upcomingGates } from '../domain/workout/gate';
 import type { WorkoutRunner, WorkoutState } from '../domain/workout/runner';
 import type { Surface } from '../domain/course/velodrome-track';
@@ -267,6 +268,7 @@ export class RideView {
     this.others = new OthersLayer(assets, layout, LANE_M, loadRiderAssets, undefined, loadRunnerInSteps, (o) => this.prepare(o), loadBike);
     this.scene.add(this.rider.group, this.others.group, this.gates.group, this.leader.object);
     const pixelRatio = pixelRatioFor(quality, window.devicePixelRatio);
+    capPixelRatio(renderer);
     renderer.setPixelRatio(pixelRatio);
     if (dynamicResolution) {
       this.governor = new ResolutionGovernor({
@@ -1010,7 +1012,11 @@ export class RideView {
         dt,
       );
       this.grounded = groundedStep(this.grounded, this.groundTarget, dt);
-      this.rider.animate(dt, this.state.cadenceRpm, speedMs, this.standing.on, this.grounded);
+      const sway = pelvisSway(this.state.cadenceRpm, this.standing.powerW, this.state.ftpW);
+      this.rider.animate(dt, this.state.cadenceRpm, speedMs, this.standing.on, this.grounded, sway);
+      // Écrit sur le canevas (au dixième) : les scénarios de bout en bout le lisent.
+      const rocking = this.rider.swayAmount.toFixed(1);
+      if (this.canvas.dataset.sway !== rocking) this.canvas.dataset.sway = rocking;
     }
     this.gates.update(dt, this.dist);
     const leaderSlot = this.leaderSource();

@@ -1,7 +1,7 @@
 'use strict';
 // Parcours de l'application avec le trainer simulé : connexion, sortie libre, ERG manuel, séance (intensité, pause, palier
 // suivant, ERG relâché puis repris), arrêt, perte du trainer en pleine sortie et reprise, récapitulatif.
-const { openPage, sleep, Steps } = require('../lib.cjs');
+const { openPage, sleep, Steps, waitForRender } = require('../lib.cjs');
 
 const ERG_ON = "Désengager l'ERG";
 const ERG_OFF = "Engager l'ERG";
@@ -21,16 +21,6 @@ module.exports = async function app({ browser, url }) {
     while (Date.now() - t0 < ms) {
       if ((await text(id)) === want) return;
       await sleep(100);
-    }
-  }
-
-  /** Attend que l'enregistrement atteigne ce nombre de secondes (affiché par le bouton d'export). */
-  async function waitRecording(seconds, ms = 120_000) {
-    const t0 = Date.now();
-    while (Date.now() - t0 < ms) {
-      const m = /\((\d+) s/.exec((await text('export-fit')) ?? '');
-      if (m && Number(m[1]) >= seconds) return;
-      await sleep(500);
     }
   }
 
@@ -233,7 +223,6 @@ module.exports = async function app({ browser, url }) {
   await click('wo-stop');
   await sleep(800);
   await steps.mark('séance arrêtée', { rideQuickHidden: true, erg: ERG_OFF, ride: RIDE_STOP });
-  await waitRecording(62); // le récapitulatif n'apparaît qu'au-delà de 60 s de sortie enregistrée
   await page.evaluate(() => (location.hash = '#sortie'));
   await sleep(300);
   await click('ride-toggle');
@@ -261,15 +250,40 @@ module.exports = async function app({ browser, url }) {
   await steps.mark('trainer revenu, sortie reprise', { state: 'Connecté', ride: RIDE_STOP });
   await sleep(1500);
   await steps.mark('sortie reprise, 1,5 s plus tard', { state: 'Connecté', ride: RIDE_STOP });
+
+  // En pédalant, le bassin du cycliste se balance sur la selle ; en roue libre, il se remet d'aplomb. Vérifié ici : la vue
+  // 3D s'y redessine à chaque image (`fullRender`), et l'ampleur n'avance que d'un pas par image. La vue ne dessine que sur
+  // l'écran de sortie : on y va, car un récapitulatif arrivé tard peut avoir ramené à l'accueil. Sans délai court ni
+  // `goToView` : la préparation de la vue peut figer la page plus de 15 s sur un poste lent.
+  await page.evaluate(() => (location.hash = '#sortie'));
+  await waitForRender(page);
+  /** Ce que la page montrait quand l'attente a échoué : de quoi lire un échec dans le journal de la CI. */
+  const seen = () => page.evaluate(() => `data-sway=${document.querySelector('canvas[data-sway]')?.dataset.sway ?? 'absent'}, écran ${location.hash}`);
+  const swayIs = (rocking) =>
+    page
+      .waitForFunction((rocking) => {
+        const v = Number(document.querySelector('canvas[data-sway]')?.dataset.sway);
+        return rocking ? v >= 0.5 : v === 0;
+      }, rocking, { timeout: 180_000 })
+      .then(() => true, () => false);
+  const stopPedalling = (still) => page.evaluate((still) => void (window.__moulinetteStill = still), still);
+  const rocking = await swayIs(true);
+  const why = rocking ? '' : await seen();
+  await steps.mark('en pédalant, le bassin se balance', () => (rocking ? undefined : `data-sway reste sous 0,5 (${why})`));
+  await stopPedalling(true);
+  const level = await swayIs(false);
+  await steps.mark('en roue libre, le bassin est d’aplomb', () => (level ? undefined : 'data-sway ne revient pas à 0'));
+  await stopPedalling(false);
   await click('ride-toggle');
   await sleep(600);
   await steps.mark('2e sortie arrêtée', { ride: RIDE_START });
   await closeRecap();
 
   // Sur un poste lent, la vue 3D peut finir de se construire après les gestes : attendre qu'elle se soit annoncée (ou qu'elle
-  // ait renoncé) avant de lire le journal. Le délai dépassé, la vérification ci-dessous le signale.
+  // ait renoncé) avant de lire le journal. Le délai dépassé, la vérification ci-dessous le signale. Sans carte graphique, la
+  // construction dépasse parfois 120 s sur iPad, et le scénario n'attend plus rien d'autre qui lui laisse ce temps.
   await page
-    .waitForFunction(() => /rendu 3D : (WebGPU|WebGL2) · qualité |rendu 3D indisponible/.test(document.getElementById('log')?.textContent ?? ''), null, { timeout: 120_000 })
+    .waitForFunction(() => /rendu 3D : (WebGPU|WebGL2) · qualité |rendu 3D indisponible/.test(document.getElementById('log')?.textContent ?? ''), null, { timeout: 300_000 })
     .catch(() => {});
 
   // Le journal : heures retirées ; ce qui doit y être, et ce qui ne doit pas y être.

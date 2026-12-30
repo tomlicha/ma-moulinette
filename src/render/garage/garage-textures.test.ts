@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { centerOf, OBJECTS } from '../../domain/garage/layout';
-import { boardCanvasSize, drawBoard, drawScreen, POSTER_PILLS, posterNameLines, type BoardPage, type MiniScreen } from './garage-textures';
+import { boardCanvasSize, drawBoard, drawRecordsPlaque, drawScreen, POSTER_PILLS, posterNameLines, type BoardPage, type MiniScreen } from './garage-textures';
 
 /** Un canevas factice : une police plus large que la moyenne, et la place que prend chaque texte écrit. */
 function board(page: BoardPage | null) {
@@ -99,5 +99,20 @@ describe('l’écran de l’ordinateur, en miniature', () => {
 
   it('rien de relié : aucun trait', () => {
     expect(calls({ from: [s(false)], to: [s(false), s(false)] }).bezierCurveTo ?? 0).toBe(0);
+  });
+});
+
+describe('la plaque du Hall of fame', () => {
+  it('écrit son nom en entier, dans la plaque, même avec une police large', () => {
+    const texts: { text: string; size: number }[] = [];
+    const g: Record<string, unknown> = {
+      font: '10px x',
+      measureText: (text: string) => ({ width: text.length * parseInt(/(\d+)px/.exec(g.font as string)![1]!, 10) * 0.62 }),
+      fillText: (text: string) => texts.push({ text, size: parseInt(/(\d+)px/.exec(g.font as string)![1]!, 10) }),
+    };
+    const context = new Proxy(g, { get: (t, k: string) => (k in t ? t[k] : () => {}), set: (t, k: string, v) => ((t[k] = v), true) });
+    drawRecordsPlaque({ width: 1024, height: 212, getContext: () => context } as unknown as HTMLCanvasElement);
+    expect(texts.map((t) => t.text)).toEqual(['HALL OF FAME']);
+    expect(texts[0]!.size * 'HALL OF FAME'.length * 0.62).toBeLessThanOrEqual(1024 * 0.9);
   });
 });

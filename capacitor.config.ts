@@ -14,7 +14,7 @@ import type { CapacitorConfig } from '@capacitor/cli';
  * bornent aussi la navigation au serveur ; les autres liens (Strava…) s'ouvrent dans Safari. La connexion Strava passe
  * par une session d'authentification système (`ios/App/App/MoulinettePlugin.swift`), pas par la WebView.
  */
-const SERVER_URL = process.env.CAP_SERVER_URL ?? 'https://ma-moulinette-ride.moulinette-ride.workers.dev';
+const SERVER_URL = process.env.CAP_SERVER_URL ?? 'https://mamoulinette.com';
 const host = new URL(SERVER_URL).host;
 const cleartext = SERVER_URL.startsWith('http://');
 

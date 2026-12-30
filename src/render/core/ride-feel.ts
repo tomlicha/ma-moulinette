@@ -2,7 +2,7 @@ import { smoothstep } from './noise';
 
 /**
  * Ce qui fait sentir la pente et l'effort dans la vue de poursuite. Tout est calculé ici, sans GPU : la vue ne fait
- * qu'appliquer ces valeurs (champ de vision, point visé, balancement).
+ * qu'appliquer ces valeurs (champ de vision, point visé, balancier du bassin).
  */
 
 /** Champ de vision de base de la caméra de poursuite, en degrés. */
@@ -54,21 +54,32 @@ export function chaseStart(riderY: number, aheadRoadY: number): ChaseStart {
   return { backM: CHASE_BACK_M, upM: CHASE_UP_M, pitchRad, fovDeg: FOV_BASE };
 }
 
+/** Balancier d'un coureur dont on ne connaît pas l'effort. */
+const SWAY_UNKNOWN = 0.75;
+/** Part du balancier en pédalant sans forcer. */
+const SWAY_EASY = 0.6;
+
 /**
- * Roulis du cycliste en radians au plus fort du balancement. Il grandit avec l'effort : une côte raide, et une
- * cadence basse pour la puissance (on tire sur le guidon). Nul à l'arrêt.
+ * Ampleur du balancier du bassin sur la selle, de 0 (immobile) à 1 (plein) : nulle en roue libre, elle grandit avec la
+ * puissance rapportée au FTP (de la moitié du FTP à 120 %).
  */
-export function swayRoll(gradePct: number, cadenceRpm: number): number {
-  const climb = clamp(gradePct, 0, FEEL_GRADE_PCT) / FEEL_GRADE_PCT;
-  const lowCadence = 1 - clamp(cadenceRpm / 100, 0, 1) * 0.5; // 1 à bas régime, 0,5 à 100 tr/min
-  const load = climb * lowCadence;
-  const moving = smoothstep(5, 40, cadenceRpm);
-  return (0.0015 + 0.006 * load) * moving;
+export function pelvisSway(cadenceRpm: number, powerW = 0, ftpW = 0): number {
+  const pedalling = smoothstep(10, 45, cadenceRpm);
+  const effort = ftpW > 0 ? SWAY_EASY + (1 - SWAY_EASY) * smoothstep(0.5, 1.2, powerW / ftpW) : SWAY_UNKNOWN;
+  return pedalling * effort;
 }
 
-/** Phase du balancement : une oscillation par deux tours de pédalier, une bascule par coup de pédale. */
-export function swayPhaseStep(cadenceRpm: number, dtS: number): number {
-  return Math.PI * (cadenceRpm / 60) * dtS;
+/** Part la plus faible de l’ampleur voulue, au creux de sa variation. */
+const SWAY_LOW = 0.7;
+
+/**
+ * Part de l’ampleur voulue à l’instant `tS`, entre `SWAY_LOW` et 1 : deux ondes lentes qui ne retombent pas ensemble,
+ * pour que deux coups de pédale ne se ressemblent pas tout à fait. `seed` décale les coureurs entre eux ; sans tirage au
+ * sort, deux mesures de la même scène donnent la même image.
+ */
+export function swayVariation(tS: number, seed: number): number {
+  const wave = 0.6 * Math.sin((2 * Math.PI * tS) / 5.3 + seed) + 0.4 * Math.sin((2 * Math.PI * tS) / 3.1 + 2.7 * seed);
+  return SWAY_LOW + (1 - SWAY_LOW) * (0.5 + 0.5 * wave);
 }
 
 /** Pente à partir de laquelle on se met en danseuse, en %, et pente en dessous de laquelle on se rassoit. */

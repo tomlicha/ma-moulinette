@@ -273,6 +273,11 @@ export function composeGarageKit(w: Wiring, style: HomeStyle): OpenSlot {
     }
     if (spot === 'door' || spot === 'rides') return openDoor(false, opener);
     door?.close();
+    // Le Hall of fame : une fenêtre par-dessus le garage (composition/segments-kit.ts), sans marche.
+    if (spot === 'records') {
+      panels.close();
+      return $('open-hall').click();
+    }
     // La fiche du coureur, c'est lui : il ne bouge pas.
     // L'affiche ouvre la carte plein cadre : il serait caché en y allant.
     if (spot !== 'rider' && spot !== 'poster') walkTo(spot === 'envelope' ? 'computer' : spot);
@@ -302,11 +307,6 @@ export function composeGarageKit(w: Wiring, style: HomeStyle): OpenSlot {
   const menu = new GarageMenuView($('garage-menu'), $('garage-settings'), {
     entry: (entry, from) => {
       if (!active() || w.departure.phase !== 'idle') return;
-      // Les records n'ont pas d'objet au garage : la fenêtre s'ouvre par-dessus (composition/segments-kit.ts).
-      if (entry === 'records') {
-        panels.close();
-        return $('open-hall').click();
-      }
       if (entry !== 'settings') return pick(MENU_SPOTS[entry], from);
       door?.close();
       panels.show('settings', from);

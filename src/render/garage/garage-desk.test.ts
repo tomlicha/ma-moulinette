@@ -6,7 +6,7 @@ import { buildGarageRoom } from './garage-room';
 
 const canvas = () => ({ width: 8, height: 8 }) as HTMLCanvasElement;
 const room = () => {
-  const r = buildGarageRoom({ board: canvas(), blankBoard: canvas(), poster: canvas(), screen: canvas(), wall: [canvas(), canvas(), canvas(), canvas()] });
+  const r = buildGarageRoom({ board: canvas(), blankBoard: canvas(), poster: canvas(), screen: canvas(), records: canvas(), wall: [canvas(), canvas(), canvas(), canvas()] });
   r.root.updateMatrixWorld(true);
   return r;
 };

@@ -256,6 +256,42 @@ module.exports = async function account({ playwright, browser, url }) {
     if (server.dismissed !== 1) s.fail(`« Essayer » : question close ${server.dismissed} fois, attendu 1`);
   });
 
+  // Séances, visiteur : sur une fenêtre large (ordinateur, Mac, iPad), l'en-tête tient sur une ligne et le bouton Strava comme
+  // la mention légale se lisent en entier. Elle était sortie par la gauche de l'écran, sous un bouton passé à la ligne.
+  await scene('séances, visiteur', {}, async ({ page, s, sleep, waitFor }) => {
+    const goToSeances = async () => {
+      await page.evaluate(() => (location.hash = '#seances'));
+      await waitFor(() => !document.querySelector('[data-view="seances"]').hidden);
+      await sleep(300);
+    };
+    const whole = async (label) => {
+      for (const selector of ['[data-view="seances"] .strava-connect', '[data-view="seances"] .account-legal']) {
+        const problem = await page.evaluate(VISIBLE, selector);
+        if (problem) s.fail(`« ${label} » : ${problem}`);
+      }
+    };
+    await goToSeances();
+    // Sur un téléphone couché, l'en-tête est un rail de 54 px qui n'a pas la place du bouton (vérifié plus bas).
+    if (await page.evaluate(() => matchMedia('(pointer: coarse) and (orientation: landscape) and (max-height: 600px)').matches)) return;
+    // En développement, la pastille porte un second bouton et passe seule à la ligne : elle y reste entière.
+    await whole('séances, compte passé à la ligne');
+
+    // Chez le cycliste, il n'y a que le bouton Strava : tout tient sur la ligne de la marque.
+    await page.route('**/api/auth/me', (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ user: null, methods: { strava: true } }) }));
+    await page.reload();
+    await sleep(1200);
+    await goToSeances();
+    await whole('séances, visiteur');
+    const drop = await page.evaluate(() => {
+      const middle = (sel) => {
+        const r = document.querySelector(`[data-view="seances"] ${sel}`).getBoundingClientRect();
+        return r.top + r.height / 2;
+      };
+      return Math.round(middle('.account') - middle('.home-brand'));
+    });
+    if (Math.abs(drop) > 24) s.fail(`« séances, visiteur » : le compte est passé à la ligne (${drop} px sous la marque)`);
+  });
+
   // iPhone couché en plein écran (844 × 390, sans bordures) : sur chaque écran qui porte le compte, le bouton Strava et le menu
   // (Final Surge) restent à portée. Une règle de l'accueil pour téléphone les avait cachés : on regarde ce que l'écran montre.
   const phone = {
