@@ -5,18 +5,18 @@
 #   fichier → scénarios, choisie par le job `select`). Un changement de cœur (composition, outillage e2e, ce workflow,
 #   dépendances) les rejoue tous ; un changement sans effet visible (docs, tests unitaires, nouveautés) n'en joue aucun.
 #   Un fichier de src/ que la carte ne désigne pas joue la fumée (boot, autostart).
-# - Sur main, chaque nuit et à la demande : TOUS les scénarios, y compris le récapitulatif (desktop seulement : il n'a pas
+# - Chaque nuit et à la demande : TOUS les scénarios, y compris le récapitulatif (desktop seulement : il n'a pas
 #   encore été mesuré sur les quatre autres profils). C'est le filet de ce que la carte aurait laissé passer.
+# - Pas à la poussée sur main : la pull request vient d'être jouée, et chaque fusion relançait la suite complète
+#   (~280 min de machines, 20 à 30 fusions certains jours) devant les pull requests en attente (20 jobs à la fois au plus).
 # Les scénarios de l'horloge réelle ou d'une vue lourde (liste ALONE d'impact.cjs) se jouent SEULS, avec la vue 3D (job « seuls », ou à la suite de la perte GPU : liste AFTER_GPU).
-# Sous WebKit, les plus longs de ces scénarios ont leur propre job (« seuls lourds », liste HEAVY).
+# Sous WebKit et sur mac (densité 2), les plus longs de ces scénarios ont leur propre job (« seuls lourds », liste HEAVY).
 # Dans un job « rapides », 3 scénarios tournent à la fois (`--workers`, impact.cjs RAPIDES_WORKERS) contre le même serveur de dev : le runner
 #   a 4 cœurs et la 3D se dessine par le processeur ; à 3 il est occupé à plus de 90 %, à 5 les gestes dépassent leurs délais.
 # Playwright n'est pas une dépendance du projet : installé ici sans modifier package.json.
 name: E2E
 
 on:
-  push:
-    branches: [main]
   pull_request:
   schedule:
     - cron: '17 3 * * *'

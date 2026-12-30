@@ -1,7 +1,7 @@
 'use strict';
 // Choisit les scénarios e2e d'une exécution de CI (voir impact.cjs).
 //   node tools/e2e/select.cjs --base <sha>     pull request : seulement ceux que les fichiers changés touchent
-//   node tools/e2e/select.cjs --all            tout (nuit, main, à la demande)
+//   node tools/e2e/select.cjs --all            tout (nuit, à la demande)
 // Écrit fast=…, three_d=…, long=…, any=true|false, matrix=<JSON de jobs> dans $GITHUB_OUTPUT (et sur la sortie standard, avec la raison).
 const fs = require('node:fs');
 const { execFileSync } = require('node:child_process');

@@ -13,7 +13,7 @@
 //  3. un fichier de src/ que personne ne désigne réveille la FUMÉE (démarrage + démarrage au pédalage) : on ne laisse
 //     jamais un changement de code sans aucun scénario ;
 //  4. les docs, tests unitaires et le catalogue des nouveautés ne réveillent rien.
-// La nuit, sur main et à la demande, tout est joué (e2e.yml) : c'est le filet de ce qu'une carte incomplète laisserait passer.
+// La nuit et à la demande, tout est joué (e2e.yml) : c'est le filet de ce qu'une carte incomplète laisserait passer.
 
 const { isDeepStrictEqual } = require('node:util');
 
@@ -264,6 +264,7 @@ const AFTER_GPU = ['tenue'];
 /**
  * Sous WebKit, le job « seuls » durait 40 à 60 min, et plus avec un seul second essai (25 décembre 2026) : ces trois-là, les plus
  * longs (construction de la vue 3D sans carte graphique), y ont leur propre job, joué en parallèle.
+ * Sur mac aussi (30 décembre 2026) : à densité 2, son job « seuls » (29 à 35 min) était le plus long de toute la suite.
  */
 const HEAVY = ['resolution', 'levelup', 'cabines', 'segments'];
 
@@ -436,7 +437,7 @@ function buildMatrix(steps) {
     for (const p of CI_PROFILES) {
       if (only && p.profile !== only) continue;
       const job = (part, list, dir) => include.push({ ...p, part, scenarios: list.join(' '), workers: part === 'rapides' ? RAPIDES_WORKERS : 1, out: `.e2e/${dir}` });
-      const heavy = part === 'seuls' && p.engine === 'webkit' ? names.filter((n) => HEAVY.includes(n)) : [];
+      const heavy = part === 'seuls' && (p.engine === 'webkit' || p.profile === 'mac') ? names.filter((n) => HEAVY.includes(n)) : [];
       const rest = names.filter((n) => !heavy.includes(n));
       if (rest.length) job(part, rest, { rapides: 'last', seuls: '3d', 'perte GPU': 'gpu', 'récapitulatif': 'long' }[part]);
       if (heavy.length) job('seuls lourds', heavy, '3d-lourds');
