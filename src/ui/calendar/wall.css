@@ -42,12 +42,40 @@ button.wall-btn[data-act='ics'] { padding: 0 11px; border-color: transparent; }
 .wall-btn svg { width: 22px; height: 22px; }
 button.wall-btn:focus-visible { outline: 3px solid var(--fg); outline-offset: 1px; }
 
+/* « Proposer » : quatre cases à choix natifs (16 px : iPhone ne zoome pas), et la phrase d'aide en haut, au milieu. */
+.wall-form { position: absolute; inset: 0; pointer-events: none; }
+.wall-plan { gap: 8px; margin-block: 0; padding-left: 10px; }
+.wall-field { display: flex; flex: 1 1 0; flex-direction: column; justify-content: center; gap: 2px; min-width: 0; }
+.wall-field.wall-when { flex-grow: 1.9; }
+.wall-field-name { color: var(--muted); font-size: .75rem; font-weight: 700; line-height: 1; }
+.wall-field-row { display: flex; gap: 4px; }
+.wall-input { flex: 1 1 auto; box-sizing: border-box; width: 100%; min-width: 0; height: 44px; padding: 0 6px; border: 1px solid var(--btn-line); border-radius: 12px; background: #fff; color: var(--fg); font: 600 16px Barlow, system-ui, sans-serif; text-overflow: ellipsis; }
+.wall-time { flex: 0 0 5.6em; }
+.wall-input:focus-visible { outline: 3px solid var(--fg); outline-offset: 1px; }
+.wall-plan button.wall-btn-main { align-self: stretch; min-width: 110px; }
+button.wall-btn.wall-back { flex: none; align-self: center; width: 44px; height: 44px; padding: 0 0 4px; font-size: 1.8rem; line-height: 1; }
+button.wall-btn[aria-disabled='true'] { border-color: var(--btn-line); background: #fff; color: var(--muted); }
+.wall-hint { position: absolute; left: calc(var(--wall-left) + 270px); right: calc(var(--wall-right) + 56px); top: var(--wall-top); display: flex; align-items: center; justify-content: center; min-height: 44px; margin: 0; padding: 2px 14px; border-radius: 16px; background: #fff; box-shadow: var(--shadow-card); color: var(--muted); font-size: .8rem; font-weight: 600; line-height: 1.25; text-align: center; }
+.wall-hint-error { color: var(--accent); font-weight: 700; }
+/* « Inviter » : les amis en rangée, qui défile au doigt. */
+.wall-inviting .wall-bar-text { flex: 0 1 240px; }
+.wall-mates { display: flex; flex: 1 1 0; gap: 8px; height: 100%; min-width: 0; margin: 0; padding: 0; overflow-x: auto; list-style: none; touch-action: pan-x; }
+.wall-mate-item { display: flex; flex: none; }
+button.wall-mate { display: flex; flex-direction: column; align-items: center; justify-content: center; min-width: 96px; padding: 0 14px; border: 1px solid var(--accent); border-radius: 14px; background: #fff; color: var(--fg); white-space: nowrap; }
+button.wall-mate[aria-disabled='true'] { border-color: var(--btn-line); color: var(--muted); }
+.wall-mate-state { font-size: .8rem; font-weight: 700; color: var(--accent); }
+button.wall-mate[aria-disabled='true'] .wall-mate-state { color: var(--muted); }
+button.wall-mate:focus-visible { outline: 3px solid var(--fg); outline-offset: -3px; }
+
 @media (pointer: coarse) and (orientation: landscape) and (max-height: 600px) {
   #garage-wall > * { --wall-left: max(44px, env(safe-area-inset-left)); --wall-right: max(44px, env(safe-area-inset-right)); --wall-top: 8px; --wall-reserve: 92px; }
   .wall-bar { bottom: 12px; height: 80px; gap: 8px; padding: 7px 7px 7px 16px; border-radius: 18px; }
   .wall-bar-title { font-size: 1.35rem; }
   .wall-bar-sub, .wall-bar-note { font-size: .8rem; }
   .wall-bar-rider { width: 28px; height: 28px; font-size: .7rem; }
+  .wall-plan { gap: 6px; padding-left: 7px; }
+  .wall-plan button.wall-btn-main { min-width: 92px; }
+  .wall-inviting .wall-bar-text { flex-basis: 180px; }
   button.wall-btn { padding: 0 11px; font-size: .9rem; }
   button.wall-btn-main { min-width: 120px; font-size: 1.05rem; }
 }
