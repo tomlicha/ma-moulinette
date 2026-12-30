@@ -3,7 +3,8 @@
 // tient (pastilles sans recouvrement, cibles de 44 px, aucun défilement) ; regarder un parcours ne le choisit pas ; « Plan
 // détaillé » ; « Choisir ce parcours » ; la croix, Échap et le focus rendu à l'affiche ; le clavier ; « moins
 // d'animations » ; une encoche (simulée) ; l'appareil tourné ; un changement d'écran carte ouverte ; l'ancien menu, dont la
-// carte détaillée ne se ferme pas toute seule. L'appareil est celui du profil demandé (lib.cjs).
+// carte détaillée ne se ferme pas toute seule. L'accueil montre les chiffres des parcours, leur profil et la miniature du
+// plan sans lisser une seule route. L'appareil est celui du profil demandé (lib.cjs).
 const path = require('node:path');
 const { ROOT, openPage, sleep, Steps, screenshot, activeProfile } = require('../lib.cjs');
 
@@ -12,8 +13,10 @@ module.exports = async function carte({ browser, url }) {
   let { page, errors } = await openPage(browser, { viewport: { width: 1280, height: 800 } }, summer);
   let runErrors;
   page.setDefaultTimeout(30_000);
+  await watchSmoothing();
   await page.waitForFunction(() => document.querySelector('[data-view="accueil"] .home')?.dataset.garage, null, { timeout: 60_000 });
   await sleep(800);
+  const smoothing = await checkSmoothing();
   const profile = activeProfile()?.name ?? 'defaut';
 
   const steps = new Steps((label) =>
@@ -180,9 +183,39 @@ module.exports = async function carte({ browser, url }) {
   await page.keyboard.press('Escape');
   await onFoot();
 
-  const failures = [...steps.failures];
+  const failures = [...smoothing, ...steps.failures];
   if (errors.length) failures.push(`erreurs de la page : ${errors.join(' | ')}`);
   return { trace: { errors, steps: steps.list, log: [] }, failures };
+
+  /**
+   * Note, dans la page rechargée, chaque lissage de route avec la pile de qui l'a demandé. Le lissage coûtait plus de la
+   * moitié du lancement : l'accueil, qui n'a besoin que des altitudes et d'une miniature, ne doit en demander aucun.
+   */
+  async function watchSmoothing() {
+    await page.route(/\/src\/domain\/course\/round-bends\.ts/, async (route) => {
+      const response = await route.fetch();
+      const note = 'Error.stackTraceLimit = 40; (globalThis.__lissages ||= []).push(String(new Error().stack));';
+      const body = (await response.text()).replace(/function roundBends\([^)]*\)\s*\{/, (head) => head + note);
+      await route.fulfill({ response, body });
+    });
+    await page.reload();
+  }
+
+  async function checkSmoothing() {
+    const home = await page.evaluate(() => ({
+      stacks: globalThis.__lissages ?? [],
+      thumbs: [...document.querySelectorAll('.course-thumb .meta')].map((e) => e.textContent),
+      spark: document.querySelector('#home-course-spark svg path')?.getAttribute('d') ?? '',
+    }));
+    const failures = [];
+    // Les routes qui mènent à un ascenseur sont lissées au chargement : sans elles, c'est le relevé qui ne marche pas.
+    if (!home.stacks.length) failures.push('lissage : aucun relevé, le module n’a pas été intercepté');
+    const shown = home.stacks.filter((s) => /courseStats|network-map|poster-art/.test(s));
+    if (shown.length) failures.push(`l’accueil lisse ${shown.length} route(s) pour s’afficher : ${shown[0]}`);
+    if (!home.thumbs.length || !home.thumbs.every((t) => /\d/.test(t))) failures.push(`vignettes des parcours : ${JSON.stringify(home.thumbs)}`);
+    if (!home.spark || /NaN/.test(home.spark)) failures.push(`profil de l’accueil : « ${home.spark.slice(0, 80)} »`);
+    return failures;
+  }
 
   /** À pied, sur une page neuve : le stade s'ajoute au cœur du vélodrome, et se choisit sur la carte. */
   async function onFoot() {

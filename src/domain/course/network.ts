@@ -376,7 +376,7 @@ interface Drawn {
  * (`lengthM`), répartie également : profil et repères restent sur la route, et le cycliste ne ralentit pas à l'écran dans
  * un virage élargi. Un tracé imposé (`exact`) est suivi tel quel.
  */
-function draw(pts: readonly Pt[], exact: boolean, lengthM: number): Drawn {
+function draw(pts: readonly Pt[], exact: unknown, lengthM: number): Drawn {
   const drawn = exact ? pts : fairCurve(roundBends(pts, MIN_BEND_RADIUS_M), BEND_TOLERANCE_M);
   const along = cumulative(drawn);
   return { xs: drawn.map(([x]) => x), zs: drawn.map(([, z]) => z), cum: along.map((a) => (a * lengthM) / along.at(-1)!) };
@@ -390,7 +390,7 @@ export class Edge {
    * Le lissage coûte des centaines de ms sur tout le réseau : chaque route ne le paie qu'à sa première utilisation. Le
    * Worker de l'application construit le réseau à son démarrage, que Cloudflare limite à une seconde de CPU.
    */
-  private readonly trace: () => Drawn;
+  private readonly trace: (survey?: boolean) => Drawn;
   private drawnCache?: Drawn;
   private readonly knotS: number[] = [];
   private readonly knotY: number[] = [];
@@ -416,7 +416,7 @@ export class Edge {
     }
     const pts = def.path ?? smoothCurve([[from.x, from.z], ...def.plan, [to.x, to.z]]);
     const total = cumulative(pts).at(-1)!;
-    this.trace = () => draw(pts, !!def.path, total);
+    this.trace = (survey) => draw(pts, survey || def.path, total);
     this.lengthM = total;
     this.buildProfile();
   }
@@ -519,14 +519,15 @@ export class Edge {
     return this.hermite(s).dy * 100;
   }
 
-  pointAt(s: number): PlanPoint {
+  /** `track` : le tracé sur lequel lire le point, à la place de la route telle qu'on la roule (voir `sample`). */
+  pointAt(s: number, track?: Drawn | false): PlanPoint {
     if (this.isLift) {
       // Au même rythme que la hauteur : un câble reste droit, une cabine verticale ne bouge pas en plan.
       const u = smoothstep(Math.min(Math.max(s, 0), this.lengthM) / this.lengthM);
       return { x: this.from.x + (this.to.x - this.from.x) * u, z: this.from.z + (this.to.z - this.from.z) * u };
     }
     const x = Math.min(Math.max(s, 0), this.lengthM);
-    const { xs, zs, cum } = this.drawn;
+    const { xs, zs, cum } = track || this.drawn;
     const k = segmentOf(cum, x);
     const span = cum[k + 1]! - cum[k]!;
     const t = span > 0 ? (x - cum[k]!) / span : 0;
@@ -574,13 +575,17 @@ export class Edge {
     return this.liftIn + d * smoothstep(Math.min(Math.max(s, 0), this.lengthM) / this.lengthM);
   }
 
-  /** Points échantillonnés tous les `stepM` (pour l'index spatial, les tests et le rendu). */
-  sample(stepM: number): { s: number; x: number; z: number; altitude: number }[] {
+  /**
+   * Points échantillonnés tous les `stepM` (pour l'index spatial, les tests et le rendu). `survey` : pris sur le tracé
+   * relevé, qui ne demande aucun lissage, là où quelques mètres ne se voient pas (altitudes, carte en miniature).
+   */
+  sample(stepM: number, survey?: boolean): { s: number; x: number; z: number; altitude: number }[] {
     const n = Math.max(1, Math.round(this.lengthM / stepM));
     const out = [];
+    const track = survey && this.trace(true);
     for (let i = 0; i <= n; i++) {
       const s = (i / n) * this.lengthM;
-      const p = this.pointAt(s);
+      const p = this.pointAt(s, track);
       out.push({ s, x: p.x, z: p.z, altitude: this.altitudeAt(s) });
     }
     return out;
@@ -739,7 +744,7 @@ export class RoadNetwork {
     for (const { edge: e, forward } of this.courseLegs(course)) {
       lengthM += e.lengthM;
       if (e.isLift) continue;
-      const alts = e.sample(20).map((p) => p.altitude);
+      const alts = e.sample(20, true).map((p) => p.altitude);
       if (!forward) alts.reverse();
       for (let i = 1; i < alts.length; i++) climbM += Math.max(0, alts[i]! - alts[i - 1]!);
     }

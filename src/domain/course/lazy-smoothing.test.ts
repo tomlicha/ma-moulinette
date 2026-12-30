@@ -1,6 +1,7 @@
 import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { fairCurve } from './fair-curve';
 import type { RoadNetwork } from './network';
+import { renderCourseSparkline, renderNetworkMap } from './network-map';
 
 vi.mock('./fair-curve', async (original) => {
   const real = await original<typeof import('./fair-curve')>();
@@ -26,6 +27,24 @@ describe('lissage à la demande', () => {
   it('les longueurs, dont dépend l’empreinte du protocole, ne demandent aucun lissage', () => {
     const before = smoothed.calls.length;
     for (const e of worlds.edges.values()) expect(e.lengthM).toBeGreaterThan(0);
+    expect(smoothed.calls.length).toBe(before);
+  });
+
+  it('les chiffres des parcours ne demandent aucun lissage', () => {
+    const before = smoothed.calls.length;
+    for (const c of worlds.courses) expect(worlds.courseStats(c).climbM).toBeGreaterThanOrEqual(0);
+    expect(smoothed.calls.length).toBe(before);
+  });
+
+  it('les profils d’altitude ne demandent aucun lissage', () => {
+    const before = smoothed.calls.length;
+    for (const c of worlds.courses) renderCourseSparkline(worlds, c.id);
+    expect(smoothed.calls.length).toBe(before);
+  });
+
+  it('la carte en miniature de l’accueil ne demande aucun lissage', () => {
+    const before = smoothed.calls.length;
+    for (const c of worlds.courses) renderNetworkMap(worlds, { layout: 'plan', selected: c.id, labels: 'none', stepM: 60 });
     expect(smoothed.calls.length).toBe(before);
   });
 
