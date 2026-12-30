@@ -1,0 +1,114 @@
+import { describe, expect, it } from 'vitest';
+import type { Visitor } from '../../domain/garage/visitors';
+import type { GroupEvent } from '../../infra/net/events-protocol';
+import { failureText } from './calendar-model';
+import { emptyBar, friendBar, posterLabel, posterTexts, rideBar, wallSubtitle } from './wall-model';
+
+const START = new Date(2027, 0, 10, 18, 30).getTime();
+const NOW = new Date(2027, 0, 9, 12).getTime();
+
+const ride = (over: Partial<GroupEvent> = {}): GroupEvent => ({
+  id: 'a', name: 'Léa', mine: false, workout: { name: 'Sweet spot', steps: [], messages: [], warnings: [] }, courseId: 'col', startAt: START,
+  durationS: 3000, visibility: 'all', cancelled: false, joined: true, riders: ['Léa', 'Tom Licha'], friend: true, asked: [], going: [], ...over,
+});
+
+const ctx = (now = NOW) => ({ now, courseName: 'Col des Érables', confirming: false });
+const acts = (b: { buttons: { act: string }[] }) => b.buttons.map((x) => x.act);
+
+describe('la barre d’une sortie', () => {
+  it('dit la séance, qui l’organise, le parcours, la durée et les inscrits', () => {
+    const b = rideBar(ride(), ctx());
+    expect(b).toMatchObject({ title: 'Sweet spot', sub: 'Par Léa · Col des Érables · 50 min · 2 inscrits', riders: ['L', 'TL'] });
+    expect(acts(b)).toEqual(['invite', 'leave', 'ics']);
+    expect(b.buttons[1]).toMatchObject({ label: 'Je n’y serai plus', main: false });
+  });
+
+  it('la mienne : « Par toi »', () => {
+    expect(rideBar(ride({ mine: true, name: 'Tom Licha' }), ctx()).sub).toBe('Par toi · Col des Érables · 50 min · 2 inscrits');
+  });
+
+  it('salle ouverte : « Entrer », avec le temps avant le départ', () => {
+    expect(rideBar(ride(), ctx(START - 342_000)).buttons[0]).toEqual({ act: 'enter', label: 'Entrer', detail: 'départ dans 5:42', main: true });
+    expect(rideBar(ride(), ctx(START + 60_000)).buttons[0]).toEqual({ act: 'enter', label: 'Entrer', detail: 'en cours', main: true });
+  });
+
+  it('sans trainer, « Brancher » prend la place d’« Entrer » et la raison se lit', () => {
+    const b = rideBar(ride(), { ...ctx(START - 342_000), block: { text: 'Branche ton trainer pour rouler avec les autres.', plug: true } });
+    expect(b.note).toBe('Branche ton trainer pour rouler avec les autres.');
+    expect(b.buttons[0]).toEqual({ act: 'plug', label: 'Brancher', main: true });
+    expect(acts(b)).not.toContain('enter');
+  });
+
+  it('un autre empêchement ne propose pas de brancher', () => {
+    const b = rideBar(ride(), { ...ctx(START - 342_000), block: { text: 'Termine d’abord ta sortie.', plug: false } });
+    expect(b.note).toBe('Termine d’abord ta sortie.');
+    expect(acts(b)).not.toContain('enter');
+    expect(acts(b)).not.toContain('plug');
+  });
+
+  it('une invitation : « J’y serai » en orange, et « Non merci »', () => {
+    const b = rideBar(ride({ joined: false, invitedBy: 'Marc' }), ctx());
+    expect(b.buttons.slice(0, 2)).toMatchObject([{ act: 'join', label: 'J’y serai', main: true }, { act: 'decline', label: 'Non merci', main: false }]);
+  });
+
+  it('annuler la mienne se confirme', () => {
+    const mine = ride({ mine: true });
+    expect(rideBar(mine, ctx()).buttons.find((x) => x.act === 'cancel')!.label).toBe('Annuler la sortie');
+    expect(rideBar(mine, { ...ctx(), confirming: true }).buttons.find((x) => x.act === 'cancel')!.label).toBe('Confirmer l’annulation');
+  });
+
+  it('annulée : plus aucun geste, et on le dit', () => {
+    const b = rideBar(ride({ cancelled: true }), ctx());
+    expect(b.buttons).toEqual([]);
+    expect(b.note).toBe('Ce rendez-vous est annulé.');
+    expect(rideBar(ride(), ctx()).buttons.find((x) => x.act === 'ics')!.label).toBe('Ajouter à mon agenda');
+  });
+});
+
+describe('la barre d’un ami', () => {
+  const marc: Visitor = { slot: 0, name: 'Marc Dupont', uid: 'm', friend: true, riding: true, open: true };
+  it('qui roule : « Rejoindre » ; sinon « Inviter » si je peux', () => {
+    expect(friendBar(marc, true)).toMatchObject({ title: 'Marc Dupont', sub: 'en sortie', riders: ['MD'], buttons: [{ act: 'join-friend', label: 'Rejoindre', main: true }] });
+    expect(friendBar({ ...marc, riding: false }, true).buttons).toEqual([{ act: 'invite-friend', label: 'Inviter', main: true }]);
+    expect(friendBar({ ...marc, riding: false }, false).buttons).toEqual([]);
+    const { uid: _, ...anonymous } = { ...marc, riding: false };
+    expect(friendBar(anonymous, true).buttons).toEqual([]);
+  });
+});
+
+describe('la barre quand il n’y a pas de sortie', () => {
+  it('dit pourquoi, ou propose d’en faire une', () => {
+    expect(emptyBar('signed-out', false)).toMatchObject({ title: failureText('signed-out'), buttons: [] });
+    expect(emptyBar('name', false)).toMatchObject({ title: failureText('name'), buttons: [] });
+    expect(emptyBar('unknown', false)).toMatchObject({ title: 'On cherche les sorties…', buttons: [] });
+    expect(emptyBar('unavailable', false)).toMatchObject({ title: 'Impossible de joindre le serveur.', buttons: [] });
+    for (const b of [emptyBar('ok', true), emptyBar('unavailable', true)]) {
+      expect(b).toMatchObject({ title: 'Aucune sortie prévue', buttons: [{ act: 'propose', label: 'Proposer une sortie', main: true }] });
+    }
+  });
+});
+
+describe('les affiches', () => {
+  it('portent la séance, le jour et l’heure, et une pastille', () => {
+    expect(posterTexts(ride(), NOW)).toEqual({ title: 'Sweet spot', when: 'Demain · 18:30', cancelled: false });
+    expect(posterTexts(ride(), START - 342_000).badge).toBe('Départ 5:42');
+    expect(posterTexts(ride(), START + 60_000).badge).toBe('En cours');
+    expect(posterTexts(ride({ joined: false, invitedBy: 'Marc' }), NOW).badge).toBe('Marc t’invite');
+    expect(posterTexts(ride({ mine: true }), NOW).badge).toBe('Ta sortie');
+    expect(posterTexts(ride({ cancelled: true, mine: true }), NOW)).toMatchObject({ cancelled: true, badge: undefined });
+  });
+
+  it('se lisent d’une traite', () => {
+    expect(posterLabel(ride({ joined: false, invitedBy: 'Léa' }), new Date(2027, 0, 10, 9).getTime())).toBe('Sweet spot, Aujourd’hui 18:30, Léa t’invite');
+    expect(posterLabel(ride({ cancelled: true }), NOW)).toBe('Sweet spot, Demain 18:30, annulée');
+  });
+});
+
+describe('sous le titre du mur', () => {
+  it('compte les amis en ligne, dans la salle seulement', () => {
+    expect(wallSubtitle(true, 3)).toBe('3 amis en ligne');
+    expect(wallSubtitle(true, 1)).toBe('1 ami en ligne');
+    expect(wallSubtitle(true, 0)).toBe('aucun ami en ligne');
+    expect(wallSubtitle(false, 3)).toBe('');
+  });
+});

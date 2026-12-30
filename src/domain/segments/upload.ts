@@ -13,7 +13,8 @@ export interface EffortUpload {
   ageMs: number;
 }
 
-const MAX_MS = 6 * 3_600_000;
+/** Le tour de Mont-Tremblant (91 km) se roule aussi tranquillement. */
+const MAX_MS = 12 * 3_600_000;
 const MAX_AGE_MS = 30 * 86_400_000;
 const MAX_SPEED_MPS = 35;
 /** Puissance par kilo au-delà de laquelle personne ne roule, selon la durée. */

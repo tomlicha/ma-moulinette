@@ -2,6 +2,7 @@ import type { SegmentStore } from '../src/server/segments.ts';
 import type { D1Database } from './d1-store.ts';
 
 interface Row {
+  segment_id: string;
   user_id: string;
   name: string;
   duration_ms: number;
@@ -30,19 +31,30 @@ export function createD1SegmentStore(db: D1Database): SegmentStore {
         .bind(userId, e.id, e.segmentId, e.rideId ?? null, atMs, e.durationMs, JSON.stringify(e.splitsMs), e.avgPowerW, e.massKg)
         .run();
     },
-    async bests(segmentId, sinceMs, limit) {
+    async bests(segmentIds, sinceMs, limit) {
+      const found = new Map<string, SegmentRecord[]>();
+      if (!segmentIds.length) return found;
+      // Le meilleur de chaque coureur (n), puis sa place sur son segment : une requête pour tous les segments demandés.
       const rows = await all<Row>(
-        `SELECT user_id, name, duration_ms, at_ms, splits FROM (
-           SELECT e.user_id, u.display_name AS name, e.duration_ms, e.at_ms, e.splits,
-                  ROW_NUMBER() OVER (PARTITION BY e.user_id ORDER BY e.duration_ms, e.at_ms) AS n
-           FROM segment_efforts e JOIN users u ON u.id = e.user_id
-           WHERE e.segment_id = ? AND e.at_ms > ? AND u.name_confirmed = 1
-         ) WHERE n = 1 ORDER BY duration_ms, at_ms LIMIT ?`,
-        segmentId,
+        `SELECT segment_id, user_id, name, duration_ms, at_ms, splits FROM (
+           SELECT *, ROW_NUMBER() OVER (PARTITION BY segment_id ORDER BY duration_ms, at_ms) AS place FROM (
+             SELECT e.segment_id, e.user_id, u.display_name AS name, e.duration_ms, e.at_ms, e.splits,
+                    ROW_NUMBER() OVER (PARTITION BY e.segment_id, e.user_id ORDER BY e.duration_ms, e.at_ms) AS n
+             FROM segment_efforts e JOIN users u ON u.id = e.user_id
+             WHERE e.segment_id IN (${segmentIds.map(() => '?').join(',')}) AND e.at_ms > ? AND u.name_confirmed = 1
+           ) WHERE n = 1
+         ) WHERE place <= ? ORDER BY segment_id, place`,
+        ...segmentIds,
         sinceMs,
         limit,
       );
-      return rows.map((r) => ({ userId: r.user_id, name: r.name, durationMs: r.duration_ms, atMs: r.at_ms, splitsMs: JSON.parse(r.splits) as number[] }));
+      for (const r of rows) {
+        const record = { userId: r.user_id, name: r.name, durationMs: r.duration_ms, atMs: r.at_ms, splitsMs: JSON.parse(r.splits) as number[] };
+        const of = found.get(r.segment_id);
+        if (of) of.push(record);
+        else found.set(r.segment_id, [record]);
+      }
+      return found;
     },
     async ranks(segmentId, userId, durationMs, atMs, daySinceMs) {
       // La borne sur la durée d'abord : l'index ne fait lire que les efforts au moins aussi rapides.

@@ -12,7 +12,10 @@ export function composeCalendar(w: Wiring): void {
   let loading: Promise<CalendarKit> | undefined;
   const load = () =>
     (loading ??= import('./calendar-kit').then(
-      (m) => (kit = m.createCalendarKit(w, () => listeners.forEach((cb) => cb()))),
+      (m) => {
+        kit = m.createCalendarKit(w, () => listeners.forEach((cb) => cb()));
+        return kit;
+      },
       (e: unknown) => {
         loading = undefined; // un chargement raté se retente au toucher suivant
         throw e;
@@ -34,6 +37,14 @@ export function composeCalendar(w: Wiring): void {
     sign: () => kit?.sign(),
     enter: (id) => void load().then((k) => k.enter(id), failed),
     onChange: (cb) => listeners.push(cb),
+    openWall: (f, at) =>
+      void load().then(
+        (k) => k.openWall(f, at),
+        (e: unknown) => {
+          failed(e);
+          f.closed();
+        },
+      ),
   };
   void Promise.all([w.garageGate.opened, w.accountSettled]).then(() => load().catch(failed));
 }

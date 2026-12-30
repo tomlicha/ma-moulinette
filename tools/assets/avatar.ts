@@ -19,7 +19,7 @@ import { addHand, atWristSeam, clipForearm, forearmOwnership, mixSkins, wristAcr
 import { addRoadShoe, ROAD_SHOE_BALL_X } from './road-shoe.ts';
 import { addRunningShoe } from './running-shoe.ts';
 import { buildHead, headFrame, type HeadOptions } from './head.ts';
-import { FIGURE, type TorsoShape } from './figure.ts';
+import { FIGURE, type ArmShape, type TorsoShape } from './figure.ts';
 import type { Figure } from '../../src/shared/figure.ts';
 import { solveBindPose } from '../../src/render/riders/run-pose.ts';
 import { Body, Ellipsoid, ovalRadius, polygonize, simplify, smax, smin, splitRegions, Tube, type Shape, type TubeSpec } from './sdf.ts';
@@ -31,7 +31,7 @@ const vec = (p: V3) => new Vector3(p.x, p.y, p.z);
 /** Grossissement des volumes par rapport à l'anatomie réelle. */
 /** Poids des normales dans la simplification du corps (voir `body`). */
 const BODY_NORMAL_WEIGHT = 0.5;
-const CHUNK = { leg: 1.2, arm: 1.2, torso: 1.02, neck: 1.1, hand: 1.08, shoe: 1.0 };
+const CHUNK = { leg: 1.2, torso: 1.02, neck: 1.1, hand: 1.08, shoe: 1.0 };
 const BONE_INDEX = Object.fromEntries(SKELETON.map((b, i) => [b.bone, i])) as Record<string, number>;
 const bone = (name: string) => BONE_INDEX[name]!;
 
@@ -238,19 +238,22 @@ export function torsoTube(pose: Pose, shape: TorsoShape = FIGURE.m.torso): TubeS
 /** Demi-largeur et demi-épaisseur du poignet, en m : un poignet est plat, dans le même plan que la main. */
 const WRIST = { across: 0.0285, thick: 0.0205 };
 
-/** Bras, de l'intérieur du buste au poignet ; `chunk` l'épaissit (par personnage, `TorsoShape.arm`), `grip` tourne son poignet avec la main. */
-export function armTube(pose: Pose, s: 'l' | 'r', mirror: 1 | -1, bare = false, chunk = CHUNK.arm, grip: HandGrip = 'relaxed'): TubeSpec {
+/** Bras, de l'intérieur du buste au poignet ; `arm` l'épaissit (par personnage, `TorsoShape.arm`), `grip` tourne son poignet avec la main. */
+export function armTube(pose: Pose, s: 'l' | 'r', mirror: 1 | -1, bare = false, arm: ArmShape = FIGURE.m.torso.arm, grip: HandGrip = 'relaxed'): TubeSpec {
   const J = pose.joints;
   const sh = vec(J[`shoulder_${s}`]);
   const el = vec(J[`elbow_${s}`]);
   const wr = vec(J[`wrist_${s}`]);
+  // La chair de l'épaule, rentrée pour les épaules étroites ; l'articulation du squelette ne bouge pas.
+  const shoulder = sh.clone().add(new Vector3(-mirror * arm.inset, -arm.inset / 2, 0));
   const uaDir = el.clone().sub(sh).normalize();
   const faDir = wr.clone().sub(el).normalize();
   // Le bras part de l'intérieur du buste : la fusion dessine l'épaule et l'aisselle.
-  const start = sh.clone().addScaledVector(uaDir, -0.03).add(new Vector3(-mirror * 0.05, -0.015, 0));
-  const s0 = start.distanceTo(sh);
-  const se = s0 + DEFAULT_BODY.upperArm;
-  const sw = se + DEFAULT_BODY.forearm;
+  const start = shoulder.clone().addScaledVector(uaDir, -0.03).add(new Vector3(-mirror * 0.05, -0.015, 0));
+  const s0 = start.distanceTo(shoulder);
+  // Longueurs réelles du tube : rentrer l'épaule allonge un peu le haut du bras.
+  const se = s0 + shoulder.distanceTo(el);
+  const sw = se + el.distanceTo(wr);
   const end = sw + 0.008; // la main prend le relais juste après le poignet
   const u = (list: [number, number][]) => keys(list.map(([x, v]) => [x + s0, v] as [number, number]));
   const prof: Profile = {
@@ -271,20 +274,20 @@ export function armTube(pose: Pose, s: 'l' | 'r', mirror: 1 | -1, bare = false, 
   const cuff = sw - 0.018;
   // Le grand axe du poignet, dans les angles du tube : son dessus, transporté comme le fait `Tube` le long des segments.
   const front = new Vector3(0, 1, 0);
-  const dirs = [sh.clone().sub(start).normalize(), uaDir, faDir];
+  const dirs = [shoulder.clone().sub(start).normalize(), uaDir, faDir];
   const top = front.clone().addScaledVector(dirs[0]!, -front.dot(dirs[0]!)).normalize();
   for (let i = 1; i < dirs.length; i++) top.applyQuaternion(new Quaternion().setFromUnitVectors(dirs[i - 1]!, dirs[i]!));
   const across = wristAcross(pose, s, mirror, grip);
   const acrossTheta = Math.atan2(mirror * across.dot(top.clone().cross(faDir)), across.dot(top));
-  const wristRadius = (th: number) => (chunk / CHUNK.arm) / Math.hypot(Math.cos(th - acrossTheta) / WRIST.across, Math.sin(th - acrossTheta) / WRIST.thick);
+  const wristRadius = (th: number) => arm.wrist / Math.hypot(Math.cos(th - acrossTheta) / WRIST.across, Math.sin(th - acrossTheta) / WRIST.thick);
   const skin = chainSkin([bone('chest'), bone(`upperarm_${s}`), bone(`forearm_${s}`), bone(`hand_${s}`)], [{ s: s0 + 0.01, w: 0.05 }, { s: se, w: 0.045 }, { s: sw, w: 0.02 }]);
   return {
-    points: [start, sh, el, wr, wr.clone().addScaledVector(faDir, 0.008)],
+    points: [start, shoulder, el, wr, wr.clone().addScaledVector(faDir, 0.008)],
     blend: 0.035,
     front, // dessus du bras
     mirror,
     radius: (ss, th) =>
-      (lerp(r(ss, th) * lerp(1, chunk, smooth(s0 + 0.03, s0 + 0.15, ss)), wristRadius(th), smooth(sw - 0.12, sw - 0.02, ss)) + plateau(ss, sleeveEnd - 0.028, sleeveEnd, 0.001) + ridge(ss, sleeveEnd - 0.002)) *
+      (lerp(r(ss, th) * lerp(1, lerp(arm.upper, arm.forearm, smooth(se - 0.04, se + 0.05, ss)), smooth(s0 + 0.03, s0 + 0.15, ss)), wristRadius(th), smooth(sw - 0.12, sw - 0.02, ss)) + plateau(ss, sleeveEnd - 0.028, sleeveEnd, 0.001) + ridge(ss, sleeveEnd - 0.002)) *
       buriedEnd(ss, 0, 0.03, 0.35) *
       roundEnds(ss, 0, end, 0, 0.012),
     region: (ss) => {
@@ -488,11 +491,27 @@ function deltoid(pose: Pose, s: 'l' | 'r', mirror: 1 | -1, shape: TorsoShape): S
   const ua = el.clone().sub(sh).normalize();
   const out = new Vector3(mirror, 0, 0).addScaledVector(ua, -mirror * ua.x).normalize();
   return new Ellipsoid({
-    center: sh.clone().addScaledVector(ua, 0.05),
+    center: sh.clone().addScaledVector(ua, 0.05).setX(sh.x + ua.x * 0.05 - mirror * shape.arm.inset).add(new Vector3(0, -shape.arm.inset / 2, 0)),
     axes: [out, ua, out.clone().cross(ua).normalize()],
     radii: shape.deltoid,
     region: () => REGION.jersey,
     skin: { joints: [bone(`upperarm_${s}`), bone('chest')], weights: [0.65, 0.35] },
+  });
+}
+
+/** Arrière de l'épaule : la masse qui mène le dos au bras sans sillon (`TorsoShape.rearShoulder`). */
+function rearShoulder(pose: Pose, s: 'l' | 'r', mirror: 1 | -1, shape: TorsoShape): Shape {
+  const C = pose.bases.chest;
+  const [x, up, front] = [vec(C.x), vec(C.y), vec(C.z)];
+  const neck = vec(pose.joints.neckBase);
+  const { side, back, radii } = shape.rearShoulder;
+  const height = vec(pose.joints[`shoulder_${s}`]).sub(neck).dot(up) - 0.048;
+  return new Ellipsoid({
+    center: neck.addScaledVector(up, height).addScaledVector(x, mirror * side).addScaledVector(front, -back),
+    axes: [x, up, front],
+    radii,
+    region: () => REGION.jersey,
+    skin: { joints: [bone('chest'), bone(`upperarm_${s}`)], weights: [0.7, 0.3] },
   });
 }
 
@@ -575,16 +594,20 @@ export function bodyImplicit(pose: Pose, seated: boolean, hands: HandOptions, sh
   const trap = trapezius(pose, shape);
   const deltL = deltoid(pose, 'l', 1, shape);
   const deltR = deltoid(pose, 'r', -1, shape);
+  const rearL = rearShoulder(pose, 'l', 1, shape);
+  const rearR = rearShoulder(pose, 'r', -1, shape);
   // La cage porte les trapèzes : la masse à part ne sert qu'au buste en tube.
-  const shapes: Shape[] = [trunkShape, pelvis, legL, legR, forearmL, forearmR, neckStub, trap, deltL, deltR];
+  const shapes: Shape[] = [trunkShape, pelvis, legL, legR, forearmL, forearmR, neckStub, trap, deltL, deltR, rearL, rearR];
   const saddle = seated ? saddlePrint(pose) : undefined;
   const implicit = new Body(shapes, (d, x, y, z) => {
-    const [dT, dP, dLL, dLR, dAL, dAR, dN, dTr, dDL, dDR] = d as [number, number, number, number, number, number, number, number, number, number];
+    const [dT, dP, dLL, dLR, dAL, dAR, dN, dTr, dDL, dDR, dRL, dRR] = d as [number, number, number, number, number, number, number, number, number, number, number, number];
     let trunk = smin(dT, dP, seated ? 0.025 : 0.045);
     if (!shape.cage) trunk = smin(trunk, dTr, 0.09);
     trunk = smin(trunk, dN, 0.035);
     trunk = smin(trunk, dDL, 0.025);
     trunk = smin(trunk, dDR, 0.025);
+    trunk = smin(trunk, dRL, 0.045);
+    trunk = smin(trunk, dRR, 0.045);
     if (saddle) trunk = smax(trunk, -saddle.sdf(x, y, z), 0.022);
     const lower = smin(smin(trunk, dLL, 0.07), dLR, 0.07);
     return Math.min(lower, smin(trunk, dAL, 0.04), smin(trunk, dAR, 0.04));

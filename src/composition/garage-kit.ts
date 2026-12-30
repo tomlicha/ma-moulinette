@@ -3,6 +3,7 @@ import { GarageAttention } from '../app/garage-attention';
 import { GarageDressing } from '../app/garage-dressing';
 import { GarageShowcase, type ShowcaseState } from '../app/garage-showcase';
 import { GarageDoor, type DoorState } from '../app/garage-door';
+import type { WallEntry } from '../app/ride-wall';
 import { GarageLoading } from '../app/garage-loading';
 import { GarageScene } from '../app/garage-scene';
 import { GarageStage } from '../app/garage-stage';
@@ -16,8 +17,10 @@ import type { GarageItem, SpotId } from '../domain/garage/layout';
 import { showcaseLabel, showcaseOf } from '../domain/garage/showcase';
 import { scaleFor } from '../domain/workout/scale';
 import type { GarageView } from '../render/garage/garage-view';
+import type { WallPoster } from '../render/garage/ride-poster';
 import type { GarageShowcaseView } from '../ui/home/garage-showcase-view';
 import { posterProfile } from '../render/garage/poster-art';
+import { rideArt } from '../render/garage/ride-art';
 import { courseSummary } from '../ui/home/course-selection';
 import { workoutCard, PROFILE_H, PROFILE_W } from '../ui/home/home-workouts-model';
 import { GarageLoadingView } from '../ui/home/garage-loading-view';
@@ -100,6 +103,41 @@ export function composeGarageKit(w: Wiring, style: HomeStyle): OpenSlot {
   );
   const gear = new GarageGearView($('garage-gear-list'), { kicker: $('garage-gear-kicker'), title: $('garage-gear-title') }, (item) => add(item));
 
+  /** Les affiches des sorties (composition/ride-wall.ts), gardées pour la scène qui renaît. */
+  let posters: readonly (WallPoster | undefined)[] = [];
+  let hungPosters = '';
+  /** Les affiches au repos ont leur bouton, quand il y en a : jamais sans la scène. */
+  const showRides = () => spots.setShown('rides', !!view && posters.some((p) => p?.kind === 'ride'));
+  const hangPosters = () => {
+    showRides();
+    if (view) void view.setWall(posters).then(() => stage.redraw());
+  };
+  showRides();
+  w.calendar.wallScene = {
+    art: (courseId, workout) => rideArt(courseId, workout, w.readFtp()),
+    hang: (p) => {
+      const key = JSON.stringify(p);
+      if (key === hungPosters) return;
+      hungPosters = key;
+      posters = p;
+      hangPosters();
+    },
+    face: (on, band) => {
+      if (on) home.dataset.wall = '';
+      else delete home.dataset.wall;
+      if (band) view?.setWallBand(band);
+      view?.setFocus(on ? 'wall' : 'room', 1, reducedMotion || !!view.slow);
+      stage.redraw();
+    },
+    places: () => {
+      if (!view) return [];
+      const [at, box] = [canvas.getBoundingClientRect(), home.getBoundingClientRect()];
+      return view.wallRects().map((r) => r && { ...r, x: r.x + at.left - box.left, y: r.y + at.top - box.top });
+    },
+    onFrame: (cb) => frameHooks.add(cb),
+    plug: () => pick('bike'),
+  };
+
   const placeAll = (v: GarageView) => {
     const rects = v.rects();
     spots.place(rects);
@@ -116,10 +154,10 @@ export function composeGarageKit(w: Wiring, style: HomeStyle): OpenSlot {
     ? new GarageDoor(w.garageOnline, { setTimer: (cb, ms) => setTimeout(cb, ms), clearTimer: (id) => clearTimeout(id as ReturnType<typeof setTimeout>) }, showDoor)
     : undefined;
   const visitors = new GarageVisitorsView($('garage-visitors'), home.querySelector<HTMLElement>('.home-top')!, {
-    open: () => openDoor(),
-    sign: (s) => {
-      openDoor(true); // l'enseigne annonce un rendez-vous : droit à eux
-      // Salle ouverte : la toucher entre ; un refus se lit dans le panneau qui vient de s'ouvrir.
+    open: (slot, from) => openDoor(false, from, { friend: slot }),
+    sign: (s, from) => {
+      openDoor(true, from, { ride: s.id }); // l'enseigne annonce un rendez-vous : droit à lui
+      // Salle ouverte : la toucher entre ; un refus se lit dans la barre qui vient de s'ouvrir.
       if (s.open) w.calendar.enter(s.id);
     },
   });
@@ -179,17 +217,22 @@ export function composeGarageKit(w: Wiring, style: HomeStyle): OpenSlot {
     showMenu();
   }
   let doorOpener: HTMLElement | undefined;
-  function openDoor(rendezvous = false, opener?: HTMLElement): void {
+  function openDoor(rendezvous = false, opener?: HTMLElement, at?: WallEntry): void {
     // Pendant un départ, un panneau par-dessus cacherait « Annuler ».
     if (!door || w.departure.phase !== 'idle') return;
     doorOpener = opener;
     door.open();
     stage.visit('door');
-    w.calendar.openWithFriends(friendsAtDoor, rendezvous);
+    // Le garage à l'écran : le mur de droite. Sans 3D, ou pas encore prête : le panneau.
+    if (view && home.dataset.garage === 'ready') w.calendar.openWall(friendsAtDoor, at);
+    else w.calendar.openWithFriends(friendsAtDoor, rendezvous);
   }
-  function closeDoor(): void {
+  function closeDoor(): HTMLElement {
     door?.close();
-    (doorOpener ?? spots.button('door')).focus({ preventScroll: true });
+    // Un nom touché a pu être redessiné entre-temps.
+    const to = doorOpener?.isConnected ? doorOpener : spots.button('door');
+    to.focus({ preventScroll: true });
+    return to;
   }
 
   // --- Les objets touchés ---
@@ -228,7 +271,7 @@ export function composeGarageKit(w: Wiring, style: HomeStyle): OpenSlot {
       if (!openShowcase(opener)) w.challenges?.open(); // sans la scène : l'ancien écran
       return;
     }
-    if (spot === 'door') return openDoor(false, opener);
+    if (spot === 'door' || spot === 'rides') return openDoor(false, opener);
     door?.close();
     // Le Hall of fame : une fenêtre par-dessus le garage (composition/segments-kit.ts), sans marche.
     if (spot === 'records') {
@@ -854,6 +897,7 @@ export function composeGarageKit(w: Wiring, style: HomeStyle): OpenSlot {
       await showPoster();
       showScreen();
       showChips();
+      hangPosters();
       labelDoor();
       showSign();
       dress();
@@ -886,6 +930,7 @@ export function composeGarageKit(w: Wiring, style: HomeStyle): OpenSlot {
       resizer?.disconnect();
       resizer = undefined; // son rappel tient la vue
       view = undefined;
+      showRides();
       painted = '';
       stage.detach();
       // Un canevas garde le contexte graphique qu'on vient de détruire : la prochaine scène en prend un neuf.

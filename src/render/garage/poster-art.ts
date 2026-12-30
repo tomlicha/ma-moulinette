@@ -37,7 +37,7 @@ export function posterProfile(network: RoadNetwork, course: CourseDef, points = 
   const along: { d: number; alt: number }[] = [];
   let start = 0;
   for (const { edge, forward } of network.courseLegs(course)) {
-    const samples = edge.sample(20);
+    const samples = edge.sample(20, true);
     if (!forward) samples.reverse();
     for (const p of samples) along.push({ d: start + (forward ? p.s : edge.lengthM - p.s), alt: p.altitude });
     start += edge.lengthM;

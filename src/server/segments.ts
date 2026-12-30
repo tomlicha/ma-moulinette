@@ -12,8 +12,11 @@ import type { User } from './accounts';
 export interface SegmentStore {
   /** Le même (compte, `id`) une deuxième fois est ignoré. */
   put(userId: string, effort: EffortUpload, atMs: number): Promise<void>;
-  /** Le meilleur temps de chaque coureur après `sinceMs`, du plus rapide au plus lent, avec son nom et ses passages. */
-  bests(segmentId: string, sinceMs: number, limit: number): Promise<SegmentRecord[]>;
+  /**
+   * Pour chaque segment demandé qui a des temps après `sinceMs` : le meilleur de chaque coureur, du plus rapide au plus lent,
+   * avec son nom et ses passages, `limit` au plus. Tous les segments en une requête : la base est loin.
+   */
+  bests(segmentIds: readonly string[], sinceMs: number, limit: number): Promise<Map<string, SegmentRecord[]>>;
   /** Le record de chaque segment couru après `sinceMs` : qui porte un maillot. */
   dayBests(sinceMs: number): Promise<JerseyBest[]>;
   count(userId: string): Promise<number>;
@@ -41,12 +44,19 @@ export function createSegments(accounts: Accounts, store: SegmentStore, clock: (
     return user.nameConfirmed ? user : json({ error: 'name_pending' }, 403);
   }
 
-  /** `live` : pour ce coureur, en course. Sans autre coureur sur 24 h, sa place se compte au général : il vient entier. */
-  async function board(segmentId: string, live?: string): Promise<SegmentBoard> {
-    const day = await store.bests(segmentId, clock() - DAY_MS, live ? LIVE : LISTED);
-    const all = await store.bests(segmentId, 0, !live ? LISTED : day.some((r) => r.userId !== live) ? 1 : LIVE);
+  /**
+   * `live` : pour ce coureur, en course. Sans autre coureur sur 24 h, sa place se compte au général : il vient entier.
+   * Les segments se lisent ensemble : une requête par segment faisait attendre autant d'allers-retours.
+   */
+  async function boardsOf(ids: readonly string[], live?: string): Promise<SegmentBoard[]> {
+    const limit = live ? LIVE : LISTED;
+    const [days, alls] = await Promise.all([store.bests(ids, clock() - DAY_MS, limit), store.bests(ids, 0, limit)]);
     const bare = (records: SegmentRecord[]) => (live ? records : records.map(({ splitsMs: _, ...r }) => r));
-    return { segmentId, day: bare(day), all: bare(all) };
+    return ids.map((segmentId) => {
+      const day = days.get(segmentId) ?? [];
+      const all = alls.get(segmentId) ?? [];
+      return { segmentId, day: bare(day), all: bare(live && day.some((r) => r.userId !== live) ? all.slice(0, 1) : all) };
+    });
   }
 
   async function list(req: Request): Promise<Response> {
@@ -54,12 +64,9 @@ export function createSegments(accounts: Accounts, store: SegmentStore, clock: (
     if (user instanceof Response) return user;
     const asked = new URL(req.url).searchParams.get('ids');
     const ids = asked === null ? SEGMENTS.map((s) => s.id) : [...new Set(asked.split(','))].filter((id) => segmentById(id));
-    const boards: SegmentBoard[] = [];
-    for (const id of ids) {
-      const found = await board(id, asked === null ? undefined : user.id);
-      if (asked !== null || found.all.length) boards.push(found);
-    }
-    const jersey = jerseyHolders(await store.dayBests(clock() - DAY_MS)).get(user.id);
+    const [found, dayBests] = await Promise.all([boardsOf(ids, asked === null ? undefined : user.id), store.dayBests(clock() - DAY_MS)]);
+    const boards = asked !== null ? found : found.filter((b) => b.all.length);
+    const jersey = jerseyHolders(dayBests).get(user.id);
     const res: SegmentsResponse = { me: user.id, boards, ...(jersey && { jersey }) };
     return json(res);
   }

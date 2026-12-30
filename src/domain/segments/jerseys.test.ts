@@ -29,6 +29,10 @@ describe('les maillots du jour', () => {
     expect(jerseyHolders([best('disparu', 'ana', 1000)]).size).toBe(0);
   });
 
+  it('un tour complet ne donne pas de maillot', () => {
+    expect(jerseyHolders([best('tour-gp-montreal', 'ana', 1_200_000)]).size).toBe(0);
+  });
+
   it('la couleur du maillot suit le type du segment', () => {
     expect([jerseyFor('climb'), jerseyFor('sprint')]).toEqual(['polka', 'green']);
   });

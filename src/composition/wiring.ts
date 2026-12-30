@@ -1,4 +1,8 @@
 import type { AutoStart } from '../app/auto-start';
+import type { WallEntry } from '../app/ride-wall';
+import type { ScreenRect } from '../render/core/canvas-clip';
+import type { Band } from '../render/garage/garage-camera';
+import type { PosterArt, WallPoster } from '../render/garage/ride-poster';
 import type { DoorSign } from '../ui/calendar/calendar-model';
 import type { DoorOnline, DoorState } from '../app/garage-door';
 import type { DepartureStage } from '../app/garage-departure';
@@ -62,8 +66,24 @@ export interface FriendsAtDoor {
   join(slot: number): void;
   /** « Tous les coureurs » : le panneau « Rouler avec d'autres ». */
   everyone(): void;
-  /** Le panneau s'est fermé : la porte aussi. */
-  closed(): void;
+  /** Le panneau s'est fermé : la porte aussi. Rend ce qui doit reprendre le focus (le mur le lui redonne, la caméra revenue). */
+  closed(): HTMLElement | void;
+}
+
+/** La scène du garage vue par le mur des sorties (composition/garage-kit.ts la tient, ride-wall.ts s'en sert). */
+export interface WallScene {
+  /** Le dessin d'une affiche (render/garage/ride-art.ts), à la FTP du coureur. */
+  art(courseId: string, workout: Workout): PosterArt;
+  /** Les affiches du mur, gardées et reposées quand la scène renaît. */
+  hang(posters: readonly (WallPoster | undefined)[]): void;
+  /** Face au mur (la place des affiches est `band`), ou de retour au garage. */
+  face(on: boolean, band?: Band): void;
+  /** Où sont les quatre emplacements à l'écran (pixels CSS du garage). */
+  places(): readonly (ScreenRect | null)[];
+  /** Après chaque image dessinée. */
+  onFrame(cb: () => void): void;
+  /** « Brancher » : le matériel du vélo. */
+  plug(): void;
 }
 
 /**
@@ -77,7 +97,7 @@ export interface Wiring {
   autoStart: AutoStart;
   blockLibrary: BlockLibrary;
   /** Le calendrier des séances de groupe (composition/calendar.ts) : l'ouvrir, seul ou avec les amis ; l'enseigne de la porte ; y entrer. */
-  calendar: { open(): void; openWithFriends(f: FriendsAtDoor, rendezvous?: boolean): void; today(): boolean; sign(): DoorSign | undefined; enter(id: string): void; onChange(cb: () => void): void };
+  calendar: { open(): void; openWithFriends(f: FriendsAtDoor, rendezvous?: boolean): void; today(): boolean; sign(): DoorSign | undefined; enter(id: string): void; onChange(cb: () => void): void; wallScene?: WallScene; openWall(f: FriendsAtDoor, at?: WallEntry): void };
   /** Les séances qu'on peut choisir : les miennes et les modèles (composition/workout.ts). */
   catalog: WorkoutCatalog;
   /** Une séance choisie par le cycliste (`\'\'` : la sortie libre) : son choix tient jusqu'au lendemain. */

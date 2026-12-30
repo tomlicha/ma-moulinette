@@ -1,5 +1,5 @@
 import { legDistance, type Leg } from '../course/track';
-import { SEGMENTS, type Segment, type SegmentLeg } from './catalog';
+import { SEGMENTS, segmentLengthM, type Segment, type SegmentLeg } from './catalog';
 
 /** Un segment posé sur le trajet du cycliste : ses deux lignes, en distances du trajet. */
 export interface PlacedSegment {
@@ -29,4 +29,20 @@ export function placeSegments(legs: readonly Leg[], segments: readonly Segment[]
     }
   }
   return placed.sort((a, b) => a.startM - b.startM);
+}
+
+/**
+ * Les tours complets commencés sur `legs`, les routes déjà prises : un tour est posé dès sa première route et le reste tant
+ * que chaque route prise ensuite est la sienne. Il n'y a pas à voir le circuit entier d'avance.
+ */
+export function placeLaps(legs: readonly Leg[], laps: readonly Segment[]): PlacedSegment[] {
+  return legs.flatMap((leg, i) =>
+    laps
+      .filter((lap) => lap.legs.every((on, k) => i + k >= legs.length || matches(legs[i + k], on)))
+      .map((segment) => {
+        const first = segment.legs[0]!;
+        const startM = legDistance(leg, first.forward ? first.from : first.to);
+        return { segment, startM, endM: startM + segmentLengthM(segment) };
+      }),
+  );
 }

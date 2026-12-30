@@ -1,6 +1,7 @@
 /** Le calendrier, une fois chargé : les rendez-vous, le panneau « À venir » et la salle ouverte signalée à l'accueil (composition/calendar.ts). */
 import { EventsBook } from '../app/events-book';
-import { InviteFlow } from '../app/invite-flow';
+import { InviteFlow, type Guest } from '../app/invite-flow';
+import type { WallEntry } from '../app/ride-wall';
 import { BALADE_CHOICES, baladeFromValue } from '../domain/group/balade';
 import { calendarDays, joinedToday, signEvent, type PlannedSession } from '../domain/group/calendar';
 import { icsOf } from '../domain/group/ics';
@@ -9,11 +10,13 @@ import { plannedDay } from '../domain/workout/schedule';
 import { changeEvents, fetchEvents } from '../infra/net/events';
 import { MAX_AHEAD_MS, MIN_AHEAD_MS } from '../shared/protocol/events';
 import type { DoorSign, EventAction } from '../ui/calendar/calendar-model';
+import { tellRider } from '../ui/calendar/tell-rider';
 import { defaultStart, failureText, inviteMissedText, parseStart, roomOpen, signContent, startError } from '../ui/calendar/calendar-model';
 import { setupCalendarPanel, type CalendarActions } from '../ui/calendar/calendar-panel';
 import { setupCalendarChip } from '../ui/calendar/calendar-chip';
 import { leftText } from '../ui/online/online-model';
 import { byId as $ } from '../ui/shared/dom';
+import { composeRideWall } from './ride-wall';
 import type { FriendsAtDoor, Wiring } from './wiring';
 
 /** Les heures tournent même sans réseau : « Rejoindre la salle » et la pastille apparaissent d'elles-mêmes. */
@@ -32,6 +35,8 @@ export interface CalendarKit {
   sign(): DoorSign | undefined;
   /** Entrer dans la salle d'un rendez-vous (ou dire pourquoi pas). */
   enter(id: string): void;
+  /** Le mur des sorties : la scène du garage, et son ouverture par la porte. */
+  openWall(f: FriendsAtDoor, at?: WallEntry): void;
 }
 
 export function createCalendarKit(w: Wiring, changed: () => void): CalendarKit {
@@ -59,26 +64,11 @@ export function createCalendarKit(w: Wiring, changed: () => void): CalendarKit {
     },
     event: (action, id) => void act(action, id),
     ics: (id) => saveIcs(id),
-    plan: () => {
-      const { mine, samples } = w.catalog.choices('ride');
-      const now = Date.now();
-      panel.showForm({
-        workouts: [...BALADE_CHOICES, ...mine, ...samples],
-        courses: w.journey.network.courses.filter((c) => !c.sport),
-        workoutValue: w.homeWorkouts.choice,
-        courseId: w.home.selectedCourseId(),
-        ...defaultStart(now),
-        min: localDay(now + MIN_AHEAD_MS),
-        max: localDay(now + MAX_AHEAD_MS),
-      });
-    },
+    plan: () => showPlan(),
     create: (form) => void create(form),
     join: (slot) => friends?.join(slot),
     everyone: () => friends?.everyone(),
-    invite: (guest) => {
-      invites.start(guest);
-      render();
-    },
+    invite: (guest) => invite(guest),
     send: (id) => void sendInvite(id),
     leaveInvite: () => {
       invites.stop();
@@ -89,6 +79,39 @@ export function createCalendarKit(w: Wiring, changed: () => void): CalendarKit {
       if (panel.isOpen) return;
       invites.stop();
       leaveFriends()?.closed();
+    },
+  });
+
+  function showPlan(): void {
+    const { mine, samples } = w.catalog.choices('ride');
+    const now = Date.now();
+    panel.showForm({
+      workouts: [...BALADE_CHOICES, ...mine, ...samples],
+      courses: w.journey.network.courses.filter((c) => !c.sport),
+      workoutValue: w.homeWorkouts.choice,
+      courseId: w.home.selectedCourseId(),
+      ...defaultStart(now),
+      min: localDay(now + MIN_AHEAD_MS),
+      max: localDay(now + MAX_AHEAD_MS),
+    });
+  }
+
+  function invite(guest: Guest): void {
+    invites.start(guest);
+    render();
+  }
+
+  // --- Le mur des sorties (composition/ride-wall.ts) ---
+  const ride = composeRideWall(w, {
+    book,
+    courseName,
+    enter: (id) => enter(id),
+    ics: (id) => saveIcs(id),
+    cancelled: (id) => w.group.eventCancelled(id),
+    panel: (f, what) => {
+      openWithFriends(f);
+      if (what === 'plan') showPlan();
+      else if (what) invite(what.guest);
     },
   });
 
@@ -147,11 +170,8 @@ export function createCalendarKit(w: Wiring, changed: () => void): CalendarKit {
     if (!result.ok) panel.notice(failureText(result.reason));
   }
 
-  /** Dit dans le panneau, en l'ouvrant s'il le faut (la pastille « Salle ouverte »). */
-  const tell = (text: string) => {
-    open();
-    panel.notice(text);
-  };
+  /** Un refus, là où le coureur regarde (la pastille « Salle ouverte » ouvre le panneau). */
+  const tell = (text: string) => tellRider(text, { panel, wall: (t) => ride.say(t), openPanel: () => open() });
 
   async function act(action: EventAction, id: string): Promise<void> {
     panel.notice('');
@@ -168,6 +188,7 @@ export function createCalendarKit(w: Wiring, changed: () => void): CalendarKit {
   let wanted: string | undefined;
 
   const showLobby = () => {
+    ride.close();
     panel.close();
     $('home-online-chip').click();
   };
@@ -262,11 +283,13 @@ export function createCalendarKit(w: Wiring, changed: () => void): CalendarKit {
   book.on('changed', () => {
     render();
     showPill();
+    ride.refresh();
     changed();
   });
   setInterval(() => {
     render();
     showPill();
+    ride.refresh(); // les affiches suivent l'heure
     changed(); // l'enseigne et le point de la porte suivent l'heure aussi
     if (atHome()) void book.refresh(REREAD_MS);
   }, TICK_MS);
@@ -286,5 +309,5 @@ export function createCalendarKit(w: Wiring, changed: () => void): CalendarKit {
     return next && signContent(next.event, next.open, now);
   }
 
-  return { open, openWithFriends, sign, enter, today: () => joinedToday(book.events, Date.now()) };
+  return { open, openWithFriends, sign, enter, today: () => joinedToday(book.events, Date.now()), openWall: (f, at) => ride.open(f, at) };
 }

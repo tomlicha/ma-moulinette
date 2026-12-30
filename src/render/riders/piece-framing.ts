@@ -71,9 +71,11 @@ const OWN: Record<Slot, Own> = {
   rearbottle: { regions: BIKE_REGIONS, figure: 'bike', view: [-1, 0.3, -0.45], under: BIKE_NODE.rearBottle },
 };
 
-export function framingOf(slot: Slot, sport: WardrobeSport): Framing {
+export function framingOf(slot: Slot, sport: WardrobeSport, helmetModel?: Kit['helmetModel']): Framing {
   const { figure, ...own } = OWN[slot];
-  return { ...own, figure: figure === 'sport' ? sport : figure, logo: slot === 'jersey' };
+  // La queue pointue du casque de 1989 ne se voit que de profil.
+  const view = own.regions === HELMET && helmetModel === 'tt89' ? ([1, 0.3, 0.2] as const) : own.view;
+  return { ...own, view, figure: figure === 'sport' ? sport : figure, logo: slot === 'jersey' };
 }
 
 /**

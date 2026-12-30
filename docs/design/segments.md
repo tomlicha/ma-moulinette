@@ -6,7 +6,7 @@ dit ce qui est en place.
 
 ## En place (lots 1 à 4, 2026-12-30)
 
-- **Catalogue** (`src/domain/segments/catalog.ts`) : 16 segments, des routes et des portions fixes. Placés sur le trajet à
+- **Catalogue** (`src/domain/segments/catalog.ts`) : 18 segments, des routes et des portions fixes, dont deux tours complets. Placés sur le trajet à
   mesure qu'on avance : changer de route au carrefour change ce qui s'annonce.
 - **Arches** (`src/render/world/segment-arches.ts`) : départ et arrivée, avec une ligne au sol (blanche au départ, à damier
   à l'arrivée), visibles à 600 m, et des **barrières** des deux côtés sur les 50 m avant la ligne (`barrier.ts`). Près du
@@ -28,6 +28,17 @@ dit ce qui est en place.
   dans 400 m », puis le temps final 6 s. Quand le tour suivant est déjà parti (vélodrome), ce temps tient en une ligne
   sous le chrono (« Précédent : 59,1 s · 2e »). Sur téléphone, il prend la place de la carte ; au carrefour, la carte revient. Départ et arrivée en
   losanges sur la carte et le profil.
+
+## Tours complets (2026-12-30)
+
+- **Quoi** : le tour du GP de Montréal (12,6 km) et celui de Mont-Tremblant (90,7 km), de la ligne à la même ligne, à 22 m
+  du départ du parcours, sous l'arche d'arrivée (`LAP_LINE_M`, `col-des-erables.ts`). Sans maillot.
+- **Chrono en fond** : un second chrono (`app/segment-session.ts`), à côté de celui des montées et des sprints. En route il
+  ne montre rien et ne coupe pas l'aspiration, contrairement aux montées et aux sprints ; à la ligne, le temps et les rangs
+  s'affichent comme pour un segment, et le tour suivant part aussitôt.
+- **Placement** (`placeLaps`) : sur les routes déjà prises, sans regarder plus loin. Quitter le circuit, mettre en pause ou
+  devenir inéligible perd le tour en cours ; il repart au passage suivant sur la ligne.
+- Un temps jusqu'à 12 h est accepté (`upload.ts`).
 
 ## Records et classement (compte connecté)
 

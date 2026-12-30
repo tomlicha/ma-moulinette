@@ -53,7 +53,7 @@ export interface MapOptions {
   /** Parcours à mettre en avant : seul le sien est en couleur franche, avec ses flèches et ses kilomètres. */
   selected?: string;
   /**
-   * Textes : `none` (aucun, pour une miniature : traits et pastilles épaissis), `nodes` (carrefours, kilomètres et
+   * Textes : `none` (aucun, pour une miniature : traits et pastilles épaissis, routes non lissées), `nodes` (carrefours, kilomètres et
    * légende), `all` (en plus, les noms des routes).
    */
   labels?: 'none' | 'nodes' | 'all';
@@ -140,7 +140,7 @@ function profileOf(g: CourseGeometry, landmarks: readonly Landmark[] = []) {
   const seen = new Set<Landmark>();
   let d0 = 0;
   for (const { edge: e, forward } of g.legs) {
-    const samples = e.sample(20);
+    const samples = e.sample(20, true);
     if (!forward) samples.reverse();
     for (const p of samples) pts.push({ d: d0 + (forward ? p.s : e.lengthM - p.s), alt: p.altitude });
     marks.push({ d: d0, to: d0 + e.lengthM, name: e.name });
@@ -263,14 +263,14 @@ type Box = { minX: number; maxX: number; minZ: number; maxZ: number };
  * vraies routes (l'Alpe à l'ouest, Mont-Tremblant à l'est) s'étendent sur des dizaines de kilomètres : la carte d'un
  * parcours des Érables ne les montre pas en entier, celle de Mont-Tremblant ne montre pas l'Alpe.
  */
-function frameOf(network: RoadNetwork, course?: CourseDef): Box {
+function frameOf(network: RoadNetwork, course?: CourseDef, survey?: boolean): Box {
   if (!course) return network.bounds();
   const real = new Set((network.def.regions ?? []).flatMap((r) => r.edges));
   const own = new Set(network.courseLegs(course).map((l) => l.edge));
   const b = { minX: Infinity, maxX: -Infinity, minZ: Infinity, maxZ: -Infinity };
   for (const e of network.edges.values()) {
     if (real.has(e.id) && !own.has(e)) continue;
-    for (const p of e.sample(50)) {
+    for (const p of e.sample(50, survey)) {
       b.minX = Math.min(b.minX, p.x);
       b.maxX = Math.max(b.maxX, p.x);
       b.minZ = Math.min(b.minZ, p.z);
@@ -281,14 +281,14 @@ function frameOf(network: RoadNetwork, course?: CourseDef): Box {
 }
 
 /** Vrai si la route a au moins un point dans la boîte `b` élargie de `margin`. */
-function inFrame(e: Edge, b: Box, margin: number): boolean {
-  return e.sample(100).some((p) => p.x >= b.minX - margin && p.x <= b.maxX + margin && p.z >= b.minZ - margin && p.z <= b.maxZ + margin);
+function inFrame(e: Edge, b: Box, margin: number, survey?: boolean): boolean {
+  return e.sample(100, survey).some((p) => p.x >= b.minX - margin && p.x <= b.maxX + margin && p.z >= b.minZ - margin && p.z <= b.maxZ + margin);
 }
 
 /** Points de la route échantillonnés tous les `stepM`, convertis par `to`. */
-function polyline(edge: Edge, to: (x: number, z: number) => Pt, stepM: number): string {
+function polyline(edge: Edge, to: (x: number, z: number) => Pt, stepM: number, survey?: boolean): string {
   return edge
-    .sample(stepM)
+    .sample(stepM, survey)
     .map((p, i) => {
       const q = to(p.x, p.z);
       return `${i ? 'L' : 'M'}${n1(q.x)} ${n1(q.y)}`;
@@ -391,7 +391,7 @@ export function renderNetworkMap(all: RoadNetwork, opts: MapOptions = {}): Netwo
 
   // La marge autour des routes grandit avec les textes : sur la carte basse d'un téléphone, les noms des lieux du bord y tiennent.
   const PAD = labels === 'none' ? 70 : Math.round(70 * Math.max(1, fs / 1.6));
-  const b = frameOf(network, network.courses.find((c) => c.id === selected));
+  const b = frameOf(network, network.courses.find((c) => c.id === selected), thin);
   const spanX = b.maxX - b.minX;
   const spanZ = b.maxZ - b.minZ;
   const scale = (1500 - 2 * PAD) / spanZ;
@@ -449,7 +449,7 @@ export function renderNetworkMap(all: RoadNetwork, opts: MapOptions = {}): Netwo
   // La piste d'un vélodrome est dessinée par son icône, et ses deux nœuds (porte, ligne d'arrivée) n'en sont pas. Un
   // ascenseur n'a pas de tracé en plan : il est dessiné par son icône, à son pied.
   // Hors du cadre (une vraie route d'un autre parcours), rien n'est dessiné : la carte reste légère.
-  const shown = [...network.edges.values()].filter((e) => inFrame(e, b, PAD / scale));
+  const shown = [...network.edges.values()].filter((e) => inFrame(e, b, PAD / scale, thin));
   const edges = shown.filter((e) => e.def.surface !== 'track' && e.def.surface !== 'athletics' && !e.isLift);
   const lifts = shown.filter((e) => e.isLift);
   const shownIds = new Set(shown.map((e) => e.id));
@@ -457,11 +457,11 @@ export function renderNetworkMap(all: RoadNetwork, opts: MapOptions = {}): Netwo
   const inVelodrome = (x: number, z: number) => network.velodromes.some((v) => v.covers(x, z));
   out.push(`<g fill="none" stroke-linecap="round" stroke-linejoin="round">`);
   for (const e of edges.filter((e) => !inCourse.has(e.id))) {
-    const d = polyline(e, to, stepM);
+    const d = polyline(e, to, stepM, thin);
     out.push(`<path d="${d}" stroke="${COLORS.roadCasing}" stroke-width="${n1(10 * lw)}"/><path d="${d}" stroke="${COLORS.road}" stroke-width="${n1(5 * lw)}"/>`);
   }
   for (const e of edges.filter((e) => inCourse.has(e.id))) {
-    const d = polyline(e, to, stepM);
+    const d = polyline(e, to, stepM, thin);
     const owners = inCourse.get(e.id)!;
     if (chosen && !owners.includes(chosen)) {
       // Le parcours choisi n'y passe pas : on la voit, mais en retrait.
@@ -476,12 +476,12 @@ export function renderNetworkMap(all: RoadNetwork, opts: MapOptions = {}): Netwo
   // Routes du ciel : un filet de lumière au milieu, pour les distinguer des routes au sol qu'elles survolent.
   for (const e of edges.filter((e) => e.def.surface === 'sky')) {
     const dim = chosen && !(inCourse.get(e.id) ?? []).includes(chosen);
-    out.push(`<path d="${polyline(e, to, stepM)}" stroke="#FFF6C8" stroke-width="${n1(2 * lw)}" stroke-dasharray="${n1(2 * lw)} ${n1(7 * lw)}"${dim ? ' opacity=".3"' : ''}/>`);
+    out.push(`<path d="${polyline(e, to, stepM, thin)}" stroke="#FFF6C8" stroke-width="${n1(2 * lw)}" stroke-dasharray="${n1(2 * lw)} ${n1(7 * lw)}"${dim ? ' opacity=".3"' : ''}/>`);
   }
   out.push('</g>');
 
   // Les textes évitent le tracé et les uns les autres (`LabelPlacer`) : un point tous les 4 px le long de chaque route.
-  const routePts = edges.flatMap((e) => e.sample(Math.max(1, 4 / scale)).map((p) => to(p.x, p.z)));
+  const routePts = edges.flatMap((e) => e.sample(Math.max(1, 4 / scale), thin).map((p) => to(p.x, p.z)));
   // Le câble d'un téléphérique, tiré droit d'une gare à l'autre.
   for (const e of cables) {
     const a = to(e.from.x, e.from.z);

@@ -1,0 +1,55 @@
+/*
+ * Le mur des sorties (docs/superpowers/specs/2026-12-30-sorties-au-mur-design.md), par-dessus la vue 3D : le titre et la
+ * croix en haut, un bouton sur chaque affiche, la barre en bas, à la place de « Ta sortie ».
+ */
+
+/* La pastille « Salle ouverte » : la barre du mur dit déjà « Entrer ». */
+body:has(.home[data-wall]) .cal-room { display: none; }
+#garage-wall { position: absolute; inset: 0; z-index: 8; pointer-events: none; color: var(--fg); }
+#garage-wall > * { --wall-left: max(16px, env(safe-area-inset-left)); --wall-right: max(16px, env(safe-area-inset-right)); --wall-top: max(16px, env(safe-area-inset-top)); --wall-reserve: 132px; }
+#garage-wall [hidden] { display: none !important; }
+.wall-layer { position: absolute; inset: 0; pointer-events: auto; touch-action: none; user-select: none; -webkit-user-select: none; }
+.wall-layer button > * { pointer-events: none; }
+
+button.wall-title { position: absolute; left: var(--wall-left); top: var(--wall-top); display: flex; align-items: baseline; gap: 8px; min-height: 44px; padding: 6px 18px; border: 0; border-radius: 999px; background: #fff; color: var(--fg); box-shadow: var(--shadow-card); }
+.wall-word { font: 700 1.6rem/1 'Barlow Condensed', Barlow, system-ui, sans-serif; }
+.wall-subtitle { color: var(--muted); font-size: .85rem; font-weight: 600; }
+button.wall-close { position: absolute; right: var(--wall-right); top: var(--wall-top); display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 50%; background: #fff; color: var(--fg); box-shadow: var(--shadow-card); }
+.wall-close svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; }
+
+/* Le cadre de la scène fait le dessin ; le bouton ne montre que le choix et le focus. */
+button.wall-poster { position: absolute; padding: 0; border: 0; border-radius: 6px; background: transparent; box-shadow: none; }
+button.wall-poster[aria-pressed='true'] { box-shadow: 0 0 0 2px #fff, 0 0 0 7px var(--accent), 0 0 0 9px #fff; }
+button.wall-poster:hover { background: rgb(255 255 255 / .08); }
+button.wall-poster:focus-visible { outline: 3px solid var(--fg); outline-offset: 9px; }
+button.wall-arrow { position: absolute; translate: -50% -50%; display: grid; place-items: center; width: 44px; height: 44px; padding: 0 0 4px; border: 0; border-radius: 50%; background: #fff; color: var(--fg); font-size: 1.8rem; line-height: 1; box-shadow: var(--shadow-card); }
+
+/* La barre : la même place et la même taille que « Ta sortie ». */
+.wall-bar { position: absolute; left: var(--wall-left); right: var(--wall-right); bottom: 24px; max-width: 980px; margin: 0 auto; height: 108px; box-sizing: border-box; display: flex; align-items: center; gap: 12px; padding: 10px 10px 10px 22px; border-radius: 22px; background: #fff; box-shadow: var(--shadow-card); pointer-events: auto; }
+.wall-bar-text { flex: 1; min-width: 0; display: flex; flex-direction: column; justify-content: center; }
+.wall-bar-title { font: 700 1.7rem/1.05 'Barlow Condensed', Barlow, system-ui, sans-serif; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+.wall-bar-sub, .wall-bar-note { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); font-size: .95rem; }
+.wall-bar-note { color: var(--accent); font-weight: 700; white-space: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+.wall-bar-riders { display: flex; flex: 0 1 auto; min-width: 0; overflow: hidden; }
+.wall-bar-rider { flex: none; display: grid; place-items: center; width: 34px; height: 34px; margin-left: -6px; border: 2px solid #fff; border-radius: 50%; background: var(--fg); color: #fff; font-size: .8rem; font-weight: 700; }
+.wall-bar-rider:first-child { margin-left: 0; }
+.wall-bar-actions { flex: none; display: flex; align-items: stretch; gap: 8px; height: 100%; }
+button.wall-btn { display: flex; flex-direction: column; align-items: center; justify-content: center; min-width: 44px; padding: 0 16px; border: 1px solid var(--btn-line); border-radius: 14px; background: #fff; color: var(--fg); font-weight: 700; white-space: nowrap; }
+button.wall-btn-main { min-width: 170px; border-color: var(--accent); background: var(--accent); color: var(--on-accent); font-size: 1.15rem; }
+.wall-btn-detail { font-size: .8rem; font-weight: 600; font-variant-numeric: tabular-nums; }
+button.wall-btn[data-act='cancel'] { border-color: transparent; color: var(--muted); text-decoration: underline; text-underline-offset: 3px; }
+button.wall-btn[data-act='ics'] { padding: 0 11px; border-color: transparent; }
+.wall-btn svg { width: 22px; height: 22px; }
+button.wall-btn:focus-visible { outline: 3px solid var(--fg); outline-offset: 1px; }
+
+@media (pointer: coarse) and (orientation: landscape) and (max-height: 600px) {
+  #garage-wall > * { --wall-left: max(44px, env(safe-area-inset-left)); --wall-right: max(44px, env(safe-area-inset-right)); --wall-top: 8px; --wall-reserve: 92px; }
+  .wall-bar { bottom: 12px; height: 80px; gap: 8px; padding: 7px 7px 7px 16px; border-radius: 18px; }
+  .wall-bar-title { font-size: 1.35rem; }
+  .wall-bar-sub, .wall-bar-note { font-size: .8rem; }
+  .wall-bar-rider { width: 28px; height: 28px; font-size: .7rem; }
+  button.wall-btn { padding: 0 11px; font-size: .9rem; }
+  button.wall-btn-main { min-width: 120px; font-size: 1.05rem; }
+}
+/* Sous 800 px de large, les inscrits cèdent la place aux gestes. */
+@media (max-width: 800px) { .wall-bar-riders { display: none; } }

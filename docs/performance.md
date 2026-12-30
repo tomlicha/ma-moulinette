@@ -927,3 +927,13 @@ Les trois morceaux pèsent peu à l'échelle du monde : le gain tient dans la fo
 - **Correction** : `alleySpotsSteps` (un `yield` tous les 16 essais) et des contrôles du moins cher au plus cher : immeubles sur les 12 points, murs de part et d'autre, puis seulement le sol, les rues transversales et `nearestRoad` sur les rares candidats (768 et 384 appels). **1 106 → 50 ms, mêmes 32 ruelles** aux mêmes places (empreinte dans `cross-streets.test.ts`). Plus longue tranche de la construction du monde : 1 152 → 56 ms (`WORLD_STEPS='15 christmas'`).
 - **Navigateur**, A/B alterné, tâches longues du lancement : 1 200 à 1 500 ms → 140 à 410 ms.
 - **Leçon** : un parcours ajouté pour un seul itinéraire se paie au lancement des autres tant que le monde est commun. Après toute PR qui ajoute du calcul dans `buildWorldSteps`, lancer `WORLD_STEPS='15 christmas' npx vitest run tools/perf/world-steps.test.ts` : aucune tranche au-dessus de 50 ms.
+
+## Le mur des sorties (30/12/2026)
+
+Trois affiches de sorties et « Proposer une sortie » au mur de droite ; face au mur, le bureau et le montant de la porte s'effacent. Appels de dessin lus sur la vraie page (serveur de dev, 844 × 390, rendu logiciel, trois sorties prévues), `main` puis la branche :
+
+- **Garage au repos** : 62 → 70 appels (+2 par affiche accrochée, +1 le bureau à part, +1 le montant), +42 triangles.
+- **Face au mur** : 21 appels et 3 400 triangles (la pièce sort du champ).
+- **Au repos, rien ne se redessine de plus** : une affiche n'est repeinte que si ce qu'elle montre change (le compte à rebours d'une salle ouverte : toutes les 15 s au repos, chaque seconde face au mur, un canevas de 700 × 980).
+- Non mesuré : les images par seconde (le rendu logiciel n'en dit rien) et les téléphones réels.
+

@@ -157,17 +157,16 @@ module.exports = async function tenue({ playwright, browser, url }) {
 
   // Derrière la porte : Léa à vélo, Marc à pied, et ce que chacun fait.
   await inPage(() => document.querySelector('.home').dataset.garage !== undefined && document.querySelector('.home').dataset.garage !== 'loading', 150_000);
-  await page.evaluate(() => document.querySelector('[data-spot="door"]')?.click());
+  // Au repos, porte levée : la toucher mènerait au mur des sorties, qui cache les noms.
   await inPage(() => document.querySelectorAll('.garage-visitor').length === 2);
   if (!(await inPage(() => /"shown":"run"/.test(JSON.stringify(globalThis.__moulinetteFriends?.() ?? [])), 120_000))) steps.fail('Marc ne paraît pas à pied derrière la porte');
   await sleep(1500);
-  await steps.mark('porte ouverte', (s) => {
+  await steps.mark('les amis à la porte', (s) => {
     if (s.visitors !== 'Léa▸Sortie libre,MarcCourse') return `étiquettes : ${s.visitors}`;
     if (!s.visitorsFit) return 'une étiquette sort de l’écran';
     if (s.behindDoor !== '[{"slot":2,"shown":"bike"},{"slot":3,"shown":"run"}]') return `dehors : ${s.behindDoor}`;
   });
   await shot('porte');
-  await page.keyboard.press('Escape');
 
   // Marc quitte la salle, liste fermée : il n'est plus dehors. À son retour, la page redemande d'elle-même qui est là.
   const behind = () => page.evaluate(() => JSON.stringify(globalThis.__moulinetteFriends?.() ?? []));

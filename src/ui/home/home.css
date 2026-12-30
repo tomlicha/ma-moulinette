@@ -356,6 +356,8 @@ button.home-ride[data-act=wait] { cursor: progress; opacity: .7; }
 
 /* Devant l'ordinateur, la caméra s'approche de son écran (garage-journey.css) : le reste de l'accueil s'efface. */
 :where(:root:not([data-home=classic])) .home[data-computer] :is(.home-top, .home-trip, .garage-spots, .garage-visitors-host) { opacity: 0; visibility: hidden; transition: opacity .2s ease, visibility 0s .2s; }
+/* Face au mur des sorties, le reste du garage s'efface (ui/calendar/wall.css pose les siens). */
+:where(:root:not([data-home=classic])) .home[data-wall] :is(.home-top, .home-trip, .garage-spots, .garage-visitors-host) { visibility: hidden; }
 
 /* Le tableau : les séances, une colonne, la choisie dépliée. */
 :where(:root:not([data-home=classic])) .home-seances { gap: 10px; }

@@ -65,7 +65,7 @@ export function bannerFor(progress: SegmentProgress | undefined, result?: Segmen
   }
   if (result) {
     const { segment, durationMs, ranks } = result;
-    const lines = [formatEffort(durationMs), ...(ranks ? [rankLine(ranks)] : []), ...(ranks?.day === 1 ? [WON[jerseyFor(segment.kind)]] : [])];
+    const lines = [formatEffort(durationMs), ...(ranks ? [rankLine(ranks)] : []), ...(ranks?.day === 1 && segment.kind !== 'lap' ? [WON[jerseyFor(segment.kind)]] : [])];
     return { title: segment.name, lines, tone: 'result' };
   }
   if (!progress) return undefined;

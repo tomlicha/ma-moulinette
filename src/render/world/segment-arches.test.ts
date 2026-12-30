@@ -21,6 +21,10 @@ describe('les arches des segments', () => {
     expect(marksOf('tour-velodrome')).toEqual([{ segmentId: 'tour-velodrome', at: 'lap', edgeId: 'velodrome-piste-2', s: 0, forward: true, text: 'TOUR · DÉPART / ARRIVÉE' }]);
   });
 
+  it('aucune pour les tours complets : leur parcours a son arche d’arrivée', () => {
+    expect([...marksOf('tour-gp-montreal'), ...marksOf('tour-tremblant')]).toEqual([]);
+  });
+
   it('seulement les segments du monde affiché', () => {
     expect(segmentMarks(new Set(['mur']))).toHaveLength(2);
   });

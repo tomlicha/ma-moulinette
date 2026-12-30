@@ -41,7 +41,7 @@ Tom veut une meilleure façon de gérer les sorties de groupe : **des affiches, 
 
 ## La barre du bas : l'affiche choisie
 
-À gauche, le titre, puis parcours, durée et inscrits. À droite, les gestes de cette sortie, le principal en orange :
+À gauche, le titre, puis qui organise (« Par Léa », « Par toi »), parcours, durée et inscrits. À droite, les gestes de cette sortie, le principal en orange :
 
 | La sortie | Gestes |
 |---|---|
