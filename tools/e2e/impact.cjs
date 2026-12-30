@@ -152,7 +152,7 @@ const SCENARIOS = {
     'src/composition/{progress,progress-kit,ride-log,ride-log-kit}.ts', 'src/ui/ride/{hud.ts,hud.css,sortie.css}',
   ],
   segments: [
-    'src/domain/segments/**', 'src/app/segment-*.ts', 'src/ui/ride/{segment-*,segment.css}', 'src/composition/segments*.ts',
+    'src/domain/segments/**', 'src/app/{segment-*,hall-of-fame}.ts', 'src/ui/ride/{segment-*,segment.css}', 'src/ui/segments/**', 'src/composition/segments*.ts',
     'src/render/world/segment-arches.ts', 'src/ui/ride/ride-map.ts', 'src/composition/ride-log-kit.ts',
   ],
   casque: [

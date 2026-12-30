@@ -4,7 +4,7 @@ Des portions de route nommées (montées et sprints) qu'on chronomètre en roula
 classements, maillots) est dans la [spec](../superpowers/specs/2026-12-26-segments-classements-design.md) ; ce document
 dit ce qui est en place.
 
-## En place (lots 1 à 3, 2026-12-30)
+## En place (lots 1 à 4, 2026-12-30)
 
 - **Catalogue** (`src/domain/segments/catalog.ts`) : 16 segments, des routes et des portions fixes. Placés sur le trajet à
   mesure qu'on avance : changer de route au carrefour change ce qui s'annonce.
@@ -69,6 +69,11 @@ En sortie de groupe (balade comprise), en suivant quelqu'un, en séance de group
 en roue libre : le segment ne s'annonce pas, ou s'abandonne. Pause, arrêt, saut sur le trajet ou changement de route
 l'abandonnent aussi. La course à pied n'a pas de segments.
 
-## À venir
+## Hall of fame (compte connecté)
 
-Lot 4 : hall of fame.
+Ouvert depuis l'accueil : « Records » au menu du garage, la pastille du podium avec l'ancien menu. En tête, qui porte chaque
+maillot en ce moment ; dessous, les 16 segments rangés par parcours (chiffres et record du jour) et, pour le segment choisi,
+les dix meilleurs temps de tous les temps (un par coureur, avec la date, sa ligne marquée) — jamais le poids ni la puissance
+des autres. Un visiteur est invité à se connecter ; sans réponse du serveur, « Réessayer ». La fenêtre
+(`src/ui/segments/`, `src/app/hall-of-fame.ts`) n'est chargée qu'à sa première ouverture et se ferme par la croix, Échap ou
+un changement d'écran. Sur téléphone, seul le maillot nomme chaque porteur.

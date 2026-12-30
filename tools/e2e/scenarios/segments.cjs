@@ -5,6 +5,8 @@
 // temps envoyé au serveur ; le bandeau dans l'écran — sur le côté droit, jamais au milieu —, rien sous 12 px ; les repères
 // sur la carte (ordinateur, tablette) ; aucune erreur de page. Au carrefour (simulé : le vélodrome n'en a pas), le chrono
 // reste à l'écran. Suit l'horloge réelle (deux tours).
+// Avant de rouler, le Hall of fame depuis l'accueil (porteurs, un segment choisi, dix lignes au plus, rien qui dépasse, la
+// croix ; le départ le ferme) ; à la fin, un visiteur est invité à se connecter.
 const path = require('node:path');
 const { ROOT, openPage, sleep, screenshot, activeProfile, waitForRender, Steps } = require('../lib.cjs');
 
@@ -103,10 +105,61 @@ module.exports = async function segments({ browser, url }) {
   const seen = (pattern) => page.evaluate((source) => window.__segments.some((line) => new RegExp(source).test(line)), pattern.source);
   const capture = (name) => screenshot(page, path.join(ROOT, '.e2e', `segments-${name}-${profile}.png`));
 
+  // Le Hall of fame : « Records » au menu du garage, ou la pastille de l'ancien menu — celui qui est à l'écran.
+  const openHall = (p) =>
+    until(
+      () =>
+        p.evaluate(() => {
+          if (document.querySelector('#hall[open]')) return true;
+          [...document.querySelectorAll('[data-menu="records"], #open-hall')].find((e) => e.getClientRects().length)?.click();
+          return false;
+        }),
+      START_MS,
+    );
+  const hall = (p) =>
+    p.evaluate(() => {
+      const dialog = document.getElementById('hall');
+      const card = dialog.querySelector('.hall-card');
+      const r = card?.getBoundingClientRect();
+      return {
+        open: dialog.open,
+        wearers: [...dialog.querySelectorAll('.hall-wearers b')].map((b) => b.textContent).join(' ; '),
+        segments: dialog.querySelectorAll('[data-segment]').length,
+        title: dialog.querySelector('.hall-detail h3')?.textContent ?? '',
+        rows: dialog.querySelectorAll('.hall-rows li').length,
+        message: dialog.querySelector('.hall-message')?.textContent ?? '',
+        fits: !!r && r.left >= -0.5 && r.top >= -0.5 && r.right <= innerWidth + 0.5 && r.bottom <= innerHeight + 0.5 && card.scrollWidth <= card.clientWidth + 1 && card.scrollHeight <= card.clientHeight + 1,
+        targets: [...dialog.querySelectorAll('button')].every((b) => b.offsetHeight >= 44),
+      };
+    });
+  const expectHall = async (label, p, expected) => {
+    const ok = (s) => Object.entries(expected).every(([k, v]) => s[k] === v);
+    let s;
+    if (!(await until(async () => ok((s = await hall(p))), 30_000))) steps.fail(`${label} : ${JSON.stringify(s)}`);
+  };
+
   if (!(await waitForRender(page, BUILD_MS))) steps.fail(`la vue 3D n’est pas prête après ${BUILD_MS / 1000} s`);
+  // Ouvert avant que le compte soit connu, il inviterait à se connecter : refermé, puis rouvert.
+  const listed = await until(async () => {
+    if (!(await openHall(page))) return false;
+    if (await until(async () => (await hall(page)).segments > 0, 5_000)) return true;
+    await page.keyboard.press('Escape');
+    return false;
+  }, START_MS);
+  if (!listed) steps.fail('le Hall of fame ne montre pas les segments');
+  await expectHall('Hall of fame', page, { wearers: 'Personne pour l’instant ; Marie C', segments: 16, title: 'Tour du vélodrome', rows: 1, fits: true, targets: true });
+  await page.locator('[data-segment="mur"]').click();
+  await expectHall('Hall of fame, un autre segment', page, { title: 'Le Mur', rows: 0, message: 'Premier temps à poser', fits: true });
+  await capture('hall');
+  await page.locator('#hall .hall-cross').click();
+  await expectHall('Hall of fame, la croix', page, { open: false });
   await click('#connect-sim');
   await until(() => page.evaluate(() => document.getElementById('state')?.textContent?.trim() === 'Connecté'), 10_000);
+  // Ouvert au moment du départ : il se ferme avec le changement d'écran.
+  await click('#open-hall');
+  await expectHall('Hall of fame, rouvert', page, { open: true });
   await page.evaluate(() => (location.hash = '#sortie'));
+  await expectHall('Hall of fame, au départ', page, { open: false });
   if (!(await until(async () => (await toggle()) === RIDE_STOP, START_MS))) steps.fail('la sortie ne démarre pas');
 
   if (!(await until(() => seen(/^approach : Tour du vélodrome · 503 m \| Départ dans \d+ m$/), LAP_MS))) steps.fail('le tour ne s’annonce pas');
@@ -167,5 +220,10 @@ module.exports = async function segments({ browser, url }) {
 
   if (errors.length) steps.fail(`erreurs de la page : ${errors.join(' | ')}`);
   await page.context().close();
+
+  const visitor = await openPage(browser, { viewport: { width: 1280, height: 800 } }, url);
+  if (!(await openHall(visitor.page))) steps.fail('visiteur : le Hall of fame ne s’ouvre pas');
+  await expectHall('visiteur', visitor.page, { segments: 0, message: 'Connecte-toi avec Strava pour voir les records.', fits: true, targets: true });
+  await visitor.page.context().close();
   return { trace: { errors: [], steps: steps.list }, failures: steps.failures };
 };
