@@ -20,6 +20,7 @@ import type { GarageView } from '../render/garage/garage-view';
 import type { WallPoster } from '../render/garage/ride-poster';
 import type { GarageShowcaseView } from '../ui/home/garage-showcase-view';
 import { posterProfile } from '../render/garage/poster-art';
+import { rideArt } from '../render/garage/ride-art';
 import { courseSummary } from '../ui/home/course-selection';
 import { workoutCard, PROFILE_H, PROFILE_W } from '../ui/home/home-workouts-model';
 import { GarageLoadingView } from '../ui/home/garage-loading-view';
@@ -112,7 +113,8 @@ export function composeGarageKit(w: Wiring, style: HomeStyle): OpenSlot {
     if (view) void view.setWall(posters).then(() => stage.redraw());
   };
   showRides();
-  w.calendar.attachWall({
+  w.calendar.wallScene = {
+    art: (courseId, workout) => rideArt(courseId, workout, w.readFtp()),
     hang: (p) => {
       const key = JSON.stringify(p);
       if (key === hungPosters) return;
@@ -134,7 +136,7 @@ export function composeGarageKit(w: Wiring, style: HomeStyle): OpenSlot {
     },
     onFrame: (cb) => frameHooks.add(cb),
     plug: () => pick('bike'),
-  });
+  };
 
   const placeAll = (v: GarageView) => {
     const rects = v.rects();

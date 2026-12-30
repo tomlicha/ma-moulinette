@@ -16,7 +16,7 @@ import { setupCalendarChip } from '../ui/calendar/calendar-chip';
 import { leftText } from '../ui/online/online-model';
 import { byId as $ } from '../ui/shared/dom';
 import { composeRideWall } from './ride-wall';
-import type { FriendsAtDoor, WallScene, Wiring } from './wiring';
+import type { FriendsAtDoor, Wiring } from './wiring';
 
 /** Les heures tournent même sans réseau : « Rejoindre la salle » et la pastille apparaissent d'elles-mêmes. */
 const TICK_MS = 15_000;
@@ -35,7 +35,6 @@ export interface CalendarKit {
   /** Entrer dans la salle d'un rendez-vous (ou dire pourquoi pas). */
   enter(id: string): void;
   /** Le mur des sorties : la scène du garage, et son ouverture par la porte. */
-  attachWall(scene: WallScene): void;
   openWall(f: FriendsAtDoor, at?: WallEntry): void;
 }
 
@@ -313,5 +312,5 @@ export function createCalendarKit(w: Wiring, changed: () => void): CalendarKit {
     return next && signContent(next.event, next.open, now);
   }
 
-  return { open, openWithFriends, sign, enter, today: () => joinedToday(book.events, Date.now()), attachWall: (s) => ride.attach(s), openWall: (f, at) => ride.open(f, at) };
+  return { open, openWithFriends, sign, enter, today: () => joinedToday(book.events, Date.now()), openWall: (f, at) => ride.open(f, at) };
 }

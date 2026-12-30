@@ -2,11 +2,8 @@
 import type { EventsBook } from '../app/events-book';
 import { RideWall, type WallEntry, type WallState } from '../app/ride-wall';
 import type { Guest } from '../app/invite-flow';
-import { WORLDS } from '../domain/course/courses/worlds';
 import type { GroupEvent } from '../infra/net/events-protocol';
-import { posterProfile } from '../render/garage/poster-art';
-import type { PosterArt, WallPoster } from '../render/garage/ride-poster';
-import { sessionMounts } from '../render/garage/session-mounts';
+import type { WallPoster } from '../render/garage/ride-poster';
 import { failureText } from '../ui/calendar/calendar-model';
 import { RideBarView } from '../ui/calendar/ride-bar-view';
 import { emptyBar, friendBar, posterLabel, posterTexts, rideBar, wallSubtitle, type BarAct, type BarContent } from '../ui/calendar/wall-model';
@@ -30,7 +27,6 @@ export interface RideWallHost {
 }
 
 export interface RideWallKit {
-  attach(scene: WallScene): void;
   open(f: FriendsAtDoor, at?: WallEntry): void;
   close(): void;
   /** Une phrase dans la barre ; faux si le mur n'est pas ouvert. */
@@ -43,7 +39,16 @@ export function composeRideWall(w: Wiring, host: RideWallHost): RideWallKit {
   const root = $('garage-wall');
   const [viewHost, barHost] = [document.createElement('div'), document.createElement('div')];
   root.append(viewHost, barHost);
-  let scene: WallScene | undefined;
+  let framed: WallScene | undefined;
+  /** La scène du garage (garage-kit.ts la pose), dès qu'elle est là : le mur suit ses images. */
+  function scene(): WallScene | undefined {
+    const s = w.calendar.wallScene;
+    if (s && s !== framed) {
+      framed = s;
+      s.onFrame(place);
+    }
+    return s;
+  }
   /** La porte, tant que le mur est ouvert. */
   let door: FriendsAtDoor | undefined;
   let unwatch: (() => void) | undefined;
@@ -69,29 +74,15 @@ export function composeRideWall(w: Wiring, host: RideWallHost): RideWallKit {
 
   const block = (): { text: string; plug: boolean } | undefined => (w.trainerCtl.connected ? undefined : { text: NO_TRAINER, plug: true });
 
-  /** Le relief d'un parcours, lu une fois. */
-  const reliefs = new Map<string, number[]>();
-  function relief(courseId: string): number[] {
-    let found = reliefs.get(courseId);
-    if (!found) {
-      const course = WORLDS.course(courseId);
-      found = course ? posterProfile(WORLDS.worldOf(courseId), course) : [];
-      reliefs.set(courseId, found);
-    }
-    return found;
-  }
-
-  function poster(e: GroupEvent, now: number): WallPoster {
-    const art: PosterArt = e.workout.freeRide ? { kind: 'course', relief: relief(e.courseId) } : { kind: 'session', mounts: sessionMounts(e.workout, w.readFtp()) };
-    return { kind: 'ride', courseId: e.courseId, art, ...posterTexts(e, now) };
-  }
+  const poster = (e: GroupEvent, now: number, scene: WallScene): WallPoster => ({ kind: 'ride', courseId: e.courseId, art: scene.art(e.courseId, e.workout), ...posterTexts(e, now) });
 
   /** Les trois sorties de la page, puis « Proposer une sortie ». */
   function hang(s: WallState): void {
-    if (!scene) return;
+    const on = scene();
+    if (!on) return;
     const now = Date.now();
-    const rides = [0, 1, 2].map((i) => s.rides[i] && poster(s.rides[i], now));
-    scene.hang([...rides, host.book.canPlan ? { kind: 'propose' } : undefined]);
+    const rides = [0, 1, 2].map((i) => s.rides[i] && poster(s.rides[i], now, on));
+    on.hang([...rides, host.book.canPlan ? { kind: 'propose' } : undefined]);
   }
 
   function slots(s: WallState, now: number): WallViewState['posters'] {
@@ -129,9 +120,10 @@ export function composeRideWall(w: Wiring, host: RideWallHost): RideWallKit {
   wall.onChange(render);
 
   const place = () => {
-    if (door && scene) view.place(scene.places());
+    const on = scene();
+    if (door && on) view.place(on.places());
   };
-  const face = () => scene?.face(true, view.band(root.clientHeight));
+  const face = () => scene()?.face(true, view.band(root.clientHeight));
 
   function press(act: BarAct): void {
     const s = wall.state;
@@ -157,7 +149,7 @@ export function composeRideWall(w: Wiring, host: RideWallHost): RideWallKit {
         return host.panel(over(f), 'plan');
       case 'plug':
         close();
-        return scene?.plug();
+        return scene()?.plug();
     }
   }
 
@@ -168,7 +160,7 @@ export function composeRideWall(w: Wiring, host: RideWallHost): RideWallKit {
     unwatch = door = undefined;
     clearInterval(counting);
     wall.close();
-    scene?.face(false);
+    scene()?.face(false);
     return left;
   }
 
@@ -202,11 +194,6 @@ export function composeRideWall(w: Wiring, host: RideWallHost): RideWallKit {
   w.devices.on('changed', () => wall.refresh());
 
   return {
-    attach: (s) => {
-      scene = s;
-      s.onFrame(place);
-      render();
-    },
     open,
     close,
     say: (text) => {

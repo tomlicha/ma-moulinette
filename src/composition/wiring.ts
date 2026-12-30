@@ -2,7 +2,7 @@ import type { AutoStart } from '../app/auto-start';
 import type { WallEntry } from '../app/ride-wall';
 import type { ScreenRect } from '../render/core/canvas-clip';
 import type { Band } from '../render/garage/garage-camera';
-import type { WallPoster } from '../render/garage/ride-poster';
+import type { PosterArt, WallPoster } from '../render/garage/ride-poster';
 import type { DoorSign } from '../ui/calendar/calendar-model';
 import type { DoorOnline, DoorState } from '../app/garage-door';
 import type { DepartureStage } from '../app/garage-departure';
@@ -72,6 +72,8 @@ export interface FriendsAtDoor {
 
 /** La scène du garage vue par le mur des sorties (composition/garage-kit.ts la tient, ride-wall.ts s'en sert). */
 export interface WallScene {
+  /** Le dessin d'une affiche (render/garage/ride-art.ts), à la FTP du coureur. */
+  art(courseId: string, workout: Workout): PosterArt;
   /** Les affiches du mur, gardées et reposées quand la scène renaît. */
   hang(posters: readonly (WallPoster | undefined)[]): void;
   /** Face au mur (la place des affiches est `band`), ou de retour au garage. */
@@ -95,7 +97,7 @@ export interface Wiring {
   autoStart: AutoStart;
   blockLibrary: BlockLibrary;
   /** Le calendrier des séances de groupe (composition/calendar.ts) : l'ouvrir, seul ou avec les amis ; l'enseigne de la porte ; y entrer. */
-  calendar: { open(): void; openWithFriends(f: FriendsAtDoor, rendezvous?: boolean): void; today(): boolean; sign(): DoorSign | undefined; enter(id: string): void; onChange(cb: () => void): void; attachWall(scene: WallScene): void; openWall(f: FriendsAtDoor, at?: WallEntry): void };
+  calendar: { open(): void; openWithFriends(f: FriendsAtDoor, rendezvous?: boolean): void; today(): boolean; sign(): DoorSign | undefined; enter(id: string): void; onChange(cb: () => void): void; wallScene?: WallScene; openWall(f: FriendsAtDoor, at?: WallEntry): void };
   /** Les séances qu'on peut choisir : les miennes et les modèles (composition/workout.ts). */
   catalog: WorkoutCatalog;
   /** Une séance choisie par le cycliste (`\'\'` : la sortie libre) : son choix tient jusqu'au lendemain. */
