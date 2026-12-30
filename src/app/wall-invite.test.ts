@@ -15,7 +15,7 @@ function setup(list: FriendsResult = { ok: true, friends: FRIENDS }, answer: Inv
   const book = {
     events: [event('mine', { asked: ['u-marc'] })],
     change: vi.fn(async (c: EventChange): Promise<InviteResult> => {
-      if (answer.ok && 'invite' in c) book.events = book.events.map((e) => ({ ...e, asked: [...e.asked, c.invite.userId] }));
+      if (answer.ok && 'invite' in c) book.events = book.events.map((e) => (e.id === c.invite.id ? { ...e, asked: [...e.asked, c.invite.userId] } : e));
       return answer;
     }),
   };
@@ -90,10 +90,10 @@ describe('inviter un ami vu à la porte', () => {
   it('garde l’invité pendant qu’on choisit la sortie, et l’oublie à la fermeture', async () => {
     const { invite, invites, book } = setup();
     invite.openGuest(ZOE);
-    expect(invite.state).toEqual({ mode: 'guest', guest: ZOE, sending: false });
+    expect(invite.state).toEqual({ mode: 'guest', guest: ZOE, sending: [] });
     expect(invites.guest).toEqual(ZOE);
     const sent = invite.sendGuest('mine');
-    expect(invite.state).toMatchObject({ sending: true });
+    expect(invite.state).toMatchObject({ sending: ['mine'] });
     await Promise.all([sent, invite.sendGuest('mine')]);
     expect(book.change).toHaveBeenCalledTimes(1);
     expect(book.change).toHaveBeenCalledWith({ invite: { id: 'mine', userId: 'u-zoe' } });
@@ -106,6 +106,22 @@ describe('inviter un ami vu à la porte', () => {
     const { invite } = setup(undefined, { ok: false, reason: 'not_friend' });
     invite.openGuest(ZOE);
     await invite.sendGuest('mine');
-    expect(invite.state).toMatchObject({ mode: 'guest', failure: 'not_friend', sending: false });
+    expect(invite.state).toMatchObject({ mode: 'guest', failure: { eventId: 'mine', reason: 'not_friend' }, sending: [] });
+  });
+
+  it('invitation déjà partie : un autre toucher n’envoie plus rien', async () => {
+    const { invite, book } = setup();
+    invite.openGuest(ZOE);
+    await invite.sendGuest('mine');
+    await invite.sendGuest('mine');
+    expect(book.change).toHaveBeenCalledTimes(1);
+  });
+
+  it('pendant l’envoi à une sortie, on peut inviter à une autre', async () => {
+    const { invite, book } = setup();
+    book.events = [event('mine'), event('autre')];
+    invite.openGuest(ZOE);
+    await Promise.all([invite.sendGuest('mine'), invite.sendGuest('autre')]);
+    expect(book.change).toHaveBeenCalledTimes(2);
   });
 });

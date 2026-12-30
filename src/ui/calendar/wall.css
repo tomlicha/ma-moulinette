@@ -58,7 +58,7 @@ button.wall-btn:focus-visible { outline: 3px solid var(--fg); outline-offset: 1p
 .wall-plan button.wall-btn-main { align-self: stretch; min-width: 110px; }
 button.wall-btn.wall-back { flex: none; align-self: center; width: 44px; height: 44px; padding: 0 0 4px; font-size: 1.8rem; line-height: 1; }
 button.wall-btn[aria-disabled='true'] { border-color: var(--btn-line); background: #fff; color: var(--muted); }
-.wall-hint { position: absolute; left: calc(var(--wall-left) + 270px); right: calc(var(--wall-right) + 56px); top: var(--wall-top); max-width: 540px; margin: 0 auto; box-sizing: border-box; display: flex; align-items: center; justify-content: center; min-height: 44px; margin: 0; padding: 2px 14px; border-radius: 16px; background: #fff; box-shadow: var(--shadow-card); color: var(--muted); font-size: .8rem; font-weight: 600; line-height: 1.25; text-align: center; }
+.wall-hint { position: absolute; left: calc(var(--wall-left) + 270px); right: calc(var(--wall-right) + 56px); top: var(--wall-top); max-width: 540px; margin: 0 auto; box-sizing: border-box; display: flex; align-items: center; justify-content: center; min-height: 44px; padding: 2px 14px; border-radius: 16px; background: #fff; box-shadow: var(--shadow-card); color: var(--muted); font-size: .8rem; font-weight: 600; line-height: 1.25; text-align: center; }
 .wall-hint-error { color: var(--accent); font-weight: 700; }
 /* « Inviter » : les amis en rangée, qui défile au doigt. */
 .wall-inviting .wall-bar-text { flex: 0 1 240px; }

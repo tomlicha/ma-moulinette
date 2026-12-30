@@ -75,9 +75,10 @@ export function friendBar(v: Visitor, canInvite: boolean): BarContent {
 export function guestBar(guest: string, e: GroupEvent | undefined, state: InviteState | undefined, ctx: { now: number; sending: boolean }): BarContent {
   const back: BarButton = { act: 'back', label: 'Retour', main: false };
   const title = `Inviter ${guest}`;
-  if (!e) return { title, sub: 'Aucune sortie prévue', riders: [], buttons: [back, { act: 'propose', label: 'Proposer une sortie', main: true }] };
+  const propose: BarButton = { act: 'propose', label: 'Proposer une sortie', main: true };
+  if (!e) return { title, sub: 'Aucune sortie prévue', riders: [], buttons: [back, propose] };
   const content: BarContent = { title, sub: `${e.workout.name} · ${shortDay(e.startAt, ctx.now)} · ${timeText(e.startAt)}`, riders: riderInitials(e.riders), buttons: [back] };
-  if (!state) return { ...content, note: failureText('not_allowed') };
+  if (!state) return { ...content, note: failureText('not_allowed'), buttons: [back, propose] };
   const now = ctx.sending ? 'sending' : state;
   content.buttons.push({ act: 'send-invite', label: INVITE_WORD[now], main: true, ...(now !== 'ask' && { disabled: true }) });
   return content;

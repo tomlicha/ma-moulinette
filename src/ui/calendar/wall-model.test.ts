@@ -132,10 +132,11 @@ describe('la barre quand on invite un ami vu à la porte', () => {
     expect(guestBar('Zoé', ride(), 'ask', { ...ctx2, sending: true }).buttons[1]).toMatchObject({ label: 'Envoi…', disabled: true });
   });
 
-  it('une sortie où je ne peux pas inviter : on le dit', () => {
+  it('une sortie où je ne peux pas inviter : on le dit, et on peut en proposer une', () => {
     const b = guestBar('Zoé', ride({ joined: false }), undefined, ctx2);
     expect(b.note).toBe('Tu ne peux pas inviter à ce rendez-vous.');
-    expect(acts(b)).toEqual(['back']);
+    expect(acts(b)).toEqual(['back', 'propose']);
+    expect(b.buttons[1]).toMatchObject({ label: 'Proposer une sortie', main: true });
   });
 
   it('aucune sortie : en proposer une', () => {

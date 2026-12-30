@@ -827,8 +827,8 @@ module.exports = async function calendar({ browser, url }) {
     await act('invite-friend');
     await hasActs('back,send-invite');
     await poster(2);
-    await hasActs('back');
-    await mark('une sortie où je ne peux pas inviter : on le dit', (s) => (s.title === 'Inviter Zoé' && /ne peux pas inviter/.test(s.note ?? '') ? undefined : `barre = ${s.title}, note = ${s.note}`));
+    await hasActs('back,propose');
+    await mark('une sortie où je ne peux pas inviter : on le dit, on peut en proposer une', (s) => (s.title === 'Inviter Zoé' && /ne peux pas inviter/.test(s.note ?? '') ? undefined : `barre = ${s.title}, note = ${s.note}`));
     await poster(0);
     await hasActs('back,send-invite');
     await act('send-invite');

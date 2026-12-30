@@ -9,8 +9,8 @@ export type WallInviteState =
   | { mode: 'closed' }
   /** La rangée de mes amis, pour la sortie choisie. */
   | { mode: 'ride'; eventId: string; status: 'loading' | 'ok' | 'unavailable'; rows: { id: string; name: string; state: InviteState | 'sending' }[]; failure?: EventsFailure }
-  /** Un ami vu à la porte : on choisit la sortie au mur. */
-  | { mode: 'guest'; guest: Guest; sending: boolean; failure?: EventsFailure };
+  /** Un ami vu à la porte : on choisit la sortie au mur. Envois et refus portent le nom de leur sortie. */
+  | { mode: 'guest'; guest: Guest; sending: readonly string[]; failure?: { eventId: string; reason: EventsFailure } };
 
 export interface WallInviteDeps {
   invites: InviteFlow;
@@ -24,7 +24,8 @@ export class WallInvite {
   private eventId: string | undefined;
   private friends: readonly Friend[] | undefined;
   private unavailable = false;
-  private failure: EventsFailure | undefined;
+  /** Le dernier refus, et l'envoi qu'il concerne. */
+  private failure: { key: string; reason: EventsFailure } | undefined;
   /** Les envois en cours : un ami (rangée) ou la sortie (invité). */
   private readonly sending = new Set<string>();
   /** Change à chaque ouverture : une réponse attendue pour l'écran quitté est ignorée. */
@@ -34,14 +35,13 @@ export class WallInvite {
   constructor(private readonly deps: WallInviteDeps) {}
 
   get state(): WallInviteState {
-    const failure = this.failure && { failure: this.failure };
     const guest = this.deps.invites.guest;
-    if (guest) return { mode: 'guest', guest, sending: this.sending.size > 0, ...failure };
+    if (guest) return { mode: 'guest', guest, sending: [...this.sending], ...(this.failure && { failure: { eventId: this.failure.key, reason: this.failure.reason } }) };
     const event = invitable(this.deps.book.events, this.deps.now()).find((e) => e.id === this.eventId);
     if (!event) return { mode: 'closed' };
     const status = this.unavailable ? 'unavailable' : this.friends ? 'ok' : 'loading';
     const rows = (this.friends ?? []).map((f) => ({ id: f.id, name: f.name, state: this.sending.has(f.id) ? ('sending' as const) : inviteState(event, f.id) }));
-    return { mode: 'ride', eventId: event.id, status, rows, ...failure };
+    return { mode: 'ride', eventId: event.id, status, rows, ...(this.failure && { failure: this.failure.reason }) };
   }
 
   onChange(cb: () => void): void {
@@ -74,9 +74,11 @@ export class WallInvite {
     await this.sendOnce(userId, () => this.deps.invites.sendTo(s.eventId, { uid: userId, name: row.name }));
   }
 
-  /** Invite l'ami de la porte à cette sortie. */
+  /** Invite l'ami de la porte à cette sortie, s'il reste à l'inviter. */
   async sendGuest(eventId: string): Promise<void> {
-    if (!this.deps.invites.guest || this.sending.size) return;
+    const now = this.deps.now();
+    const choice = this.deps.invites.choices(now).find((c) => c.event.id === eventId);
+    if (choice?.state !== 'ask' || this.sending.has(eventId)) return;
     await this.sendOnce(eventId, () => this.deps.invites.send(eventId));
   }
 
@@ -93,7 +95,7 @@ export class WallInvite {
     const result = await send();
     if (round !== this.round) return;
     this.sending.delete(key);
-    if (!result.ok) this.failure = result.reason;
+    if (!result.ok) this.failure = { key, reason: result.reason };
     this.emit();
   }
 

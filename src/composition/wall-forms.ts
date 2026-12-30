@@ -116,8 +116,8 @@ export function composeWallForms(root: HTMLElement, host: WallFormsHost, on: Wal
       const s = invite.state;
       if (s.mode !== 'guest') return undefined;
       const can = selected && invitable(host.book.events, now).some((e) => e.id === selected.id);
-      const content = guestBar(s.guest.name, selected, can ? inviteState(selected, s.guest.uid) : undefined, { now, sending: s.sending });
-      return s.failure ? { ...content, note: inviteNote('ok', 1, s.failure)! } : content;
+      const content = guestBar(s.guest.name, selected, can ? inviteState(selected, s.guest.uid) : undefined, { now, sending: !!selected && s.sending.includes(selected.id) });
+      return s.failure && s.failure.eventId === selected?.id ? { ...content, note: inviteNote('ok', 1, s.failure.reason)! } : content;
     },
 
     /** Les deux barres à soi : celle de « Proposer », celle des amis. */
