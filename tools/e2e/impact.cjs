@@ -57,6 +57,7 @@ const SCENARIOS = {
   account: [
     'src/app/{account-session,account-removal,rider-settings-sync,settings-store}.ts', 'src/ui/account/**', 'src/infra/net/{account,account-removal}.ts', 'src/infra/sync/**',
     'src/composition/{account,account-data,rider,garage-kit}.ts', 'src/infra/export/strava/**', 'src/ui/home/garage-*',
+    'src/ui/editor/seances.css', // l'en-tête de Séances loge le bouton Strava
   ],
   garage: [
     'src/domain/garage/**', 'src/app/{garage-stage,garage-departure,view-prepared,first-stride}.ts', 'src/render/garage/**', 'src/render/riders/{garage-pose,rider-pose,run-pose,rider}.ts',

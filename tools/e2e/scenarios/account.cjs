@@ -256,6 +256,28 @@ module.exports = async function account({ playwright, browser, url }) {
     if (server.dismissed !== 1) s.fail(`« Essayer » : question close ${server.dismissed} fois, attendu 1`);
   });
 
+  // Séances, visiteur : sur une fenêtre large (ordinateur, Mac, iPad), l'en-tête tient sur une ligne et le bouton Strava comme
+  // la mention légale se lisent en entier. Elle était sortie par la gauche de l'écran, sous un bouton passé à la ligne.
+  await scene('séances, visiteur', {}, async ({ page, s, sleep, waitFor }) => {
+    await page.evaluate(() => (location.hash = '#seances'));
+    await waitFor(() => !document.querySelector('[data-view="seances"]').hidden);
+    await sleep(300);
+    // Sur un téléphone couché, l'en-tête est un rail de 54 px qui n'a pas la place du bouton (vérifié plus bas).
+    if (await page.evaluate(() => matchMedia('(pointer: coarse) and (orientation: landscape) and (max-height: 600px)').matches)) return;
+    for (const selector of ['[data-view="seances"] .strava-connect', '[data-view="seances"] .account-legal']) {
+      const problem = await page.evaluate(VISIBLE, selector);
+      if (problem) s.fail(`« séances, visiteur » : ${problem}`);
+    }
+    const drop = await page.evaluate(() => {
+      const middle = (sel) => {
+        const r = document.querySelector(`[data-view="seances"] ${sel}`).getBoundingClientRect();
+        return r.top + r.height / 2;
+      };
+      return Math.round(middle('.account') - middle('.home-brand'));
+    });
+    if (Math.abs(drop) > 24) s.fail(`« séances, visiteur » : le compte est passé à la ligne (${drop} px sous la marque)`);
+  });
+
   // iPhone couché en plein écran (844 × 390, sans bordures) : sur chaque écran qui porte le compte, le bouton Strava et le menu
   // (Final Surge) restent à portée. Une règle de l'accueil pour téléphone les avait cachés : on regarde ce que l'écran montre.
   const phone = {
