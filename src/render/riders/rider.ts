@@ -4,7 +4,7 @@ import { BIKE_NODE } from '../core/asset-contract';
 import type { RiderAssets } from '../core/assets';
 import { showBikeOptions } from '../core/bike-options';
 import { RegionMaterial, type Kit } from '../core/region-material';
-import { pelvisSway } from '../core/ride-feel';
+import { pelvisSway, swayVariation } from '../core/ride-feel';
 import { ChestLogo, type Prepare } from './chest-logo';
 import { groundedCrank, solveStraddlePose } from './garage-pose';
 import { HelmetSwap } from './helmet-swap';
@@ -37,6 +37,8 @@ const STAND_LEAN = (4 * Math.PI) / 180;
 const STAND_RATE = 2.5;
 /** Vitesse à laquelle le balancier du bassin grandit ou s'éteint, en 1/s. */
 const SWAY_RATE = 1.5;
+/** Coureurs créés depuis le chargement : chacun prend son décalage de balancier. */
+let riders = 0;
 
 function nodePos(root: THREE.Object3D, name: string): THREE.Vector3 {
   const node = root.getObjectByName(name);
@@ -114,6 +116,9 @@ export class Rider {
   /** Ampleur du balancier du bassin, 0 immobile à 1 plein : entre les poses `stillTable` et `table`. */
   private sway = 0;
   private stillTable!: PoseTable;
+  /** Temps de route et décalage propre à ce coureur, pour la variation du balancier (`swayVariation`). */
+  private swayClock = 0;
+  private readonly swaySeed = 2.4 * riders++;
   /** Part de pied à terre, 0 sur les pédales à 1 posé (au départ du parcours). */
   private grounded = 0;
   private straddleTable: PoseTable | null = null;
@@ -261,6 +266,7 @@ export class Rider {
    */
   animate(dtS: number, cadenceRpm: number, speedMs: number, standing = false, grounded = 0, sway = pelvisSway(cadenceRpm)) {
     this.grounded = grounded;
+    this.swayClock += dtS;
     this.sway += Math.sign(sway - this.sway) * Math.min(Math.abs(sway - this.sway), dtS * SWAY_RATE);
     // Le pied qui se pose arrête le pédalage et amène la manivelle à sa place.
     this.crank = grounded > 0 ? groundedCrank(this.crank, grounded) : (this.crank + (cadenceRpm / 60) * TAU * dtS) % TAU;
@@ -301,7 +307,7 @@ export class Rider {
 
   private pose() {
     const a = this.crank;
-    const sway = this.sway;
+    const sway = this.sway * swayVariation(this.swayClock, this.swaySeed);
     this.crankset.rotation.x = a;
     // Les pédales suivent l'inclinaison du pied ; elles sont portées par le pédalier, d'où la soustraction.
     this.pedalL.rotation.x = footPitch(a) - a;

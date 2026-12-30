@@ -69,6 +69,19 @@ export function pelvisSway(cadenceRpm: number, powerW = 0, ftpW = 0): number {
   return pedalling * effort;
 }
 
+/** Part la plus faible de l’ampleur voulue, au creux de sa variation. */
+const SWAY_LOW = 0.7;
+
+/**
+ * Part de l’ampleur voulue à l’instant `tS`, entre `SWAY_LOW` et 1 : deux ondes lentes qui ne retombent pas ensemble,
+ * pour que deux coups de pédale ne se ressemblent pas tout à fait. `seed` décale les coureurs entre eux ; sans tirage au
+ * sort, deux mesures de la même scène donnent la même image.
+ */
+export function swayVariation(tS: number, seed: number): number {
+  const wave = 0.6 * Math.sin((2 * Math.PI * tS) / 5.3 + seed) + 0.4 * Math.sin((2 * Math.PI * tS) / 3.1 + 2.7 * seed);
+  return SWAY_LOW + (1 - SWAY_LOW) * (0.5 + 0.5 * wave);
+}
+
 /** Pente à partir de laquelle on se met en danseuse, en %, et pente en dessous de laquelle on se rassoit. */
 export const STAND_GRADE_ON = 7;
 export const STAND_GRADE_OFF = 5;

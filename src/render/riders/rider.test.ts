@@ -75,6 +75,20 @@ describe('balancier du bassin', () => {
     expect(widest(r, 1, 0)).toBeLessThan(1e-4);
   });
 
+  it('l’ampleur varie d’un coup de pédale à l’autre, et pas au même pas d’un coureur à l’autre', () => {
+    const [r, other] = [new Rider(a), new Rider(a)];
+    widest(r, 2, 90, 1);
+    widest(other, 2, 90, 1);
+    // 90 tr/min à 60 images par seconde : un tour de pédalier toutes les 40 images.
+    const peaks = (rider: Rider) => Array.from({ length: 30 }, () => widest(rider, 40 / 60, 90, 1));
+    const [mine, theirs] = [peaks(r), peaks(other)];
+    expect(Math.max(...mine) / Math.min(...mine)).toBeGreaterThan(1.15);
+    expect(Math.min(...mine)).toBeGreaterThan(Math.max(...mine) * 0.65);
+    expect(Math.max(...mine)).toBeLessThan(0.008);
+    expect(Math.max(...mine.map((v, i) => Math.abs(v - theirs[i]!)))).toBeGreaterThan(0.0004);
+    expect(r.swayAmount).toBeCloseTo(1, 5);
+  });
+
   it('pied à terre, il est d’aplomb', () => {
     const r = new Rider(a);
     widest(r, 1, 90);

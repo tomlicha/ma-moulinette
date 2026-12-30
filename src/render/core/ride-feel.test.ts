@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { chaseStart, FOV_BASE, fovFor, LOOK_FOLLOW, lookHeight, pelvisSway, SEATED_STATE, standingStep, type StandingInput, type StandingState } from './ride-feel';
+import { chaseStart, FOV_BASE, fovFor, LOOK_FOLLOW, lookHeight, pelvisSway, SEATED_STATE, standingStep, swayVariation, type StandingInput, type StandingState } from './ride-feel';
 
 describe('fovFor', () => {
   it('vaut le champ de base à plat et à vitesse tranquille', () => {
@@ -54,6 +54,28 @@ describe('pelvisSway', () => {
   it('sans FTP (autres coureurs), il a une ampleur moyenne', () => {
     expect(pelvisSway(90)).toBeGreaterThan(pelvisSway(90, 50, 250));
     expect(pelvisSway(90)).toBeLessThan(1);
+  });
+});
+
+describe('swayVariation', () => {
+  /** Une minute de route, à 30 images par seconde. */
+  const minute = (seed: number) => Array.from({ length: 1800 }, (_, i) => swayVariation(i / 30, seed));
+
+  it('fait varier l’ampleur sans jamais dépasser le réglage, ni trop l’affaiblir', () => {
+    for (const seed of [0, 1.3, 4, 250]) {
+      const values = minute(seed);
+      expect(Math.max(...values)).toBeLessThanOrEqual(1);
+      expect(Math.min(...values)).toBeGreaterThanOrEqual(0.7);
+      expect(Math.max(...values)).toBeGreaterThan(0.95);
+      expect(Math.min(...values)).toBeLessThan(0.76);
+    }
+  });
+
+  it('change en douceur, et pas au même moment d’un coureur à l’autre', () => {
+    const values = minute(0);
+    for (let i = 1; i < values.length; i++) expect(Math.abs(values[i]! - values[i - 1]!)).toBeLessThan(0.02);
+    const other = minute(2.4);
+    expect(Math.max(...values.map((v, i) => Math.abs(v - other[i]!)))).toBeGreaterThan(0.1);
   });
 });
 
