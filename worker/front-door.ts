@@ -50,5 +50,7 @@ function leave(req: Request, url: URL, carry: CarrySession | undefined): Respons
   if (!carry || !isPageVisit(req)) return plain();
   // Un préchargement jeté emporterait la session pour rien : refusé, le vrai lancement redemandera.
   if (req.headers.get('sec-purpose')?.includes('prefetch')) return new Response(null, { status: 503, headers: { 'Cache-Control': 'no-store' } });
-  return carry(req).then((res) => res ?? plain(), plain);
+  // Une panne : toujours 302 et jamais gardée, même quand le déménagement sera permanent (301).
+  const later = () => new Response(null, { status: 302, headers: { Location: NEW_ORIGIN + url.pathname + url.search, 'Cache-Control': 'no-store' } });
+  return carry(req).then((res) => res ?? plain(), later);
 }

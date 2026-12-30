@@ -102,6 +102,12 @@ describe('ancienne adresse, cycliste connecté', () => {
     }
   });
 
+  it('une panne ne laisse pas de redirection gardée : le passage suivant redemande le transfert', async () => {
+    const res = (await visit(`${OLD}/`, navigation, async () => Promise.reject(new Error('D1'))))!;
+    expect(res.status).toBe(302);
+    expect(res.headers.get('cache-control')).toBe('no-store');
+  });
+
   it('le nouveau domaine et les aperçus n’appellent jamais le transfert', async () => {
     for (const origin of ['https://mamoulinette.com', 'https://x-ma-moulinette-ride.moulinette-ride.workers.dev']) {
       expect((await visit(origin + '/', navigation, async () => handed))!.status).toBe(200);

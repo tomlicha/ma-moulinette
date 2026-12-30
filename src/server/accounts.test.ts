@@ -573,6 +573,19 @@ describe('déménagement : la session suit le cycliste sur la nouvelle adresse',
     expect(await meOf(accounts, session)).not.toBeNull();
   });
 
+  it('une base qui flanche à l’arrivée mène à l’application, et le ticket reste bon', async () => {
+    const { accounts, store } = setup();
+    const { to } = await leaving(accounts);
+    const create = store.createSession;
+    store.createSession = async () => Promise.reject(new Error('D1'));
+    const failed = (await accounts.handle(visit(to)))!;
+    expect(failed.status).toBe(302);
+    expect(failed.headers.get('location')).toBe('/?renderer=webgl2');
+    expect(cookieValue(failed, SESSION_COOKIE)).toBeUndefined();
+    store.createSession = create;
+    expect(cookieValue((await accounts.handle(visit(to)))!, SESSION_COOKIE)).toBeDefined();
+  });
+
   it('ne remplace jamais une session déjà ouverte sur la nouvelle adresse', async () => {
     const { accounts } = setup();
     const { to } = await leaving(accounts);
@@ -584,7 +597,7 @@ describe('déménagement : la session suit le cycliste sur la nouvelle adresse',
 
   it('ne renvoie jamais hors du site', async () => {
     const { accounts } = setup();
-    for (const to of ['//evil.example/x', '/.//evil.example/x', 'https://evil.example/x', '/\\evil.example/x', 'evil', '']) {
+    for (const to of ['//evil.example/x', '/.//evil.example/x', 'https://evil.example/x', '/\\evil.example/x', 'evil', '', '//', '///', '/\\', '//[']) {
       const res = (await accounts.handle(visit(`${NEW}/api/auth/move?ticket=nul&to=${encodeURIComponent(to)}`)))!;
       expect(res.headers.get('location'), to).toBe('/');
     }

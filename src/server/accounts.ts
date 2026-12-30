@@ -166,7 +166,8 @@ function once(res: Response): Response {
 
 /** `to` s'il désigne une page de ce site, sinon l'accueil : jamais une redirection vers ailleurs. */
 function localPath(to: string | null, origin: string): string {
-  if (!to?.startsWith('/')) return '/';
+  // `//`, `/\\` … : illisibles comme adresses, `new URL` lèverait.
+  if (!to?.startsWith('/') || !URL.canParse(to, origin)) return '/';
   const url = new URL(to, origin);
   return url.origin === origin && !url.pathname.startsWith('//') ? url.pathname + url.search : '/';
 }
@@ -253,11 +254,18 @@ export function createAccounts(opts: AccountOptions) {
   /** L'arrivée : une session déjà ouverte ici n'est jamais remplacée. */
   async function moveIn(req: Request, url: URL): Promise<Response> {
     const to = localPath(url.searchParams.get('to'), url.origin);
-    const hash = await sha256Hex(MOVE_TICKET + (url.searchParams.get('ticket') ?? ''));
-    const user = await store.userBySession(hash, now());
-    if (!user) return once(redirect(to));
-    await store.deleteSession(hash);
-    return once(redirect(to, (await userOf(req)) ? [] : [await openSession(user.id)]));
+    try {
+      const hash = await sha256Hex(MOVE_TICKET + (url.searchParams.get('ticket') ?? ''));
+      const user = await store.userBySession(hash, now());
+      if (!user) return once(redirect(to));
+      // La session s'ouvre avant que le ticket disparaisse : une base qui flanche ne le consomme pas pour rien.
+      const cookies = (await userOf(req)) ? [] : [await openSession(user.id)];
+      await store.deleteSession(hash);
+      return once(redirect(to, cookies));
+    } catch {
+      // L'application plutôt qu'une page d'erreur ; au pire, le cycliste se reconnecte.
+      return once(redirect(to));
+    }
   }
 
   async function callback(req: Request, url: URL): Promise<Response> {
