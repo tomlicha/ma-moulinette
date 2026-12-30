@@ -3,10 +3,11 @@ import { Matrix4, Vector3 } from 'three';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { BIND_CRANK, DEFAULT_BODY, SKELETON, solvePose, solveTorsoAngle } from '../../src/render/riders/rider-pose.ts';
 import { solveBindPose } from '../../src/render/riders/run-pose.ts';
-import { armTube, bodyImplicit, cageTorso, torsoTube } from './avatar.ts';
+import { armTube, bodyImplicit, cageTorso, collarHeight, torsoTube } from './avatar.ts';
 import { BIKE_FIT } from './bike.ts';
 import { FIGURE } from './figure.ts';
 import { createIO } from './gltf.ts';
+import { headFrame, HEAD_SCALE } from './head.ts';
 import { Tube, type Shape } from './sdf.ts';
 
 const seated = solvePose(BIKE_FIT, BIND_CRANK, solveTorsoAngle(BIKE_FIT));
@@ -26,10 +27,11 @@ function volume(shape: Shape, tube: Tube): number {
 
 // Demi-largeur attendue du buste à l'acromion : un peu en dedans de l'épaule du squelette, le bras et le deltoïde
 // couvrant le reste ; la femme a les épaules plus étroites sur le même squelette (`ArmShape.inset`).
-// La pente se mesure depuis le bord du cou : celui de la femme (0,82 de celui de l'homme) est 1 cm plus près de l'axe.
+// La pente se mesure depuis l'extérieur du col montant : celui de la femme (cou à 0,82 de celui de l'homme) est 1,5 cm
+// plus près de l'axe.
 describe.each([
-  ['l’homme', FIGURE.m.torso, DEFAULT_BODY.shoulderHalfWidth - 0.018, 0.07],
-  ['la femme', FIGURE.f.torso, DEFAULT_BODY.shoulderHalfWidth - 0.025, 0.06],
+  ['l’homme', FIGURE.m.torso, DEFAULT_BODY.shoulderHalfWidth - 0.018, 0.085],
+  ['la femme', FIGURE.f.torso, DEFAULT_BODY.shoulderHalfWidth - 0.025, 0.07],
 ] as const)('buste de %s en cage', (_, M, shoulder, neckEdge) => {
   let trunkSeated: Shape, trunkStanding: Shape, tubeSeated: Tube, tubeStanding: Tube;
   let body: ReturnType<typeof bodyImplicit>;
@@ -76,6 +78,21 @@ describe.each([
     for (let i = 1; i < t.length; i++) expect(t[i - 1]! - t[i]!).toBeGreaterThan(0.003);
   }, 120_000);
 
+  it('n’a pas un cou de girafe : les trapèzes montent vers le cou, l’oreille reste près des épaules', () => {
+    const nb = standing.joints.neckBase;
+    const dir = Math.sign(standing.joints.shoulder_l.x - nb.x);
+    const edge = neckEdge - 0.01; // contre le cou
+    let top = -Infinity;
+    for (let z = nb.z - 0.14; z < nb.z + 0.14; z += 0.004)
+      for (let y = nb.y + 0.08; y > Math.max(top, nb.y - 0.15); y -= 0.0005)
+        if (body.implicit.sdf(nb.x + dir * edge, y, z) < 0) { top = y; break; }
+    // Au bord du cou, le maillot monte au-dessus de la base du cou.
+    expect(top - nb.y).toBeGreaterThan(0.01);
+    // Du lobe de l'oreille au maillot, sur le côté : la peau du cou visible (13 cm avant, l'effet girafe).
+    const lobe = headFrame(standing).origin.y - 0.036 * HEAD_SCALE;
+    expect(lobe - top).toBeLessThan(0.095);
+  }, 120_000);
+
   it('se raccorde sans pli au bassin, aux bras et au cou', () => {
     const J = standing.joints;
     const lines: [Vector3, Vector3][] = [
@@ -116,6 +133,15 @@ describe.each([
     }
     expect(same / N).toBeGreaterThanOrEqual(0.98);
   }, 120_000);
+});
+
+describe('col du maillot', () => {
+  it('monte de la gorge à la nuque, sans descendre en route', () => {
+    const h = Array.from({ length: 19 }, (_, i) => collarHeight((i * Math.PI) / 18));
+    for (let i = 1; i < h.length; i++) expect(h[i]!).toBeGreaterThanOrEqual(h[i - 1]!);
+    expect(h.at(-1)! - h[0]!).toBeGreaterThan(0.03);
+    expect(collarHeight(-1)).toBeCloseTo(collarHeight(1), 6);
+  });
 });
 
 // Mensurations d'un cycliste d'1,75 m : au-delà, les épaules paraissent massives de face.

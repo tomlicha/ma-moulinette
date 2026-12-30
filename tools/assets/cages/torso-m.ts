@@ -21,9 +21,10 @@ const ROWS: TorsoRow[] = [
   { s: 0.53, w: 0.161, front: 0.1, back: 0.1, dr: [0.001, 0.006, 0.007, 0.002, 0, 0, 0.006, 0.004, -0.003] }, // aisselles
   { s: 0.578, w: 0.152, front: 0.08, back: 0.09, n: 2.4 }, // clavicules
   // Acromion : le bout de l'épaule, un peu au-dessus de la tête de l'humérus ; devant, le creux sous la gorge.
-  { s: 0.604, w: 0.148, front: 0.064, back: 0.08, n: 2.2, ds: [-0.008, -0.007, -0.004, -0.002, 0, 0.002, 0.004, 0.006, 0.008] },
-  { s: 0.644, w: 0.102, front: 0.055, back: 0.07, n: 2.3, ds: [-0.004, -0.004, -0.004, -0.006, -0.012, -0.006, -0.002, 0.002, 0.006] }, // trapèzes, en pente vers l'épaule
-  { s: 0.664, w: 0.058, front: 0.053, back: 0.057, n: 2 }, // base du cou
+  { s: 0.604, w: 0.148, front: 0.064, back: 0.08, n: 2.2, ds: [-0.008, -0.007, -0.003, 0.001, 0.004, 0.004, 0.004, 0.006, 0.008] },
+  { s: 0.644, w: 0.102, front: 0.055, back: 0.072, n: 2.3, ds: [-0.014, -0.012, -0.008, -0.004, -0.004, 0.006, 0.012, 0.016, 0.018] }, // trapèzes, en pente vers l'épaule
+  // Base du cou : basse sous la gorge, haute vers la nuque où les trapèzes montent le long du cou.
+  { s: 0.664, w: 0.062, front: 0.052, back: 0.06, n: 2, ds: [-0.022, -0.018, -0.008, 0.006, 0.018, 0.024, 0.028, 0.03, 0.03] },
 ];
 
 /**

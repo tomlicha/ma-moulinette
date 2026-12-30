@@ -150,7 +150,7 @@ export const DEFAULT_BODY: Body = {
   pelvis: 0.11,
   spine: 0.2,
   chest: 0.22,
-  neck: 0.125,
+  neck: 0.113,
   head: 0.17,
   upperArm: 0.3,
   forearm: 0.27,

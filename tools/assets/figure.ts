@@ -33,6 +33,11 @@ export interface TorsoShape {
   trapezius: V3;
   /** Échelle du cou, et sa pomme d'Adam. */
   neck: number;
+  /**
+   * Debout, l'axe du cou penche vers l'avant : il part en arrière de l'articulation (les vertèbres sont à l'arrière du
+   * buste) et monte vers le crâne ; ce recul, en m. Sur le vélo, la pose couche déjà le cou.
+   */
+  neckBack: number;
   adamsApple: boolean;
   /** Relief des muscles du cou (sterno-cléido-mastoïdiens), 1 par défaut. */
   neckRelief?: number;
@@ -93,6 +98,7 @@ const MALE: FigureShape = {
     rearShoulder: { side: 0.135, back: 0.028, radii: [0.052, 0.074, 0.045] },
     trapezius: [0.82, 0.052, 0.062],
     neck: 1,
+    neckBack: 0.018,
     adamsApple: true,
     cage: TORSO_M,
     // Bras de cycliste : secs, sans la masse d'un haltérophile (tour de bras d'environ 31 cm).
@@ -119,6 +125,7 @@ const FEMALE: FigureShape = {
     trapezius: [0.76, 0.043, 0.055],
     neckRelief: 0, // cou lisse : trois bosses par côté, sur un cou plus fin, s'y lisaient en bosses
     neck: 0.82, // cou de femme : 31 à 33 cm de tour contre 38 à 40 pour l'homme ; plus large, il débordait de la mâchoire
+    neckBack: 0, // reculé, le dessous de la mâchoire modelée dépassait de la gorge : un cran sous le menton
     adamsApple: false,
     // La cage porte la forme visible ; les profils et les bosses de poitrine ci-dessus restent la référence du tube
     // (zones du maillot, repli sans cage).
