@@ -24,11 +24,13 @@ function setup() {
   let fail = false;
   let deliver: () => void = () => {};
   let idle: () => void = () => {};
+  const failures: unknown[] = [];
   const recap = lazyRecap(
     () => {
       loads++;
       return new Promise<Recap>((resolve, reject) => (deliver = () => (fail ? reject(new Error('réseau')) : resolve(view))));
     },
+    (error) => void failures.push(error),
     (run) => (idle = run),
   );
   const arrive = async (failing = false) => {
@@ -36,7 +38,7 @@ function setup() {
     deliver();
     await new Promise((r) => setTimeout(r));
   };
-  return { recap, calls, arrive, idle: () => idle(), loads: () => loads };
+  return { recap, calls, failures, arrive, idle: () => idle(), loads: () => loads };
 }
 
 const content = { title: 'Col' } as RecapContent;
@@ -78,13 +80,24 @@ describe('le récapitulatif chargé à la demande', () => {
     expect(t.recap.open).toBe(false);
   });
 
-  it('un chargement raté se retente à la demande suivante', async () => {
+  it('un chargement raté au repos est signalé, puis retenté à la demande suivante', async () => {
     const t = setup();
     t.idle();
     await t.arrive(true);
+    expect(t.failures).toHaveLength(1);
     t.recap.show(content);
     await t.arrive();
     expect(t.loads()).toBe(2);
     expect(t.calls).toEqual(['show Col']);
+  });
+
+  it('un chargement raté à la demande ne laisse pas un récapitulatif « ouvert »', async () => {
+    const t = setup();
+    t.recap.show(content);
+    t.recap.showArchive({ kind: 'none' });
+    await t.arrive(true);
+    expect(t.failures).toHaveLength(1);
+    expect(t.recap.open).toBe(false);
+    expect(t.calls).toEqual([]);
   });
 });

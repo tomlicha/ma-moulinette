@@ -56,7 +56,10 @@ export function composeRecap(w: Wiring): void {
     sendToPlan: () => void planReturn.send(),
     toggleArchive: () => planProgress.toggle(),
   };
-  const recap = lazyRecap(() => import('../ui/recap/recap').then((m) => m.setupRecap($<HTMLDialogElement>('recap'), actions)));
+  const recap = lazyRecap(
+    () => import('../ui/recap/recap').then((m) => m.setupRecap($<HTMLDialogElement>('recap'), actions)),
+    (e) => w.log(`récapitulatif : chargement impossible (${e instanceof Error ? e.message : e})`),
+  );
   w.recap = recap;
 
   /** L'export de la sortie : enregistrement, fichier FIT, envoi à Strava. */
