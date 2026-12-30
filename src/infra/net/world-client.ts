@@ -144,6 +144,8 @@ export class WorldClient {
   jerseyColorOf?: (outfit: Look['outfit']) => number | undefined;
   /** Un message de la salle vient d'arriver. */
   onHeard?: () => void;
+  /** Un message que ce client ne lit pas lui-même (les maillots, composition/jersey-kit.ts). */
+  onOther?: (msg: Record<string, unknown>) => void;
 
   private readonly codec: StateCodec;
   private readonly remotes = new Map<number, Remote>();
@@ -209,10 +211,8 @@ export class WorldClient {
     this.sendGroup({ type: 'look', ...look });
   }
 
-  /** L'allure du coureur `slot`. */
-  lookOf(slot: number): Look {
-    return this.looks.get(slot) ?? DEFAULT_LOOK;
-  }
+  /** L'allure du coureur `slot` ; la composition peut la remplacer par une qui pose les maillots des records. */
+  lookOf = (slot: number): Look => this.looks.get(slot) ?? DEFAULT_LOOK;
 
   /** Mes amis (identifiants de compte) : la salle les montre en tête et laisse entrer ceux de « mes amis ». Retenus, renvoyés à chaque connexion. */
   setFriends(ids: readonly string[]): void {
@@ -303,7 +303,8 @@ export class WorldClient {
     return this.status_ === 'online' && this.names.has(slot);
   }
 
-  private sendGroup(msg: ClientGroupMessage): void {
+  /** Un message à la salle, s'il y en a une. */
+  sendGroup(msg: ClientGroupMessage): void {
     if (this.status_ === 'online') this.socket?.send(JSON.stringify(msg));
   }
 
@@ -491,6 +492,7 @@ export class WorldClient {
     } else {
       const group = parseServerMessage(msg as Record<string, unknown>);
       if (group) this.onGroup?.(group);
+      else this.onOther?.(msg as Record<string, unknown>);
     }
   }
 

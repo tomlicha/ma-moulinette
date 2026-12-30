@@ -98,6 +98,17 @@ describe('routes des segments', () => {
     expect(body.boards[0]!.day[0]).not.toHaveProperty('splitsMs');
   });
 
+  it('dit à chacun le maillot qu’il porte : le record du jour, pas celui d’avant', async () => {
+    const s = server();
+    const tom = await s.login('Tom');
+    const lea = await s.login('Léa');
+    await s.send(tom, [effort('a', 30_000)]);
+    await s.send(lea, [effort('b', 20_000, 2 * DAY)]);
+    expect((await s.boards(tom, '?ids=')).body.jersey).toBe('green');
+    expect((await s.boards(tom, '?ids=')).body.boards).toEqual([]);
+    expect((await s.boards(lea, '?ids=')).body).not.toHaveProperty('jersey');
+  });
+
   it('vingt efforts au plus par envoi', async () => {
     const s = server();
     const tom = await s.login('Tom');

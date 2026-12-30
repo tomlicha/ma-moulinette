@@ -1,4 +1,5 @@
-import { PIECES, pieceById, SLOTS, sportFor, type Paints, type Piece, type Slot, type WardrobeSport } from './pieces';
+import { PIECES, pieceById, RECORD_PAINTS, RECORD_PIECE, RECORD_SLOT, SLOTS, sportFor, type Paints, type Piece, type Slot, type WardrobeSport } from './pieces';
+import type { JerseyKind } from '../../segments/jerseys';
 import type { Wardrobe } from './saved';
 
 export { EMPTY_WARDROBE, type Wardrobe } from './saved';
@@ -113,10 +114,22 @@ export function paintsOf(outfit: Wardrobe['outfit']): Paints {
     const piece = id === undefined ? undefined : pieceById(id);
     if (piece?.slot === slot) paints = { ...paints, ...piece.paint, ...piece.shape, ...(piece.logo ? { logo: piece.logo } : {}) };
   }
-  return paints;
+  // Le maillot d'un record recouvre le haut, écusson et dessin de combinaison compris ; le bas reste.
+  const record = RECORD_PAINTS[(outfit as Record<string, string | undefined>)[RECORD_SLOT] ?? ''];
+  if (!record) return paints;
+  const { logo: _, ...rest } = paints;
+  return { ...rest, ...record };
+}
+
+/** La tenue avec le maillot du record qu'on détient ; sans record, sans celui qu'on aurait gardé. */
+export function withRecordJersey(outfit: Wardrobe['outfit'], kind: JerseyKind | undefined): Wardrobe['outfit'] {
+  if (kind) return { ...outfit, [RECORD_SLOT]: RECORD_PIECE[kind] };
+  if (!(RECORD_SLOT in outfit)) return outfit;
+  const { [RECORD_SLOT]: _, ...rest } = outfit as Record<string, string | undefined>;
+  return rest;
 }
 
 /** Les couleurs des deux personnages : le cycliste avec la tenue du vélo, le coureur à pied avec celle de la course. */
-export function kitsOf(wardrobe: Wardrobe): { bike: Paints; run: Paints } {
-  return { bike: paintsOf(outfitOf(wardrobe, 'bike')), run: paintsOf(outfitOf(wardrobe, 'run')) };
+export function kitsOf(wardrobe: Wardrobe, record?: JerseyKind): { bike: Paints; run: Paints } {
+  return { bike: paintsOf(withRecordJersey(outfitOf(wardrobe, 'bike'), record)), run: paintsOf(outfitOf(wardrobe, 'run')) };
 }

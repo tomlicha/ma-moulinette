@@ -96,6 +96,22 @@ describe('WorldClient : l’allure des autres', () => {
   });
 });
 
+describe('WorldClient : les maillots', () => {
+  it('passe à la composition ce qu’il ne lit pas, et montre l’allure qu’elle habille', () => {
+    const { client, welcome, socket } = setup();
+    const others: unknown[] = [];
+    client.onOther = (msg) => others.push(msg);
+    const heard = client.lookOf;
+    client.lookOf = (slot) => (slot === 2 ? { ...heard(slot), outfit: { jersey: 'jersey-blanc' } } : heard(slot));
+    welcome([{ slot: 2, name: 'Léa', look }]);
+    socket().hear({ type: 'jerseys', slots: { 2: 'polka' } });
+    expect(others).toEqual([{ type: 'jerseys', slots: { 2: 'polka' } }]);
+    socket().snapshot(2);
+    expect(client.lookOf(2).outfit).toEqual({ jersey: 'jersey-blanc' });
+    expect(client.riders()[0]!.outfit).toEqual({ jersey: 'jersey-blanc' });
+  });
+});
+
 describe('WorldClient : ceux qui sont à l’arrêt', () => {
   it('garde un coureur arrêté dont la salle ne dit plus rien, oublie celui qui roulait', () => {
     const { client, welcome, socket, advance } = setup();

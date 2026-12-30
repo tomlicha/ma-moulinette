@@ -500,14 +500,15 @@ export function composeGarageKit(w: Wiring, style: HomeStyle): OpenSlot {
 
   // --- La tenue ---
   const dress = () => {
-    if (!view || w.prefs.getItem(WardrobeKeeper.KEY) === null) return;
+    if (!view || (w.prefs.getItem(WardrobeKeeper.KEY) === null && !w.ownJersey)) return;
     const v = view;
     void import('../domain/progress/wardrobe/wardrobe').then((m) => {
-      const { bike, run } = m.kitsOf(w.wardrobe.current());
+      const { bike, run } = m.kitsOf(w.wardrobe.current(), w.ownJersey?.());
       void v.dress(bike, run).then(() => stage.redraw());
     });
   };
   w.wardrobe.on('changed', dress);
+  w.garageRedress = dress;
   // La penderie : les maillots qu'on possède, pendus.
   const rack = () => {
     const owned = w.closet?.content().owned;

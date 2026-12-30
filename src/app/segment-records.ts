@@ -18,6 +18,8 @@ export interface SegmentRecordsDeps {
   board: (me: string, board: SegmentBoard) => void;
   /** Les rangs d'un temps envoyé ; `dayRank` 0 : pas de rang sur 24 h. */
   ranked: (segmentId: string, dayRank: number, allRank: number) => void;
+  /** Le serveur a gardé un temps : les maillots ont pu changer. */
+  uploaded: () => void;
   clock?: () => number;
 }
 
@@ -45,7 +47,9 @@ export class SegmentRecords {
   /** Envoie les temps qui attendent (arrivée, départ d'une sortie, retour du réseau). */
   async flush(): Promise<EffortsResponse | undefined> {
     const userId = this.deps.userId();
-    return userId ? this.deps.outbox.flush(userId, this.deps.send) : undefined;
+    const out = userId ? await this.deps.outbox.flush(userId, this.deps.send) : undefined;
+    if (out?.accepted.length) this.deps.uploaded();
+    return out;
   }
 
   private async load(segmentId: string): Promise<void> {

@@ -3,9 +3,9 @@
 // vélo en maillot corail et Marc à pied en combinaison, Zoé arrêtée, et deux inconnus, Paul à vélo et Nina à pied, plus loin
 // que Marc. Derrière la porte du garage : la forme et l'activité des amis ; sur la route : leur tenue à leur nom, Marc à
 // pied, sa combinaison vraiment à l'écran, Nina au modèle allégé (au-delà des trois plus proches), l'activité sous les
-// noms, Zoé rangée sans place dans l'encart ; la page, elle,
-// reste visible à l'arrêt et annonce son sport et son activité. Entre les deux, Marc quitte la salle (il n'est plus dehors,
-// ni redessiné à vélo) puis revient, liste de la porte fermée. Captures dans `.e2e/tenue-<profil>-*.png`.
+// noms, Zoé rangée sans place dans l'encart ; la page, elle, reste visible à l'arrêt et annonce son sport et son activité.
+// La salle donne puis reprend les maillots des records. Entre les deux, Marc quitte la salle (il n'est plus dehors, ni
+// redessiné à vélo) puis revient, liste de la porte fermée. Captures dans `.e2e/tenue-<profil>-*.png`.
 const fs = require('node:fs');
 const path = require('node:path');
 const { ROOT, sleep, Steps, newContext, watchErrors, waitForRender, screenshot, activeProfile } = require('../lib.cjs');
@@ -221,6 +221,19 @@ module.exports = async function tenue({ playwright, browser, url }) {
     if (s.nearby.includes('Zoé')) return 'Zoé, arrêtée, est dans l’encart';
   });
   await shot('route');
+
+  // La salle dit qui porte un maillot de record : à pois rouges (blanc) pour Léa, vert pour Paul ; puis plus personne.
+  const worn = (lea, paul) => async () => {
+    const [a, b] = await page.evaluate(() => [2, 5].map((slot) => (globalThis.__moulinetteOthers?.() ?? []).find((o) => o.slot === slot)?.jersey));
+    return a === lea && b === paul;
+  };
+  if (!heard.some((m) => m.type === 'jerseysChanged')) steps.fail('la page ne demande pas les maillots');
+  const usual = await page.evaluate(() => (globalThis.__moulinetteOthers?.() ?? []).find((o) => o.slot === 5)?.jersey);
+  say({ type: 'jerseys', slots: { 2: 'polka', 5: 'green' } });
+  if (!(await waitFor(worn(0xffffff, 0x15a04a)))) steps.fail(`maillots des records absents : ${await page.evaluate(() => JSON.stringify(globalThis.__moulinetteOthers?.() ?? []))}`);
+  await shot('maillots');
+  say({ type: 'jerseys', slots: {} });
+  if (!(await waitFor(worn(CORAIL, usual)))) steps.fail('les maillots perdus restent portés');
 
   // Moi : je passe en course à pied au garage, les autres l'apprennent.
   await page.evaluate(() => (location.hash = '#accueil'));

@@ -6,12 +6,15 @@
  * Le Worker (`worker/app.ts`) a déjà vérifié la session et la version : il passe le coureur dans les en-têtes.
  */
 import { WORLDS } from '../src/domain/course/courses/worlds.ts';
+import { DAY_MS } from '../src/domain/segments/boards.ts';
+import { jerseyHolders } from '../src/domain/segments/jerseys.ts';
 import { createRoomEvents } from '../src/server/events.ts';
 import type { GroupSnapshot, GroupStore } from '../src/server/groups.ts';
 import { Room, TICK_MS, type Connection, type FriendListStore, type Member } from '../src/server/room.ts';
 import { PING, PONG } from '../src/shared/protocol/ping.ts';
 import type { D1Database } from './d1-store.ts';
 import { createD1EventStore } from './event-store.ts';
+import { createD1SegmentStore } from './segment-store.ts';
 
 /** Ce que ce module utilise des WebSocket de Cloudflare : de quoi le tester sans leurs types. */
 export interface CfWebSocket {
@@ -89,7 +92,10 @@ export class WorldRoom {
     };
     // Les rendez-vous du calendrier se lisent dans la même base que les comptes.
     const events = env?.DB && createRoomEvents(createD1EventStore(env.DB));
-    this.room = new Room(WORLDS, undefined, { groupStore: store, friendStore, events, defer: (work) => ctx.waitUntil?.(work) });
+    // Les maillots des records viennent des temps de la même base.
+    const segments = env?.DB && createD1SegmentStore(env.DB);
+    const jerseys = segments && (async () => jerseyHolders(await segments.dayBests(Date.now() - DAY_MS)));
+    this.room = new Room(WORLDS, undefined, { groupStore: store, friendStore, events, jerseys, defer: (work) => ctx.waitUntil?.(work) });
     for (const ws of ctx.getWebSockets()) {
       const m = ws.deserializeAttachment() as Member | null;
       if (m) this.room.restore(m, connectionOf(ctx, ws));

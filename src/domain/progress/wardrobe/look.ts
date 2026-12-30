@@ -32,7 +32,8 @@ export function checkLook(raw: unknown): Look | undefined {
   if (typeof outfit !== 'object' || outfit === null || Array.isArray(outfit)) return undefined;
   const worn = Object.entries(outfit);
   if (worn.length > MAX_LOOK_SLOTS || !worn.every(([slot, id]) => SLOT.test(slot) && typeof id === 'string' && PIECE.test(id))) return undefined;
-  return { sport, outfit: Object.fromEntries(worn) as Look['outfit'], activity: activity as Activity };
+  // `record` (pieces.ts, `RECORD_SLOT`) : le maillot d'un record, que la salle seule donne ; une page ne le réclame pas.
+  return { sport, outfit: Object.fromEntries(worn.filter(([slot]) => slot !== 'record')) as Look['outfit'], activity: activity as Activity };
 }
 
 /** Mon allure : la tenue du vélo à vélo, celle de la course à pied. */

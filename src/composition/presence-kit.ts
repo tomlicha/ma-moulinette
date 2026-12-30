@@ -3,6 +3,7 @@ import { StayVisible } from '../infra/net/stay-visible';
 import { WORLDS } from '../domain/course/courses/worlds';
 import type { NetPosition } from '../domain/course/track';
 import { Journey } from '../domain/sim/journey';
+import { startJerseys } from './jersey-kit';
 import type { Wiring } from './wiring';
 
 /** Ce que je fais change par un geste : un coup d'œil par seconde le dit aux autres sans s'abonner à tout. */
@@ -38,9 +39,11 @@ export function startPresence(w: Wiring): void {
     return undefined;
   };
 
+  const jerseys = startJerseys(w);
   const tick = () => {
     announcer.check();
     visible.check();
+    jerseys.check();
   };
   tick();
   setInterval(tick, EVERY_MS);
