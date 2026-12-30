@@ -1,6 +1,7 @@
 import * as THREE from 'three/webgpu';
 import { describe, expect, it } from 'vitest';
 import { COL_DES_ERABLES } from '../../domain/course/courses/col-des-erables';
+import type { Mouth } from './cross-streets';
 import { archClearings, buildSegmentArches, SEGMENT_ARCH_REACH_M, segmentMarks } from './segment-arches';
 import { ROAD_HALF, WorldLayout } from './world-layout';
 
@@ -67,9 +68,73 @@ describe('les arches des segments', () => {
     };
     const inside = (at: { x: number; z: number }) => zones.some((c) => Math.hypot(c.x - at.x, c.z - at.z) < c.r + 1.1);
     for (const side of [-1, 1]) {
-      for (const back of [0, 3, 8, 13]) expect(inside(parked(back, side)), `${back}`).toBe(true);
-      expect(inside(parked(40, side))).toBe(false);
+      // Jusqu'aux dernières oriflammes, 70 m avant la ligne.
+      for (const back of [0, 3, 13, 30, 49, 70]) expect(inside(parked(back, side)), `${back}`).toBe(true);
+      expect(inside(parked(95, side))).toBe(false);
     }
+  });
+
+  describe('les abords, loin en amont', () => {
+    arches.updateMatrixWorld(true);
+    /** Les sommets des barrières et des oriflammes d'une arche : leur écart à la route la plus proche et leur hauteur. */
+    const roadside = (group: THREE.Group, name: string) => {
+      const arch = group.children.find((c) => c.name === name)!;
+      const mesh = (arch.getObjectByName('flags') ?? arch.getObjectByName('roadside')) as THREE.Mesh;
+      mesh.updateWorldMatrix(true, false);
+      const at = mesh.geometry.getAttribute('position');
+      return Array.from({ length: at.count }, (_, i) => {
+        const p = new THREE.Vector3().fromBufferAttribute(at, i).applyMatrix4(mesh.matrixWorld);
+        const hit = layout.nearestRoad(p.x, p.z);
+        return { p, dist: hit.dist, up: p.y - layout.y(hit.alt, p.x, p.z), away: Math.hypot(p.x - arch.position.x, p.z - arch.position.z) };
+      });
+    };
+    const barriers = (list: ReturnType<typeof roadside>) => list.filter((v) => v.up < 1.15 && v.up > 0.4 && v.dist < ROAD_HALF + 1.1);
+    /** Le nombre de mâts : les sommets hauts, regroupés à moins de 3 m les uns des autres. */
+    const masts = (list: ReturnType<typeof roadside>) => {
+      const seen: THREE.Vector3[] = [];
+      for (const { p } of list.filter((v) => v.up > 2)) if (!seen.some((q) => Math.hypot(q.x - p.x, q.z - p.z) < 3)) seen.push(p);
+      return seen.length;
+    };
+
+    for (const name of ['segment-start-mur', 'segment-finish-mur', 'segment-start-sprint-vallee', 'segment-finish-sprint-vallee']) {
+      it(`${name} : des barrières sur plus de 40 m`, () => {
+        const low = barriers(roadside(arches, name));
+        expect(Math.max(...low.map((v) => v.away))).toBeGreaterThan(42);
+        // Sans trou : pas plus de 3 m entre deux sommets qui se suivent.
+        const along = low.map((v) => v.away).sort((a, b) => a - b);
+        expect(Math.max(...along.slice(1).map((d, i) => d - along[i]!))).toBeLessThan(3);
+      });
+    }
+
+    it('dix oriflammes de chaque côté, jusqu’à 70 m avant la ligne', () => {
+      for (const name of ['segment-start-mur', 'segment-finish-mur', 'segment-start-sprint-vallee']) {
+        const list = roadside(arches, name);
+        expect(masts(list), name).toBe(20);
+        expect(Math.max(...list.filter((v) => v.up > 2).map((v) => v.away)), name).toBeGreaterThan(62);
+      }
+    });
+
+    it('une ligne toute proche du début de sa route : les abords continuent sur la route d’avant', () => {
+      for (const name of ['segment-start-camillien', 'segment-start-col', 'segment-start-sprint-canal']) {
+        expect(Math.max(...barriers(roadside(arches, name)).map((v) => v.away)), name).toBeGreaterThan(30);
+      }
+    });
+
+    it('rien sur la chaussée d’une autre route', () => {
+      for (const arch of arches.children) expect(roadside(arches, arch.name).filter((v) => v.up < 1.5 && v.dist < ROAD_HALF), arch.name).toEqual([]);
+    });
+
+    it('les barrières s’interrompent devant une rue transversale', () => {
+      // Une rue qui débouche des deux côtés du Mur, 30 m avant son départ.
+      const edge = COL_DES_ERABLES.edges.get('mur')!;
+      const p = edge.pointAt(560);
+      const h = edge.headingAt(560);
+      const at = (lat: number) => ({ x: p.x + Math.sin(h) * lat, z: p.z - Math.cos(h) * lat });
+      const street = { arm: { width: 7, pts: [at(-12), at(12)] } } as unknown as Mouth;
+      const near = (group: THREE.Group) => barriers(roadside(group, 'segment-start-mur')).filter((v) => Math.hypot(v.p.x - p.x, v.p.z - p.z) < 6);
+      expect(near(arches).length).toBeGreaterThan(0);
+      expect(near(buildSegmentArches(layout, [street]))).toEqual([]);
+    });
   });
 
   describe('les arches d’une montée, façon Tour de France', () => {
@@ -112,7 +177,7 @@ describe('les arches des segments', () => {
         expect(Math.min(...side.map((p) => p.z))).toBeLessThan(-18);
         expect(side.filter((p) => Math.abs(p.x) < ROAD_HALF && p.z > -8)).toEqual([]);
         const triangles = (arch(name).children as THREE.Mesh[]).reduce((sum, m) => sum + (m.geometry.index?.count ?? m.geometry.getAttribute('position').count) / 3, 0);
-        expect(triangles).toBeLessThan(6000);
+        expect(triangles).toBeLessThan(10_000);
       });
     }
 
@@ -263,7 +328,7 @@ describe('les arches des segments', () => {
 
     it('reste léger', () => {
       const triangles = (arch().children as THREE.Mesh[]).reduce((sum, m) => sum + (m.geometry.index?.count ?? m.geometry.getAttribute('position').count) / 3, 0);
-      expect(triangles).toBeLessThan(4000);
+      expect(triangles).toBeLessThan(7000);
     });
   });
 });

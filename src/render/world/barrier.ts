@@ -2,17 +2,21 @@ import * as THREE from 'three/webgpu';
 import { ROAD_HALF } from './world-layout';
 
 /**
- * Les barrières au bord de la route avant et après les arches des segments, des deux côtés : des panneaux de 2 m, près de
- * l'arche. Ce module ne donne que les formes (dans le repère de la route, z dans le sens de la marche) ; chaque arche les
+ * Les barrières et les oriflammes au bord de la route avant les arches des segments, des deux côtés : des panneaux de 2 m
+ * sur une cinquantaine de mètres, des oriflammes jusqu'à 70 m. Ce module ne donne que les formes (dans le repère de la route, z dans le sens de la marche) ; chaque arche les
  * peint à ses couleurs.
  */
-export const BARRIER_BACKS_M = [3, 5, 7, 9, 11, 13];
+export const BARRIER_BACKS_M = Array.from({ length: 24 }, (_, i) => 3 + 2 * i);
+/** Les oriflammes, de la plus lointaine à la plus proche, en m avant la ligne. */
+export const FLAG_BACKS_M = Array.from({ length: 10 }, (_, i) => 70 - 7 * i);
+/** Écart d'un panneau de barrière à l'axe, en m. */
+export const BARRIER_LAT_M = ROAD_HALF + 0.75;
 const PANEL_W = 1.94;
 const PANEL_H = 0.72;
 export const BARRIER_PANEL: [number, number] = [PANEL_W, PANEL_H];
 
 export function barrierParts(side: number): { panel: THREE.BufferGeometry; rail: THREE.BufferGeometry; frame: THREE.BufferGeometry[] } {
-  const x = side * (ROAD_HALF + 0.75);
+  const x = side * BARRIER_LAT_M;
   return {
     // Une seule peau, tournée vers la route et vers le pré : les matières qui la portent sont à double face.
     panel: new THREE.PlaneGeometry(PANEL_W, PANEL_H).rotateY(Math.PI / 2).translate(x, 0.6, 0),

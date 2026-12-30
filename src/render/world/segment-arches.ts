@@ -5,6 +5,8 @@ import { SEGMENTS, type Segment, type SegmentLeg } from '../../domain/segments/c
 import { climbCategory } from '../../domain/segments/category';
 import { segmentFigures } from '../../domain/segments/format';
 import { PALETTE } from '../core/palette';
+import type { Edge, RoadNetwork } from '../../domain/course/network';
+import { inCrossStreet, type Mouth } from './cross-streets';
 import { ASPHALT_LIFT_M, ROAD_HALF, type WorldLayout } from './world-layout';
 import { climbBanner, climbBody, climbPaint, climbRoadside, drawClimbBanner, drawRoadPaint } from './climb-arch';
 import { drawSprintBanner, sprintBanner, sprintBarriers, sprintBody, sprintFlags, sprintPaint, neonMaterial, type RoadBefore } from './sprint-arch';
@@ -69,16 +71,46 @@ export function segmentMarks(edges: ReadonlySet<string>): SegmentMark[] {
   });
 }
 
-/** Les abords d'une arche (les barrières, avant la ligne) où rien ne doit se garer ni se poser en ville : des disques sur l'axe. */
+interface RoadPoint {
+  edge: Edge;
+  s: number;
+  forward: boolean;
+}
+
+/** Le point à `back` m avant une marque ; au-delà du début de sa route, sur celle qui arrive le plus dans son axe. */
+function upstream(network: RoadNetwork, mark: SegmentMark, back: number): RoadPoint | undefined {
+  let edge = network.edges.get(mark.edgeId)!;
+  let { s, forward } = mark;
+  for (;;) {
+    const at = s - (forward ? back : -back);
+    if (at >= 0 && at <= edge.lengthM) return { edge, s: at, forward };
+    back -= forward ? s : edge.lengthM - s;
+    const node = forward ? edge.from : edge.to;
+    const heading = edge.headingAt(forward ? 0 : edge.lengthM) + (forward ? 0 : Math.PI);
+    // Au-delà de 60°, ce n'est plus la suite de la route : le bord s'arrête là.
+    let straightest = 0.5;
+    let next: { edge: Edge; forward: boolean } | undefined;
+    for (const other of network.incident(node.id)) {
+      if (other === edge || other.isLift) continue;
+      const arrives = other.to.id === node.id;
+      const cos = Math.cos((arrives ? other.headingAt(other.lengthM) : other.headingAt(0) + Math.PI) - heading);
+      if (cos > straightest) [straightest, next] = [cos, { edge: other, forward: arrives }];
+    }
+    if (!next) return undefined;
+    ({ edge, forward } = next);
+    s = forward ? edge.lengthM : 0;
+  }
+}
+
+/** Les abords d'une arche (barrières et oriflammes, avant la ligne) où rien ne doit se garer ni se poser en ville : des disques sur l'axe. */
 export function archClearings(layout: WorldLayout): { x: number; z: number; r: number }[] {
-  return segmentMarks(new Set(layout.network.edges.keys())).filter((m) => m.at !== 'lap').flatMap((mark) => {
-    const edge = layout.network.edges.get(mark.edgeId)!;
-    const dir = mark.forward ? 1 : -1;
-    return [-1, 3, 7, 11, 15].flatMap((back) => {
-      const s = mark.s - dir * back;
-      return s < 0 || s > edge.lengthM ? [] : [{ ...edge.pointAt(s), r: 5.5 }];
-    });
-  });
+  const reach = Array.from({ length: 19 }, (_, i) => 4 * i - 1);
+  return segmentMarks(new Set(layout.network.edges.keys())).filter((m) => m.at !== 'lap').flatMap((mark) =>
+    reach.flatMap((back) => {
+      const point = upstream(layout.network, mark, back);
+      return point ? [{ ...point.edge.pointAt(point.s), r: 5.5 }] : [];
+    }),
+  );
 }
 
 /** Canevas d'une texture, s'il y a un DOM (les tests n'en ont pas). */
@@ -123,23 +155,33 @@ function checkers(ctx: CanvasRenderingContext2D, y: number, height: number, widt
 
 const isSprintStart = (mark: SegmentMark) => mark.at === 'start' && SEGMENTS.find((s) => s.id === mark.segmentId)!.kind === 'sprint';
 
-/** La route avant la ligne d'une marque, dans le repère de son arche. */
-function roadBefore(layout: WorldLayout, mark: SegmentMark, arch: THREE.Object3D): RoadBefore {
-  const edge = layout.network.edges.get(mark.edgeId)!;
-  const dir = mark.forward ? 1 : -1;
+/**
+ * La route avant la ligne d'une marque, dans le repère de son arche. Avec `lat` (écart à l'axe d'un objet du bord),
+ * rien si la place est prise par une autre route ou une rue transversale.
+ */
+function roadBefore(layout: WorldLayout, mark: SegmentMark, arch: THREE.Object3D, mouths: readonly Mouth[]): RoadBefore {
   arch.updateMatrix();
   const inverse = arch.matrix.clone().invert();
-  return (backM) => {
-    const s = mark.s - dir * backM;
-    if (s < 0 || s > edge.lengthM) return undefined;
+  return (backM, lat) => {
+    const point = upstream(layout.network, mark, backM);
+    if (!point) return undefined;
+    const { edge, s, forward } = point;
     const p = edge.pointAt(s);
     const y = layout.roadY(edge.id, edge.altitudeAt(s), p.x, p.z);
-    const heading = edge.headingAt(s) + (mark.forward ? 0 : Math.PI);
-    const rise = edge.altitudeAt(s + dir) - edge.altitudeAt(s);
+    const heading = edge.headingAt(s) + (forward ? 0 : Math.PI);
+    const rise = edge.altitudeAt(s + (forward ? 1 : -1)) - edge.altitudeAt(s);
     const at = new THREE.Object3D();
     at.position.set(p.x, y, p.z);
     at.lookAt(p.x + Math.cos(heading), y + rise, p.z + Math.sin(heading));
     at.updateMatrix();
+    if (lat !== undefined) {
+      // Les deux bouts et le milieu d'un panneau de 2 m.
+      const taken = [-1, 0, 1].some((z) => {
+        const spot = new THREE.Vector3(lat, 0, z).applyMatrix4(at.matrix);
+        return layout.nearestRoad(spot.x, spot.z).dist < ROAD_HALF + 0.3 || inCrossStreet(mouths, spot.x, spot.z, 0.6);
+      });
+      if (taken) return undefined;
+    }
     return inverse.clone().multiply(at.matrix);
   };
 }
@@ -182,7 +224,8 @@ function textAtlas(marks: readonly SegmentMark[]): THREE.CanvasTexture | undefin
   });
 }
 
-export function buildSegmentArches(layout: WorldLayout): THREE.Group {
+/** `mouths` : les rues transversales de la ville, devant lesquelles les barrières s'interrompent. */
+export function buildSegmentArches(layout: WorldLayout, mouths: readonly Mouth[] = []): THREE.Group {
   const group = new THREE.Group();
   group.name = 'segment-arches';
   // Le vélodrome a déjà son portique d'arrivée et sa ligne peinte : une seconde arche les masquerait.
@@ -258,9 +301,9 @@ export function buildSegmentArches(layout: WorldLayout): THREE.Group {
     arch.position.set(p.x, y, p.z);
     arch.lookAt(p.x + Math.cos(heading), y, p.z + Math.sin(heading));
     if (inflated) {
-      const road = roadBefore(layout, mark, arch);
+      const road = roadBefore(layout, mark, arch, mouths);
       // Oriflammes et barrières en un seul objet à dessiner.
-      const flags = new THREE.Mesh(mergeGeometries([sprintFlags(road), sprintBarriers(road)])!, vinyl);
+      const flags = new THREE.Mesh(mergeGeometries([sprintFlags(road), sprintBarriers(road)].filter((g) => g.hasAttribute('position')))!, vinyl);
       flags.name = 'flags';
       flags.castShadow = true;
       const ground = sprintPaint(road);
@@ -281,14 +324,14 @@ export function buildSegmentArches(layout: WorldLayout): THREE.Group {
       arch.add(strip);
       // L'arrivée d'un sprint a ses barrières aussi.
       if (!uphill) {
-        const side = new THREE.Mesh(sprintBarriers(roadBefore(layout, mark, arch)), vinyl);
+        const side = new THREE.Mesh(sprintBarriers(roadBefore(layout, mark, arch, mouths)), vinyl);
         side.name = 'roadside';
         side.castShadow = true;
         arch.add(side);
       }
     }
     if (uphill) {
-      const road = roadBefore(layout, mark, arch);
+      const road = roadBefore(layout, mark, arch, mouths);
       const side = new THREE.Mesh(climbRoadside(road), climb);
       side.name = 'roadside';
       side.castShadow = true;

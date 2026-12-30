@@ -1,7 +1,7 @@
 import * as THREE from 'three/webgpu';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { ClimbCategory } from '../../domain/segments/category';
-import { BARRIER_BACKS_M, BARRIER_PANEL, barrierParts } from './barrier';
+import { BARRIER_BACKS_M, BARRIER_LAT_M, BARRIER_PANEL, barrierParts, FLAG_BACKS_M } from './barrier';
 import { ASPHALT_LIFT_M, ROAD_HALF } from './world-layout';
 import type { RoadBefore } from './sprint-arch';
 
@@ -128,9 +128,11 @@ export function drawClimbBanner(ctx: CanvasRenderingContext2D, width: number, he
   ctx.fillText(sub, centre, 100, right - 132);
 }
 
+const FLAG_LAT_M = ROAD_HALF + 2;
+
 /** Une oriflamme à pois, mât compris, au bord `side` de la route. */
 function flag(side: number, tall: number): THREE.BufferGeometry[] {
-  const x = side * (ROAD_HALF + 2);
+  const x = side * FLAG_LAT_M;
   const shape = new THREE.Shape();
   shape.moveTo(0, 1.1);
   shape.lineTo(0, tall);
@@ -153,17 +155,18 @@ function barrier(side: number): THREE.BufferGeometry[] {
   ];
 }
 
-/** Le bord de la route avant la ligne : des barrières près de l'arche, des oriflammes derrière, plus haut en approchant. */
+/** Le bord de la route avant la ligne : des barrières sur une longue distance, des oriflammes derrière, plus hautes en approchant. */
 export function climbRoadside(road: RoadBefore): THREE.BufferGeometry {
-  const along = (backM: number, build: (side: number) => THREE.BufferGeometry[]) => {
-    const at = road(backM);
-    return at ? [-1, 1].flatMap((side) => build(side).map((g) => g.applyMatrix4(at))) : [];
-  };
+  const along = (backM: number, lat: number, build: (side: number) => THREE.BufferGeometry[]) =>
+    [-1, 1].flatMap((side) => {
+      const at = road(backM, side * lat);
+      return at ? build(side).map((g) => g.applyMatrix4(at)) : [];
+    });
   const parts = [
-    ...BARRIER_BACKS_M.flatMap((back) => along(back, barrier)),
-    ...[21, 14, 7].flatMap((back, i) => along(back, (side) => flag(side, 2.8 + i * 0.4))),
+    ...BARRIER_BACKS_M.flatMap((back) => along(back, BARRIER_LAT_M, barrier)),
+    ...FLAG_BACKS_M.flatMap((back, i) => along(back, FLAG_LAT_M, (side) => flag(side, 2.6 + i * 0.13))),
   ];
-  // Une ligne posée au tout début de sa route n'a rien avant elle : le bord reste nu, sans géométrie vide.
+  // Une ligne sans rien de libre avant elle : le bord reste nu, sans géométrie vide.
   return parts.length ? mergeGeometries(parts)! : new THREE.BufferGeometry();
 }
 

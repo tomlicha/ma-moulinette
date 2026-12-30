@@ -834,7 +834,7 @@ export function* buildWorldSteps(layout: WorldLayout, scene: THREE.Scene, opts: 
   yield;
   const arches = buildArches(layout);
   arches.add(buildHairpinSigns(layout)); // les panneaux des virages : des repères le long de la route, comme les arches
-  const segmentArches = buildSegmentArches(layout); // départ et arrivée des segments chronométrés
+  const segmentArches = buildSegmentArches(layout, mouths); // départ et arrivée des segments chronométrés
   arches.add(segmentArches);
   yield;
   // La chaîne inventée autour du pays inventé ; du côté d'une région réelle, ses vraies montagnes, d'après son relief mesuré.
