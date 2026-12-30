@@ -4,11 +4,12 @@ import { BIKE_NODE } from '../core/asset-contract';
 import type { RiderAssets } from '../core/assets';
 import { showBikeOptions } from '../core/bike-options';
 import { RegionMaterial, type Kit } from '../core/region-material';
+import { pelvisSway, swayVariation } from '../core/ride-feel';
 import { ChestLogo, type Prepare } from './chest-logo';
 import { groundedCrank, solveStraddlePose } from './garage-pose';
 import { HelmetSwap } from './helmet-swap';
 import { HeadLook } from './head-look';
-import { footPitch, SKELETON, solvePose, solveTorsoAngle, SEATED, STANDING, type Basis, type BikeFit, type Pose, type Stance } from './rider-pose';
+import { footPitch, SKELETON, solvePose, solveTorsoAngle, SEATED, SEATED_STILL, STANDING, type Basis, type BikeFit, type Pose, type Stance } from './rider-pose';
 
 /** Poses précalculées par tour de pédale : 5° d'écart, interpolées entre deux échantillons. */
 const SAMPLES = 72;
@@ -26,6 +27,7 @@ export interface PoseTable {
 
 /** Par vélo : les deux personnages ont le même, leurs poses aussi. */
 const tables = new WeakMap<THREE.Group, PoseTable>();
+const stillTables = new WeakMap<THREE.Group, PoseTable>();
 const standingTables = new WeakMap<THREE.Group, PoseTable>();
 const straddleTables = new WeakMap<THREE.Group, PoseTable>();
 
@@ -33,6 +35,10 @@ const straddleTables = new WeakMap<THREE.Group, PoseTable>();
 const STAND_LEAN = (4 * Math.PI) / 180;
 /** Vitesse de transition entre assis et danseuse, en 1/s (environ 0,4 s). */
 const STAND_RATE = 2.5;
+/** Vitesse à laquelle le balancier du bassin grandit ou s'éteint, en 1/s. */
+const SWAY_RATE = 1.5;
+/** Coureurs créés depuis le chargement : chacun prend son décalage de balancier. */
+let riders = 0;
 
 function nodePos(root: THREE.Object3D, name: string): THREE.Vector3 {
   const node = root.getObjectByName(name);
@@ -107,6 +113,12 @@ export class Rider {
   /** Part de danseuse, 0 assis à 1 debout sur les pédales. */
   private stand = 0;
   private standTable: PoseTable | null = null;
+  /** Ampleur du balancier du bassin, 0 immobile à 1 plein : entre les poses `stillTable` et `table`. */
+  private sway = 0;
+  private stillTable!: PoseTable;
+  /** Temps de route et décalage propre à ce coureur, pour la variation du balancier (`swayVariation`). */
+  private swayClock = 0;
+  private readonly swaySeed = 2.4 * riders++;
   /** Part de pied à terre, 0 sur les pédales à 1 posé (au départ du parcours). */
   private grounded = 0;
   private straddleTable: PoseTable | null = null;
@@ -181,6 +193,9 @@ export class Rider {
     let table = tables.get(model);
     if (!table) tables.set(model, (table = buildTable(readBikeFit(model), SEATED)));
     this.table = table;
+    let still = stillTables.get(model);
+    if (!still) stillTables.set(model, (still = buildTable(readBikeFit(model), SEATED_STILL)));
+    this.stillTable = still;
     this.standTable = this.straddleTable = null;
   }
 
@@ -245,9 +260,14 @@ export class Rider {
     this.material.dispose();
   }
 
-  /** Fait tourner pédalier et roues : `cadenceRpm` en tours par minute, `speedMs` en m/s ; `grounded` : pied à terre. */
-  animate(dtS: number, cadenceRpm: number, speedMs: number, standing = false, grounded = 0) {
+  /**
+   * Fait tourner pédalier et roues : `cadenceRpm` en tours par minute, `speedMs` en m/s ; `grounded` : pied à terre ;
+   * `sway` : ampleur voulue du balancier du bassin (`pelvisSway`, effort inconnu par défaut).
+   */
+  animate(dtS: number, cadenceRpm: number, speedMs: number, standing = false, grounded = 0, sway = pelvisSway(cadenceRpm)) {
     this.grounded = grounded;
+    this.swayClock += dtS;
+    this.sway += Math.sign(sway - this.sway) * Math.min(Math.abs(sway - this.sway), dtS * SWAY_RATE);
     // Le pied qui se pose arrête le pédalage et amène la manivelle à sa place.
     this.crank = grounded > 0 ? groundedCrank(this.crank, grounded) : (this.crank + (cadenceRpm / 60) * TAU * dtS) % TAU;
     if (grounded > 0 && !this.straddleTable) {
@@ -274,6 +294,11 @@ export class Rider {
     return this.crank;
   }
 
+  /** Ampleur actuelle du balancier du bassin, de 0 (immobile) à 1. */
+  get swayAmount(): number {
+    return this.sway;
+  }
+
   /** Angle du pédalier imposé (aperçus, captures). */
   setCrank(angle: number) {
     this.crank = ((angle % TAU) + TAU) % TAU;
@@ -282,6 +307,7 @@ export class Rider {
 
   private pose() {
     const a = this.crank;
+    const sway = this.sway * swayVariation(this.swayClock, this.swaySeed);
     this.crankset.rotation.x = a;
     // Les pédales suivent l'inclinaison du pied ; elles sont portées par le pédalier, d'où la soustraction.
     this.pedalL.rotation.x = footPitch(a) - a;
@@ -295,10 +321,17 @@ export class Rider {
     const st = this.stand > 0 ? this.standTable : null;
     const w = st ? this.stand : 0;
     const down = this.grounded > 0 ? this.straddleTable : null;
+    const still = this.stillTable;
     for (let i = 0; i < n; i++) {
-      this.qa.fromArray(this.table.quats, (k0 * n + i) * 4);
-      this.qb.fromArray(this.table.quats, (k1 * n + i) * 4);
+      this.qa.fromArray(still.quats, (k0 * n + i) * 4);
+      this.qb.fromArray(still.quats, (k1 * n + i) * 4);
       this.qa.slerp(this.qb, t);
+      if (sway > 0) {
+        this.qc.fromArray(this.table.quats, (k0 * n + i) * 4);
+        this.qb.fromArray(this.table.quats, (k1 * n + i) * 4);
+        this.qc.slerp(this.qb, t);
+        this.qa.slerp(this.qc, sway);
+      }
       if (st) {
         this.qc.fromArray(st.quats, (k0 * n + i) * 4);
         this.qb.fromArray(st.quats, (k1 * n + i) * 4);
@@ -313,11 +346,13 @@ export class Rider {
     const r1 = k1 * 3;
     const { roots } = this.table;
     const p = this.bones[0]!.position;
-    p.set(
-      roots[r0]! + (roots[r1]! - roots[r0]!) * t,
-      roots[r0 + 1]! + (roots[r1 + 1]! - roots[r0 + 1]!) * t,
-      roots[r0 + 2]! + (roots[r1 + 2]! - roots[r0 + 2]!) * t,
-    );
+    const rest = still.roots;
+    const root = (axis: 0 | 1 | 2) => {
+      const from = rest[r0 + axis]! + (rest[r1 + axis]! - rest[r0 + axis]!) * t;
+      const full = roots[r0 + axis]! + (roots[r1 + axis]! - roots[r0 + axis]!) * t;
+      return from + (full - from) * sway;
+    };
+    p.set(root(0), root(1), root(2));
     if (st) {
       const sr = st.roots;
       p.x += (sr[r0]! + (sr[r1]! - sr[r0]!) * t - p.x) * w;

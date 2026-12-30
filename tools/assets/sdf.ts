@@ -21,7 +21,10 @@ export interface TubeSpec {
   /** Rayon de la section dans la direction `theta` (π/2 : côté extérieur), bosses comprises. */
   radius: (s: number, theta: number) => number;
   region: (s: number, theta: number) => number;
-  skin: (s: number) => Skin;
+  /** Poids du squelette à l'abscisse `s` ; `p`, le point, là où l'abscisse seule ne suffit pas (creux du genou). */
+  skin: (s: number, p?: Vector3) => Skin;
+  /** Largeur du congé qui arrondit le pli entre deux segments, au point donné (0 : arête vive). */
+  fillet?: (x: number, y: number, z: number) => number;
 }
 
 /** Rayon polaire d'une section ovale à quatre demi-axes. */
@@ -164,6 +167,7 @@ export class Tube implements Shape {
       near[slot + 2] = py;
       near[slot + 3] = pz;
     }
+    const k2 = this.spec.fillet?.(x, y, z) ?? 0;
     let best = Infinity;
     for (let n = 0; n < 2; n++) {
       const dd = n === 0 ? d1 : d2;
@@ -175,7 +179,8 @@ export class Tube implements Shape {
       const qz = z - near[o + 3]!;
       const a = qx * f[k]! + qy * f[k + 1]! + qz * f[k + 2]!;
       const b = qx * f[k + 3]! + qy * f[k + 4]! + qz * f[k + 5]!;
-      best = Math.min(best, Math.sqrt(dd) - this.spec.radius(near[o]!, Math.atan2(mirror * b, a)));
+      const d = Math.sqrt(dd) - this.spec.radius(near[o]!, Math.atan2(mirror * b, a));
+      best = k2 > 0 && n > 0 ? smin(best, d, k2) : Math.min(best, d);
     }
     return best;
   }
@@ -188,7 +193,7 @@ export class Tube implements Shape {
   }
 
   skinAt(p: Vector3): Skin {
-    return this.spec.skin(this.locate(p.x, p.y, p.z).s);
+    return this.spec.skin(this.locate(p.x, p.y, p.z).s, p);
   }
 }
 
