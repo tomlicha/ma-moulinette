@@ -50,7 +50,7 @@ export class PlanBarView {
     actions: Actions,
   ) {
     host.classList.add('wall-form');
-    host.hidden = true;
+    host.hidden = this.bar.hidden = true;
     this.back.type = 'button';
     this.back.dataset.act = 'back';
     this.back.textContent = '‹';
@@ -88,7 +88,8 @@ export class PlanBarView {
 
   /** `undefined` : on ne propose pas. */
   render(s: PlanBarState | undefined): void {
-    this.host.hidden = !s;
+    // La barre aussi : comme les deux autres, une barre qu'on ne montre pas porte `hidden` elle-même.
+    this.host.hidden = this.bar.hidden = !s;
     if (!s) return this.written.clear();
     this.fill(this.day, s.days);
     this.fill(this.workout, s.workouts);
