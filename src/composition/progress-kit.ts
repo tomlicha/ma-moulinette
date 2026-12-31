@@ -2,13 +2,15 @@
 import { ChallengeWatch } from '../app/challenge-watch';
 import { LevelWatch } from '../app/level-watch';
 import { teasedChallenge } from '../domain/progress/climb';
+import { earningsOf, totalCredits } from '../domain/progress/credits/earnings';
+import { balanceOf, buy } from '../domain/progress/credits/wallet';
 import { courseLoops } from '../domain/progress/course-loops';
 import { levelAt } from '../domain/progress/level';
 import { gainsBetween, overviewOf } from '../domain/progress/overview';
 import type { RideEntry } from '../domain/progress/ride-entry';
 import { progressionOf, rewardsOf, unlockedBetween } from '../domain/progress/progression';
 import { metPieces } from '../domain/progress/wardrobe/encounters';
-import type { Slot, WardrobeSport } from '../domain/progress/wardrobe/pieces';
+import { SHOP_PIECES, type Slot, type WardrobeSport } from '../domain/progress/wardrobe/pieces';
 import { figureOf, withFigure } from '../domain/progress/wardrobe/saved';
 import { choose, offerAt, outfitOf, ownedPieces, paintsOf, pendingLevels, wear } from '../domain/progress/wardrobe/wardrobe';
 import { localDay } from '../domain/workout/plan-return';
@@ -34,6 +36,8 @@ export function createProgressKit(w: Wiring) {
   /** Les pièces gagnées : par les défis réussis, et celles réservées à ce compte (`User.pieces`, en base). */
   const earned = (p = progression()) => [...rewardsOf(p.challenges), ...(w.accountPieces ?? []), ...metPieces(rides.list(), w.accountMeetGifts)];
   const rewards = () => earned();
+  /** Les gouttes gagnées depuis le début, recalculées du carnet. */
+  const gouttes = (p = progression()) => totalCredits(earningsOf(p.scored, loops));
   const riderBrief = () => `${w.readFtp()} W · ${w.riderInputs.massKg} kg`;
 
   /** Le sport du garage : la tenue qu'on regarde, qu'on change et qu'on prend est celle de ce sport. */
@@ -51,6 +55,8 @@ export function createProgressKit(w: Wiring) {
       figure: figureOf(wardrobe),
       pending: pending.length ? { count: pending.length, level: pending[0]!, offer: offerAt(wardrobe, pending[0]!) } : undefined,
       challenges: p.challenges,
+      balance: balanceOf(gouttes(p), wardrobe.bought),
+      shop: SHOP_PIECES.filter((s) => !Object.hasOwn(wardrobe.bought ?? {}, s.id)),
       ...(sport() === 'bike' && w.ownJersey?.() ? { record: w.ownJersey() } : {}),
     };
   }
@@ -62,6 +68,7 @@ export function createProgressKit(w: Wiring) {
     current: () => w.wardrobe.current(),
     wear: (slot: Slot, pieceId: string | undefined) => w.wardrobe.save(wear(w.wardrobe.current(), rewards(), slot, pieceId, sport())),
     choose: take,
+    buy: (pieceId: string) => w.wardrobe.save(buy(w.wardrobe.current(), pieceId, gouttes())),
     chooseFigure: (figure: Figure) => w.wardrobe.save(withFigure(w.wardrobe.current(), figure)),
   };
   const closet = setupClosetScreen({

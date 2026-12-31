@@ -63,6 +63,8 @@ const OWN: Record<Slot, Own> = {
   saddle: { regions: ['saddle'], figure: 'bike', view: [-1, 0.5, 0.35] },
   // Le pneu sur sa roue : la roue avant entière.
   tyre: { regions: BIKE_REGIONS, figure: 'bike', view: [-1, 0.1, 0.12], under: BIKE_NODE.frontWheel },
+  // Les roues achetées : la jante haute se lit sur la roue avant.
+  wheels: { regions: BIKE_REGIONS, figure: 'bike', view: [-1, 0.1, 0.12], under: BIKE_NODE.frontWheel },
   // La roue avant : à rayons ou à bâtons.
   frontwheel: { regions: BIKE_REGIONS, figure: 'bike', view: [-1, 0.1, 0.12], under: BIKE_NODE.frontWheel },
   // La roue arrière, du côté sans cassette : à rayons ou pleine.

@@ -23,12 +23,15 @@ function rig(opts: { pending?: boolean; offer?: typeof OFFER; chooseClears?: boo
     figure: 'm',
     pending: pending ? { count: 1, level: 2, offer: opts.offer ?? OFFER } : undefined,
     challenges: [],
+    balance: 0,
+    shop: [],
   });
   const deps: DressingDeps = {
     closet: {
       content,
       current: (): Wardrobe => current,
       wear: (slot, id) => calls.push(`wear ${slot} ${id}`),
+      buy: (id) => calls.push(`buy ${id}`),
       choose: (level, id) => {
         calls.push(`choose ${level} ${id}`);
         if (opts.chooseClears) pending = false;

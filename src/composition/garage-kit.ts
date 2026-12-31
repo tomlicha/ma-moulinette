@@ -615,6 +615,7 @@ export function composeGarageKit(w: Wiring, style: HomeStyle): OpenSlot {
       current: () => w.closet!.current(),
       wear: (slot, id) => w.closet!.wear(slot, id),
       choose: (level, id) => w.closet!.choose(level, id),
+      buy: (id) => w.closet!.buy(id),
       chooseFigure: (f) => w.closet!.chooseFigure(f),
     },
     chooseSport: (s) => w.devicesView.chooseSport(s),

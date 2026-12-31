@@ -12,12 +12,6 @@ import type { Figure } from '../../shared/figure';
 import { SKELETON } from './rider-pose';
 import { paintsOf } from '../../domain/progress/wardrobe/wardrobe';
 
-// La Classique n'entre au catalogue qu'avec la boutique : d'ici là, sa forme est donnée ici.
-vi.mock('../../domain/progress/wardrobe/wardrobe', async (original) => {
-  const real = await original<typeof import('../../domain/progress/wardrobe/wardrobe')>();
-  return { ...real, paintsOf: (o: Parameters<typeof real.paintsOf>[0]) => ({ ...real.paintsOf(o), ...(o.bike === 'velo-classique' && { bike: 'classic' as const }) }) };
-});
-
 // `tags` ne lit ni les modèles ni le relief : des coquilles suffisent.
 const layer = new OthersLayer({} as never, {} as never, -1.6);
 

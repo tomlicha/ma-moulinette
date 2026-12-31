@@ -81,6 +81,8 @@ const SHAPE: Record<Exclude<Slot, 'shoe' | 'glasses'>, string> = {
   tyre: '<circle cx="24" cy="24" r="17" fill="none" stroke-width="7"/>',
   // Un vélo de contre-la-montre : cadre profilé, prolongateurs devant.
   bike: '<path d="M11 33 m-8 0 a8 8 0 1 0 16 0 a8 8 0 1 0 -16 0 M37 33 m-8 0 a8 8 0 1 0 16 0 a8 8 0 1 0 -16 0 M11 33 L17 19 L32 18 L23 33 Z M32 18 L37 33 M17 19 L16 14 L21 14 M32 18 L32 13 L44 9" fill="none" stroke-width="2.6"/>',
+  // Des roues à jantes hautes : le carbone ne prend pas la couleur de la tenue.
+  wheels: '<circle cx="24" cy="24" r="18" fill="none" stroke="#14171a" stroke-width="3.5"/><circle cx="24" cy="24" r="13" fill="none" stroke="#22262d" stroke-width="7"/><path d="M24 11 A13 13 0 0 1 37 24" fill="none" stroke="#f4f4f0" stroke-width="2.4"/><path d="M24 14.5 L24 33.5 M15.8 19.3 L32.2 28.7 M15.8 28.7 L32.2 19.3" fill="none" stroke="#14171a" stroke-width="1.2"/><circle cx="24" cy="24" r="3" fill="#14171a"/>',
   frontwheel: '<circle cx="24" cy="24" r="19"/><circle cx="24" cy="24" r="14" fill="#f8f3eb" stroke="none"/><path d="M24 24 L24 9 M24 24 L11 31.5 M24 24 L37 31.5" fill="none" stroke="#14171a" stroke-width="5"/><circle cx="24" cy="24" r="3" fill="#14171a"/>',
   wheel: '<circle cx="24" cy="24" r="19"/><circle cx="24" cy="24" r="3" fill="#14171a"/><path d="M24 8 A16 16 0 0 1 40 24 M24 40 A16 16 0 0 1 8 24" fill="none" stroke="#14171a" stroke-width="3"/>',
   frontbottle: '<path d="M9 20 Q9 17 12 17 L31 17 L35 20 L39 20 L39 28 L35 28 L31 31 L12 31 Q9 31 9 28 Z M16 31 L18 40 M28 31 L26 40"/><path d="M19 17 L19 31" fill="none"/>',

@@ -14,6 +14,8 @@ const content = (over: Partial<ClosetContent> = {}): ClosetContent => ({
   figure: 'm',
   pending: undefined,
   challenges: [],
+  balance: 0,
+  shop: [],
   ...over,
 });
 const state = (over: Partial<DressState> = {}): DressState => ({ mode: 'outfit', slot: 'jersey', page: 0, trying: undefined, content: content(), ...over });
@@ -113,7 +115,7 @@ describe('wardrobePanel : ce que montre le panneau du vestiaire', () => {
     expect(p.slots.map((x) => x.slot)).toEqual(['jersey', 'shorts', 'helmet', 'glasses', 'shoe', 'sock', 'glove']);
     const bike = wardrobePanel(state({ slot: 'saddle' }));
     expect(bike.groups!.map((g) => g.pressed)).toEqual([false, true]);
-    expect(bike.slots.map((x) => x.slot)).toEqual(['bike', 'frame', 'tape', 'saddle', 'tyre', 'frontwheel', 'wheel', 'frontbottle', 'rearbottle']);
+    expect(bike.slots.map((x) => x.slot)).toEqual(['bike', 'frame', 'tape', 'saddle', 'tyre', 'wheels', 'frontwheel', 'wheel', 'frontbottle', 'rearbottle']);
   });
 
   it('le casque et les lunettes : une entrée chacun, un sous-menu, et la grille de la partie choisie', () => {

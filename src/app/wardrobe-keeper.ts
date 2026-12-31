@@ -46,8 +46,9 @@ export class WardrobeKeeper extends TypedEmitter<{ changed: [] }> implements Syn
       if (!theirs) continue;
       const merged = mergeWardrobes(theirs, this.current());
       this.write(merged);
-      // Le compte ignorait des choix faits ici : le tout repart avec un horodatage neuf.
-      if (Object.keys(merged.choices).length > Object.keys(theirs.choices).length) this.journal.record('setting', SYNC_ID, merged);
+      // Le compte ignorait des choix ou des achats faits ici (ou une app d'avant la boutique) : le tout repart avec un horodatage neuf.
+      const more = (k: 'choices' | 'bought') => Object.keys(merged[k] ?? {}).length > Object.keys(theirs[k] ?? {}).length;
+      if (more('choices') || more('bought')) this.journal.record('setting', SYNC_ID, merged);
       this.emit('changed');
     }
   }

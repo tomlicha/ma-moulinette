@@ -11,6 +11,8 @@ export interface ClosetAccess {
   current(): Wardrobe;
   wear(slot: Slot, pieceId: string | undefined): void;
   choose(level: number, pieceId: string): void;
+  /** Achète une pièce de la boutique et la porte, si les gouttes suffisent. */
+  buy(pieceId: string): void;
   chooseFigure(f: Figure): void;
 }
 
