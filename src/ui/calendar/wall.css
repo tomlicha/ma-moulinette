@@ -81,6 +81,8 @@ button.wall-mate:focus-visible { outline: 3px solid var(--fg); outline-offset: -
   .wall-inviting .wall-bar-text { flex-basis: 180px; }
   button.wall-btn { padding: 0 11px; font-size: .9rem; }
   button.wall-btn-main { min-width: 120px; font-size: 1.05rem; }
+  /* Sur deux lignes : la barre garde la place du nombre d'inscrits. */
+  button.wall-btn-main[data-act='poster'] { max-width: 128px; white-space: normal; line-height: 1.15; }
 }
 /* Sous 800 px de large, les inscrits cèdent la place aux gestes. */
 @media (max-width: 800px) { .wall-bar-riders { display: none; } }
