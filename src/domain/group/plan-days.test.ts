@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { MIN_AHEAD_MS, roomWindow } from '../../shared/protocol/events';
 import { planDays, SOON_VALUES, soonStart } from './plan-days';
 
 const at = (y: number, m: number, d: number, h = 12, min = 0) => new Date(y, m - 1, d, h, min).getTime();
@@ -19,11 +20,22 @@ describe('les jours qu’on peut proposer', () => {
 });
 
 describe('« Dans 5 min », « Dans 10 min »', () => {
-  it('comptent depuis maintenant, à la minute qui suit', () => {
+  it('comptent depuis maintenant, à la minute ronde', () => {
     expect(SOON_VALUES).toEqual(['in:5', 'in:10']);
     expect(soonStart('in:5', at(2027, 1, 9) + 20_000)).toBe(at(2027, 1, 9, 12, 6));
     expect(soonStart('in:10', at(2027, 1, 9))).toBe(at(2027, 1, 9, 12, 10));
     expect(soonStart('in:10', at(2027, 1, 9, 23, 55))).toBe(at(2027, 1, 10, 0, 5));
+  });
+
+  it('la salle est ouverte dès l’envoi, à toute seconde de la minute', () => {
+    for (const ms of [0, 1, 20_000, 59_999]) {
+      const now = at(2027, 1, 9) + ms;
+      for (const value of SOON_VALUES) {
+        const startAt = soonStart(value, now)!;
+        expect([value, ms, roomWindow({ startAt, durationS: 3600 }, now)]).toEqual([value, ms, 'open']);
+        expect(startAt - now).toBeGreaterThanOrEqual(MIN_AHEAD_MS);
+      }
+    }
   });
 
   it('un jour n’en est pas un', () => {

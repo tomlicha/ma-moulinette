@@ -35,6 +35,12 @@ describe('programmer une sortie', () => {
     expect(create.mock.calls[0]![0].startAt).toBe(deps.now() + 10 * 60_000);
   });
 
+  it('« Dans 5 min » envoyé pile à la minute passe, même si l’horloge avance pendant l’envoi', async () => {
+    const { deps } = setup();
+    let now = deps.now();
+    expect(await planRide({ ...deps, now: () => now++ }, { ...DRAFT, date: 'in:5' })).toMatchObject({ ok: true });
+  });
+
   it('un départ trop proche ou trop loin ne part pas, et on dit pourquoi', async () => {
     const { create, deps } = setup();
     expect(await planRide(deps, { ...DRAFT, date: '2027-01-09', time: '12:04' })).toEqual({ ok: false, error: 'Choisis une heure au moins 5 minutes à l’avance.' });

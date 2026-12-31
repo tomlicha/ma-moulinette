@@ -95,7 +95,7 @@ Précisé à la construction du lot 3 :
 Précisé à la construction du lot 4 :
 
 - Un seul délai minimum, 5 minutes, pour tous les rendez-vous : une heure tapée à la main aussi, au mur comme au panneau.
-- L'heure de « Dans 5 min » se compte à l'envoi, à la minute qui suit. Le serveur tolère 2 minutes d'écart.
+- L'heure de « Dans 5 min » se compte à l'envoi, à la minute ronde : celle qui suit, ou celle d'avant si la salle n'ouvrait alors pas tout de suite. Le serveur tolère 2 minutes d'écart.
 - La salle d'une telle sortie est ouverte aussitôt : la barre offre « Entrer » (ou « Brancher »).
 
 ## Ce qui ne change pas

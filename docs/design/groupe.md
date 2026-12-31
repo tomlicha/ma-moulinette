@@ -327,7 +327,7 @@ Entre « je rejoins » et « on roule », on attend en s'échauffant, sans perdr
 
 ### Rendez-vous de groupe (23 décembre 2026)
 
-Une séance de groupe peut être programmée de 30 minutes à 60 jours à l'avance : calendrier « À venir » (au mur du garage, ou pastille de l'ancien menu), inscription « J'y serai », fichier d'agenda, salle d'attente ouverte 10 minutes avant et départ à l'heure dite, sans « Partir maintenant ». Détail : [spec du calendrier](../superpowers/specs/2026-12-23-calendrier-design.md) et [plan](../superpowers/plans/2026-12-23-calendrier.md). Protocole version 5 (`groupOpen`, `eventCancelled`). Vérifié par les tests unitaires et le scénario `npm run e2e -- calendar`.
+Une séance de groupe peut être programmée de 5 minutes à 60 jours à l'avance : calendrier « À venir » (au mur du garage, ou pastille de l'ancien menu), inscription « J'y serai », fichier d'agenda, salle d'attente ouverte 10 minutes avant et départ à l'heure dite, sans « Partir maintenant ». Détail : [spec du calendrier](../superpowers/specs/2026-12-23-calendrier-design.md) et [plan](../superpowers/plans/2026-12-23-calendrier.md). Protocole version 5 (`groupOpen`, `eventCancelled`). Vérifié par les tests unitaires et le scénario `npm run e2e -- calendar`.
 
 ### Ce qui reste
 

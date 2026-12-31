@@ -21,8 +21,10 @@ export interface PlanRideDeps {
 export type PlanRideResult = { ok: true; id?: string; missed?: EventsFailure } | { ok: false; error: string };
 
 export async function planRide(deps: PlanRideDeps, form: PlanDraft): Promise<PlanRideResult> {
-  const startAt = soonStart(form.date, deps.now()) ?? parseStart(form.date, form.time);
-  const error = startError(startAt, deps.now());
+  // Une seule lecture de l'heure : « Dans 5 min » compté puis vérifié à deux instants serait refusé.
+  const now = deps.now();
+  const startAt = soonStart(form.date, now) ?? parseStart(form.date, form.time);
+  const error = startError(startAt, now);
   if (error) return { ok: false, error };
   const workout = baladeFromValue(form.workoutValue) ?? deps.workout(form.workoutValue);
   if (!workout) return { ok: false, error: 'Choisis une séance.' };

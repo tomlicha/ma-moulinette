@@ -32,8 +32,10 @@ module.exports = async function calendar({ browser, url }) {
   const posts = [];
   let online = []; // mes amis en ligne : la liste du compte et la réponse de la salle
   let away = []; // mes amis hors ligne : dans la liste du compte seulement
+  /** L'identifiant de la prochaine sortie prise : un autre pour une seconde, la page garde la première jusqu'à sa relecture. */
+  let newId = 'e-new';
   const apply = (body) => {
-    if (body.create) events.push({ ...base, ...body.create, id: 'e-new', name: USER.displayName, mine: true, joined: true, riders: [USER.displayName] });
+    if (body.create) events.push({ ...base, ...body.create, id: newId, name: USER.displayName, mine: true, joined: true, riders: [USER.displayName] });
     const invited = body.invite && events.find((x) => x.id === body.invite.id);
     if (invited) invited.asked = [...(invited.asked ?? []), body.invite.userId];
     const declined = body.decline && events.find((x) => x.id === body.decline);
@@ -865,6 +867,7 @@ module.exports = async function calendar({ browser, url }) {
     events.splice(events.findIndex((e) => e.id === 'e-new'), 1); // la suite compte ses sorties
 
     // Partir tout de suite : pas d'heure à donner, et la salle est déjà ouverte.
+    newId = 'e-soon';
     await poster(3);
     await hasActs('back,send');
     await pick('Jour', 'in:5');
@@ -875,14 +878,23 @@ module.exports = async function calendar({ browser, url }) {
       if (!/^La salle ouvre tout de suite/.test(s.hint ?? '') || !/Dans 5 min/.test(s.posters.at(-1))) return `aide = ${s.hint}, affiche = ${s.posters.at(-1)}`;
     });
     await shot(page, '9-tout-de-suite');
+    // Un jour repris : la case « Heure » revient, avec ce qu'on y avait.
+    await pick('Jour', 4);
+    await pick('Heure', '19:00');
+    await pick('Jour', 'in:5');
+    await pick('Jour', 4);
+    const back = await page.evaluate(() => { const c = document.querySelector('#garage-wall .wall-plan [aria-label="Heure"]'); return c.getBoundingClientRect().width ? c.value : null; });
+    if (back !== '19:00') steps.fail(`heure après « Dans 5 min » = ${back}`);
+    await pick('Jour', 'in:5');
     await act('send');
     await hasActs('plug,invite,cancel,poster,ics');
     await mark('partie : sa salle est ouverte, au mur', (s) => {
       const inMin = (posts.at(-1)?.create?.startAt - Date.now()) / 60_000;
       if (!(inMin > 3 && inMin <= 6)) return `départ dans ${inMin} min`;
-      if (s.main !== 'Brancher' || !/Départ/.test(s.chosen ?? '')) return `bouton = ${s.main}, affiche = ${s.chosen}`;
+      if (s.title !== 'Balade libre' || s.main !== 'Brancher' || !/Départ/.test(s.chosen ?? '')) return `barre = ${s.title}, bouton = ${s.main}, affiche = ${s.chosen}`;
     });
-    events.splice(events.findIndex((e) => e.id === 'e-new'), 1);
+    events.splice(events.findIndex((e) => e.id === 'e-soon'), 1);
+    newId = 'e-new';
     await page.keyboard.press('Escape');
     await atRest();
     await waitFor(page, () => document.activeElement?.dataset?.spot === 'door', 10_000);
@@ -928,6 +940,8 @@ module.exports = async function calendar({ browser, url }) {
     await sleep(500);
 
     // Cinq sorties : deux pages, par les flèches et au doigt.
+    // La salle ouverte de Léa garde sa marge jusqu'au dernier pas : partie, on n'y entrerait plus par la salle d'attente.
+    events.find((e) => e.id === 'e-open').startAt = Date.now() + 8 * 60_000;
     events.push(
       { ...base, id: 'e-4', name: 'Léa', friend: true, workout: session('Bosses'), startAt: inDays(4, 9, 0), riders: ['Léa'] },
       { ...base, id: 'e-5', name: 'Léa', friend: true, workout: session('Récup'), startAt: inDays(5, 9, 0), riders: ['Léa'] },
