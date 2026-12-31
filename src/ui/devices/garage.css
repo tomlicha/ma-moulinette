@@ -21,7 +21,8 @@ main:has([data-view='appareils']:not([hidden])) { max-width: none; padding: 0; }
 
 /* --- Titre et état du Bluetooth --- */
 .garage-head { flex: none; display: flex; flex-direction: column; align-items: center; gap: 6px; text-align: center; }
-.garage-title { margin: 0; font: 700 clamp(2.75rem, 5.6vw, 4.75rem)/.92 'Barlow Condensed', 'Arial Narrow', system-ui, sans-serif; letter-spacing: .01em; }
+/* L'interligne serré laisse le « g » de « garage » sortir de la boîte : la marge basse lui garde sa place au-dessus de l'interrupteur. */
+.garage-title { margin: 0; padding-bottom: .14em; font: 700 clamp(2.75rem, 5.6vw, 4.75rem)/.92 'Barlow Condensed', 'Arial Narrow', system-ui, sans-serif; letter-spacing: .01em; }
 .garage-status { margin: 0; display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 0 18px; color: var(--muted); font-size: .95rem; }
 .garage-status span:empty { display: none; }
 button.garage-help-link { min-height: 44px; padding: 0 4px; background: none; border: 0; border-radius: 6px; color: var(--accent); font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
