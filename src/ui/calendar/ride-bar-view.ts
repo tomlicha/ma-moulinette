@@ -5,6 +5,9 @@ import type { BarAct, BarButton, BarContent } from './wall-model';
 const ICON_AGENDA =
   '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M9 3v4M15 3v4M12 13v4M10 15h4"/></svg>';
 
+const ICON_POSTER =
+  '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 15V4M8 8l4-4 4 4M5 12v7a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-7"/></svg>';
+
 const make = <K extends keyof HTMLElementTagNameMap>(tag: K, cls: string) => {
   const e = document.createElement(tag);
   e.className = cls;
@@ -73,12 +76,20 @@ export class RideBarView {
   /** Le bouton de ce geste, gardé d'un rendu à l'autre : le focus reste. */
   private button(spec: BarButton): HTMLButtonElement {
     let b = this.byAct.get(spec.act);
+    // Le même geste passe du mot au dessin : le bouton est alors refait.
+    if (b && (b.dataset.icon !== undefined) !== !!spec.icon) {
+      b.remove();
+      b = undefined;
+    }
     if (!b) {
       b = make('button', 'wall-btn');
       b.type = 'button';
       b.dataset.act = spec.act;
       if (spec.act === 'ics') b.innerHTML = ICON_AGENDA;
-      else if (spec.act === 'back') {
+      else if (spec.icon) {
+        b.dataset.icon = '';
+        b.innerHTML = ICON_POSTER;
+      } else if (spec.act === 'back') {
         b.classList.add('wall-back');
         b.textContent = '‹';
       } else b.append(make('span', 'wall-btn-label'), make('span', 'wall-btn-detail'));
@@ -88,7 +99,7 @@ export class RideBarView {
     b.classList.toggle('wall-btn-main', spec.main);
     // `aria-disabled` et non `disabled` : le focus reste, et l'action ignore le toucher.
     b.setAttribute('aria-disabled', String(!!spec.disabled));
-    if (spec.act === 'ics' || spec.act === 'back') b.setAttribute('aria-label', spec.label);
+    if (spec.act === 'ics' || spec.act === 'back' || spec.icon) b.setAttribute('aria-label', spec.label);
     else {
       const [label, detail] = [b.children[0] as HTMLElement, b.children[1] as HTMLElement];
       write(label, spec.label);

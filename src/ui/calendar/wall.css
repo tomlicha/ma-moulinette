@@ -38,7 +38,7 @@ button.wall-btn { display: flex; flex-direction: column; align-items: center; ju
 button.wall-btn-main { min-width: 170px; border-color: var(--accent); background: var(--accent); color: var(--on-accent); font-size: 1.15rem; }
 .wall-btn-detail { font-size: .8rem; font-weight: 600; font-variant-numeric: tabular-nums; }
 button.wall-btn[data-act='cancel'] { border-color: transparent; color: var(--muted); text-decoration: underline; text-underline-offset: 3px; }
-button.wall-btn[data-act='ics'] { padding: 0 11px; border-color: transparent; }
+button.wall-btn[data-act='ics'], button.wall-btn[data-icon] { padding: 0 11px; border-color: transparent; }
 .wall-btn svg { width: 22px; height: 22px; }
 button.wall-btn:focus-visible { outline: 3px solid var(--fg); outline-offset: 1px; }
 

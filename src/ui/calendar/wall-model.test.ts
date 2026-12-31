@@ -46,6 +46,19 @@ describe('la barre d’une sortie', () => {
     expect(acts(b)).not.toContain('plug');
   });
 
+  it('la mienne : « Télécharger l’affiche » en orange ; quand « Entrer » ou « Brancher » l’est, elle passe en icône', () => {
+    const mine = ride({ mine: true });
+    expect(rideBar(mine, ctx()).buttons[0]).toEqual({ act: 'poster', label: 'Télécharger l’affiche', main: true });
+    const open = ctx(START - 342_000);
+    const icon = { act: 'poster', label: 'Télécharger l’affiche', main: false, icon: true };
+    expect(rideBar(mine, open).buttons.find((x) => x.act === 'poster')).toEqual(icon);
+    const blocked = rideBar(mine, { ...open, block: { text: 'Branche.', plug: true } });
+    expect(blocked.buttons.find((x) => x.act === 'poster')).toEqual(icon);
+    // Toute autre raison laisse la barre sans bouton orange : l'affiche n'a pas à le prendre.
+    expect(rideBar(mine, { ...open, block: { text: 'Termine d’abord.', plug: false } }).buttons.find((x) => x.act === 'poster')).toEqual(icon);
+    expect(rideBar(ride(), ctx()).buttons.map((x) => x.act)).not.toContain('poster');
+  });
+
   it('une invitation : « J’y serai » en orange, et « Non merci »', () => {
     const b = rideBar(ride({ joined: false, invitedBy: 'Marc' }), ctx());
     expect(b.buttons.slice(0, 2)).toMatchObject([{ act: 'join', label: 'J’y serai', main: true }, { act: 'decline', label: 'Non merci', main: false }]);

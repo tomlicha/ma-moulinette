@@ -42,10 +42,10 @@ describe('les gestes de la barre, le principal à part', () => {
     expect(rideGestures(event({ joined: true, visibility: 'friends' }), noon)).toEqual({ others: ['leave'] });
   });
 
-  it('la mienne : inviter d’abord, annuler à côté ; salle ouverte, entrer d’abord', () => {
-    expect(rideGestures(event({ joined: true, mine: true }), noon)).toEqual({ main: 'invite', others: ['cancel'] });
-    expect(rideGestures(event({ joined: true, mine: true }), at(18, 21))).toEqual({ main: 'enter', others: ['invite', 'cancel'] });
-    expect(rideGestures(event({ joined: true, mine: true }), at(18, 40))).toEqual({ main: 'enter', others: ['invite'] });
+  it('la mienne : son affiche d’abord, inviter et annuler à côté ; salle ouverte, entrer d’abord', () => {
+    expect(rideGestures(event({ joined: true, mine: true }), noon)).toEqual({ main: 'poster', others: ['invite', 'cancel'] });
+    expect(rideGestures(event({ joined: true, mine: true }), at(18, 21))).toEqual({ main: 'enter', others: ['invite', 'cancel', 'poster'] });
+    expect(rideGestures(event({ joined: true, mine: true }), at(18, 40))).toEqual({ main: 'enter', others: ['invite', 'poster'] });
   });
 
   it('annulée ou finie : rien', () => {
