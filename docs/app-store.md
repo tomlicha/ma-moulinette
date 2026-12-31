@@ -33,7 +33,7 @@ Un compte n'est pas nécessaire pour commencer à rouler.
 La compatibilité dépend du modèle de home trainer.
 ```
 
-Captures : `node tools/appstore/screenshots.cjs <dossier>` (iPhone 6,9 pouces 2868 × 1320, iPad 13 pouces 2752 × 2064 ; trainer simulé, serveur de dev).
+Captures : `node tools/appstore/screenshots.cjs <dossier>` (iPhone à Dynamic Island, écran moyen, 2622 × 1206, iPad 13 pouces 2752 × 2064 ; trainer simulé, serveur de dev).
 
 ## Confidentialité de l'app
 

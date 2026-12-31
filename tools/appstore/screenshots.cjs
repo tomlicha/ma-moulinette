@@ -1,5 +1,5 @@
 /**
- * Captures de la fiche App Store, aux tailles exigées : iPhone 6,9 pouces (2868 × 1320) et iPad 13 pouces (2752 × 2064),
+ * Captures de la fiche App Store, aux tailles exigées : iPhone à Dynamic Island, écran moyen (2622 × 1206) et iPad 13 pouces (2752 × 2064),
  * en paysage. `node tools/appstore/screenshots.cjs <dossier>`. Serveur de dev : le trainer simulé y est proposé.
  */
 const fs = require('node:fs');
@@ -9,7 +9,7 @@ const { startServer, sleep } = require('../e2e/lib.cjs');
 
 const OUT = path.resolve(process.argv[2] ?? 'captures-appstore');
 const DEVICES = {
-  iphone: { viewport: { width: 956, height: 440 }, deviceScaleFactor: 3 },
+  iphone: { viewport: { width: 874, height: 402 }, deviceScaleFactor: 3 },
   ipad: { viewport: { width: 1376, height: 1032 }, deviceScaleFactor: 2 },
 };
 
