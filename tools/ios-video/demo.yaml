@@ -6,20 +6,25 @@ appId: app.moulinette.ride
 - extendedWaitUntil:
     visible: "Brancher"
     timeout: 120000
+# Le garage 3D est construit : le panneau d'attente est parti.
+- extendedWaitUntil:
+    notVisible: "Le garage se prépare"
+    timeout: 90000
 - takeScreenshot: captures/1-accueil
 - tapOn: "Brancher"
 - tapOn:
     text: "OK|Allow|Autoriser"
     optional: true
-- extendedWaitUntil:
-    visible: "Mode démo.*"
+- tapOn: "Tous les réglages des appareils"
+- scrollUntilVisible:
+    element: "Mode démo.*"
     timeout: 30000
 - takeScreenshot: captures/2-appareils
 - tapOn: "Mode démo.*"
 - extendedWaitUntil:
     visible: "Connecté"
     timeout: 30000
-- tapOn: "Revenir au garage|Retour.*|Fermer"
+- tapOn: "Accueil"
 - extendedWaitUntil:
     visible: "Rouler"
     timeout: 30000
