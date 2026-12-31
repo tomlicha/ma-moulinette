@@ -42,6 +42,8 @@ const artSwatch = (svg: string) => `url("data:image/svg+xml,${encodeURIComponent
 /** La pastille d'une pièce : sa couleur, un reflet pour un métal, ses bandes quand elle en peint plusieurs ; le dessin d'une forme. */
 export function swatchOf(piece: Piece): string {
   if (piece.shape?.glasses) return glassesSwatch(piece.shape.glasses);
+  // Un modèle de vélo se reconnaît à son dessin, pas à ses peintures.
+  if (piece.shape?.bike) return artSwatch(pieceArt(piece));
   const paints = Object.values(piece.paint);
   if (!paints.length) return artSwatch(pieceArt(piece));
   if (paints.length === 1) return finish(paints[0]!);

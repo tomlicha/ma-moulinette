@@ -160,3 +160,17 @@ describe('le bouton d’achat (garage et « Ta tenue »)', () => {
     expect(buyButton(wheels!, 799, true)).toEqual({ id: 'roues-carbone', label: 'Il manque 1 goutte', enabled: false });
   });
 });
+
+describe('La Classique au vestiaire', () => {
+  it('se montre par un vélo dessiné à la couleur de son cadre, différent du vélo de triathlon', () => {
+    const drawing = (id: string) => {
+      const swatch = swatchOf(pieceById(id)!);
+      expect(swatch, id).toMatch(/^url\("data:image\/svg\+xml,/);
+      return decodeURIComponent(swatch.split('"')[1]!);
+    };
+    const classic = drawing('velo-classique');
+    expect(classic).toContain('#8f1d24');
+    const path = (svg: string) => /<path d="([^"]+)"/.exec(svg)![1];
+    expect(path(classic)).not.toBe(path(drawing('velo-triathlon')));
+  });
+});

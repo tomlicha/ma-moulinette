@@ -544,7 +544,8 @@ module.exports = async function garage({ browser, url }) {
     // Deux sous-menus à vélo : Tenue et Vélo ; le second s'ouvre sur le modèle. Un joueur neuf y a déjà le vélo de triathlon.
     await page.locator('#garage-wardrobe .gw-switch[aria-label="Partie"] button[data-key="bike"]').click();
     await sleep(300);
-    await steps.mark('vestiaire : le modèle', { homeSport: 'bike', slotOn: 'bike', tiles: 'origine,velo-triathlon', wardrobeFits: true });
+    // La Classique, à vendre à la boutique, se propose après.
+    await steps.mark('vestiaire : le modèle', { homeSport: 'bike', slotOn: 'bike', tiles: 'origine,velo-triathlon,velo-classique', wardrobeFits: true });
     await page.waitForFunction(() => [...document.querySelectorAll('#garage-wardrobe .gw-piece .gw-art')].every((a) => !a.classList.contains('gw-wait')), null, { timeout: 60_000 });
     await screenshot(page, path.join(ROOT, '.e2e', `garage-${activeProfile()?.name ?? 'desktop'}-modeles.png`));
     await page.locator('#garage-wardrobe .gw-slot[data-slot="frame"]').click();

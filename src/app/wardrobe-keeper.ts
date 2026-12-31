@@ -1,4 +1,4 @@
-import { checkWardrobe, EMPTY_WARDROBE, mergeWardrobes, type Wardrobe } from '../domain/progress/wardrobe/saved';
+import { addsTo, checkWardrobe, EMPTY_WARDROBE, mergeWardrobes, type Wardrobe } from '../domain/progress/wardrobe/saved';
 import type { SyncSource } from '../infra/sync/client';
 import type { SyncJournal } from '../infra/sync/journal';
 import type { SyncItem } from '../infra/sync/protocol';
@@ -47,8 +47,7 @@ export class WardrobeKeeper extends TypedEmitter<{ changed: [] }> implements Syn
       const merged = mergeWardrobes(theirs, this.current());
       this.write(merged);
       // Le compte ignorait des choix ou des achats faits ici (ou une app d'avant la boutique) : le tout repart avec un horodatage neuf.
-      const more = (k: 'choices' | 'bought') => Object.keys(merged[k] ?? {}).length > Object.keys(theirs[k] ?? {}).length;
-      if (more('choices') || more('bought')) this.journal.record('setting', SYNC_ID, merged);
+      if (addsTo(merged, theirs)) this.journal.record('setting', SYNC_ID, merged);
       this.emit('changed');
     }
   }

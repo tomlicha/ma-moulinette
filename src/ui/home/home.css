@@ -435,6 +435,8 @@ button.home-ride[data-act=wait] { cursor: progress; opacity: .7; }
   :where(:root:not([data-home=classic])) :is(.garage-panel, .home-seances)[data-side='left'] { left: 0; padding-left: max(18px, env(safe-area-inset-left)); transform: translateX(-100%); }
   :where(:root:not([data-home=classic])) :is(.garage-panel, .home-seances)[data-side='right'] { right: 0; padding-right: max(14px, env(safe-area-inset-right)); transform: translateX(100%); }
   :where(:root:not([data-home=classic])) :is(.garage-panel, .home-seances)[data-open] { transform: none; }
+  /* La marge de l'encoche rogne le vestiaire : il s'élargit d'autant, pour garder ses dix emplacements sur une rangée. */
+  :where(:root:not([data-home=classic])) #garage-wardrobe { --panel-w: calc(50vw + max(0px, env(safe-area-inset-right) - 14px)); }
   :where(:root:not([data-home=classic])) .garage-panel h2, :where(:root:not([data-home=classic])) .home-seances-head h2 { font-size: 1.7rem; }
   :where(:root:not([data-home=classic])) .home-kicker { font-size: .75rem; }
   :where(:root:not([data-home=classic])) .garage-panel-hint { font-size: .9rem; }

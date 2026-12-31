@@ -117,8 +117,10 @@ module.exports = async function boutique({ browser, url }) {
   // Personne ne les porte : ni le vélo ni les roues ne sont chargés au lancement.
   if (models.length) steps.fail(`modèles de la boutique chargés au lancement : ${[...new Set(models)].join(', ')}`);
 
+  // L'ancien menu est retenu : après un rechargement la page y est déjà, et la scène du garage ne se charge pas.
+  const classic = () => page.evaluate(() => document.documentElement.dataset.home === 'classic');
   const openCloset = async () => {
-    await press('#home-style-chip');
+    if (!(await classic())) await press('#home-style-chip');
     await waitFor(() => document.documentElement.dataset.home === 'classic');
     await press('#home-rider-open');
     await page.waitForSelector('dialog.progress-screen[open]');
@@ -144,7 +146,7 @@ module.exports = async function boutique({ browser, url }) {
 
   // L'achat et la tenue tiennent après un rechargement.
   await page.reload({ waitUntil: 'load' });
-  await page.waitForFunction(() => document.querySelector('[data-view="accueil"] .home')?.dataset.garage, null, { timeout: 60_000 });
+  await page.waitForFunction(() => document.documentElement.dataset.home === 'classic' || document.querySelector('[data-view="accueil"] .home')?.dataset.garage, null, { timeout: 60_000 });
   await sleep(800);
   await openCloset();
   await press('dialog.closet-screen [data-slot="wheels"]');

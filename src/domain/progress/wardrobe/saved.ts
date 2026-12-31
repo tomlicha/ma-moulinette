@@ -80,6 +80,12 @@ export function mergeWardrobes(winner: Wardrobe, other: Wardrobe): Wardrobe {
   return { choices: { ...other.choices, ...winner.choices }, outfit: { ...winner.outfit }, ...(runOutfit && { runOutfit }), ...(figure && { figure }), ...(bought && { bought }) };
 }
 
+/** `a` connaît un choix de niveau ou un achat que `b` ignore. */
+export function addsTo(a: Wardrobe, b: Wardrobe): boolean {
+  const extra = (mine: object | undefined, theirs: object | undefined) => Object.keys(mine ?? {}).some((k) => !Object.hasOwn(theirs ?? {}, k));
+  return extra(a.choices, b.choices) || extra(a.bought, b.bought);
+}
+
 /** Le personnage dessiné : celui choisi, sinon le cycliste d'origine. */
 export const figureOf = (wardrobe: Wardrobe): Figure => wardrobe.figure ?? 'm';
 
