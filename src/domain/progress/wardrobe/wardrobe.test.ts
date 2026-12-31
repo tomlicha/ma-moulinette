@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { pieceById, PIECES, RECORD_CHOICE, RECORD_PIECE, RECORD_SLOT, RUN_SLOTS, SLOTS, slotsOf, sportFor } from './pieces';
-import { choose, EMPTY_WARDROBE, kitsOf, offerAt, outfitOf, ownedPieces, paintsOf, pendingLevels, tryOn, trySlot, wear, withRecordJersey } from './wardrobe';
+import { choose, EMPTY_WARDROBE, kitsOf, offerAt, outfitOf, ownedPieces, paintsOf, pendingLevels, tryOn, trySlot, wear, wearingOnSegment, withRecordJersey } from './wardrobe';
 
 describe('catalogue des pièces', () => {
   it('a des identifiants uniques et des emplacements connus', () => {
@@ -312,7 +312,7 @@ describe('les maillots des records', () => {
 
   it('à pois : un haut blanc aux pois rouges, sans l’écusson du maillot choisi', () => {
     const worn = paintsOf(withRecordJersey(choisi, 'polka'));
-    expect([worn.jersey?.color, worn.jerseyAlt?.color, worn.jerseyAccent?.color, worn.dots]).toEqual([0xffffff, 0xffffff, 0xffffff, 0xe0182d]);
+    expect([worn.jersey?.color, worn.jerseyAlt?.color, worn.jerseyAccent?.color, worn.dots]).toEqual([0xffffff, 0xffffff, 0xffffff, 0xff0019]);
     expect(worn.logo).toBeUndefined();
     expect(worn.shorts?.color).toBe(0xf4f6f2);
   });
@@ -362,5 +362,22 @@ describe('porter ou non son maillot de record', () => {
 
   it('à pied, il ne se choisit pas', () => {
     expect(wear(tenue, [], 'jersey', RECORD_PIECE.polka, 'run')).toBe(tenue);
+  });
+});
+
+describe('le maillot le temps d’un segment', () => {
+  const tenue = { choices: {}, outfit: { jersey: 'jersey-corail' } };
+
+  it('se pose même sans l’avoir choisi, celui du segment, sans rien retenir', () => {
+    expect(kitsOf(tenue, undefined, 'polka').bike.dots).toBeDefined();
+    expect(kitsOf(tenue, 'green', 'polka').bike.dots).toBeDefined();
+    expect(kitsOf(tenue, 'green').bike).toEqual(paintsOf(tenue.outfit));
+    expect(tenue.outfit).toEqual({ jersey: 'jersey-corail' });
+  });
+
+  it('chez les autres, la tenue annoncée l’emporte sur le maillot que dit la salle', () => {
+    const dit = wearingOnSegment(tenue, 'polka').outfit;
+    expect(paintsOf(withRecordJersey(dit, 'green')).dots).toBeDefined();
+    expect(paintsOf(withRecordJersey(dit, undefined)).jersey?.color).toBe(0xff6b5a);
   });
 });

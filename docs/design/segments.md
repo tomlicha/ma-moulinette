@@ -104,6 +104,9 @@ Demande de Tom : le segment du chemin Duplessis n'était pas le bon, et le reste
   tenue. Le choix se fait au vestiaire (vélo, Maillot), où le maillot détenu est une case parmi les autres ; prendre un
   autre maillot, ou l'origine, le range. Il est retenu dans la tenue (`record-choice`), donc suivi par le compte et lu chez les
   autres. Il ne change rien à la physique ; à pied, la tenue ne change pas.
+- **Sur le segment** : qui détient le record du jour d'une montée ou d'un sprint enfile son maillot au départ du chrono,
+  même sans l'avoir choisi, et retrouve sa tenue à la sortie (`app/segment-jersey.ts`). La tenue annoncée à la salle le dit
+  (`record-choice` : `polka` ou `green`), les autres le voient.
 - **Les autres** : la page ne décide du maillot de personne. La salle relit les records du jour (`dayBests`, `server/room.ts`)
   à une arrivée, quand une page signale un temps envoyé (au plus toutes les 5 s) et toutes les 60 s tant qu'on roule, et ne
   diffuse que les changements (`jerseys`). Neuve ou réveillée, elle n'en dit rien tant qu'elle n'a pas lu la base.

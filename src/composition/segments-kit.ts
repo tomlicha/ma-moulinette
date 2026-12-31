@@ -1,3 +1,4 @@
+import { SegmentJersey } from '../app/segment-jersey';
 import { SegmentRecords } from '../app/segment-records';
 import { SegmentSession } from '../app/segment-session';
 import { segmentEligible } from '../domain/segments/eligibility';
@@ -36,6 +37,8 @@ export function createSegmentsKit(w: Wiring, ride: SegmentRide): void {
   // Demandé d'ici : le bandeau et sa feuille de style ne pèsent pas sur le lancement.
   void import('../ui/ride/segment-view').then((m) => (view = new m.SegmentView($('hud'), $('near')))).catch(() => {});
 
+  const jersey = new SegmentJersey(() => w.segmentJerseyChanged?.());
+  w.segmentJersey = () => jersey.current;
   const records = new SegmentRecords({
     userId: () => w.accountUserId,
     counts: ride.counts,
@@ -44,7 +47,10 @@ export function createSegmentsKit(w: Wiring, ride: SegmentRide): void {
     fetch: fetchBoards,
     send: sendEfforts,
     outbox: new SegmentOutbox(w.prefs),
-    board: (me, board) => screen.board(me, board),
+    board: (me, board) => {
+      jersey.board(me, board);
+      screen.board(me, board);
+    },
     ranked: (segmentId, day, all) => screen.ranked(segmentId, day, all),
     uploaded: () => w.recordsChanged?.(),
   });
@@ -58,6 +64,7 @@ export function createSegmentsKit(w: Wiring, ride: SegmentRide): void {
   });
   session.on('progress', (progress) => {
     screen.progress = progress;
+    jersey.progress(progress);
     w.ridePanel.map.overlay = progress && segmentMapOverlay(w.journey, progress.placed);
   });
 

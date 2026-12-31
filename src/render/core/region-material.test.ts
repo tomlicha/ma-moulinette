@@ -68,7 +68,7 @@ describe('mains nues', () => {
 
 describe('maillot à pois', () => {
   it('les pois ne couvrent que les zones du maillot, et seulement quand la tenue en a', () => {
-    const dotted = dottedOf({ dots: 0xe0182d });
+    const dotted = dottedOf({ dots: 0xff0019 });
     const on = (r: RegionName) => dotted[REGION[r]];
     expect((['jersey', 'jerseyAlt', 'jerseyAccent'] as const).map(on)).toEqual([1, 1, 1]);
     expect((['skin', 'shorts', 'frame', 'helmet'] as const).map(on)).toEqual([0, 0, 0, 0]);

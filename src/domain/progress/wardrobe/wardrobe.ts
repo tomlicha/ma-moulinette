@@ -1,8 +1,8 @@
 import { PIECES, pieceById, RECORD_CHOICE, RECORD_PAINTS, RECORD_PIECE, RECORD_SLOT, SLOTS, sportFor, type Paints, type Piece, type Slot, type WardrobeSport } from './pieces';
 import type { JerseyKind } from '../../segments/jerseys';
-import type { Wardrobe } from './saved';
+import { wearingOnSegment, type Wardrobe } from './saved';
 
-export { EMPTY_WARDROBE, type Wardrobe } from './saved';
+export { EMPTY_WARDROBE, wearingOnSegment, type Wardrobe } from './saved';
 
 /**
  * Le vestiaire (docs/design/defis.md) : à chaque niveau une pièce au choix parmi trois, plus rare tous les cinq
@@ -131,13 +131,16 @@ export function paintsOf(outfit: Wardrobe['outfit']): Paints {
 
 /** La tenue avec le maillot du record qu'on détient et qu'on a choisi de porter ; sinon sans celui qu'on aurait gardé. */
 export function withRecordJersey(outfit: Wardrobe['outfit'], kind: JerseyKind | undefined): Wardrobe['outfit'] {
-  if (kind && outfit[RECORD_CHOICE] === 'on') return { ...outfit, [RECORD_SLOT]: RECORD_PIECE[kind] };
+  // `on` : au vestiaire, partout ; `polka` ou `green` : le temps d'un segment, celui-là (`wearingOnSegment`).
+  const choice = outfit[RECORD_CHOICE];
+  const chosen = choice === 'polka' || choice === 'green' ? choice : choice === 'on' ? kind : undefined;
+  if (kind && chosen) return { ...outfit, [RECORD_SLOT]: RECORD_PIECE[chosen] };
   if (!(RECORD_SLOT in outfit)) return outfit;
   const { [RECORD_SLOT]: _, ...rest } = outfit as Record<string, string | undefined>;
   return rest;
 }
 
 /** Les couleurs des deux personnages : le cycliste avec la tenue du vélo, le coureur à pied avec celle de la course. */
-export function kitsOf(wardrobe: Wardrobe, record?: JerseyKind): { bike: Paints; run: Paints } {
-  return { bike: paintsOf(withRecordJersey(outfitOf(wardrobe, 'bike'), record)), run: paintsOf(outfitOf(wardrobe, 'run')) };
+export function kitsOf(wardrobe: Wardrobe, record?: JerseyKind, segment?: JerseyKind): { bike: Paints; run: Paints } {
+  return { bike: paintsOf(withRecordJersey(outfitOf(wearingOnSegment(wardrobe, segment), 'bike'), segment ?? record)), run: paintsOf(outfitOf(wardrobe, 'run')) };
 }

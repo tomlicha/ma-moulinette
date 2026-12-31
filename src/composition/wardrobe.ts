@@ -14,7 +14,7 @@ export function composeWardrobe(w: Wiring): void {
   w.syncSources.push(keeper);
   w.wardrobe = keeper;
 
-  const kits = () => import('../domain/progress/wardrobe/wardrobe').then((m) => m.kitsOf(keeper.current(), w.ownJersey?.()));
+  const kits = () => import('../domain/progress/wardrobe/wardrobe').then((m) => m.kitsOf(keeper.current(), w.ownJersey?.(), w.segmentJersey?.()));
   /** Le cycliste et le coureur à pied de la route portent chacun leur tenue, quel que soit le sport du garage ; le portrait suit le sport. */
   const dress = () =>
     void kits().then((k) => {

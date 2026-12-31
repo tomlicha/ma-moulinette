@@ -92,6 +92,20 @@ describe('les maillots dans la page', () => {
     expect(s.w.dressSport).toHaveBeenCalledTimes(1);
   });
 
+  it('sur un segment qu’on détient, la route enfile son maillot sans l’avoir choisi, puis retrouve la tenue', async () => {
+    const s = setup();
+    s.w.wardrobe.current = () => ({ choices: {}, outfit: {} });
+    s.rideSession.active = true;
+    s.w.segmentJersey = () => 'polka';
+    s.w.segmentJerseyChanged!();
+    await flush();
+    expect(s.road.dress.mock.calls.at(-1)![0].dots).toBeDefined();
+    s.w.segmentJersey = () => undefined;
+    s.w.segmentJerseyChanged!();
+    await flush();
+    expect(s.road.dress.mock.calls.at(-1)![0].dots).toBeUndefined();
+  });
+
   it('un temps envoyé : je relis le mien et le signale à la salle', async () => {
     const s = setup();
     s.w.recordsChanged!();
