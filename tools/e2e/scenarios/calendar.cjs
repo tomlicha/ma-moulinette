@@ -736,6 +736,13 @@ module.exports = async function calendar({ browser, url }) {
 
     // L'enseigne dit qui invite, sans rien toucher : la liste se relit d'elle-même chaque minute.
     await sleep(1000); // la première lecture : sans invitation
+    // Aucune sortie : l'affiche « + » est au mur dès le repos, avec son bouton.
+    await waitFor(page, () => { const b = document.querySelector('[data-spot="rides"]'); return !!b?.getBoundingClientRect().width; });
+    await mark('aucune sortie : l’affiche « + » au repos, à toucher', (s) => (!s.wall && s.rides && s.ridesClear ? undefined : `mur = ${s.wall}, affiches : ${s.rides}, dégagées : ${s.ridesClear}`));
+    await shot(page, '8-aucune-sortie');
+    await openWall('[data-spot="rides"]');
+    await mark('aucune sortie, au mur : « Proposer » à la première place', (s) => (s.wall && s.posters.join() === 'Proposer une sortie' && s.title === 'Aucune sortie prévue' ? undefined : `affiches = ${s.posters}, barre = ${s.title}`));
+    await closeWall();
     events.push(INVITEE);
     await waitFor(page, () => !!document.querySelector('.garage-sign:not([hidden])'), 120_000);
     await sleep(800);

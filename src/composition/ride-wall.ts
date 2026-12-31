@@ -6,7 +6,7 @@ import { failureText } from '../ui/calendar/calendar-model';
 import { FocusReturn } from '../ui/calendar/focus-return';
 import { sharePoster } from '../ui/calendar/poster-model';
 import { RideBarView } from '../ui/calendar/ride-bar-view';
-import { emptyBar, friendBar, posterLabel, posterTexts, rideBar, wallSubtitle, type BarAct, type BarContent } from '../ui/calendar/wall-model';
+import { emptyBar, friendBar, posterLabel, posterTexts, rideBar, wallSubtitle, type BarAct, type BarContent, wallSlots } from '../ui/calendar/wall-model';
 import { WallView, type WallViewState } from '../ui/calendar/wall-view';
 import { byId as $ } from '../ui/shared/dom';
 import { composePosterShare, type ShareImage } from './poster-share';
@@ -113,20 +113,17 @@ export function composeRideWall(w: Wiring, host: RideWallHost): RideWallKit {
     const on = scene();
     if (!on) return;
     const now = Date.now();
-    const rides = [0, 1, 2].map((i) => s.rides[i] && poster(s.rides[i], now, on));
+    const rides = s.rides.map((e) => poster(e, now, on));
     const drawing = forms.preview((courseId, workout) => on.art(courseId, workout))?.poster;
-    on.hang([...rides, drawing ?? (host.book.canPlan ? { kind: 'propose' } : undefined)]);
+    on.hang(wallSlots(rides, drawing ?? (host.book.canPlan ? ({ kind: 'propose' } as const) : undefined)));
   }
 
   function slots(s: WallState, now: number): WallViewState['posters'] {
     // En proposant, aucune n'est « la choisie » : on dessine la suivante.
     const chosen = forms.mode() === 'plan' ? undefined : s.selected?.id;
-    const rides = [0, 1, 2].map((i) => {
-      const e = s.rides[i];
-      return e && { id: e.id, label: posterLabel(e, now), selected: chosen === e.id };
-    });
+    const rides = s.rides.map((e) => ({ id: e.id, label: posterLabel(e, now), selected: chosen === e.id }));
     const drawing = scene() && forms.preview((courseId, workout) => scene()!.art(courseId, workout));
-    return [...rides, drawing ? { preview: drawing.label } : host.book.canPlan ? { propose: true as const } : undefined];
+    return wallSlots(rides, drawing ? { preview: drawing.label } : host.book.canPlan ? { propose: true as const } : undefined);
   }
 
   function content(s: WallState, now: number): BarContent {

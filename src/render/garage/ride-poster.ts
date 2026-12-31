@@ -62,11 +62,17 @@ function propose(g: CanvasRenderingContext2D, c: HTMLCanvasElement): void {
   g.setLineDash([22, 18]);
   g.strokeRect(36, 36, c.width - 72, c.height - 72);
   g.restore();
+  // Une pastille pleine : au repos, de biais, c'est elle qu'on voit.
   g.fillStyle = RED;
-  font(g, 220);
-  g.fillText('+', c.width / 2, c.height * 0.4);
+  g.beginPath();
+  g.arc(c.width / 2, c.height * 0.34, c.width * 0.27, 0, Math.PI * 2);
+  g.fill();
+  g.fillStyle = PAPER;
+  font(g, 360);
+  g.fillText('+', c.width / 2, c.height * 0.34);
+  g.fillStyle = RED;
   font(g, 92);
-  ['PROPOSER', 'UNE SORTIE'].forEach((line, i) => g.fillText(line, c.width / 2, c.height * 0.6 + i * 96));
+  ['PROPOSER', 'UNE SORTIE'].forEach((line, i) => g.fillText(line, c.width / 2, c.height * 0.68 + i * 96));
 }
 
 function ride(g: CanvasRenderingContext2D, p: Extract<WallPoster, { kind: 'ride' }>, at: { art: Box; titleY: number; whenY: number }): void {

@@ -104,6 +104,14 @@ function badge(e: GroupEvent, now: number): string | undefined {
   return e.mine ? 'Ta sortie' : undefined;
 }
 
+/**
+ * Les quatre places du mur : les trois sorties de la page, puis `extra` (« Proposer », ou l'affiche qui se dessine). Sans
+ * sortie, il prend la première place : la quatrième sort de l'écran au repos sur téléphone.
+ */
+export function wallSlots<R, X>(rides: readonly R[], extra: X): (R | X | undefined)[] {
+  return rides.length ? [rides[0], rides[1], rides[2], extra] : [extra];
+}
+
 export function posterTexts(e: GroupEvent, now: number): { title: string; when: string; badge?: string | undefined; cancelled: boolean } {
   return { title: e.workout.name, when: `${shortDay(e.startAt, now)} · ${timeText(e.startAt)}`, badge: badge(e, now), cancelled: e.cancelled };
 }

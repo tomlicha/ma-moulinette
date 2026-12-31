@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { Visitor } from '../../domain/garage/visitors';
 import type { GroupEvent } from '../../infra/net/events-protocol';
 import { failureText } from './calendar-model';
-import { emptyBar, friendBar, guestBar, posterLabel, posterTexts, rideBar, wallSubtitle } from './wall-model';
+import { emptyBar, friendBar, guestBar, posterLabel, posterTexts, rideBar, wallSubtitle, wallSlots } from './wall-model';
 
 const START = new Date(2027, 0, 10, 18, 30).getTime();
 const NOW = new Date(2027, 0, 9, 12).getTime();
@@ -156,5 +156,17 @@ describe('la barre quand on invite un ami vu à la porte', () => {
     const b = guestBar('Zoé', undefined, undefined, ctx2);
     expect(b.sub).toBe('Aucune sortie prévue');
     expect(acts(b)).toEqual(['back', 'propose']);
+  });
+});
+
+describe('les places au mur', () => {
+  it('les trois sorties de la page, puis « Proposer »', () => {
+    expect(wallSlots(['a', 'b', 'c'], '+')).toEqual(['a', 'b', 'c', '+']);
+    expect(wallSlots(['a'], '+')).toEqual(['a', undefined, undefined, '+']);
+  });
+
+  it('sans sortie, « Proposer » prend la première place : la seule qu’on voit partout au repos', () => {
+    expect(wallSlots([], '+')).toEqual(['+']);
+    expect(wallSlots([], undefined)).toEqual([undefined]);
   });
 });
