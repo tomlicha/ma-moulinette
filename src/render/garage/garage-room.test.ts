@@ -1,6 +1,6 @@
 import * as THREE from 'three/webgpu';
 import { describe, expect, it } from 'vitest';
-import { OBJECTS, ROOM, WALL_POSTERS, type Box } from '../../domain/garage/layout';
+import { OBJECTS, ROOM, WALL_POSTERS, wallPlaces, type Box } from '../../domain/garage/layout';
 import { placeBoxes, placeFaces, type Showcase } from '../../domain/garage/showcase';
 import { boardCanvasSize } from './garage-textures';
 import { WALL_BAND, wallFrame } from './garage-camera';
@@ -256,7 +256,7 @@ describe('le tableau, agrandi à la place du calendrier', () => {
     const f = wallFrame(844 / 390, WALL_BAND);
     const from = new THREE.Vector3(f.position.x, f.position.y, f.position.z);
     const seen = (o: THREE.Object3D | null): boolean => !o || (o.visible && seen(o.parent));
-    for (const b of WALL_POSTERS)
+    for (const b of [...WALL_POSTERS, wallPlaces(true, 1)[0]!])
       for (const z of [b.min[2] + 0.01, b.max[2] - 0.01])
         for (const y of [b.min[1] + 0.01, b.max[1] - 0.01]) {
           const ray = new THREE.Raycaster(from, new THREE.Vector3(b.min[0], y, z).sub(from).normalize());

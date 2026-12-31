@@ -29,6 +29,7 @@ Tom veut une meilleure façon de gérer les sorties de groupe : **des affiches, 
 - Jusqu'à trois affiches sont accrochées au mur de droite, les prochaines sorties d'abord. On les voit en biais : on reconnaît le paysage, pas le texte.
 - Les toucher mène au mur, comme « Amis ».
 - Sans aucune sortie (compte connecté), l'affiche « + Proposer une sortie » prend la première place et se voit dès le repos ; la toucher mène au mur. Demande de Tom, 31 décembre : avant, le mur restait nu.
+- Les affiches laissent un espace avec le coin du fond. Seule, « + » glisse au milieu du mur quand on se tourne vers lui ; au repos elle reste près du coin, où le bouton du son ne la cache pas (demande de Tom, 31 décembre).
 - La porte garde son enseigne et les noms des amis. Le menu peut couvrir le haut des affiches.
 
 ## Face au mur

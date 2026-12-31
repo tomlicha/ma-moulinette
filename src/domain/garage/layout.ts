@@ -45,18 +45,27 @@ export const OBJECTS: Record<GarageObject, Box> = {
   // Les chaussures de course sur leur paillasson, devant le banc.
   shoes: { min: [-1.73, 0, 0.07], max: [-0.87, 0.25, 0.49] },
   // Les affiches des sorties, au mur de droite.
-  rides: { min: [2.96, 1.29, -1.98], max: [3, 2, -0.45] },
+  rides: { min: [2.96, 1.29, -1.84], max: [3, 2, -0.45] },
 };
 
 /**
  * Les quatre affiches du mur de droite, les sorties de groupe (docs/superpowers/specs/2026-12-30-sorties-au-mur-design.md) :
- * 0,56 × 0,784 m, de gauche à droite vues de face, donc vers +z. Elles partent du coin du fond : au repos, les trois
- * premières se voient aussi sur ordinateur et tablette.
+ * 0,56 × 0,784 m, de gauche à droite vues de face, donc vers +z. Elles partent près du coin du fond, sans le toucher : au
+ * repos, les trois premières se voient aussi sur ordinateur et tablette.
  */
-export const WALL_POSTERS: readonly Box[] = [0, 1, 2, 3].map((i) => {
-  const z = -1.7 + i * 0.62;
-  return { min: [ROOM.halfWidth - 0.04, 1.208, z - 0.28], max: [ROOM.halfWidth, 1.992, z + 0.28] };
-});
+const wallPlace = (z: number): Box => ({ min: [ROOM.halfWidth - 0.04, 1.208, z - 0.28], max: [ROOM.halfWidth, 1.992, z + 0.28] });
+export const WALL_POSTERS: readonly Box[] = [0, 1, 2, 3].map((i) => wallPlace(-1.54 + i * 0.6));
+
+/**
+ * Les places du mur. `alone` : une seule affiche (« Proposer », aucune sortie), qui glisse du coin vers le milieu à mesure
+ * qu'on se tourne vers le mur (`facing`, de 0 à 1). Au repos, au milieu, le bouton du son la cacherait sur téléphone.
+ */
+export function wallPlaces(alone: boolean, facing: number): readonly Box[] {
+  if (!alone || facing === 0) return WALL_POSTERS;
+  const rest = (WALL_POSTERS[0]!.min[2] + WALL_POSTERS[0]!.max[2]) / 2;
+  const middle = (WALL_POSTERS[0]!.min[2] + WALL_POSTERS[3]!.max[2]) / 2;
+  return [wallPlace(rest + (middle - rest) * facing), ...WALL_POSTERS.slice(1)];
+}
 
 /** Le bureau sous l'ordinateur (décor). */
 /** La dalle de cet écran, au format large : le trajet s'y dessine en petit, et l'écran de la page s'ouvre dessus. */
