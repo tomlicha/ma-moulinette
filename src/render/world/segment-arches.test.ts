@@ -25,6 +25,10 @@ describe('les arches des segments', () => {
     expect([...marksOf('alpe-virage-21'), ...marksOf('alpe-virage-1')]).toEqual([]);
   });
 
+  it('aucune pour les secteurs ni les descentes, chronométrés en fond', () => {
+    expect([...marksOf('secteur-117-labelle'), ...marksOf('descente-117')]).toEqual([]);
+  });
+
   it('aucune pour les tours complets : leur parcours a son arche d’arrivée', () => {
     expect([...marksOf('tour-gp-montreal'), ...marksOf('tour-tremblant')]).toEqual([]);
   });

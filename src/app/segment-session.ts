@@ -27,8 +27,10 @@ export interface SegmentProgress {
 /** De quoi poser le plus long segment à plusieurs routes (un tour de vélodrome) au-delà de l'annonce, en m. */
 const LOOK_M = ANNOUNCE_M + 600;
 const SECTIONS = SEGMENTS.filter((s) => isSection(s.kind));
-const LAPS = SEGMENTS.filter((s) => s.kind === 'lap');
-const BENDS = SEGMENTS.filter((s) => s.kind === 'bend');
+/** À plusieurs routes et posés au fur et à mesure : au départ, la suite du trajet n'est pas encore connue. */
+const LONG = (['lap', 'round-trip'] as const).map((kind) => SEGMENTS.filter((s) => s.kind === kind));
+/** Ceux d'une même famille ne se chevauchent pas (un test le vérifie) : un chrono par famille les suit. */
+const UNSHOWN = (['bend', 'sector', 'descent'] as const).map((kind) => SEGMENTS.filter((s) => s.kind === kind));
 
 /** Un chrono qui tourne à part, sans rien montrer en route : seul son temps sort à la ligne. */
 const behind = (place: (legs: readonly Leg[]) => PlacedSegment[]) => ({ timer: new SegmentTimer(), place });
@@ -43,8 +45,8 @@ export class SegmentSession extends TypedEmitter<{
   progress: [progress: SegmentProgress | undefined];
 }> {
   private readonly timer = new SegmentTimer();
-  /** Les tours complets et les virages de l'Alpe, par-dessus les montées et les sprints. */
-  private readonly behind = [behind((legs) => placeLaps(legs, LAPS)), behind((legs) => placeSegments(legs, BENDS))];
+  /** Les tours complets, les allers-retours, les virages, les secteurs et les descentes, par-dessus les montées et les sprints. */
+  private readonly behind = [...LONG.map((family) => behind((legs) => placeLaps(legs, family))), ...UNSHOWN.map((family) => behind((legs) => placeSegments(legs, family)))];
   private shown = false;
 
   constructor(private readonly deps: SegmentSessionDeps) {

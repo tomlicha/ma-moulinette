@@ -6,7 +6,7 @@ dit ce qui est en place.
 
 ## En place (lots 1 à 4, 2026-12-30)
 
-- **Catalogue** (`src/domain/segments/catalog.ts`) : 39 segments, des routes et des portions fixes, dont deux tours complets et les 21 virages de l'Alpe. Placés sur le trajet à
+- **Catalogue** (`src/domain/segments/catalog.ts`) : 51 segments, des routes et des portions fixes, dont deux tours complets, les 21 virages de l'Alpe et, à Tremblant, des secteurs et des descentes. Placés sur le trajet à
   mesure qu'on avance : changer de route au carrefour change ce qui s'annonce.
 - **Arches** (`src/render/world/segment-arches.ts`) : départ et arrivée, avec une ligne au sol (blanche au départ, à damier
   à l'arrivée), visibles à 600 m, et des **barrières** des deux côtés sur les 50 m avant la ligne (`barrier.ts`). Près du
@@ -48,6 +48,34 @@ dit ce qui est en place.
   maillot. La montée entière (`alpe-dhuez-21`) se chronomètre en même temps et garde l'écran : un temps de virage tient en
   une ligne sous son chrono. À l'arrivée, les deux finissent ensemble et c'est la montée qui s'affiche.
 - **Au Hall of fame**, leur propre groupe, « Virages de l'Alpe ».
+
+## Mont-Tremblant (2026-12-31)
+
+Demande de Tom : le segment du chemin Duplessis n'était pas le bon, et le reste du parcours en manquait.
+
+| Segment | Sorte | Où (route, abscisses en m) | Longueur | Source |
+|---|---|---|---|---|
+| Montée Ryan vers la 117 | secteur | `ryan` 100 → 9340 | 9,2 km | la route entière |
+| Descente Ryan | descente | `ryan` 4780 → 5480 | 700 m, −4,7 % | profil mesuré |
+| 117 vers Labelle | secteur | `117` 880 → 22 490 | 21,6 km | Strava 4291158 |
+| Descente de la 117 | descente | `117` 5150 → 7190 | 2,0 km, −4,7 % | profil mesuré |
+| Côte de la 117 | montée | `117` 7190 → 5150 (retour) | 2,0 km, 4,7 % | profil mesuré |
+| 117 vers Tremblant | secteur | `117` 22 490 → 880 (retour) | 21,6 km | l'aller, retourné |
+| Côte Ryan | montée | `ryan` 5480 → 4780 (retour) | 700 m, 4,7 % | profil mesuré |
+| Montée Ryan vers le village | secteur | `ryan` 9340 → 100 (retour) | 9,2 km | l'aller, retourné |
+| Chemin Duplessis | montée | `duplessis` 1870 → 5350 | 3,5 km, 2,5 % | Strava 7405578 |
+| Chemin Duplessis jusqu'au demi-tour | secteur | `duplessis` 30 → 8780 | 8,8 km, +106 m | demande de Tom |
+| Chemin Duplessis aller-retour | aller-retour | `duplessis` 30 → bout → 30 | 17,6 km | demande de Tom |
+| Raidillon Duplessis | montée | `duplessis` 5700 → 5520 (retour) | 180 m, 8,3 % | Strava 10067711 (13,7 % sur Strava : notre profil est lissé) |
+| Descente Duplessis | descente | `duplessis` 5350 → 2630 (retour) | 2,7 km, −3,1 % | profil mesuré |
+
+- **Aller-retour** : en fond lui aussi, avec son propre chrono, car il part de la même ligne que la montée jusqu'au
+  demi-tour. Il est posé au fur et à mesure, comme un tour complet.
+- L'ancien « Chemin Duplessis » (380 m, `duplessis`) est remplacé : il n'avait aucun temps.
+- **Secteurs et descentes** : comme un tour complet, un chrono en fond (un par sorte), rien à l'écran en route, ni arche ni
+  maillot, pas d'aspiration coupée. Les montées ont leur arche et leur maillot à pois, comme ailleurs.
+- L'exploration des segments de Strava (`/segments/explore`) est refusée à l'application : les segments sans numéro
+  Strava ci-dessus viennent du profil de nos routes et de noms relevés sur des sites publics.
 
 ## Records et classement (compte connecté)
 
@@ -93,7 +121,7 @@ l'abandonnent aussi. La course à pied n'a pas de segments.
 
 Ouvert depuis l'accueil : au garage, l'étage du haut de la vitrine (les deux maillots, un podium, sa plaque) ou « Records »
 au menu ; avec l'ancien menu, la pastille du podium. En tête, qui porte chaque
-maillot en ce moment ; dessous, les 16 segments rangés par parcours (chiffres et record du jour) et, pour le segment choisi,
+maillot en ce moment ; dessous, les segments rangés par parcours (chiffres et record du jour) et, pour le segment choisi,
 les dix meilleurs temps de tous les temps (un par coureur, avec la date, sa ligne marquée) — jamais le poids ni la puissance
 des autres. Un visiteur est invité à se connecter ; sans réponse du serveur, « Réessayer ». La fenêtre
 (`src/ui/segments/`, `src/app/hall-of-fame.ts`) n'est chargée qu'à sa première ouverture et se ferme par la croix, Échap ou
