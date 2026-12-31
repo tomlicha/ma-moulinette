@@ -9,8 +9,8 @@ import { ICON_CLOSE } from '../whatsnew/whats-new-art';
 
 export interface WallViewState {
   subtitle: string;
-  /** Les quatre emplacements, dans l'ordre : une sortie, « Proposer une sortie », ou rien. */
-  posters: ({ id: string; label: string; selected: boolean } | { propose: true } | undefined)[];
+  /** Les quatre emplacements, dans l'ordre : une sortie, « Proposer une sortie » (ou l'aperçu qui se dessine), ou rien. */
+  posters: ({ id: string; label: string; selected: boolean } | { propose: true } | { preview: string } | undefined)[];
   hasPrev: boolean;
   hasNext: boolean;
 }
@@ -91,8 +91,12 @@ export class WallView {
       b.hidden = !p;
       if (!p) return;
       const ride = 'id' in p;
-      b.setAttribute('aria-label', ride ? p.label : 'Proposer une sortie');
-      b.dataset.kind = ride ? 'ride' : 'propose';
+      b.setAttribute('aria-label', ride ? p.label : 'preview' in p ? p.preview : 'Proposer une sortie');
+      b.dataset.kind = ride ? 'ride' : 'preview' in p ? 'preview' : 'propose';
+      // L'aperçu se regarde : il ne se touche pas.
+      b.tabIndex = 'preview' in p ? -1 : 0;
+      if ('preview' in p) b.setAttribute('aria-disabled', 'true');
+      else b.removeAttribute('aria-disabled');
       if (ride) b.setAttribute('aria-pressed', String(p.selected));
       else b.removeAttribute('aria-pressed');
     });
@@ -135,7 +139,7 @@ export class WallView {
     // Safari ne donne pas le focus au bouton touché : sans cela, l'anneau resterait sur l'affiche quittée.
     this.posters[i]!.focus({ preventScroll: true });
     if ('id' in p) this.actions.pick(p.id);
-    else this.actions.propose();
+    else if ('propose' in p) this.actions.propose();
   }
 
   private release(x: number, y: number): void {

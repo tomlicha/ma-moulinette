@@ -57,11 +57,17 @@ export class RideBarView {
         }),
       );
     }
-    b.buttons.forEach((spec, i) => {
+    const back = b.buttons.find((s) => s.act === 'back');
+    const rest = b.buttons.filter((s) => s !== back);
+    if (back) {
+      const button = this.button(back);
+      if (this.host.firstChild !== button) this.host.prepend(button);
+    } else this.byAct.get('back')?.remove();
+    rest.forEach((spec, i) => {
       const button = this.button(spec);
       if (this.buttons.children[i] !== button) this.buttons.insertBefore(button, this.buttons.children[i] ?? null);
     });
-    while (this.buttons.children.length > b.buttons.length) this.buttons.lastElementChild!.remove();
+    while (this.buttons.children.length > rest.length) this.buttons.lastElementChild!.remove();
   }
 
   /** Le bouton de ce geste, gardé d'un rendu à l'autre : le focus reste. */
@@ -72,12 +78,17 @@ export class RideBarView {
       b.type = 'button';
       b.dataset.act = spec.act;
       if (spec.act === 'ics') b.innerHTML = ICON_AGENDA;
-      else b.append(make('span', 'wall-btn-label'), make('span', 'wall-btn-detail'));
+      else if (spec.act === 'back') {
+        b.classList.add('wall-back');
+        b.textContent = '‹';
+      } else b.append(make('span', 'wall-btn-label'), make('span', 'wall-btn-detail'));
       b.addEventListener('click', () => this.onAct(spec.act));
       this.byAct.set(spec.act, b);
     }
     b.classList.toggle('wall-btn-main', spec.main);
-    if (spec.act === 'ics') b.setAttribute('aria-label', spec.label);
+    // `aria-disabled` et non `disabled` : le focus reste, et l'action ignore le toucher.
+    b.setAttribute('aria-disabled', String(!!spec.disabled));
+    if (spec.act === 'ics' || spec.act === 'back') b.setAttribute('aria-label', spec.label);
     else {
       const [label, detail] = [b.children[0] as HTMLElement, b.children[1] as HTMLElement];
       write(label, spec.label);

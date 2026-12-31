@@ -62,6 +62,14 @@ Tom veut une meilleure façon de gérer les sorties de groupe : **des affiches, 
 
 La barre devient quatre cases, **Quand · Quoi · Où · Avec**, et le bouton « Afficher ». L'affiche se dessine à la place de « Proposer » à mesure qu'on choisit. Les cases partent du choix de l'accueil, dans une heure environ, « Tout le monde », comme le formulaire d'aujourd'hui, avec les mêmes limites.
 
+Précisé à la construction du lot 2 :
+
+- « Quand » est un choix du jour (« Aujourd’hui », « Demain », « Sam. 2 »…) et une heure.
+- La phrase d'aide du formulaire est en haut du mur ; une erreur la remplace.
+- « Retour » et Échap ramènent à la barre des sorties ; Échap une seconde fois quitte le mur.
+- « Inviter » une sortie : la barre devient la rangée de tous mes amis, avec l'état de chacun.
+- « Inviter » un ami vu à la porte : on choisit l'affiche, ou on en propose une ; il est alors invité dans la foulée.
+
 ## L'affiche
 
 - **La montagne est la séance** : la hauteur suit l'intensité, la largeur la durée. Un 2 × 20 fait deux sommets ; un bloc court n'est qu'une épaule. Les séances très hachées sont regroupées.
@@ -99,7 +107,7 @@ Sur mes sorties seulement. Une image de 1080 × 1440, dessinée par la page, san
 3. **Télécharger l'affiche.**
 4. **Partir tout de suite.**
 
-Tant que le lot 2 n'est pas là, « Proposer une sortie » et « Inviter » ouvrent les écrans d'aujourd'hui.
+Depuis le lot 2, « Proposer une sortie » et « Inviter » se font au mur.
 
 ## Vérifications
 

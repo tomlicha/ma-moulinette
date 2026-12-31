@@ -19,6 +19,11 @@ export interface InviteChoice {
 
 export type InviteResult = { ok: true } | { ok: false; reason: EventsFailure };
 
+/** Ce qu'il en est d'un ami pour une sortie. */
+export function inviteState(e: GroupEvent, uid: string): InviteState {
+  return e.going.includes(uid) ? 'going' : e.asked.includes(uid) ? 'asked' : e.riders.length >= MAX_REGISTERED ? 'full' : 'ask';
+}
+
 export interface InviteBook {
   readonly events: readonly GroupEvent[];
   change(change: EventChange): Promise<InviteResult>;
@@ -46,13 +51,16 @@ export class InviteFlow {
   choices(now: number): InviteChoice[] {
     const guest = this.who;
     if (!guest) return [];
-    const state = (e: GroupEvent): InviteState =>
-      e.going.includes(guest.uid) ? 'going' : e.asked.includes(guest.uid) ? 'asked' : e.riders.length >= MAX_REGISTERED ? 'full' : 'ask';
-    return invitable(this.book.events, now).map((event) => ({ event, state: state(event) }));
+    return invitable(this.book.events, now).map((event) => ({ event, state: inviteState(event, guest.uid) }));
   }
 
   send(eventId: string): Promise<InviteResult> {
     return this.invite(eventId, this.who);
+  }
+
+  /** Invite une personne précise (la rangée d'amis du mur). */
+  sendTo(eventId: string, guest: Guest): Promise<InviteResult> {
+    return this.invite(eventId, guest);
   }
 
   /** Programme un rendez-vous, puis y invite la personne choisie ; refusée seule, l'invitation laisse le rendez-vous pris. */
