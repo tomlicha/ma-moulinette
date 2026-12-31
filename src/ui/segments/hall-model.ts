@@ -34,6 +34,7 @@ const AREAS: readonly [SegmentArea, string][] = [
   ['erables', 'Les Érables'],
   ['montreal', 'Montréal'],
   ['alpe', 'Alpe d’Huez'],
+  ['virages-alpe', 'Virages de l’Alpe'],
   ['tremblant', 'Mont-Tremblant'],
   ['arc-en-ciel', 'Arc-en-ciel'],
 ];

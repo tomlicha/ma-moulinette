@@ -264,7 +264,7 @@ describe.each([
       const out = front.clone().multiplyScalar(Math.cos(th)).addScaledVector(side, Math.sin(th));
       let checked = 0;
       // De sous le col jusque sous les oreilles : plus haut, le crâne ressort, et c'est voulu.
-      for (let t = 0.04; t <= 0.11; t += 0.004) {
+      for (let t = 0.032; t <= 0.11; t += 0.004) {
         const skin = base.clone().addScaledVector(dir, t).addScaledVector(out, r(t));
         if (toLocal(F, skin.x, skin.y, skin.z)[1] > -0.055) break;
         checked++;

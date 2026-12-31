@@ -203,6 +203,7 @@ const SCENARIOS = {
   ],
   journey: ['src/ui/home/garage-journey*', 'src/ui/account/{account-chip,connection-rows,integration-events}.ts', 'src/composition/{garage-kit,account}.ts'],
   news: ['src/ui/whatsnew/**', 'src/app/{whats-new,whats-new-marks}.ts', 'src/composition/{whatsnew,whatsnew-ready}.ts', 'src/domain/whatsnew/{entries,unseen}.ts'],
+  demenagement: ['worker/front-door.ts', 'tools/offline/departure.mjs', 'tools/offline/sw.js'],
   update: [
     'src/app/app-updater.ts', 'src/infra/offline/**', 'src/ui/shared/update-chip.*', 'src/ui/shared/update-invite*', 'src/app/{update-invite,incoming-news}.ts', 'src/composition/{update,update-invite,platform}.ts', 'tools/offline/**',
     'tools/news/**', 'src/infra/net/news-feed.ts', 'src/domain/whatsnew/incoming.ts', 'src/ui/whatsnew/{news-card-body.ts,whats-new-art.ts,whatsnew.css}',
@@ -234,7 +235,7 @@ const SCENARIOS = {
     'src/domain/course/athletics-track.ts', 'src/render/world/{athletics-infield,velodrome}.ts', 'src/render/ride-view.ts',
     'src/ui/home/{course-picker,course-selection,home-view,home-course-art,home-scenes}.ts',
   ],
-  coquille: ['src/infra/sensors/ble/{install-native-bluetooth,native-bluetooth,uuid}.ts', 'src/infra/native/**', 'src/ui/devices/device-chooser.*'],
+  coquille: ['src/infra/sensors/ble/{install-native-bluetooth,native-bluetooth,uuid}.ts', 'src/infra/native/**', 'src/ui/devices/device-chooser.*', 'src/ui/devices/devices-view.ts'],
 };
 
 // Chaque scénario est aussi réveillé par son propre fichier.

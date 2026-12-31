@@ -1,7 +1,7 @@
 import * as THREE from 'three/webgpu';
 import { attribute, texture as sample } from 'three/tsl';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { SEGMENTS, type Segment, type SegmentLeg } from '../../domain/segments/catalog';
+import { isSection, SEGMENTS, type Segment, type SegmentLeg } from '../../domain/segments/catalog';
 import { climbCategory } from '../../domain/segments/category';
 import { segmentFigures } from '../../domain/segments/format';
 import { PALETTE } from '../core/palette';
@@ -59,8 +59,8 @@ const endOf = (leg: SegmentLeg) => (leg.forward ? leg.to : leg.from);
 
 /** Les arches à poser : les segments dont toutes les routes sont dans le monde affiché. */
 export function segmentMarks(edges: ReadonlySet<string>): SegmentMark[] {
-  // Un tour complet se court sous l'arche d'arrivée de son parcours : pas d'arche à lui.
-  return SEGMENTS.filter((s) => s.kind !== 'lap' && s.legs.every((l) => edges.has(l.edgeId))).flatMap((segment): SegmentMark[] => {
+  // Ni pour un tour complet, sous l'arche d'arrivée de son parcours, ni pour les virages, que leurs panneaux disent.
+  return SEGMENTS.filter((s) => isSection(s.kind) && s.legs.every((l) => edges.has(l.edgeId))).flatMap((segment): SegmentMark[] => {
     const first = segment.legs[0]!;
     const last = segment.legs[segment.legs.length - 1]!;
     const mark = (at: SegmentMark['at'], leg: SegmentLeg, s: number, text: string) => ({ segmentId: segment.id, at, edgeId: leg.edgeId, s, forward: leg.forward, text });

@@ -310,6 +310,15 @@ const NECK_RELIEF = (sn: number, adamsApple: boolean): Bump[] => {
 };
 
 /**
+ * Col montant du maillot : hauteur au-dessus de la base du cou, le long du cou, selon le tour (0 : devant). Bas sous la
+ * gorge, haut à la nuque, comme un col de maillot de cycliste.
+ */
+export const collarHeight = (th: number) => {
+  const back = (1 - Math.cos(th)) / 2;
+  return lerp(-0.004, 0.037, smooth(0.02, 0.9, back));
+};
+
+/**
  * Cou. Le corps n'en garde que le bas, sous le col du maillot (`collar`) ; la tête en reprend la totalité, sans
  * col, fondue dans la mâchoire : le seul raccord entre les deux maillages passe à l'intérieur du col.
  */
@@ -319,8 +328,10 @@ export function neckTube(pose: Pose, collar: boolean, shape: TorsoShape = FIGURE
   const chestDir = neckBase.clone().sub(vec(pose.joints.thorax)).normalize();
   const headBase = vec(pose.joints.headBase);
   const neckStart = neckBase.clone().addScaledVector(chestDir, -0.05);
+  const elevation = Math.asin(headBase.clone().sub(neckBase).normalize().y);
+  const back = shape.neckBack * smooth(Math.PI / 3, (Math.PI * 17) / 36, elevation);
+  for (const p of [neckStart, neckBase]) p.z -= back;
   const sn = neckStart.distanceTo(neckBase);
-  const collarTop = sn + 0.022; // col bas, à la base du cou
   const skin = chainSkin([bone('chest'), bone('neck'), bone('head')], [{ s: sn, w: 0.03 }, { s: sn + DEFAULT_BODY.neck, w: 0.03 }]);
   return {
     points: [neckStart, neckBase, headBase, headBase.clone().addScaledVector(F.axis, 0.03)],
@@ -330,13 +341,17 @@ export function neckTube(pose: Pose, collar: boolean, shape: TorsoShape = FIGURE
       const t = (s - sn) / DEFAULT_BODY.neck;
       // Cou de sportif sec : 11 cm de large, plus profond vers la nuque ; pomme d'Adam devant, et les deux
       // sterno-cléido-mastoïdiens qui montent en biais du creux du sternum vers l'arrière des oreilles.
-      const side = lerp(0.054, 0.05, t);
-      const bare = CHUNK.neck * shape.neck * ovalRadius(th, lerp(0.05, 0.045, t), lerp(0.062, 0.055, t), side, side);
+      // À sa base, il s'évase vers les épaules et la nuque : c'est le départ des trapèzes, pas un tuyau.
+      const root = 1 - smooth(-0.1, 0.45, t);
+      const side = lerp(0.053, 0.05, t) + 0.007 * root;
+      const bare = CHUNK.neck * shape.neck * ovalRadius(th, lerp(0.05, 0.045, t), lerp(0.062, 0.055, t) + 0.006 * root, side, side);
       // Les reliefs de la peau ne vont pas sous le col : ils froisseraient le tissu.
       if (!collar) return bare + (shape.neckRelief ?? 1) * bumps(NECK_RELIEF(sn, shape.adamsApple), s, th);
-      return bare + (s < collarTop ? 0.004 * smooth(collarTop, collarTop - 0.004, s) : 0) + ridge(s, collarTop - 0.002, 0.0015);
+      // Le tissu du col : 4 mm d'épaisseur, sans ressaut (son bord est la coupe de `bodyImplicit` et le bourrelet de
+      // `collarRim`) ; un ressaut du rayon marquait le maillot de facettes en dents de scie sous le col.
+      return bare + 0.004;
     },
-    region: (s) => (collar && s < collarTop ? REGION.jersey : REGION.skin),
+    region: () => (collar ? REGION.jersey : REGION.skin),
     skin,
   };
 }
@@ -562,13 +577,15 @@ export function bodyImplicit(pose: Pose, seated: boolean, hands: HandOptions, sh
   // L'avant-bras s'arrête 3 cm avant le poignet : la main (hand.ts), une surface plus fine, reprend de là.
   const forearmL = clipForearm(armL, pose, 'l', 1);
   const forearmR = clipForearm(armR, pose, 'r', -1);
-  // Bas du cou avec le col, coupé juste sous le haut du col ; le reste du cou appartient à la tête.
+  // Bas du cou avec le col, coupé au bord du col ; le reste du cou appartient à la tête.
   const collared = new Tube(neckTube(pose, true, shape));
-  const neckBase = vec(pose.joints.neckBase);
-  const neckDir = vec(pose.joints.headBase).sub(neckBase).normalize();
-  const cut = neckBase.clone().addScaledVector(neckDir, 0.006);
+  const [start, base] = collared.spec.points as [Vector3, Vector3];
+  const sn = start.distanceTo(base);
   const neckStub: Shape = {
-    sdf: (x, y, z) => smax(collared.sdf(x, y, z), (x - cut.x) * neckDir.x + (y - cut.y) * neckDir.y + (z - cut.z) * neckDir.z, 0.004),
+    sdf: (x, y, z) => {
+      const at = collared.locate(x, y, z);
+      return smax(collared.sdf(x, y, z), at.s - sn - collarHeight(at.theta), 0.004);
+    },
     // Tout ce que le corps garde du cou est du maillot : la peau du cou appartient à la tête.
     regionAt: () => REGION.jersey,
     skinAt: (p) => collared.skinAt(p),

@@ -4,7 +4,7 @@ import { REAL_LANDMARKS } from './landmarks-data';
 import { placeLandmarks } from './real-landmarks';
 
 /**
- * L'Alpe d'Huez, la vraie, dans le monde des Érables : la D 211 du centre du Bourg-d'Oisans à la station, 14,6 km, ses
+ * L'Alpe d'Huez, la vraie, dans le monde des Érables : la D 211 du centre du Bourg-d'Oisans à la station, 15,2 km, ses
  * 21 virages et ses rampes à plus de 10 %, au bout de la vallée de la Romanche qui part du Village. Tracé et altitudes
  * réels (tools/routes/alpe-dhuez.mjs) à l'échelle 1 ; pour la raccorder, deux choses seulement changent
  * (docs/design/vraies-routes.md) : elle est **tournée d'un quart de tour** (elle monte vers le nord-ouest, à l'écart
@@ -82,11 +82,11 @@ export const ALPE_EDGES: EdgeDef[] = [
     // Pente maximale mesurée : 13,4 % (au 10e kilomètre). Deux branches de lacet sont à 28 m l'une de l'autre au plus près.
     maxGradePct: 14,
     minSeparationM: 25,
-    numberedHairpins: true,
+    numberedHairpins: 21,
     datumM: ALPE_DATUM_M,
   },
   {
-    // Le retour sans les 14 km de descente : de la station au Village, d'un seul câble, en 90 s. À sens unique, pour
+    // Le retour sans les 15 km de descente : de la station au Village, d'un seul câble, en 90 s. À sens unique, pour
     // que l'Alpe se monte toujours à la force des jambes.
     id: CABLE_ID,
     name: 'Téléphérique de l’Alpe',
@@ -107,7 +107,7 @@ export const ALPE_COURSE: CourseDef = {
   id: 'alpe-dhuez',
   name: 'Alpe d’Huez',
   emoji: '🏔️',
-  description: 'La vraie montée : 14 km et 21 virages du Bourg-d’Oisans à la station, puis la descente ou le téléphérique.',
+  description: 'La vraie montée : 15 km et 21 virages du Bourg-d’Oisans à la station, puis la descente ou le téléphérique.',
   tagline: 'Oisans · Été',
   credit: 'Tracé © les contributeurs d’OpenStreetMap (ODbL) · relief IGN (Licence Ouverte).',
   guide: [D211_ID],

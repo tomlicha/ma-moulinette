@@ -25,14 +25,13 @@ Les gestes à faire à la main, dans l'ordre. Plan : [superpowers/plans/2026-12-
 
 ## Avant la bascule
 
+- **Sorties en attente** : envoyer celles qui restent sur l'ancienne adresse ; elles ne suivent pas.
 - **App iOS**, si des testeurs l'ont : leur livrer une version construite avec `npm run ios:sync` (elle pointe vers
   `mamoulinette.com`), au plus près de la bascule : la connexion Strava n'y marche qu'après.
-- **Search Console** : ajouter la propriété « Préfixe de l'URL » `https://ma-moulinette-ride.moulinette-ride.workers.dev/`,
-  choisir la validation par fichier HTML et noter le nom du fichier `google….html` : il entre dans le code du lot 2.
 
-## Jour de la bascule (lot 2)
+## Jour de la bascule (PR du lot 2)
 
-Ne fusionner la PR du lot 2 que ce jour-là : une fois fusionnée, le déploiement de nuit bascule de lui-même.
+Ne fusionner la PR que le jour voulu : une fois fusionnée, le déploiement automatique bascule de lui-même.
 
 1. Fusionner, lancer « Déploiement de production ».
 2. Aussitôt, chez Strava (<https://www.strava.com/settings/api>) : « Authorization Callback Domain » =
@@ -44,9 +43,22 @@ Ne fusionner la PR du lot 2 que ce jour-là : une fois fusionnée, le déploieme
 6. **Vérifier** sur le nouveau domaine : connexion Strava, envoi d'une sortie, intervals.icu, Nolio ; l'ancienne adresse
    renvoie vers la nouvelle.
 
+Sur un navigateur qui avait déjà l'application (elle y marche hors ligne), l'ancienne adresse affiche **encore une
+fois l'ancienne page** : toucher « Mettre à jour », ou fermer tous ses onglets et la rouvrir. La visite d'après est
+redirigée. Sur un navigateur neuf, la redirection est immédiate.
+
+Un cycliste connecté qui passe par l'ancienne adresse **arrive connecté** : la redirection emporte sa session (ticket de
+2 minutes à usage unique, une fois par navigateur). Sans ce passage (adresse nouvelle tapée directement, icône de
+l'écran d'accueil, app iOS), il se reconnecte. Une fois le script de départ aux commandes, l'ancienne
+adresse ne s'ouvre plus hors ligne : il faut être passé une fois en ligne sur la nouvelle.
+
 ## Après la bascule
 
+- **Search Console, ancienne adresse** : ajouter la propriété « Préfixe de l'URL »
+  `https://ma-moulinette-ride.moulinette-ride.workers.dev/`, choisir la validation par fichier HTML, et donner le nom du
+  fichier `google….html` : une petite PR le fait servir à l'ancienne adresse (tout le reste y est redirigé).
 - **Search Console** : ajouter la propriété « Domaine » `mamoulinette.com` (validation par un enregistrement DNS dans
-  Cloudflare), envoyer `https://mamoulinette.com/sitemap.xml`, puis, depuis l'ancienne propriété, « Changement d'adresse ».
-- **48 h après** : passer la redirection de 302 à 301.
+  Cloudflare) et envoyer `https://mamoulinette.com/sitemap.xml`.
+- **48 h après** : passer la redirection de 302 à 301 ; **ensuite seulement**, depuis l'ancienne propriété,
+  « Changement d'adresse » (Google attend un 301, et c'est alors que le référencement passe au nouveau nom).
 - Garder la redirection au moins un an, et le nom renouvelé.

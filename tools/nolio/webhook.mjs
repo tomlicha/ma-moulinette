@@ -5,7 +5,7 @@
 import { spawnSync } from 'node:child_process';
 
 const API = 'https://www.nolio.io/api/v2/app/webhook/';
-const URL_WEBHOOK = 'https://ma-moulinette-ride.moulinette-ride.workers.dev/api/integrations/nolio/webhook';
+const URL_WEBHOOK = 'https://mamoulinette.com/api/integrations/nolio/webhook';
 const pat = process.env.NOLIO_PAT?.trim();
 if (!pat) throw new Error('NOLIO_PAT absent : voir l’en-tête de ce fichier.');
 

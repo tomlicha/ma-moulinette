@@ -2,7 +2,7 @@
 // Les cabines célestes (docs/design/route-arc-en-ciel.md, « L'ascenseur céleste ») : dans l'application, une sortie de la
 // Route Arc-en-Ciel avec le trainer simulé jusqu'à l'ascenseur, le ciel qui passe à la galaxie pendant la montée (lu par
 // `data-cosmos` sur le canevas), le bandeau « Gare céleste », puis le ciel du parcours à l'arrivée. Le téléphérique de
-// l'Alpe est à 14 km : il se vérifie sur la vraie vue 3D posée à mi-trajet (tools/perf/lift-bench.html). Captures
+// l'Alpe est à 15 km : il se vérifie sur la vraie vue 3D posée à mi-trajet (tools/perf/lift-bench.html). Captures
 // `.e2e/cabines-<profil>-*.png`. L'appareil est celui du profil demandé (lib.cjs).
 const path = require('node:path');
 const { ROOT, openPage, newContext, watchErrors, sleep, Steps, screenshot, activeProfile, waitForRender } = require('../lib.cjs');

@@ -4,7 +4,7 @@
  */
 import type { SegmentProgress } from '../../app/segment-session';
 import type { SegmentBoard } from '../../domain/segments/boards';
-import type { Segment } from '../../domain/segments/catalog';
+import { isSection, type Segment } from '../../domain/segments/catalog';
 import { formatEffort, formatLength, segmentFigures } from '../../domain/segments/format';
 import { jerseyFor } from '../../domain/segments/jerseys';
 import type { SegmentEvent } from '../../domain/segments/timer';
@@ -65,7 +65,7 @@ export function bannerFor(progress: SegmentProgress | undefined, result?: Segmen
   }
   if (result) {
     const { segment, durationMs, ranks } = result;
-    const lines = [formatEffort(durationMs), ...(ranks ? [rankLine(ranks)] : []), ...(ranks?.day === 1 && segment.kind !== 'lap' ? [WON[jerseyFor(segment.kind)]] : [])];
+    const lines = [formatEffort(durationMs), ...(ranks ? [rankLine(ranks)] : []), ...(ranks?.day === 1 && isSection(segment.kind) ? [WON[jerseyFor(segment.kind)]] : [])];
     return { title: segment.name, lines, tone: 'result' };
   }
   if (!progress) return undefined;

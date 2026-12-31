@@ -496,3 +496,110 @@ describe('GET / POST /api/strava/figure-hint', () => {
     expect(await s.store.figureHint(s.id)).toBe('none');
   });
 });
+
+describe('déménagement : la session suit le cycliste sur la nouvelle adresse', () => {
+  const NEW = 'https://neuve.example';
+  const visit = (url: string, cookie?: string) => new Request(url, cookie ? { headers: { cookie } } : {});
+
+  /** Cycliste connecté à l'ancienne adresse, redirigé : la réponse de départ et l'adresse d'arrivée. */
+  async function leaving(accounts: ReturnType<typeof setup>['accounts'], path = '/?renderer=webgl2') {
+    const { session } = await signIn(accounts);
+    const res = (await accounts.moveSession(visit(ORIGIN + path, `${SESSION_COOKIE}=${session}`), NEW))!;
+    return { session: session!, res, to: res.headers.get('location')! };
+  }
+  const meOf = async (accounts: ReturnType<typeof setup>['accounts'], session: string | undefined) =>
+    ((await (await accounts.handle(visit(`${NEW}/api/auth/me`, `${SESSION_COOKIE}=${session}`)))!.json()) as { user: unknown }).user;
+
+  it('sans session, rien à emporter', async () => {
+    const { accounts } = setup();
+    expect(await accounts.moveSession(visit(`${ORIGIN}/`), NEW)).toBeUndefined();
+    expect(await accounts.moveSession(visit(`${ORIGIN}/`, `${SESSION_COOKIE}=${'a'.repeat(64)}`), NEW)).toBeUndefined();
+  });
+
+  it('arrive connecté, à la même page, avec une session neuve', async () => {
+    const { accounts } = setup();
+    const { res, to, session } = await leaving(accounts);
+    expect(res.status).toBe(302);
+    expect(res.headers.get('cache-control')).toBe('no-store');
+    expect(res.headers.get('referrer-policy')).toBe('no-referrer');
+    expect(to.startsWith(`${NEW}/api/auth/move?ticket=`)).toBe(true);
+    const arrived = (await accounts.handle(visit(to)))!;
+    expect(arrived.status).toBe(302);
+    expect(arrived.headers.get('location')).toBe('/?renderer=webgl2');
+    expect(arrived.headers.get('cache-control')).toBe('no-store');
+    const carried = cookieValue(arrived, SESSION_COOKIE);
+    expect(carried).not.toBe(session);
+    expect(await meOf(accounts, carried)).toMatchObject({ displayName: 'Tom L.' });
+  });
+
+  it('une seule fois par navigateur : après une déconnexion là-bas, l’ancien lien ne reconnecte pas', async () => {
+    const { accounts } = setup();
+    const { res, session } = await leaving(accounts);
+    const moved = setCookies(res).find((c) => c.startsWith('mm_moved='))!;
+    expect(moved).toContain('HttpOnly');
+    expect(await accounts.moveSession(visit(`${ORIGIN}/`, `${SESSION_COOKIE}=${session}; mm_moved=1`), NEW)).toBeUndefined();
+  });
+
+  it('la session d’avant reste : un onglet en pleine sortie à l’ancienne adresse n’est pas déconnecté', async () => {
+    const { accounts } = setup();
+    const { session } = await leaving(accounts);
+    expect(await meOf(accounts, session)).not.toBeNull();
+  });
+
+  it('le ticket ne sert qu’une fois, et jamais de session', async () => {
+    const { accounts } = setup();
+    const { to } = await leaving(accounts);
+    const ticket = new URL(to).searchParams.get('ticket')!;
+    expect(await meOf(accounts, ticket)).toBeNull();
+    await accounts.handle(visit(to));
+    const again = (await accounts.handle(visit(to)))!;
+    expect(again.status).toBe(302);
+    expect(cookieValue(again, SESSION_COOKIE)).toBeUndefined();
+  });
+
+  it('un ticket expiré (2 minutes) ne connecte pas', async () => {
+    let time = NOW;
+    const { accounts } = setup({ now: () => time });
+    const { to } = await leaving(accounts);
+    time += 121;
+    expect(cookieValue((await accounts.handle(visit(to)))!, SESSION_COOKIE)).toBeUndefined();
+  });
+
+  it('une vraie session n’est pas un ticket : un lien ne peut pas en faire entrer une durablement', async () => {
+    const { accounts } = setup();
+    const { session } = await signIn(accounts);
+    const res = (await accounts.handle(visit(`${NEW}/api/auth/move?ticket=${session}&to=/`)))!;
+    expect(cookieValue(res, SESSION_COOKIE)).toBeUndefined();
+    expect(await meOf(accounts, session)).not.toBeNull();
+  });
+
+  it('une base qui flanche à l’arrivée mène à l’application, et le ticket reste bon', async () => {
+    const { accounts, store } = setup();
+    const { to } = await leaving(accounts);
+    const create = store.createSession;
+    store.createSession = async () => Promise.reject(new Error('D1'));
+    const failed = (await accounts.handle(visit(to)))!;
+    expect(failed.status).toBe(302);
+    expect(failed.headers.get('location')).toBe('/?renderer=webgl2');
+    expect(cookieValue(failed, SESSION_COOKIE)).toBeUndefined();
+    store.createSession = create;
+    expect(cookieValue((await accounts.handle(visit(to)))!, SESSION_COOKIE)).toBeDefined();
+  });
+
+  it('ne remplace jamais une session déjà ouverte sur la nouvelle adresse', async () => {
+    const { accounts } = setup();
+    const { to } = await leaving(accounts);
+    const mine = (await signIn(accounts)).session;
+    const res = (await accounts.handle(visit(to, `${SESSION_COOKIE}=${mine}`)))!;
+    expect(res.status).toBe(302);
+    expect(cookieValue(res, SESSION_COOKIE)).toBeUndefined();
+  });
+
+  it('ne renvoie jamais hors du site', async () => {
+    const { accounts } = setup();
+    for (const to of ['//evil.example/x', '/.//evil.example/x', 'https://evil.example/x', '/\\evil.example/x', 'evil', '', '//', '///', '/\\', '//[']) {
+      const res = (await accounts.handle(visit(`${NEW}/api/auth/move?ticket=nul&to=${encodeURIComponent(to)}`)))!;
+      expect(res.headers.get('location'), to).toBe('/');
+    }
+  });
+});
