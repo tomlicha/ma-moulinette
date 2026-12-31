@@ -1,3 +1,4 @@
+import { tr, trn } from '../../shared/i18n/tr';
 import type { RiderTag } from '../../render/riders/others';
 
 /** Au-delà, le nom est discret : les coureurs lointains ne doivent pas masquer la route. */
@@ -79,6 +80,6 @@ export class RiderTags {
 /** Pastille « En ligne · N autres coureurs » de l'écran Sortie ; cachée hors connexion. */
 export function crowdLine(population: number): string {
   const others = Math.max(0, population - 1);
-  if (others === 0) return 'En ligne · seul pour l’instant';
-  return `En ligne · ${others} autre${others > 1 ? 's' : ''} coureur${others > 1 ? 's' : ''}`;
+  if (others === 0) return tr('En ligne · seul pour l’instant');
+  return trn(others, 'En ligne · {n} autre coureur', 'En ligne · {n} autres coureurs');
 }

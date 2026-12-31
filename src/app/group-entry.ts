@@ -1,3 +1,4 @@
+import { tr } from '../shared/i18n/tr';
 import { baladeFromValue } from '../domain/group/balade';
 import type { GroupRef } from '../domain/group/group-pace';
 import type { Workout } from '../domain/workout/model';
@@ -42,7 +43,7 @@ export class GroupEntry {
 
   private ready(freeRide: boolean | undefined): boolean {
     const ok = freeRide === true || this.deps.canErg();
-    this.deps.notice(ok ? '' : 'Une séance de groupe pilote ton trainer en ERG : il doit savoir le faire.');
+    this.deps.notice(ok ? '' : tr('Une séance de groupe pilote ton trainer en ERG : il doit savoir le faire.'));
     return ok;
   }
 }

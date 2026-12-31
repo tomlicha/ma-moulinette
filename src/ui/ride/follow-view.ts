@@ -1,3 +1,4 @@
+import { tr } from '../../shared/i18n/tr';
 import type { FollowState, Follower, FollowStopReason } from '../../app/follow-session';
 import { formatGap } from '../../render/riders/others-model';
 
@@ -16,13 +17,13 @@ export function followGapText(s: Pick<FollowState, 'gapM' | 'gapS'>): string {
 export function followStatusText(s: FollowState): string {
   switch (s.phase) {
     case 'requesting':
-      return `Rejoindre ${s.name}…`;
+      return tr('Rejoindre {name}…', { name: s.name });
     case 'dropped':
-      return `${s.name} est loin devant`;
+      return tr('{name} est loin devant', { name: s.name });
     case 'leader-paused':
-      return `${s.name} a fait une pause`;
+      return tr('{name} a fait une pause', { name: s.name });
     case 'following':
-      return `Suit ${s.name} · ${followGapText(s)}`;
+      return tr('Suit {name} · {s}', { name: s.name, s: followGapText(s) });
   }
 }
 
@@ -32,20 +33,20 @@ export function followEndText(reason: FollowStopReason, name: string): string {
     case 'manual':
       return '';
     case 'denied':
-      return `${name} n'accepte pas d'être rejoint`;
+      return tr('{name} n\'accepte pas d\'être rejoint', { name });
     case 'refused':
-      return `${name} préfère rouler seul`;
+      return tr('{name} préfère rouler seul', { name });
     case 'unavailable':
-      return `${name} ne roule plus`;
+      return tr('{name} ne roule plus', { name });
     case 'left':
     case 'leader-lost':
-      return `${name} est parti : le suivi est terminé`;
+      return tr('{name} est parti : le suivi est terminé', { name });
     case 'leader-stopped':
-      return `${name} s'est arrêté : le suivi est terminé`;
+      return tr('{name} s\'est arrêté : le suivi est terminé', { name });
     case 'self-stopped':
-      return 'Tu t’es arrêté : le suivi est terminé';
+      return tr('Tu t’es arrêté : le suivi est terminé');
     case 'offline':
-      return 'Connexion perdue : le suivi est terminé';
+      return tr('Connexion perdue : le suivi est terminé');
   }
 }
 
@@ -67,7 +68,7 @@ export class FollowView {
 
   private readonly status = el('div', 'rf-status');
   private readonly statusText = el('span', 'rf-text');
-  private readonly stopBtn = el('button', 'rf-btn', 'Arrêter');
+  private readonly stopBtn = el('button', 'rf-btn', tr('Arrêter'));
   private readonly followersBox = el('div', 'rf-followers');
   private readonly noticeText = el('p', 'rf-notice');
   private noticeTimer: ReturnType<typeof setTimeout> | undefined;
@@ -97,14 +98,14 @@ export class FollowView {
     this.followersBox.replaceChildren(
       ...followers.slice(0, MAX_FOLLOWERS_SHOWN).map((f) => {
         const row = el('div', 'rf-row');
-        const text = el('span', 'rf-text', `${f.name} te suit`);
-        const refuse = el('button', 'rf-btn', 'Refuser');
+        const text = el('span', 'rf-text', tr('{name} te suit', { name: f.name }));
+        const refuse = el('button', 'rf-btn', tr('Refuser'));
         refuse.type = 'button';
         refuse.addEventListener('click', () => this.onRefuse?.(f.slot));
         row.append(text, refuse);
         return row;
       }),
-      ...(followers.length > MAX_FOLLOWERS_SHOWN ? [el('p', 'rf-more', `+ ${followers.length - MAX_FOLLOWERS_SHOWN} autres`)] : []),
+      ...(followers.length > MAX_FOLLOWERS_SHOWN ? [el('p', 'rf-more', tr('+ {MAX_FOLLOWERS_SHOWN} autres', { MAX_FOLLOWERS_SHOWN: followers.length - MAX_FOLLOWERS_SHOWN }))] : []),
     );
     this.refresh();
   }

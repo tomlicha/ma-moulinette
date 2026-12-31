@@ -1,3 +1,4 @@
+import { tr } from '../../shared/i18n/tr';
 import { WORLDS } from '../course/courses/worlds';
 import { guideSteps } from '../course/network';
 
@@ -65,7 +66,7 @@ const ALPE_BENDS = [2150, 2833, 3018, 3290, 3638, 4513, 4868, 5623, 6085, 6573, 
 /** D'un virage au suivant ; le dernier secteur va du virage 1 à l'arrivée. */
 const bends: Segment[] = ALPE_BENDS.map((from, i) => {
   const number = ALPE_BENDS.length - i;
-  const name = `Virage ${number} → ${number > 1 ? number - 1 : 'arrivée'}`;
+  const name = tr('Virage {number} → {next}', { number, next: number > 1 ? number - 1 : tr('arrivée') });
   return { id: `alpe-virage-${number}`, name, kind: 'bend', area: 'virages-alpe', legs: [on('alpe-d211', from, ALPE_BENDS[i + 1] ?? ALPE_FINISH_M)] };
 });
 

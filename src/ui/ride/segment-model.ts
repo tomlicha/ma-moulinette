@@ -2,6 +2,7 @@
  * Ce que le bandeau d'un segment dit (sans DOM) : l'annonce avant le départ, « C'est parti ! », le chrono, puis le temps.
  * Spec : docs/superpowers/specs/2026-12-26-segments-classements-design.md, « Pendant la sortie ».
  */
+import { ordinal, tr } from '../../shared/i18n/tr';
 import type { SegmentProgress } from '../../app/segment-session';
 import type { SegmentBoard } from '../../domain/segments/boards';
 import { isSection, type Segment } from '../../domain/segments/catalog';
@@ -41,10 +42,10 @@ export interface SegmentResult {
   ranks?: { day: number; all: number };
 }
 
-const ordinal = (n: number) => (n === 1 ? '1er' : `${n}e`);
-const rankLine = ({ day, all }: { day: number; all: number }) => `${day ? `${ordinal(day)} sur 24 h · ` : ''}${ordinal(all)} au général`;
-const FIRST = 'Premier temps à poser';
-const WON = { polka: 'Le maillot à pois est à toi', green: 'Le maillot vert est à toi' } as const;
+const rankLine = ({ day, all }: { day: number; all: number }) =>
+  `${day ? tr('{rank} sur 24 h · ', { rank: ordinal(day) }) : ''}${tr('{rank} au général', { rank: ordinal(all) })}`;
+const FIRST = tr('Premier temps à poser');
+const WON = { polka: tr('Le maillot à pois est à toi'), green: tr('Le maillot vert est à toi') } as const;
 
 const rounded = (m: number) => Math.round(m / 10) * 10;
 
@@ -52,16 +53,16 @@ export function bannerFor(progress: SegmentProgress | undefined, result?: Segmen
   if (progress?.phase === 'running') {
     const { segment } = progress.placed;
     // Un tour enchaîne sur le suivant : le temps du tour fini passe sur une ligne sous le nouveau chrono.
-    const name = result && result.segment.id === segment.id ? 'Précédent' : result?.segment.name;
+    const name = result && result.segment.id === segment.id ? tr('Précédent') : result?.segment.name;
     const last = result ? [`${name} : ${formatEffort(result.durationMs)}${result.ranks?.day ? ` · ${ordinal(result.ranks.day)}` : ''}`] : [];
-    if (progress.elapsedMs < GO_MS) return { title: 'C’est parti !', lines: result ? last : [segment.name], tone: 'go' };
-    const banner: SegmentBanner = { title: segment.name, lines: [formatEffort(progress.elapsedMs), `Arrivée dans ${formatLength(rounded(progress.toEndM))}`, ...last], tone: 'running' };
+    if (progress.elapsedMs < GO_MS) return { title: tr('C’est parti !'), lines: result ? last : [segment.name], tone: 'go' };
+    const banner: SegmentBanner = { title: segment.name, lines: [formatEffort(progress.elapsedMs), tr('Arrivée dans {toEndM}', { toEndM: formatLength(rounded(progress.toEndM)) }), ...last], tone: 'running' };
     if (!ranking) return banner;
     const { me, board, size } = ranking;
     const records = gapEntries(segment, board, me, progress.atM, progress.elapsedMs);
     if (records === 'first') return { ...banner, lines: [...banner.lines, FIRST] };
     const live = liveRows(segment, board, me, progress.atM, progress.elapsedMs, size);
-    return { ...banner, records, ...(live && { rank: `${ordinal(live.rank)} sur ${live.of} · ${live.day ? '24 h' : 'général'}`, rows: live.rows }) };
+    return { ...banner, records, ...(live && { rank: tr('{rank} sur {of} · {board}', { rank: ordinal(live.rank), of: live.of, board: live.day ? '24 h' : tr('général') }), rows: live.rows }) };
   }
   if (result) {
     const { segment, durationMs, ranks } = result;
@@ -70,7 +71,7 @@ export function bannerFor(progress: SegmentProgress | undefined, result?: Segmen
   }
   if (!progress) return undefined;
   const { segment } = progress.placed;
-  const banner: SegmentBanner = { title: `${segment.name} · ${segmentFigures(segment)}`, lines: [`Départ dans ${rounded(progress.toStartM)} m`], tone: 'approach' };
+  const banner: SegmentBanner = { title: `${segment.name} · ${segmentFigures(segment)}`, lines: [tr('Départ dans {toStartM} m', { toStartM: rounded(progress.toStartM) })], tone: 'approach' };
   if (!ranking) return banner;
   const records = recordEntries(segment, ranking.board, ranking.me);
   return records === 'first' ? { ...banner, lines: [...banner.lines, FIRST] } : { ...banner, records };
