@@ -65,7 +65,10 @@ describe('rendez-vous : programmer', () => {
 
   it('refuse trop tôt, trop tard, une séance de course ou illisible, sans compte ou sans nom validé', async () => {
     const { create, call, addUser } = setup();
-    expect((await create('tom', { startAt: NOW + MIN_AHEAD_MS - 120_000 })).status).toBe(400);
+    // Au plus tôt dans 5 minutes, à 2 minutes près : l'horloge du téléphone et le temps de l'envoi.
+    expect(MIN_AHEAD_MS).toBe(5 * 60_000);
+    expect((await create('tom', { startAt: NOW + 3 * 60_000 - 1000 })).status).toBe(400);
+    expect((await create('tom', { startAt: NOW + 3 * 60_000 })).status).toBe(200);
     expect((await create('tom', { startAt: NOW + 61 * 24 * 3600_000 })).status).toBe(400);
     expect((await create('tom', { workout: { ...workout, sport: 'run' } })).status).toBe(400);
     expect((await create('tom', { workout: { name: 'x' } })).status).toBe(400);

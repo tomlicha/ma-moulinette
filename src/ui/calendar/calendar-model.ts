@@ -92,7 +92,7 @@ export function parseStart(date: string, time: string): number | undefined {
 
 export function startError(startAt: number | undefined, now: number): string | undefined {
   if (startAt === undefined) return 'Choisis une date et une heure.';
-  if (startAt < now + MIN_AHEAD_MS) return 'Choisis une heure au moins 30 minutes à l’avance.';
+  if (startAt < now + MIN_AHEAD_MS) return `Choisis une heure au moins ${MIN_AHEAD_MS / 60_000} minutes à l’avance.`;
   if (startAt > now + MAX_AHEAD_MS) return 'Pas plus de 60 jours à l’avance.';
   return undefined;
 }

@@ -4,8 +4,8 @@
  */
 export const EVENTS_PATH = '/api/events';
 
-/** Un rendez-vous se programme au plus tôt cela d'avance (plus près, on crée le groupe tout de suite), en ms. */
-export const MIN_AHEAD_MS = 30 * 60_000;
+/** Un rendez-vous se programme au plus tôt cela d'avance (« Dans 5 min » au mur), en ms. */
+export const MIN_AHEAD_MS = 5 * 60_000;
 /** … et au plus tard cela d'avance, en ms. */
 export const MAX_AHEAD_MS = 60 * 24 * 3600_000;
 /** La salle d'attente d'un rendez-vous ouvre ce temps avant le départ, en ms. */

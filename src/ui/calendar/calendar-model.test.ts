@@ -47,7 +47,8 @@ describe('la saisie d’un rendez-vous', () => {
   it('refuse trop tôt ou trop loin', () => {
     const now = at(12);
     expect(startError(undefined, now)).toBe('Choisis une date et une heure.');
-    expect(startError(now + 20 * 60_000, now)).toBe('Choisis une heure au moins 30 minutes à l’avance.');
+    expect(startError(now + 4 * 60_000, now)).toBe('Choisis une heure au moins 5 minutes à l’avance.');
+    expect(startError(now + 5 * 60_000, now)).toBeUndefined();
     expect(startError(now + 61 * 24 * 3600_000, now)).toBe('Pas plus de 60 jours à l’avance.');
     expect(startError(now + 3600_000, now)).toBeUndefined();
   });
