@@ -1,6 +1,7 @@
 /**
  * Les affiches du mur de droite (docs/superpowers/specs/2026-12-30-sorties-au-mur-design.md) : une sortie, dont la montagne
- * est la séance (ou le relief du parcours pour une balade libre), ou « Proposer une sortie ». Le dessin seul.
+ * est la séance (ou le relief du parcours pour une balade libre), ou « Proposer une sortie ». La même sortie, avec ses
+ * `details`, fait l'image à partager (1080 × 1440). Le dessin seul.
  */
 
 import { posterPalette, type PosterPalette } from './poster-art';
@@ -8,19 +9,26 @@ import type { Mount } from './session-mounts';
 
 export type PosterArt = { kind: 'session'; mounts: readonly Mount[] } | { kind: 'course'; relief: readonly number[] };
 export type WallPoster =
-  | { kind: 'ride'; courseId: string; art: PosterArt; title: string; when: string; badge?: string | undefined; cancelled: boolean }
+  | { kind: 'ride'; courseId: string; art: PosterArt; title: string; when: string; badge?: string | undefined; cancelled: boolean; details?: PosterDetails }
   | { kind: 'propose' };
 
+/** Ce que l'image à partager dit en plus : le parcours et la durée, et qui organise. */
+export interface PosterDetails {
+  info: string;
+  by: string;
+}
+
 export const WALL_POSTER_SIZE = { w: 700, h: 980 } as const;
+export const SHARE_POSTER_SIZE = { w: 1080, h: 1440 } as const;
 
 const PAPER = '#fbf1dc';
 const RED = '#b3261e';
 const INK = '#14171a';
 const SANS = '"Barlow Condensed", "Arial Narrow", sans-serif';
-/** Le cadre de l'illustration. */
-const ART = { x: 30, y: 30, w: 640, h: 600 } as const;
-const BASE = ART.h * 0.74;
-const AMP = ART.h * 0.52;
+type Box = { x: number; y: number; w: number; h: number };
+/** Où vont l'illustration, le titre et le jour, dans une affiche large de 700 ; l'image à partager est plus trapue. */
+const WALL = { art: { x: 30, y: 30, w: 640, h: 600 }, titleY: 752, whenY: 912 } as const;
+const SHARE = { art: { x: 30, y: 30, w: 640, h: 500 }, titleY: 625, whenY: 752 } as const;
 const TITLE_SIZE = 86;
 const TITLE_MIN = 56;
 
@@ -36,7 +44,14 @@ export async function drawWallPoster(c: HTMLCanvasElement, p: WallPoster): Promi
   g.textAlign = 'center';
   g.textBaseline = 'middle';
   if (p.kind === 'propose') propose(g, c);
-  else ride(g, c, p);
+  else {
+    // Tout est mesuré pour 700 de large : l'image à partager est le même dessin, agrandi.
+    const k = c.width / WALL_POSTER_SIZE.w;
+    g.save();
+    g.scale(k, k);
+    ride(g, p, p.details ? SHARE : WALL);
+    g.restore();
+  }
   g.textAlign = 'left';
 }
 
@@ -54,25 +69,33 @@ function propose(g: CanvasRenderingContext2D, c: HTMLCanvasElement): void {
   ['PROPOSER', 'UNE SORTIE'].forEach((line, i) => g.fillText(line, c.width / 2, c.height * 0.6 + i * 96));
 }
 
-function ride(g: CanvasRenderingContext2D, c: HTMLCanvasElement, p: Extract<WallPoster, { kind: 'ride' }>): void {
+function ride(g: CanvasRenderingContext2D, p: Extract<WallPoster, { kind: 'ride' }>, at: { art: Box; titleY: number; whenY: number }): void {
+  const width = WALL_POSTER_SIZE.w;
+  const maxW = width - 60;
   g.save();
   g.beginPath();
-  g.rect(ART.x, ART.y, ART.w, ART.h);
+  g.rect(at.art.x, at.art.y, at.art.w, at.art.h);
   g.clip();
-  g.translate(ART.x, ART.y);
-  landscape(g, posterPalette(p.courseId), p.art);
+  g.translate(at.art.x, at.art.y);
+  landscape(g, posterPalette(p.courseId), p.art, at.art);
   g.restore();
 
-  const lines = titleLines(g, p.title.toUpperCase(), c.width - 60);
-  g.fillStyle = INK;
-  font(g, lines.size);
-  const top = 752 - (lines.text.length * lines.size) / 2;
-  lines.text.forEach((line, i) => squeeze(g, line, c.width / 2, top + (i + 0.5) * lines.size, c.width - 60));
-  g.fillStyle = RED;
-  font(g, 58);
-  squeeze(g, p.when.toUpperCase(), c.width / 2, 912, c.width - 60);
-  if (p.badge) badge(g, p.badge);
-  if (p.cancelled) cancelled(g, c);
+  const line = (text: string, y: number, size: number, color: string) => {
+    g.fillStyle = color;
+    font(g, size);
+    squeeze(g, text, width / 2, y, maxW);
+  };
+  const title = titleLines(g, p.title.toUpperCase(), maxW);
+  const top = at.titleY - (title.text.length * title.size) / 2;
+  title.text.forEach((text, i) => line(text, top + (i + 0.5) * title.size, title.size, INK));
+  line(p.when.toUpperCase(), at.whenY, 58, RED);
+  if (p.details) {
+    line(p.details.info.toUpperCase(), 808, 40, INK);
+    line(p.details.by, 858, 36, INK);
+    line('MA MOULINETTE', 908, 30, RED);
+  }
+  if (p.badge) badge(g, p.badge, at.art);
+  if (p.cancelled) cancelled(g, width, at.art);
 }
 
 /** Deux lignes au plus, réduites autant qu'il faut jusqu'à la taille lisible ; au-delà, coupées d'un « … ». */
@@ -109,11 +132,11 @@ function squeeze(g: CanvasRenderingContext2D, text: string, x: number, y: number
   g.restore();
 }
 
-function badge(g: CanvasRenderingContext2D, text: string): void {
+function badge(g: CanvasRenderingContext2D, text: string, art: Box): void {
   font(g, 48);
   const h = 76;
-  const w = Math.min(ART.w - 40, g.measureText(text).width + 52);
-  const [x, y] = [ART.x + 20, ART.y + 20];
+  const w = Math.min(art.w - 40, g.measureText(text).width + 52);
+  const [x, y] = [art.x + 20, art.y + 20];
   g.fillStyle = INK;
   g.beginPath();
   g.arc(x + h / 2, y + h / 2, h / 2, Math.PI / 2, Math.PI * 1.5);
@@ -124,12 +147,12 @@ function badge(g: CanvasRenderingContext2D, text: string): void {
   squeeze(g, text, x + w / 2, y + h / 2 + 2, w - 40);
 }
 
-function cancelled(g: CanvasRenderingContext2D, c: HTMLCanvasElement): void {
+function cancelled(g: CanvasRenderingContext2D, width: number, art: Box): void {
   g.save();
-  g.translate(c.width / 2, ART.y + ART.h / 2);
+  g.translate(width / 2, art.y + art.h / 2);
   g.rotate(-0.22);
   g.fillStyle = INK;
-  g.fillRect(-c.width, -70, 2 * c.width, 140);
+  g.fillRect(-width, -70, 2 * width, 140);
   g.fillStyle = '#fff';
   font(g, 110);
   g.fillText('ANNULÉE', 0, 4);
@@ -145,32 +168,32 @@ function path(g: CanvasRenderingContext2D, points: readonly Point[]): void {
 }
 
 /** La crête de la montagne et ses neiges, d'après la séance ou le relief. */
-function ridge(art: PosterArt): { line: Point[]; caps: { x0: number; x1: number; top: number; depth: number }[] } {
-  const { w, h } = ART;
+function ridge(art: PosterArt, { w, h }: Box): { line: Point[]; caps: { x0: number; x1: number; top: number; depth: number }[] } {
+  const [base, amp] = [h * 0.74, h * 0.52];
   const across = (x: number) => w * 0.04 + w * 0.92 * x;
   const caps: { x0: number; x1: number; top: number; depth: number }[] = [];
   const inner: Point[] = [];
   if (art.kind === 'session') {
     for (const m of art.mounts) {
-      inner.push(...m.points.map(([x, y]) => [across(x), BASE - AMP * y] as const));
+      inner.push(...m.points.map(([x, y]) => [across(x), base - amp * y] as const));
       if (!m.snow) continue;
-      const height = AMP * Math.max(...m.points.map((p) => p[1]));
+      const height = amp * Math.max(...m.points.map((p) => p[1]));
       const [first, last] = [across(m.points[0]![0]), across(m.points.at(-1)![0])];
       const half = Math.max((last - first) / 2, w * 0.03);
-      caps.push({ x0: (first + last) / 2 - half, x1: (first + last) / 2 + half, top: BASE - height, depth: height * 0.2 });
+      caps.push({ x0: (first + last) / 2 - half, x1: (first + last) / 2 + half, top: base - height, depth: height * 0.2 });
     }
   } else if (art.relief.length > 1) {
-    inner.push(...art.relief.map((v, i) => [across(i / (art.relief.length - 1)), BASE - AMP * (0.06 + 0.9 * v)] as const));
+    inner.push(...art.relief.map((v, i) => [across(i / (art.relief.length - 1)), base - amp * (0.06 + 0.9 * v)] as const));
     const peak = inner.reduce((a, b) => (b[1] < a[1] ? b : a));
-    caps.push({ x0: peak[0] - w * 0.2, x1: peak[0] + w * 0.2, top: peak[1], depth: AMP * 0.22 });
+    caps.push({ x0: peak[0] - w * 0.2, x1: peak[0] + w * 0.2, top: peak[1], depth: amp * 0.22 });
   }
-  const foot = BASE - AMP * 0.04;
+  const foot = base - amp * 0.04;
   return { line: [[-8, foot], ...inner, [w + 8, foot], [w + 8, h], [-8, h]], caps };
 }
 
 /** Le paysage, dans le repère de l'illustration : ciel, soleil, montagne et son ombre, collines, route en lacets, sapins. */
-function landscape(g: CanvasRenderingContext2D, pal: PosterPalette, art: PosterArt): void {
-  const { w, h } = ART;
+function landscape(g: CanvasRenderingContext2D, pal: PosterPalette, art: PosterArt, box: Box): void {
+  const { w, h } = box;
   const sky = g.createLinearGradient(0, 0, 0, h);
   [0, 0.45, 0.75].forEach((stop, i) => sky.addColorStop(stop, pal.sky[i]!));
   g.fillStyle = sky;
@@ -180,7 +203,7 @@ function landscape(g: CanvasRenderingContext2D, pal: PosterPalette, art: PosterA
   g.arc(w * 0.14, h * 0.16, h * 0.085, 0, Math.PI * 2);
   g.fill();
 
-  const { line, caps } = ridge(art);
+  const { line, caps } = ridge(art, box);
   g.fillStyle = pal.ridges[0];
   g.save();
   g.globalAlpha = 0.42;
