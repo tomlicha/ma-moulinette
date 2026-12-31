@@ -143,16 +143,16 @@ export function solveRestPose(k: number, body: Body = DEFAULT_BODY): Pose {
   // [poignet, côté du coude, doigts, travers de la paume] : sur la hanche ou le long du corps, puis croisé.
   const arms = {
     l: {
-      wrist: path(v3(0.205, 1.045, 0.01), v3(0.13, 1.08, 0.23), v3(-0.088, 1.153, 0.16)),
+      wrist: path(v3(0.205, 1.045, 0.01), v3(0.13, 1.08, 0.23), v3(-0.092, 1.15, 0.15)),
       pole: mix(v3(1, 0, -0.45), v3(0.045, -0.265, 0.09), e),
-      dir: mix(v3(-0.3, -0.55, 0.75), v3(-0.4, 0.02, -0.92), e),
+      dir: mix(v3(-0.3, -0.55, 0.75), v3(-0.25, 0, -0.97), e),
       across: mix(v3(1, 0, 0), v3(-0.92, 0, 0.4), e),
     },
     r: {
-      wrist: path(j.wrist_r, v3(-0.1, 1.1, 0.27), v3(0.105, 1.225, 0.165)),
+      wrist: path(j.wrist_r, v3(-0.08, 1.12, 0.29), v3(0.095, 1.222, 0.172)),
       pole: mix(sub(j.elbow_r, j.shoulder_r), v3(-0.045, -0.25, 0.1), e),
-      dir: mix(sub(j.knuckle_r, j.wrist_r), v3(0.45, 0.02, -0.89), e),
-      across: mix(v3(1, 0, 0), v3(-0.9, 0, -0.45), e),
+      dir: mix(sub(j.knuckle_r, j.wrist_r), v3(0.94, 0.14, -0.3), e),
+      across: mix(v3(1, 0, 0), v3(-0.3, 0, -0.95), e),
     },
   };
   for (const s of ['l', 'r'] as const) {
@@ -164,10 +164,10 @@ export function solveRestPose(k: number, body: Body = DEFAULT_BODY): Pose {
 }
 
 /**
- * Bras croisés, les mains disparaissent sous le bras d'en face : sans os de doigts, des doigts écartés le traverseraient et
- * ressortiraient de l'autre côté. La vue réduit donc la main d'autant (travers, longueur, épaisseur de son os) à `k` = 1.
+ * Bras croisés, la main gauche disparaît sous le bras droit : sans os de doigts, des doigts écartés le traverseraient et
+ * ressortiraient de l'autre côté. La vue réduit donc cette main d'autant (travers, longueur, épaisseur de son os) à `k` = 1.
  */
-export const TUCKED_HAND: V3 = v3(0.55, 0.45, 0.7);
+export const TUCKED_HAND: V3 = v3(0.5, 0.35, 0.65);
 
 /** Le temps qu'il tient chaque attitude de repos, puis celui qu'il met à passer à l'autre, en s. */
 export const REST_HOLD_S = 14;

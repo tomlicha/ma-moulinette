@@ -1,3 +1,4 @@
+import { handCurl } from '../riders/hand-curl';
 import * as THREE from 'three/webgpu';
 import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js';
 import { BIKE_AHEAD_M, BIKE_SIDE_M, WALK_SPEED, type GarageFrame } from '../../domain/garage/director';
@@ -151,7 +152,9 @@ const landed = (from: number, to: number) => Math.floor(from * 2) !== Math.floor
 
 const indexOf = (bones: readonly string[]) => new Set(bones.map((b) => SKELETON.findIndex((s) => s.bone === b)));
 const ARM_INDEX = indexOf(ARM_BONES);
-const HANDS = [SKELETON.findIndex((s) => s.bone === 'hand_l'), SKELETON.findIndex((s) => s.bone === 'hand_r')];
+const HAND_L = SKELETON.findIndex((s) => s.bone === 'hand_l');
+/** Le rayon du bras que la main droite enserre, bras croisés (m). */
+const GRIP_RADIUS_M = 0.05;
 const HOLD_INDEX = indexOf(HOLD_BONES);
 const NECK = SKELETON.findIndex((s) => s.bone === 'neck');
 const HEAD = SKELETON.findIndex((s) => s.bone === 'head');
@@ -204,6 +207,7 @@ export class GarageRider {
   private glancing = false;
   private readonly pod: THREE.Object3D;
   private t: Tables;
+  private curl: (k: number) => void = () => {};
   private readonly q = [new THREE.Quaternion(), new THREE.Quaternion(), new THREE.Quaternion(), new THREE.Quaternion()];
   private readonly p = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()];
 
@@ -247,6 +251,8 @@ export class GarageRider {
     this.bones[SKELETON.findIndex((b) => b.bone === 'foot_r')]!.add(this.pod);
     this.avatar = avatar;
     this.soles = solesOf(avatar);
+    const grips = [handCurl(avatar, 'hand_l', -1, GRIP_RADIUS_M), handCurl(avatar, 'hand_r', 1, GRIP_RADIUS_M)];
+    this.curl = (k) => grips.forEach((grip) => grip(k));
   }
 
   /** Change de vélo (route, triathlon) : ses gestes autour de lui se calculent sur les appuis du nouveau. */
@@ -408,9 +414,11 @@ export class GarageRider {
       }
       this.bones[i]!.quaternion.copy(qa!);
     }
-    // Bras croisés, les mains rentrées sous le bras d'en face (et la taille d'origine dès qu'il en sort).
-    const tucked = restAt(this.glanceT).k * this.leanW;
-    for (const i of HANDS) this.bones[i]!.scale.set(1 + (TUCKED_HAND.x - 1) * tucked, 1 + (TUCKED_HAND.y - 1) * tucked, 1 + (TUCKED_HAND.z - 1) * tucked);
+    // Bras croisés : les doigts se replient, la main droite sur le bras gauche, la gauche, réduite, sous le bras droit (et
+    // les deux reprennent leur forme dès qu'il en sort).
+    const crossed = restAt(this.glanceT).k * this.leanW;
+    this.curl(crossed);
+    this.bones[HAND_L]!.scale.set(1 + (TUCKED_HAND.x - 1) * crossed, 1 + (TUCKED_HAND.y - 1) * crossed, 1 + (TUCKED_HAND.z - 1) * crossed);
     // Adossé, il regarde à gauche, puis à droite ; à la porte, il tourne la tête de temps en temps : le cou et la tête se
     // partagent le mouvement debout, la tête seule le fait penché sur le vélo.
     const g = glanceAt(this.glanceT);

@@ -215,9 +215,9 @@ describe('le personnage du garage au repos', () => {
     expect(r.idleWakeMs).toBeGreaterThan(0);
   });
 
-  it('bras croisés, les mains se rentrent ; sorti de là, elles reprennent leur taille', () => {
+  it('bras croisés, la main gauche se range ; sorti de là, elle reprend sa taille', () => {
     const r = rider();
-    const hand = r.group.getObjectByName('hand_r')!;
+    const hand = r.group.getObjectByName('hand_l')!;
     play(r, 1, home);
     expect(hand.scale.y).toBe(1);
     play(r, 17, home);
