@@ -1,3 +1,4 @@
+import { tr } from '../../shared/i18n/tr';
 import { GattDevice, writeChar } from './ble/gatt-device';
 import { encodeRequestControl, encodeTargetInclination } from './protocols/control-point';
 import { decodeInclinationRange, decodeRsc, decodeTreadmillData, decodeTreadmillFeature, stepCadence } from './protocols/running';
@@ -37,8 +38,8 @@ const WALKINGPAD_POLL_MS = 1000;
  * le tapis donne. La consigne d'inclinaison n'est jamais envoyée tant que l'appelant ne l'a pas permise.
  */
 export class Treadmill extends GattDevice {
-  name = 'Tapis';
-  protected readonly fallbackName = 'Tapis';
+  name = tr('Tapis');
+  protected readonly fallbackName = tr('Tapis');
   capabilities: TreadmillCapabilities = { incline: false, inclineControl: false };
 
   private controlPoint?: BluetoothRemoteGATTCharacteristic;
@@ -166,9 +167,9 @@ export class Treadmill extends GattDevice {
 
   /** Demande au tapis l'inclinaison `pct`, ramenée dans sa plage. Rejetée si elle n'est pas permise ou possible. */
   async setIncline(pct: number): Promise<void> {
-    if (!this.inclineAllowed) throw new Error("consigne d'inclinaison non permise");
+    if (!this.inclineAllowed) throw new Error(tr("consigne d'inclinaison non permise"));
     const cp = this.controlPoint;
-    if (!cp || !this.capabilities.inclineControl) throw new Error("ce tapis ne prend pas de consigne d'inclinaison");
+    if (!cp || !this.capabilities.inclineControl) throw new Error(tr("ce tapis ne prend pas de consigne d'inclinaison"));
     const range = this.capabilities.inclineRange;
     const target = range ? Math.min(range.max, Math.max(range.min, pct)) : pct;
     if (!this.controlGranted) {

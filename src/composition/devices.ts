@@ -1,3 +1,4 @@
+import { tr } from '../shared/i18n/tr';
 import { DeviceManager } from '../app/device-manager';
 import { LaunchReporter } from '../app/launch-reporter';
 import { WardrobeKeeper } from '../app/wardrobe-keeper';
@@ -185,5 +186,5 @@ export function composeDevices(w: Wiring): void {
   });
   devices.on('launchSettled', () => reportLaunch('launch-settled'));
 
-  devicesView.showSupport(webBluetoothAvailable() ? (isNativeShell() ? 'Bluetooth disponible.' : 'Web Bluetooth disponible.') : noBluetoothStatus(browserUa()));
+  devicesView.showSupport(webBluetoothAvailable() ? (isNativeShell() ? tr('Bluetooth disponible.') : tr('Web Bluetooth disponible.')) : noBluetoothStatus(browserUa()));
 }

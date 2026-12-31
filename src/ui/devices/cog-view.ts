@@ -1,3 +1,4 @@
+import { tr } from '../../shared/i18n/tr';
 import './cog.css';
 import type { ShiftControllersState } from '../../app/shift-controllers';
 import type { GearState } from '../../app/virtual-gearbox';
@@ -77,7 +78,7 @@ export class CogView {
     this.declareBtn.hidden = state.enabled;
     this.row.hidden = !state.enabled;
     this.card.toggleAttribute('data-cog', state.enabled);
-    byId('cog-row-title').textContent = `Zwift Cog · plateau ${chainring}`;
+    byId('cog-row-title').textContent = tr('Zwift Cog · plateau {chainring}', { chainring });
     byId('cog-ring').textContent = String(chainring);
     this.less.disabled = chainring <= CHAINRING_LIMITS.min;
     this.more.disabled = chainring >= CHAINRING_LIMITS.max;
@@ -94,7 +95,7 @@ export class CogView {
     byId('click-status').textContent = click.detail;
     this.connect.textContent = click.connectLabel;
     this.connect.hidden = !s.canAdd;
-    setBlocked(this.connect, !this.bluetooth ? 'Ce navigateur n’a pas le Bluetooth.' : s.connecting ? 'Recherche de la manette en cours…' : undefined);
+    setBlocked(this.connect, !this.bluetooth ? tr('Ce navigateur n’a pas le Bluetooth.') : s.connecting ? tr('Recherche de la manette en cours…') : undefined);
     this.disconnect.hidden = !s.connected && !s.connecting && !s.waiting;
     this.forget.hidden = !s.known;
   }

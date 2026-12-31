@@ -1,9 +1,10 @@
+import { tr } from '../../shared/i18n/tr';
 import { Emitter } from './emitter';
 import type { Measurement, SimulationParams, TrainerAdapter, TrainerCapabilities } from './types';
 
 /** Home trainer virtuel : développer et tester sans matériel. En ERG la puissance converge vers la cible. */
 export class SimulatedTrainer extends Emitter implements TrainerAdapter {
-  name = 'Trainer simulé';
+  name = tr('Trainer simulé');
   capabilities: TrainerCapabilities = {
     targetPower: true,
     simulation: true,

@@ -1,3 +1,4 @@
+import { tr } from '../../shared/i18n/tr';
 import { GattDevice } from './ble/gatt-device';
 import { cadenceFromCrank, decodeCsc, type CyclingPowerFrame } from './protocols/decoders';
 import { CHAR, SERVICE } from './protocols/uuids';
@@ -10,8 +11,8 @@ const WHEEL_FRAMES = 3;
  * Il publie `cadenceRpm` à partir des données de manivelle, 0 quand les pédales s'arrêtent.
  */
 export class CadenceSensor extends GattDevice {
-  name = 'Capteur de cadence';
-  protected readonly fallbackName = 'Capteur de cadence';
+  name = tr('Capteur de cadence');
+  protected readonly fallbackName = tr('Capteur de cadence');
   /** Le capteur ne mesure que la roue (monté ou réglé en capteur de vitesse). */
   speedOnly = false;
   /** Sans nouveau tour de manivelle depuis ce délai, le cycliste ne pédale plus : cadence 0. */
@@ -42,7 +43,7 @@ export class CadenceSensor extends GattDevice {
     try {
       csc = await server.getPrimaryService(SERVICE.cyclingSpeedCadence);
     } catch {
-      throw new Error('ce n’est pas un capteur de cadence (pas de service Cycling Speed and Cadence)');
+      throw new Error(tr('ce n’est pas un capteur de cadence (pas de service Cycling Speed and Cadence)'));
     }
     this.speedOnly = false;
     try {

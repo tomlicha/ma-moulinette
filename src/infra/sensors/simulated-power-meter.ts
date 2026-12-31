@@ -1,3 +1,4 @@
+import { tr } from '../../shared/i18n/tr';
 import { Emitter } from './emitter';
 
 /** Part de la jambe gauche que le capteur simulé mesure face au trainer simulé. */
@@ -11,7 +12,7 @@ const AFTER_ZERO_MS = 2000;
  * le double de sa jambe et suit le trainer. Au repos les premières secondes, le temps de l'étalonner.
  */
 export class SimulatedPowerMeter extends Emitter {
-  readonly name = 'Capteur simulé';
+  readonly name = tr('Capteur simulé');
   readonly location = 'left' as const;
   readonly canZero = true;
   private timer?: ReturnType<typeof setInterval>;

@@ -1,3 +1,4 @@
+import { tr } from '../../../shared/i18n/tr';
 import type { Measurement } from '../types';
 
 /**
@@ -37,12 +38,12 @@ export const FEC_PAGE = {
 export const FEC_STATUS = { pass: 0, fail: 1, notSupported: 2, rejected: 3, pending: 4, none: 255 } as const;
 
 export const FEC_STATUS_LABEL: Record<number, string> = {
-  0: 'réussie',
-  1: 'échouée',
-  2: 'non supportée',
-  3: 'refusée',
-  4: 'en cours',
-  255: 'aucune commande reçue',
+  0: tr('réussie'),
+  1: tr('échouée'),
+  2: tr('non supportée'),
+  3: tr('refusée'),
+  4: tr('en cours'),
+  255: tr('aucune commande reçue'),
 };
 
 /** Page 25, octet 6, demi-octet haut : ce que le trainer réclame (masques de GoldenCheetah, ANT.h). */
@@ -54,7 +55,7 @@ const clamp = (x: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, M
 
 /** Enveloppe une page de 8 octets dans un message ANT acquitté, somme de contrôle comprise. */
 export function fecMessage(page: number[]): Uint8Array<ArrayBuffer> {
-  if (page.length !== 8) throw new Error('une page FE-C fait 8 octets');
+  if (page.length !== 8) throw new Error(tr('une page FE-C fait 8 octets'));
   const out = new Uint8Array(13);
   out.set([SYNC, 9, MSG_ACKNOWLEDGED, CHANNEL, ...page]);
   out[12] = out.subarray(0, 12).reduce((x, b) => x ^ b, 0);

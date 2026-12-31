@@ -1,3 +1,4 @@
+import { tr } from '../../shared/i18n/tr';
 import { offersSimulator } from '../../domain/devices/simulator-access';
 import './garage.css';
 import type { RecallStatus, RunRole } from '../../app/device-manager';
@@ -51,25 +52,25 @@ export interface DevicesViewActions {
 }
 
 /** Le lien d'aide et le titre de sa fenêtre, selon le sport montré. */
-const HELP_TITLE: Record<Sport, string> = { bike: "Ton trainer n'apparaît pas ?", run: "Ton tapis n'apparaît pas ?" };
+const HELP_TITLE: Record<Sport, string> = { bike: tr("Ton trainer n'apparaît pas ?"), run: tr("Ton tapis n'apparaît pas ?") };
 
 /** Pourquoi un bouton du tapis ou du capteur de foulée est bloqué : les mêmes mots pour les deux. */
 const RUN_BUSY = {
-  connected: 'Déjà connecté : déconnecte-le d’abord pour en changer.',
-  connecting: 'Connexion en cours…',
-  none: 'Rien à déconnecter.',
+  connected: tr('Déjà connecté : déconnecte-le d’abord pour en changer.'),
+  connecting: tr('Connexion en cours…'),
+  none: tr('Rien à déconnecter.'),
 };
 
 /** État affiché sur la pastille de chaque affiche. */
 const stateLabel = (s: ConnectionState) =>
-  s === 'connected' ? 'Connecté' : s === 'connecting' ? 'Connexion…' : s === 'error' ? 'Erreur de connexion' : 'Non connecté';
+  s === 'connected' ? tr('Connecté') : s === 'connecting' ? tr('Connexion…') : s === 'error' ? tr('Erreur de connexion') : tr('Non connecté');
 
 const RECALL_NOTE: Record<Exclude<RecallStatus['kind'], 'reconnecting'>, string> = {
-  'first-use': 'Tes appareils seront reconnus aux prochains lancements.',
-  unavailable: 'Ce navigateur ne retrouve pas les appareils seul : touche « Reconnecter ».',
-  searching: 'Reconnexion automatique aux appareils connus…',
-  failed: 'Reconnexion automatique impossible : touche « Reconnecter ».',
-  'permissions-lost': 'Les autorisations Bluetooth de ce site ont été effacées : touche « Reconnecter ».',
+  'first-use': tr('Tes appareils seront reconnus aux prochains lancements.'),
+  unavailable: tr('Ce navigateur ne retrouve pas les appareils seul : touche « Reconnecter ».'),
+  searching: tr('Reconnexion automatique aux appareils connus…'),
+  failed: tr('Reconnexion automatique impossible : touche « Reconnecter ».'),
+  'permissions-lost': tr('Les autorisations Bluetooth de ce site ont été effacées : touche « Reconnecter ».'),
 };
 
 /**
@@ -127,7 +128,7 @@ export class DevicesView {
     for (const role of ['trainer', 'hr', 'treadmill', 'footpod'] as const) {
       byId(`forget-${role}`).addEventListener('click', () => {
         const known = this.model?.[role].known;
-        if (!known || !confirm(`Oublier « ${known.name} » ? Il ne sera plus reconnecté au lancement.`)) return;
+        if (!known || !confirm(tr('Oublier « {name} » ? Il ne sera plus reconnecté au lancement.', { name: known.name }))) return;
         actions.forget(role);
       });
     }
@@ -179,7 +180,7 @@ export class DevicesView {
     this.paint('hr', hr);
     const run = { treadmill: this.renderRun('treadmill', m), footpod: this.renderRun('footpod', m) };
     const relayed = heartRateByTrainer(m.hr);
-    this.hrState.textContent = relayed ? 'Par le trainer' : stateLabel(m.hr.state);
+    this.hrState.textContent = relayed ? tr('Par le trainer') : stateLabel(m.hr.state);
     this.hrState.dataset.s = relayed ? 'connected' : m.hr.state;
     const title = sport === 'run' ? garageTitle(run.treadmill, run.footpod, hr) : garageTitle(trainer, hr);
     byId('garage-kicker').textContent = title.kicker;
@@ -197,8 +198,8 @@ export class DevicesView {
     const bt = m.bluetooth.available;
     const noBt = m.bluetooth.hint;
     const trainerBusy =
-      m.trainer.state === 'connected' ? 'Un trainer est déjà connecté : déconnecte-le d’abord pour en changer.' : 'Connexion du trainer en cours…';
-    const hrBusy = m.hr.state === 'connected' ? 'Un capteur est déjà connecté : déconnecte-le d’abord pour en changer.' : 'Connexion du capteur en cours…';
+      m.trainer.state === 'connected' ? tr('Un trainer est déjà connecté : déconnecte-le d’abord pour en changer.') : tr('Connexion du trainer en cours…');
+    const hrBusy = m.hr.state === 'connected' ? tr('Un capteur est déjà connecté : déconnecte-le d’abord pour en changer.') : tr('Connexion du capteur en cours…');
     setBlocked(this.connectBle, !bt ? noBt : busyT ? trainerBusy : undefined);
     setBlocked(this.connectHr, !bt ? noBt : busyH ? hrBusy : undefined);
     setBlocked(this.connectSim, busyT ? trainerBusy : undefined);
@@ -207,7 +208,7 @@ export class DevicesView {
     const liveH = m.hr.state === 'connected';
     this.connectBle.hidden = liveT;
     this.connectSim.hidden = liveT || !(this.simulator || this.demo);
-    this.connectSim.textContent = this.demo ? 'Mode démo (sans home trainer)' : 'Trainer simulé';
+    this.connectSim.textContent = this.demo ? tr('Mode démo (sans home trainer)') : tr('Trainer simulé');
     this.disconnectBtn.hidden = !liveT;
     this.connectHr.hidden = liveH;
     this.disconnectHr.hidden = !liveH;
@@ -217,7 +218,7 @@ export class DevicesView {
     setBlocked(this.connectHrOther, !bt ? noBt : busyH ? hrBusy : undefined);
     byId<HTMLButtonElement>('forget-trainer').hidden = !t || liveT;
     byId<HTMLButtonElement>('forget-hr').hidden = !h || liveH;
-    setBlocked(this.disconnectHr, liveH ? undefined : 'Aucun capteur connecté.');
+    setBlocked(this.disconnectHr, liveH ? undefined : tr('Aucun capteur connecté.'));
     // Le menu de la sortie rappelle de connecter le trainer tant qu'il ne l'est pas.
     byId('sortie-hint').hidden = liveT;
 
@@ -280,7 +281,7 @@ export class DevicesView {
     this.trainerState.dataset.s = s;
     this.trainerState.textContent = stateLabel(s);
     this.trainerState.title = detail ?? '';
-    setBlocked(this.disconnectBtn, s === 'connected' ? undefined : 'Aucun trainer connecté.');
+    setBlocked(this.disconnectBtn, s === 'connected' ? undefined : tr('Aucun trainer connecté.'));
   }
 
   showHeartRateState(s: ConnectionState, detail: string | undefined): void {
@@ -300,8 +301,8 @@ export class DevicesView {
         return chip;
       }),
     );
-    const range = c.powerRange ? `, jusqu’à ${c.powerRange.max} W` : '';
-    const model = id ? `${id.profile.label}${id.info.firmware ? ` (firmware ${id.info.firmware})` : ''} · pilotage ${id.protocol ? PROTOCOL_LABEL[id.protocol] : 'aucun'}` : '';
+    const range = c.powerRange ? `, ${tr('jusqu’à {max} W', { max: c.powerRange.max })}` : '';
+    const model = id ? `${id.profile.label}${id.info.firmware ? ` (firmware ${id.info.firmware})` : ''} · ${tr('pilotage {protocol}', { protocol: id.protocol ? PROTOCOL_LABEL[id.protocol] : tr('aucun') })}` : '';
     caps.title = `${model}${range}`;
     byId('trainer-advice').textContent = id?.advice ?? '';
   }
@@ -309,7 +310,7 @@ export class DevicesView {
   /** Où en est la reconnexion automatique du lancement, sous le titre. */
   showRecall(status: RecallStatus): void {
     byId('recall-note').textContent =
-      status.kind === 'reconnecting' ? `Reconnexion automatique : ${status.names.join(', ')}. Allume-les si ce n'est pas déjà fait.` : RECALL_NOTE[status.kind];
+      status.kind === 'reconnecting' ? tr('Reconnexion automatique : {names}. Allume-les si ce n’est pas déjà fait.', { names: status.names.join(', ') }) : RECALL_NOTE[status.kind];
   }
 
   /** Bluetooth est-il disponible ici ? Sous le titre, avec la reconnexion. */
