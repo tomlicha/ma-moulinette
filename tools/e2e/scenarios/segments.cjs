@@ -177,6 +177,8 @@ module.exports = async function segments({ browser, url }) {
       let got;
       if (!(await until(async () => ((got = await state()), got.pressed === pressed && got.choice === choice), 30_000))) steps.fail(`${label} : ${JSON.stringify(got)}`);
     };
+    // La carte des nouveautés peut s'ouvrir sur l'accueil à tout moment : la fermer avant le geste qu'elle bloquerait.
+    await page.addLocatorHandler(page.locator('#whatsnew-card[open]'), () => page.locator('#whatsnew-card [data-w="go"]').click());
     await page.locator('[data-spot="wardrobe"]').click();
     await expectJersey('maillot détenu, pas porté d’office', 'false', null);
     await tile('maillot-sprint').click();
