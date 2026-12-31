@@ -233,14 +233,18 @@ module.exports = async function progress({ browser, url }) {
         };
       };
     });
-  /** Relève le bandeau dans la page, 600 ms après son apparition : il ne reste que 6 s, qu'un aller-retour du test peut dépasser sur un poste chargé. */
+  /** Relève le bandeau dans la page, 600 ms après son apparition : il ne reste que 6 s, qu'un aller-retour du test peut dépasser sur un poste chargé.
+   * Sur un poste chargé, son entrée (il descend de 14 px) peut ne pas être finie à 600 ms : on attend la fin de l'animation. */
   const watchBanner = () =>
     page.evaluate(() => {
       const el = document.querySelector('#hud .hud-challenge');
       const observer = new MutationObserver(() => {
         if (el.hidden) return;
         observer.disconnect();
-        setTimeout(() => (window.__bannerSeen = window.__measureBanner()), 600);
+        setTimeout(async () => {
+          await Promise.all(el.getAnimations().map((a) => a.finished.catch(() => {})));
+          window.__bannerSeen = window.__measureBanner();
+        }, 600);
       });
       observer.observe(el, { attributes: true, attributeFilter: ['hidden'] });
     });
