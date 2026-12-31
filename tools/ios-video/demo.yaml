@@ -25,6 +25,13 @@ appId: app.moulinette.ride
     visible: "Connecté"
     timeout: 30000
 - tapOn: "Accueil"
+# Le panneau des appareils reste ouvert par-dessus l'accueil : le fermer avant « Rouler ».
+- tapOn:
+    text: "Fermer"
+    optional: true
+- extendedWaitUntil:
+    notVisible: "Ton home trainer"
+    timeout: 30000
 - extendedWaitUntil:
     visible: "Rouler"
     timeout: 30000
