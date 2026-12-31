@@ -1,7 +1,7 @@
 import * as THREE from 'three/webgpu';
 import { describe, expect, it } from 'vitest';
 import type { GarageFrame } from '../../domain/garage/director';
-import { STRADDLE_CRANK } from '../riders/garage-pose';
+import { STRADDLE_CRANK, TUCKED_HAND } from '../riders/garage-pose';
 import { SKELETON, v3, type BikeFit } from '../riders/rider-pose';
 import { GarageRider } from './garage-rider';
 
@@ -197,5 +197,32 @@ describe('le personnage au vestiaire', () => {
     const rest = hand(r);
     play(r, 0.45, (t) => frame({ act: 'fit', atHome: false, exitDoor: false, fit: { gesture: 'head', phase: t / 0.9 } }));
     expect(hand(r).angleTo(rest)).toBeLessThan(0.02);
+  });
+});
+
+describe('le personnage du garage au repos', () => {
+  const home = () => frame({ atHome: true });
+
+  it('entre deux gestes il ne redessine plus ; il change d’attitude au bout d’un moment, puis se repose', () => {
+    const r = rider();
+    play(r, 1, home);
+    expect(r.settling).toBe(false);
+    expect(r.idleWakeMs).toBeCloseTo(2000, -2);
+    play(r, 13.5, home);
+    expect(r.settling).toBe(true);
+    expect(r.idleWakeMs).toBeUndefined();
+    play(r, 3, home);
+    expect(r.idleWakeMs).toBeGreaterThan(0);
+  });
+
+  it('bras croisés, les mains se rentrent ; sorti de là, elles reprennent leur taille', () => {
+    const r = rider();
+    const hand = r.group.getObjectByName('hand_r')!;
+    play(r, 1, home);
+    expect(hand.scale.y).toBe(1);
+    play(r, 17, home);
+    expect(hand.scale.y).toBeCloseTo(TUCKED_HAND.y);
+    play(r, 1, () => frame({ atHome: true, speed: 1 }));
+    expect(hand.scale.y).toBe(1);
   });
 });

@@ -64,4 +64,14 @@ describe.each(['garage', 'garage-f'])('les pieds de %s sur le sol du garage', (n
       if (!over.speed) expect(Math.max(low.l, low.r)).toBeLessThan(0.025);
     }
   });
+
+  it('adossé bras croisés, la pointe du pied croisé touche le sol sans passer dessous', () => {
+    const rider = new GarageRider(model, { fit: FIT, onTrainer: v3(0.1, 0, 1.06) });
+    rider.animate(20, { ...HOME, atHome: true }); // passé à l'autre attitude
+    const low = soles(rider);
+    expect(low.l).toBeGreaterThan(-0.002);
+    expect(low.l).toBeLessThan(0.004);
+    expect(low.r).toBeGreaterThan(-0.002);
+    expect(low.r).toBeLessThan(0.025);
+  });
 });
