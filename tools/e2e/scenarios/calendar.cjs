@@ -81,6 +81,9 @@ module.exports = async function calendar({ browser, url }) {
       };
       // La carte des nouveautés, fenêtre par-dessus l'accueil, prendrait le focus et le premier Échap.
       for (const mark of ['announced', 'read']) localStorage.setItem(`mamoulinette.whatsnew.${mark}`, '9999-12-31');
+      // La feuille de partage du téléphone, qu'aucun navigateur de test n'ouvre : elle garde le fichier qu'on lui tend.
+      Object.defineProperty(navigator, 'canShare', { configurable: true, value: (data) => !!data.files?.length });
+      Object.defineProperty(navigator, 'share', { configurable: true, value: async (data) => void (window.__shared = data.files[0]) });
       const planned = (id, name, n, power) => ({ id, name, blocks: [{ type: 'steady', durationS: 3600, power }], source: { provider: 'nolio', externalId: id, scheduledAt: dayIn(n) }, updatedAt: Date.now() });
       if (!localStorage.getItem('mamoulinette.workouts')) localStorage.setItem('mamoulinette.workouts', JSON.stringify([planned('w1', 'Endurance 1 h', 0, 0.65), planned('w2', 'Seuil', 3, 0.98)]));
     });
@@ -669,6 +672,21 @@ module.exports = async function calendar({ browser, url }) {
     };
     const poster = (i) => page.evaluate((n) => document.querySelectorAll('#garage-wall .wall-poster')[n].click(), i);
     const act = (name) => tap(`#garage-wall .wall-btn[data-act="${name}"]`);
+    /** L'image de ma sortie, telle qu'on la reçoit : partagée sur un écran tactile, téléchargée à la souris. */
+    const takePoster = async () => {
+      if (await page.evaluate(() => matchMedia('(pointer: coarse)').matches)) {
+        await act('poster');
+        await waitFor(page, () => !!window.__shared);
+        return page.evaluate(async () => {
+          const file = window.__shared;
+          const image = await createImageBitmap(file);
+          return { name: file.name, w: image.width, h: image.height, shared: true };
+        });
+      }
+      const [download] = await Promise.all([page.waitForEvent('download', { timeout: 15_000 }), act('poster')]);
+      const png = fs.readFileSync(await download.path());
+      return { name: download.suggestedFilename(), w: png.readUInt32BE(16), h: png.readUInt32BE(20), shared: false };
+    };
     const sent = () => JSON.stringify(posts.at(-1));
     /** Une case de « Proposer », par son nom : une valeur, ou le rang d'une option. */
     const pick = (name, value) =>
@@ -758,8 +776,15 @@ module.exports = async function calendar({ browser, url }) {
     });
     await shot(page, '9-mur');
     await poster(2);
-    await mark('la mienne : « Inviter » en orange', (s) => (s.title === 'Seuil' && s.acts === 'invite,cancel,ics' && s.main === 'Inviter' && s.sub?.startsWith('Par toi · ') ? undefined : `barre = ${s.title} ${s.acts}, ${s.sub}`));
+    await mark('la mienne : « Télécharger l’affiche » en orange', (s) => (s.title === 'Seuil' && s.acts === 'poster,invite,cancel,ics' && s.main === 'Télécharger l’affiche' && s.sub?.startsWith('Par toi · ') ? undefined : `barre = ${s.title} ${s.acts}, ${s.sub}`));
     await shot(page, '9-mienne');
+    try {
+      const got = await takePoster();
+      if (got.w !== 1080 || got.h !== 1440 || !/^ma-moulinette-\d{4}-\d{2}-\d{2}\.png$/.test(got.name)) steps.fail(`affiche = ${JSON.stringify(got)}`);
+      await mark('l’affiche : une image de 1080 × 1440', (s) => (s.wall && s.note === (got.shared ? null : 'Affiche téléchargée.') ? undefined : `mur = ${s.wall}, note = ${s.note}`));
+    } catch (e) {
+      steps.fail(`affiche : aucune image (${String(e.message).split('\n')[0]})`);
+    }
     await act('invite');
     await waitFor(page, () => document.querySelectorAll('#garage-wall .wall-mate').length === 2);
     await mark('« Inviter » : tous mes amis, en ligne ou non', (s) => (s.wall && !s.panel && s.title === 'Inviter' && s.sub?.startsWith('Seuil · ') && s.mates === 'Zoé:Inviter,Marc:Inviter' && s.acts === 'back' ? undefined : `barre = ${s.title} · ${s.sub} ${s.acts}, amis = ${s.mates}, panneau = ${s.panel}`));
@@ -768,7 +793,7 @@ module.exports = async function calendar({ browser, url }) {
     await shot(page, '9-amis');
     await mark('un ami invité : « Invitation envoyée »', (s) => (sent() === JSON.stringify({ invite: { id: 'e-mine', userId: 'u-marc' } }) && s.mates === 'Zoé:Inviter,Marc:Invitation envoyée' ? undefined : `envoi = ${sent()}, amis = ${s.mates}`));
     await page.keyboard.press('Escape');
-    await hasActs('invite,cancel,ics');
+    await hasActs('poster,invite,cancel,ics');
     await mark('Échap : retour à la sortie, le mur reste', (s) => (s.wall && s.title === 'Seuil' && !s.mates ? undefined : `mur = ${s.wall}, barre = ${s.title}, amis = ${s.mates}`));
     const before = posts.length;
     await act('cancel');
@@ -798,7 +823,7 @@ module.exports = async function calendar({ browser, url }) {
     await pick('Heure', '19:00');
     await pick('Avec', 'friends');
     await act('send');
-    await hasActs('invite,cancel,ics');
+    await hasActs('poster,invite,cancel,ics');
     await mark('« Afficher » : la sortie est au mur, choisie', (s) => {
       const create = posts.at(-1)?.create;
       if (!create?.workout.freeRide || create.visibility !== 'friends' || new Date(create.startAt).getHours() !== 19) return `envoi = ${sent()}`;
@@ -841,7 +866,7 @@ module.exports = async function calendar({ browser, url }) {
     await pick('Heure', '19:00');
     await act('send');
     await waitFor(page, () => /Invitation envoyée à Zoé/.test(document.querySelector('#garage-wall .wall-bar-note:not([hidden])')?.textContent ?? ''));
-    await mark('proposée pour Zoé : prise, et Zoé invitée', (s) => (sent() === JSON.stringify({ invite: { id: 'e-new', userId: 'u-zoe' } }) && s.acts === 'invite,cancel,ics' ? undefined : `envoi = ${sent()}, gestes = ${s.acts}, note = ${s.note}`));
+    await mark('proposée pour Zoé : prise, et Zoé invitée', (s) => (sent() === JSON.stringify({ invite: { id: 'e-new', userId: 'u-zoe' } }) && s.acts === 'poster,invite,cancel,ics' ? undefined : `envoi = ${sent()}, gestes = ${s.acts}, note = ${s.note}`));
     events.splice(events.findIndex((e) => e.id === 'e-new'), 1);
     await tap('#garage-wall .wall-title');
     await waitFor(page, () => !!document.getElementById('online-panel')?.open);

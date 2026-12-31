@@ -28,7 +28,7 @@ const SANS = '"Barlow Condensed", "Arial Narrow", sans-serif';
 type Box = { x: number; y: number; w: number; h: number };
 /** Où vont l'illustration, le titre et le jour, dans une affiche large de 700 ; l'image à partager est plus trapue. */
 const WALL = { art: { x: 30, y: 30, w: 640, h: 600 }, titleY: 752, whenY: 912 } as const;
-const SHARE = { art: { x: 30, y: 30, w: 640, h: 500 }, titleY: 625, whenY: 752 } as const;
+const SHARE = { art: { x: 30, y: 30, w: 640, h: 480 }, titleY: 600, whenY: 722 } as const;
 const TITLE_SIZE = 86;
 const TITLE_MIN = 56;
 
@@ -90,9 +90,9 @@ function ride(g: CanvasRenderingContext2D, p: Extract<WallPoster, { kind: 'ride'
   title.text.forEach((text, i) => line(text, top + (i + 0.5) * title.size, title.size, INK));
   line(p.when.toUpperCase(), at.whenY, 58, RED);
   if (p.details) {
-    line(p.details.info.toUpperCase(), 808, 40, INK);
-    line(p.details.by, 858, 36, INK);
-    line('MA MOULINETTE', 908, 30, RED);
+    line(p.details.info.toUpperCase(), 786, 40, INK);
+    line(p.details.by, 836, 36, INK);
+    line('MA MOULINETTE', 892, 30, RED);
   }
   if (p.badge) badge(g, p.badge, at.art);
   if (p.cancelled) cancelled(g, width, at.art);
