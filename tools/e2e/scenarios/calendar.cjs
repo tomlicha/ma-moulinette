@@ -305,7 +305,7 @@ module.exports = async function calendar({ browser, url }) {
   await page.fill('#calendar-panel [data-c="time"]', past.time);
   await tap('#calendar-panel [data-c="submit"]');
   await steps.mark('programmer : une heure passée est refusée, rien n’est envoyé', (s) => {
-    if (!/30 minutes/.test(s.formError ?? '')) return `erreur = ${s.formError}`;
+    if (!/5 minutes/.test(s.formError ?? '')) return `erreur = ${s.formError}`;
     if (posts.length !== sent) return `envoi = ${JSON.stringify(posts.at(-1))}`;
     return fits(s);
   });
@@ -848,11 +848,11 @@ module.exports = async function calendar({ browser, url }) {
     await pick('Quoi', 'balade:3600');
     await mark('une balade choisie : l’aide et l’affiche suivent', (s) => (/Chacun roule avec ses watts/.test(s.hint ?? '') && /Balade libre/.test(s.posters.at(-1)) ? undefined : `aide = ${s.hint}, affiche = ${s.posters.at(-1)}`));
     await shot(page, '9-proposer');
-    await pick('Jour', 0); // le premier jour possible, à minuit : toujours trop tôt
+    await pick('Jour', 2); // le premier jour possible (après les deux raccourcis), à minuit : toujours trop tôt
     await pick('Heure', '00:00');
     await act('send');
-    await mark('un départ trop proche : on dit pourquoi, les choix restent', (s) => (/au moins 30 minutes/.test(s.hint ?? '') && /Balade libre/.test(s.posters.at(-1)) && s.main === 'Afficher' ? undefined : `aide = ${s.hint}`));
-    await pick('Jour', 2);
+    await mark('un départ trop proche : on dit pourquoi, les choix restent', (s) => (/au moins 5 minutes/.test(s.hint ?? '') && /Balade libre/.test(s.posters.at(-1)) && s.main === 'Afficher' ? undefined : `aide = ${s.hint}`));
+    await pick('Jour', 4);
     await pick('Heure', '19:00');
     await pick('Avec', 'friends');
     await act('send');
@@ -863,6 +863,26 @@ module.exports = async function calendar({ browser, url }) {
       if (s.title !== 'Balade libre' || !s.chosen?.includes('Balade libre') || s.hint) return `barre = ${s.title}, choisie = ${s.chosen}, aide = ${s.hint}`;
     });
     events.splice(events.findIndex((e) => e.id === 'e-new'), 1); // la suite compte ses sorties
+
+    // Partir tout de suite : pas d'heure à donner, et la salle est déjà ouverte.
+    await poster(3);
+    await hasActs('back,send');
+    await pick('Jour', 'in:5');
+    await settled();
+    const timeShown = await page.evaluate(() => !!document.querySelector('#garage-wall .wall-plan [aria-label="Heure"]').getBoundingClientRect().width);
+    await mark('« Dans 5 min » : plus d’heure à saisir, l’affiche et l’aide le disent', (s) => {
+      if (timeShown) return 'la case « Heure » est restée';
+      if (!/^La salle ouvre tout de suite/.test(s.hint ?? '') || !/Dans 5 min/.test(s.posters.at(-1))) return `aide = ${s.hint}, affiche = ${s.posters.at(-1)}`;
+    });
+    await shot(page, '9-tout-de-suite');
+    await act('send');
+    await hasActs('plug,invite,cancel,poster,ics');
+    await mark('partie : sa salle est ouverte, au mur', (s) => {
+      const inMin = (posts.at(-1)?.create?.startAt - Date.now()) / 60_000;
+      if (!(inMin > 3 && inMin <= 6)) return `départ dans ${inMin} min`;
+      if (s.main !== 'Brancher' || !/Départ/.test(s.chosen ?? '')) return `bouton = ${s.main}, affiche = ${s.chosen}`;
+    });
+    events.splice(events.findIndex((e) => e.id === 'e-new'), 1);
     await page.keyboard.press('Escape');
     await atRest();
     await waitFor(page, () => document.activeElement?.dataset?.spot === 'door', 10_000);
@@ -895,7 +915,7 @@ module.exports = async function calendar({ browser, url }) {
     // Ou à une sortie qu'on propose pour elle : invitée dans la foulée.
     await poster(3);
     await hasActs('back,send');
-    await pick('Jour', 2);
+    await pick('Jour', 4);
     await pick('Heure', '19:00');
     await act('send');
     await waitFor(page, () => /Invitation envoyée à Zoé/.test(document.querySelector('#garage-wall .wall-bar-note:not([hidden])')?.textContent ?? ''));

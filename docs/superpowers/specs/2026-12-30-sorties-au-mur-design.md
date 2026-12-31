@@ -90,7 +90,13 @@ Précisé à la construction du lot 3 :
 
 ## Partir tout de suite (lot 4)
 
-« Quand » offre aussi « Dans 5 min » et « Dans 10 min ». **Proposition à confirmer** : ces sorties sont des rendez-vous comme les autres (affiche, invitations, enseigne), en abaissant côté serveur le délai minimum de 30 minutes. Les séances créées dans « Rouler avec d'autres » continuent d'exister ; elles ne sont pas au mur.
+« Quand » offre aussi « Dans 5 min » et « Dans 10 min ». Confirmé par Tom le 31 décembre : ces sorties sont des rendez-vous comme les autres (affiche, invitations, enseigne), en abaissant côté serveur le délai minimum de 30 minutes. Les séances créées dans « Rouler avec d'autres » continuent d'exister ; elles ne sont pas au mur.
+
+Précisé à la construction du lot 4 :
+
+- Un seul délai minimum, 5 minutes, pour tous les rendez-vous : une heure tapée à la main aussi, au mur comme au panneau.
+- L'heure de « Dans 5 min » se compte à l'envoi, à la minute qui suit. Le serveur tolère 2 minutes d'écart.
+- La salle d'une telle sortie est ouverte aussitôt : la barre offre « Entrer » (ou « Brancher »).
 
 ## Ce qui ne change pas
 
