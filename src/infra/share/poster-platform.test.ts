@@ -26,6 +26,13 @@ describe('posterPlatform', () => {
     const fail = (name: string) => env({ share: async () => Promise.reject(Object.assign(new Error(), { name })) }).platform.share(file);
     expect(await fail('AbortError')).toBe('cancelled');
     expect(await fail('NotAllowedError')).toBe('refused');
+    // La feuille est déjà ouverte : surtout pas un fichier en plus.
+    expect(await fail('InvalidStateError')).toBe('busy');
+    expect(await env({ share: async () => Promise.reject(undefined) }).platform.share(file)).toBe('refused');
+  });
+
+  it('dans l’application, la feuille de partage sert aussi avec une souris ou un pavé : rien d’autre n’y remet l’image', () => {
+    expect(env({ touch: false, native: true }).platform.canShare(file)).toBe(true);
   });
 
   it('télécharge sous son nom', () => {

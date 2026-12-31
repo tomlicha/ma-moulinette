@@ -1,6 +1,7 @@
 export interface PosterPlatform {
   canShare(file: File): boolean;
-  share(file: File): Promise<'shared' | 'cancelled' | 'refused'>;
+  /** `busy` : une feuille est déjà ouverte. */
+  share(file: File): Promise<'shared' | 'cancelled' | 'refused' | 'busy'>;
   /** `false` : rien ici ne sait télécharger. */
   save(file: File): boolean;
 }
@@ -15,11 +16,15 @@ export function posterPlatform(env: {
   native(): boolean;
 }): PosterPlatform {
   return {
-    canShare: (file) => env.touch() && typeof env.nav.share === 'function' && env.nav.canShare?.({ files: [file] }) === true,
+    // Dans l'application, la feuille de partage aussi avec une souris : un lien n'y télécharge rien.
+    canShare: (file) => (env.touch() || env.native()) && typeof env.nav.share === 'function' && env.nav.canShare?.({ files: [file] }) === true,
     share: (file) =>
       env.nav.share!({ files: [file] }).then(
         () => 'shared' as const,
-        (e: unknown) => ((e as Error).name === 'AbortError' ? ('cancelled' as const) : ('refused' as const)),
+        (e: unknown) => {
+          const name = (e as Error | undefined)?.name;
+          return name === 'AbortError' ? ('cancelled' as const) : name === 'InvalidStateError' ? ('busy' as const) : ('refused' as const);
+        },
       ),
     save(file) {
       if (env.native()) return false; // la WebView ignore les liens de téléchargement

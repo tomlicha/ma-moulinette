@@ -81,9 +81,10 @@ module.exports = async function calendar({ browser, url }) {
       };
       // La carte des nouveautés, fenêtre par-dessus l'accueil, prendrait le focus et le premier Échap.
       for (const mark of ['announced', 'read']) localStorage.setItem(`mamoulinette.whatsnew.${mark}`, '9999-12-31');
-      // La feuille de partage du téléphone, qu'aucun navigateur de test n'ouvre : elle garde le fichier qu'on lui tend.
+      // La feuille de partage du téléphone, qu'aucun navigateur de test n'ouvre : elle garde les fichiers qu'on lui tend.
+      window.__shared = [];
       Object.defineProperty(navigator, 'canShare', { configurable: true, value: (data) => !!data.files?.length });
-      Object.defineProperty(navigator, 'share', { configurable: true, value: async (data) => void (window.__shared = data.files[0]) });
+      Object.defineProperty(navigator, 'share', { configurable: true, value: async (data) => void window.__shared.push(data.files[0]) });
       const planned = (id, name, n, power) => ({ id, name, blocks: [{ type: 'steady', durationS: 3600, power }], source: { provider: 'nolio', externalId: id, scheduledAt: dayIn(n) }, updatedAt: Date.now() });
       if (!localStorage.getItem('mamoulinette.workouts')) localStorage.setItem('mamoulinette.workouts', JSON.stringify([planned('w1', 'Endurance 1 h', 0, 0.65), planned('w2', 'Seuil', 3, 0.98)]));
     });
@@ -672,21 +673,37 @@ module.exports = async function calendar({ browser, url }) {
     };
     const poster = (i) => page.evaluate((n) => document.querySelectorAll('#garage-wall .wall-poster')[n].click(), i);
     const act = (name) => tap(`#garage-wall .wall-btn[data-act="${name}"]`);
-    /** L'image de ma sortie, telle qu'on la reçoit : partagée sur un écran tactile, téléchargée à la souris. */
+    /**
+     * L'image de ma sortie, telle qu'on la reçoit : partagée sur un écran tactile, téléchargée à la souris. Le bouton est
+     * touché deux fois de suite : une seule image doit partir (`count`).
+     */
     const takePoster = async () => {
-      if (await page.evaluate(() => matchMedia('(pointer: coarse)').matches)) {
-        await act('poster');
-        await waitFor(page, () => !!window.__shared);
+      const touch = await page.evaluate(() => matchMedia('(pointer: coarse)').matches);
+      const downloads = [];
+      const keep = (download) => downloads.push(download);
+      page.on('download', keep);
+      const first = touch ? undefined : page.waitForEvent('download', { timeout: 15_000 });
+      await page.evaluate(() => {
+        const button = document.querySelector('#garage-wall .wall-btn[data-act="poster"]');
+        button.click();
+        button.click();
+      });
+      if (touch) await waitFor(page, () => window.__shared.length > 0);
+      else await first;
+      await sleep(1500);
+      page.off('download', keep);
+      if (touch) {
         return page.evaluate(async () => {
-          const file = window.__shared;
-          const image = await createImageBitmap(file);
-          return { name: file.name, w: image.width, h: image.height, shared: true };
+          const files = window.__shared.splice(0);
+          const image = await createImageBitmap(files[0]);
+          return { name: files[0].name, type: files[0].type, w: image.width, h: image.height, shared: true, count: files.length };
         });
       }
-      const [download] = await Promise.all([page.waitForEvent('download', { timeout: 15_000 }), act('poster')]);
-      const png = fs.readFileSync(await download.path());
-      return { name: download.suggestedFilename(), w: png.readUInt32BE(16), h: png.readUInt32BE(20), shared: false };
+      const png = fs.readFileSync(await downloads[0].path());
+      return { name: downloads[0].suggestedFilename(), type: 'image/png', w: png.readUInt32BE(16), h: png.readUInt32BE(20), shared: false, count: downloads.length };
     };
+    /** L'affiche d'une sortie, par son nom : leur ordre suit l'heure de départ. */
+    const posterNamed = (name) => page.evaluate((n) => [...document.querySelectorAll('#garage-wall .wall-poster')].find((p) => p.getAttribute('aria-label')?.startsWith(n))?.click(), name);
     const sent = () => JSON.stringify(posts.at(-1));
     /** Une case de « Proposer », par son nom : une valeur, ou le rang d'une option. */
     const pick = (name, value) =>
@@ -780,11 +797,27 @@ module.exports = async function calendar({ browser, url }) {
     await shot(page, '9-mienne');
     try {
       const got = await takePoster();
-      if (got.w !== 1080 || got.h !== 1440 || !/^ma-moulinette-\d{4}-\d{2}-\d{2}\.png$/.test(got.name)) steps.fail(`affiche = ${JSON.stringify(got)}`);
-      await mark('l’affiche : une image de 1080 × 1440', (s) => (s.wall && s.note === (got.shared ? null : 'Affiche téléchargée.') ? undefined : `mur = ${s.wall}, note = ${s.note}`));
+      if (got.count !== 1 || got.type !== 'image/png' || got.w !== 1080 || got.h !== 1440 || !/^ma-moulinette-\d{4}-\d{2}-\d{2}\.png$/.test(got.name)) steps.fail(`affiche = ${JSON.stringify(got)}`);
+      await mark('l’affiche : une seule image de 1080 × 1440', (s) => (s.wall && s.note === (got.shared ? null : 'Affiche téléchargée.') ? undefined : `mur = ${s.wall}, note = ${s.note}`));
     } catch (e) {
       steps.fail(`affiche : aucune image (${String(e.message).split('\n')[0]})`);
     }
+    // La mienne, salle ouverte : « Brancher » prend l'orange, l'affiche reste en icône et tout tient dans la barre.
+    const mine = events.find((e) => e.id === 'e-mine');
+    const later = mine.startAt;
+    mine.startAt = Date.now() + 9 * 60_000;
+    await closeWall();
+    await openWall('[data-spot="door"]');
+    await posterNamed('Seuil');
+    await hasActs('plug,invite,cancel,poster,ics');
+    await settled();
+    await mark('la mienne, salle ouverte : l’affiche en icône, sans chevauchement', (s) => (s.title === 'Seuil' && s.main === 'Brancher' ? undefined : `barre = ${s.title}, bouton orange = ${s.main}`));
+    await shot(page, '9-mienne-ouverte');
+    mine.startAt = later;
+    await closeWall();
+    await openWall('[data-spot="door"]');
+    await posterNamed('Seuil');
+    await hasActs('poster,invite,cancel,ics');
     await act('invite');
     await waitFor(page, () => document.querySelectorAll('#garage-wall .wall-mate').length === 2);
     await mark('« Inviter » : tous mes amis, en ligne ou non', (s) => (s.wall && !s.panel && s.title === 'Inviter' && s.sub?.startsWith('Seuil · ') && s.mates === 'Zoé:Inviter,Marc:Inviter' && s.acts === 'back' ? undefined : `barre = ${s.title} · ${s.sub} ${s.acts}, amis = ${s.mates}, panneau = ${s.panel}`));

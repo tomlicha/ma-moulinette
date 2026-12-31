@@ -4,6 +4,9 @@ import type { PosterPlatform } from '../infra/share/poster-platform';
 
 export type SendResult = 'shared' | 'saved' | 'cancelled' | 'failed' | 'busy';
 
+/** Un toucher qui suit le précédent de moins que ça est le même geste : un double clic ne fait pas deux fichiers. */
+const AGAIN_MS = 1000;
+
 interface Image {
   key: string;
   file?: File;
@@ -12,32 +15,42 @@ interface Image {
 
 export class PosterShare<D extends { fileName: string }> {
   private image: Image | undefined;
-  private sending = false;
+  private drawing = false;
+  private lastMs = -Infinity;
 
-  constructor(private readonly deps: { draw(data: D): Promise<Blob>; platform: PosterPlatform }) {}
+  constructor(private readonly deps: { draw(data: D): Promise<Blob>; platform: PosterPlatform; now(): number }) {}
 
   /** Dessine d'avance : iPhone n'ouvre la feuille de partage que juste après un toucher. */
   prepare(data: D): void {
     this.drawn(data);
   }
 
+  /**
+   * Rien ne retient le bouton pendant que la feuille de partage est ouverte : elle peut ne jamais répondre, et le
+   * navigateur refuse lui-même d'en ouvrir une seconde (`busy`).
+   */
   async send(data: D): Promise<SendResult> {
-    if (this.sending) return 'busy';
-    this.sending = true;
-    try {
-      const image = this.drawn(data);
-      // Prête, aucune attente avant `share`.
-      const file = image.file ?? (await image.pending);
-      if (!file) return 'failed';
-      const { platform } = this.deps;
-      if (platform.canShare(file)) {
-        const said = await platform.share(file);
-        if (said !== 'refused') return said;
+    const now = this.deps.now();
+    if (this.drawing || now - this.lastMs < AGAIN_MS) return 'busy';
+    this.lastMs = now;
+    const image = this.drawn(data);
+    let { file } = image;
+    // Prête, aucune attente avant `share`.
+    if (!file) {
+      this.drawing = true;
+      try {
+        file = await image.pending;
+      } finally {
+        this.drawing = false;
       }
-      return platform.save(file) ? 'saved' : 'failed';
-    } finally {
-      this.sending = false;
     }
+    if (!file) return 'failed';
+    const { platform } = this.deps;
+    if (platform.canShare(file)) {
+      const said = await platform.share(file);
+      if (said !== 'refused') return said;
+    }
+    return platform.save(file) ? 'saved' : 'failed';
   }
 
   private drawn(data: D): Image {

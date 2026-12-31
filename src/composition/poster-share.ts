@@ -16,5 +16,6 @@ async function draw({ courseId, art, title, when, details }: ShareImage): Promis
 export const composePosterShare = (): PosterShare<ShareImage> =>
   new PosterShare({
     draw,
+    now: () => Date.now(),
     platform: posterPlatform({ nav: navigator, doc: document, touch: () => matchMedia('(pointer: coarse)').matches, native: isNativeShell }),
   });
