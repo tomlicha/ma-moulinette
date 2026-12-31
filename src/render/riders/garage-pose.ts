@@ -108,15 +108,13 @@ export function withLeg(base: Pose, side: Side, ankle: V3, pitch: number, pole: 
 }
 
 /**
- * Au repos, adossé au mur : bras croisés (la main gauche sous le coude droit, la droite sur le bras gauche), la cheville
- * droite croisée devant la gauche, pointe au sol. L'inclinaison du corps vers le mur est donnée par la vue (tout le
- * personnage pivote autour de ses pieds).
+ * Au repos, adossé au mur : la main gauche sur la hanche, le bras droit le long du corps, le pied droit avancé et
+ * écarté, le genou souple. Rien ne se croise : les mains du modèle sont ouvertes et sans os de doigts, des bras ou des chevilles croisés les font se traverser.
+ * L'inclinaison du corps vers le mur est donnée par la vue (tout le personnage pivote autour de ses pieds).
  */
 export function solveLeanPose(body: Body = DEFAULT_BODY): Pose {
-  let p = solveStandPose(body);
-  p = withArm(p, 'l', v3(-0.07, 1.17, 0.18), v3(1, -0.7, 0.2), v3(-0.45, 0, -0.9), body);
-  p = withArm(p, 'r', v3(0.09, 1.212, 0.217), v3(-1, -0.7, 0.2), v3(0.5, -0.2, -0.85), body);
-  return withLeg(p, 'r', v3(0.13, body.ankleHeight + 0.07, 0.12), 0.75, v3(0.25, 0, 1), body);
+  const p = withArm(solveStandPose(body), 'l', v3(0.205, 1.045, 0.01), v3(1, 0, -0.45), v3(-0.3, -0.55, 0.75), body);
+  return withLeg(p, 'r', v3(-0.15, body.ankleHeight, 0.14), 0, v3(-0.12, 0, 1), body);
 }
 
 /** Les coups d'œil au repos : [instant (s), tourné de (rad, + vers sa gauche)], en boucle. */

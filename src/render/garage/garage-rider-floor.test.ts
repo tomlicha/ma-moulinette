@@ -60,7 +60,7 @@ describe.each(['garage', 'garage-f'])('les pieds de %s sur le sol du garage', (n
       const low = soles(rider);
       expect(Math.min(low.l, low.r)).toBeGreaterThan(-0.002);
       if (!over.speed) expect(Math.min(low.l, low.r)).toBeLessThan(0.004);
-      // Penché ou debout, les deux pieds restent posés à plat (adossé, le droit est croisé, pointe au sol).
+      // Penché ou debout, les deux pieds restent posés à plat.
       if (!over.speed) expect(Math.max(low.l, low.r)).toBeLessThan(0.025);
     }
   });

@@ -37,20 +37,24 @@ describe('poses du garage', () => {
     expect(p.joints.wrist_l.y).toBeLessThan(1);
   });
 
-  it('adossé : bras croisés devant la poitrine, la cheville droite croisée devant la gauche, pointe au sol', () => {
+  it('adossé : main gauche sur la hanche, l’autre le long du corps, les pieds à plat et écartés, rien de croisé', () => {
     const p = solveLeanPose();
     for (const s of ['l', 'r'] as const) {
       const a = arm(p, s);
       expect(a.upper).toBeCloseTo(DEFAULT_BODY.upperArm, 5);
       expect(a.fore).toBeCloseTo(DEFAULT_BODY.forearm, 5);
     }
-    expect(p.joints.wrist_l.x).toBeLessThan(0); // la main gauche passe à droite
-    expect(p.joints.wrist_r.x).toBeGreaterThan(0);
+    // Chaque main et chaque pied reste de son côté (x positif : la gauche) : les modèles n'ont pas d'os de doigts.
+    for (const j of ['wrist', 'knuckle'] as const) {
+      expect(p.joints[`${j}_l`].x).toBeGreaterThan(DEFAULT_BODY.hipHalfWidth);
+      expect(p.joints[`${j}_r`].x).toBeLessThan(-DEFAULT_BODY.hipHalfWidth);
+    }
+    expect(p.joints.wrist_l.y).toBeGreaterThan(p.joints.hip_l.y); // sur la hanche
+    expect(p.joints.ankle_l.x - p.joints.ankle_r.x).toBeGreaterThan(0.2);
+    expect(p.joints.ankle_r.z).toBeGreaterThan(p.joints.ankle_l.z + 0.08); // le droit avancé
     expect(dist(p.joints.hip_r, p.joints.knee_r)).toBeCloseTo(DEFAULT_BODY.thigh, 5);
     expect(dist(p.joints.knee_r, p.joints.ankle_r)).toBeCloseTo(DEFAULT_BODY.shin, 5);
-    expect(p.joints.ankle_r.x).toBeGreaterThan(p.joints.ankle_l.x); // croisée
-    expect(p.joints.ankle_r.z).toBeGreaterThan(p.joints.ankle_l.z); // devant
-    expect(Math.abs(p.joints.ball_r.y)).toBeLessThan(0.03); // la pointe touche le sol
+    for (const s of ['l', 'r'] as const) expect(Math.abs(p.joints[`ball_${s}`].y)).toBeLessThan(0.03);
   });
 
   it('adossé, il regarde devant lui, puis à gauche, puis à droite, et recommence', () => {
