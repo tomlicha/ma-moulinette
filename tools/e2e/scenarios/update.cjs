@@ -12,7 +12,8 @@
 //   3. un toucher (pastille en mode « douce », bouton de l'invitation après un autre F5 en mode « repli ») : la page se
 //      recharge sur la seconde version, sans réseau (cache), l'ancien cache est supprimé ;
 //   4. repli : la même mise à jour avec un service worker en attente qui ne répond pas à la demande : au bout de 3 s,
-//      tout est purgé et la page se recharge depuis le réseau, sur la seconde version.
+//      tout est purgé et la page se recharge depuis le réseau, sur la seconde version ;
+//   5. une version sans nouveauté à annoncer : l'invitation garde l'habillage de la carte, sans défiler.
 const fs = require('node:fs');
 const http = require('node:http');
 const os = require('node:os');
@@ -39,6 +40,8 @@ function buildVersions() {
     const source = fs.readFileSync(sw, 'utf8');
     if (!/^const VERSION = "[^"]+";/.test(source)) throw new Error('sw.js : forme inattendue');
     fs.writeFileSync(sw, source.replace(/^const VERSION = "[^"]+";/, 'const VERSION = "essai-v2";'));
+    // v3 : une autre version, sans rien de neuf à annoncer.
+    fs.cpSync(path.join(root, 'v2'), path.join(root, 'v3'), { recursive: true });
     // La seconde version publie une nouveauté de plus, datée du jour : l'invitation de la première doit l'annoncer.
     const news = path.join(root, 'v2', 'nouveautes.json');
     const entries = JSON.parse(fs.readFileSync(news, 'utf8'));
@@ -108,7 +111,7 @@ module.exports = async function update({ browser }) {
           const dialog = document.getElementById('update-invite');
           // L'entrée de la carte part à 80 % de sa taille : on mesure une fois posée (les animations en boucle, elles, ne finissent pas).
           await Promise.allSettled(dialog.getAnimations({ subtree: true }).filter((a) => a.effect.getTiming().iterations !== Infinity).map((a) => a.finished));
-          const cardEl = dialog.querySelector('.upd-card, .wn-card');
+          const cardEl = dialog.querySelector('.wn-card');
           const card = cardEl?.getBoundingClientRect();
           const buttons = [...dialog.querySelectorAll('button:not([hidden])')].map((b) => b.getBoundingClientRect());
           return {
@@ -254,6 +257,38 @@ module.exports = async function update({ browser }) {
       await page.context().close();
       state.current = 'v1';
     }
+
+    // 5. rien à annoncer : même carte, le message général à la place du héros.
+    state.current = 'v1';
+    const { page, errors } = await openPage(browser, {}, url);
+    await until(page, () => !!navigator.serviceWorker.controller);
+    state.current = 'v3';
+    await page.reload({ waitUntil: 'load' });
+    if (!(await until(page, () => document.getElementById('update-invite').open))) failures.push('sans nouveauté : l’invitation ne s’ouvre pas');
+    else {
+      const plain = await page.evaluate(async () => {
+        const dialog = document.getElementById('update-invite');
+        await Promise.allSettled(dialog.getAnimations({ subtree: true }).map((a) => a.finished));
+        const card = dialog.querySelector('.wn-card');
+        const box = card.getBoundingClientRect();
+        return {
+          title: dialog.querySelector('.wn-hero-title')?.textContent,
+          scrolls: [dialog, card].some((el) => el.scrollHeight > el.clientHeight + 1),
+          full: box.width >= innerWidth - 1 && box.height >= innerHeight - 1,
+          phone: matchMedia('(pointer: coarse) and (orientation: landscape) and (max-height: 600px)').matches,
+          buttons: [...dialog.querySelectorAll('button:not([hidden])')]
+            .map((b) => b.getBoundingClientRect())
+            .every((b) => b.height >= 44 && b.width >= 44 && b.left >= 0 && b.top >= 0 && b.right <= innerWidth && b.bottom <= innerHeight),
+        };
+      });
+      trace.sansNouveaute = plain;
+      if (plain.title !== 'Prête en quelques secondes') failures.push(`sans nouveauté : titre ${JSON.stringify(plain.title)}`);
+      if (plain.scrolls) failures.push('sans nouveauté : l’invitation défile');
+      if (!plain.buttons) failures.push('sans nouveauté : un bouton fait moins de 44 px ou déborde');
+      if (plain.phone && !plain.full) failures.push('sans nouveauté : pas en plein écran sur téléphone couché');
+    }
+    if (errors.length) failures.push(`sans nouveauté : erreurs de la page : ${errors.join(' | ')}`);
+    await page.context().close();
   } finally {
     server.close();
   }

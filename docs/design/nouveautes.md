@@ -85,9 +85,10 @@ L'invitation « Mise à jour prête » et la carte N1 se marchaient dessus : au 
 
 - Le build publie le catalogue en `/nouveautes.json` ([`tools/news/`](../../tools/news/)). La page encore sur l'ancienne version le lit sur le réseau.
 - L'invitation a **l'habillage de la carte N1** (23 décembre 2026) : la vedette en héros avec son dessin, trois « Et aussi », le nombre total, « Plus tard » et « Mettre à jour » au pied, sans « Essayer » (la fonction n'est pas encore là). Elle détaille jusqu'à **quatre** nouveautés et compte les autres : celles que la version ouverte ne connaît pas, et celles pas encore présentées. Mêmes plafonds que N1 (60 jours, 8).
+- **Rien à annoncer** (mise à jour sans nouveauté, 30 décembre 2026) : même carte, la grande icône de mise à jour à la place du dessin, « Prête en quelques secondes » à la place du héros. Il n'y a pas d'autre écran de mise à jour.
 - **Mettre à jour** (bouton de l'invitation) : `announced` passe à la plus récente, la carte ne les répète pas après le rechargement ; `read` ne bouge pas, le point orange et le journal les gardent.
 - **Plus tard**, ou la pastille « Mettre à jour » : aucun repère posé.
-- Catalogue illisible (hors ligne, plus de 3 secondes) : l'invitation garde son texte général, et la carte N1 s'ouvre après la mise à jour comme avant. Il en va de même quand la nouvelle version prend le relais sans invitation.
+- Catalogue illisible (hors ligne, plus de 3 secondes) : l'invitation garde un message général, et la carte N1 s'ouvre après la mise à jour comme avant. Il en va de même quand la nouvelle version prend le relais sans invitation.
 
 ## Marquer comme vu
 
