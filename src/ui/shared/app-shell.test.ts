@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 vi.mock('@capacitor/core', () => ({ Capacitor: { isNativePlatform: () => false }, registerPlugin: () => ({}) }));
-import { shellHints, type ShellEnv } from './app-shell';
+import { shellHints, type ShellEnv, asksFullscreen } from './app-shell';
 
 const base: ShellEnv = { touch: true, portrait: false, canFullscreen: true, standalone: false, fullscreen: false, skipped: false };
 
@@ -29,5 +29,15 @@ describe('shellHints', () => {
 
   it('ordinateur : rien', () => {
     expect(shellHints({ ...base, touch: false, portrait: true })).toEqual({ install: false, rotate: 'none', button: 'fullscreen' });
+  });
+});
+
+describe('asksFullscreen', () => {
+  const inside = (marked: boolean) => ({ closest: (s: string) => (marked && s === '[data-no-fullscreen]' ? {} : null) }) as unknown as EventTarget;
+
+  it('tout toucher demande le plein écran, sauf sur ce qu’il refermerait (une liste `popover`)', () => {
+    expect(asksFullscreen(inside(false))).toBe(true);
+    expect(asksFullscreen(null)).toBe(true);
+    expect(asksFullscreen(inside(true))).toBe(false);
   });
 });

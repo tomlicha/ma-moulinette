@@ -792,3 +792,21 @@ body:has(.ride-underlay) [data-view="accueil"] { position: relative; z-index: 1;
   .chip-lastride { width: 52px; height: 52px; padding: 0 !important; justify-content: center; border: 2px solid #fff !important; }
   .lastride-label { display: none; }
 }
+
+/* « Guides », à côté de la marque au garage : la liste des pages de contenu, en carte au milieu de l'écran. */
+.home-guides-chip .nav-ico { display: block; width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.home-guides { box-sizing: border-box; width: min(440px, calc(100% - 32px)); max-height: calc(100% - 24px); overflow: auto; padding: 16px; border: 1px solid var(--glass-line); border-radius: 20px; background: #fff; color: var(--fg); box-shadow: var(--shadow-card); }
+.home-guides:popover-open { display: flex; flex-direction: column; gap: 8px; }
+.home-guides::backdrop { background: rgb(20 23 26 / .45); }
+.home-guides header { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.home-guides h2 { margin: 0; font: 700 1.8rem/1.1 'Barlow Condensed', 'Arial Narrow', system-ui, sans-serif; }
+.home-guides a { display: flex; flex: none; align-items: center; min-height: 48px; padding: 6px 14px; border: 1px solid rgb(90 60 30 / .14); border-radius: 14px; color: var(--fg); font: 600 1rem Barlow, system-ui, sans-serif; text-decoration: none; }
+/* L'ancien menu a déjà sa barre pleine ; un navigateur sans `popover` afficherait la liste à même la barre. */
+:root[data-home=classic] .home-guides-chip { display: none; }
+@supports not selector(:popover-open) { .home-guides-chip, .home-guides { display: none; } }
+/* Téléphone couché : à côté de la marque, il cacherait le tableau des records ; il passe dessous, rond, en miroir du son. */
+@media (orientation: landscape) and (max-height: 600px) {
+  :root:not([data-home=classic]) .home .home-guides-chip { position: absolute; top: 100%; left: max(44px, env(safe-area-inset-left)); width: 48px; padding: 0; justify-content: center; }
+  .home-guides-chip span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  :root:not([data-home=classic]) .home:has(.garage-panel[data-open], .home-seances[data-open], .home-ride[data-departing]) .home-guides-chip { visibility: hidden; }
+}
