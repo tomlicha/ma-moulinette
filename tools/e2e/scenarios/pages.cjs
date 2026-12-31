@@ -1,6 +1,7 @@
 'use strict';
 // Les pages de contenu (référencement), statiques dans public/ : sur les cinq appareils, chacune s'affiche avec sa feuille de
-// style, sans défiler en largeur, avec un bouton vers l'application assez grand pour le doigt ; l'écran Appareils y mène.
+// style, sans défiler en largeur, avec un bouton vers l'application assez grand pour le doigt ; l'accueil (« Guides ») et
+// l'écran Appareils y mènent.
 // Le serveur de dev les sert sous « .html » (en production, l'adresse est sans extension).
 const { openPage, Steps } = require('../lib.cjs');
 
@@ -10,7 +11,33 @@ module.exports = async function pages({ browser, url }) {
   const { page, errors } = await openPage(browser, { viewport: { width: 1280, height: 800 } }, url);
   const steps = new Steps((label) => Promise.resolve({ label }));
 
-  // Depuis l'application : un lien par page, au bas de l'écran Appareils.
+  // Depuis l'accueil : « Guides » ouvre la liste au premier toucher (sans passer en plein écran, qui la refermerait), et
+  // sans couvrir la marque, le menu ni le son.
+  const chip = page.locator('.home-guides-chip');
+  await chip.waitFor({ state: 'visible', timeout: 60_000 });
+  const placed = await page.evaluate(() => {
+    const rect = (s) => document.querySelector(s)?.getBoundingClientRect();
+    const a = rect('.home-guides-chip');
+    const covered = ['[data-view="accueil"] .home-brand', '#garage-menu', '#home-sound'].filter((s) => {
+      const b = rect(s);
+      return b && b.width && !(a.right <= b.left || b.right <= a.left || a.bottom <= b.top || b.bottom <= a.top);
+    });
+    return { size: Math.min(a.width, a.height), inScreen: a.left >= 0 && a.right <= innerWidth && a.top >= 0, covered };
+  });
+  if (placed.size < 44 || !placed.inScreen || placed.covered.length) steps.fail(`bouton Guides : ${JSON.stringify(placed)}`);
+  await chip.click();
+  await page.waitForTimeout(1000);
+  const listed = await page.evaluate(() =>
+    [...document.querySelectorAll('.home-guides a')].map((a) => ({ href: a.getAttribute('href'), height: a.getBoundingClientRect().height })),
+  );
+  await steps.mark('guides depuis l’accueil', {});
+  if (listed.map((l) => l.href).join(' ') !== PAGES.map((p) => `/${p}`).join(' ') || listed.some((l) => l.height < 44)) {
+    steps.fail(`liste des guides de l’accueil : ${JSON.stringify(listed)}`);
+  }
+  await page.locator('.home-guides [popovertargetaction="hide"]').click();
+  await page.locator('.home-guides').waitFor({ state: 'hidden' });
+
+  // Depuis l'écran Appareils : un lien par page, au bas de l'écran.
   await page.evaluate(() => (location.hash = '#appareils'));
   await page.locator('.seo-guides a').first().waitFor({ state: 'visible', timeout: 60_000 });
   const links = await page.evaluate(() =>

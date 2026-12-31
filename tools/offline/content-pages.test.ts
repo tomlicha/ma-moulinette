@@ -48,3 +48,32 @@ describe('iPad et iPhone', () => {
     expect(read('public/llms.txt')).toContain('Bluefy');
   });
 });
+
+describe('accueil', () => {
+  const home = () => read('index.html');
+  const meta = (re: RegExp) => all(home(), re)[0]!;
+
+  it('le titre et la description disent « gratuit » et tiennent dans un résultat de recherche', () => {
+    const title = meta(/<title>([^<]*)<\/title>/g);
+    const description = meta(/<meta name="description" content="([^"]*)"/g);
+    expect(title).toContain('gratuit');
+    expect(title.length).toBeLessThanOrEqual(60);
+    expect(description).toContain('gratuit');
+    expect(description.length).toBeLessThanOrEqual(155);
+    expect(meta(/<meta property="og:title" content="([^"]*)"/g)).toBe(title);
+    expect(home()).toContain(`"description": "${description}"`);
+  });
+
+  it('sa barre du haut a un bouton « Guides » qui ouvre les quatre pages, sans script', () => {
+    const top = home().split('data-view="accueil"')[1]!.split('<section class="home-world"')[0]!;
+    expect(top).toMatch(/<button [^>]*popovertarget="home-guides"[^>]*>[\s\S]*?<span>Guides<\/span><\/button>/);
+    const list = top.match(/<nav id="home-guides"[^>]*\spopover[\s>][\s\S]*?<\/nav>/)?.[0] ?? '';
+    expect(hrefs(list)).toEqual(PAGES.map((p) => `/${p}`));
+  });
+
+  it('un toucher sur « Guides » ne demande pas le plein écran, qui refermerait la liste', () => {
+    const marked = all(home(), /(<[^>]*\sdata-no-fullscreen[^>]*>)/g).join(' ');
+    expect(marked).toContain('popovertarget="home-guides"');
+    expect(marked).toContain('id="home-guides"');
+  });
+});

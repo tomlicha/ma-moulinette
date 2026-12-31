@@ -57,6 +57,14 @@ export function shellHints(e: ShellEnv): ShellHints {
   return { install, rotate, button };
 }
 
+/**
+ * Ce toucher doit-il demander le plein écran ? Pas sous `data-no-fullscreen` : y passer referme les listes `popover`
+ * (les « Guides » de l'accueil), qui se rouvriraient au seul toucher suivant.
+ */
+export function asksFullscreen(target: EventTarget | null): boolean {
+  return !(target as Element | null)?.closest?.('[data-no-fullscreen]');
+}
+
 export function setupAppShell() {
   const touch = matchMedia('(pointer: coarse)');
   const portrait = matchMedia('(orientation: portrait)');
@@ -151,7 +159,8 @@ export function setupAppShell() {
   // (un premier toucher perdu, sur la scène du garage ou pendant son chargement, ne doit pas l'abandonner), et de
   // nouveau quand on en sort.
   let armed = false;
-  const onTap = async () => {
+  const onTap = async (e: Event) => {
+    if (!asksFullscreen(e.target)) return;
     await goFullscreen();
     if (document.fullscreenElement) {
       armed = false;
