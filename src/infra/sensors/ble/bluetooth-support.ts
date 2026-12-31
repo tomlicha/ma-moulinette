@@ -56,23 +56,23 @@ export function isBluetoothBrowserOnApple(env: UaEnv, bluetoothAvailable: boolea
 /** Message court, pour l'aide d'un bouton bloqué. */
 export function noBluetoothHint(env: UaEnv): string {
   if (isAppleMobile(env)) {
-    return 'Sur iPad et iPhone, Safari, Chrome et Edge n’ont pas le Bluetooth. Ouvre Ma Moulinette dans Bluefy, un navigateur gratuit de l’App Store qui l’a. Ici, seul le trainer simulé est disponible.';
+    return 'Sur iPad et iPhone, Safari, Chrome et Edge n’ont pas le Bluetooth. Ouvre Ma Moulinette dans Bluefy, un navigateur gratuit de l’App Store qui l’a.';
   }
   if (isMacSafari(env)) {
-    return 'Apple n’a pas mis le Bluetooth web dans Safari, aucun réglage ne l’active. Sur ce Mac, ouvre Ma Moulinette dans Chrome ou Edge pour brancher ton trainer. Ici, seul le trainer simulé est disponible.';
+    return 'Apple n’a pas mis le Bluetooth web dans Safari, aucun réglage ne l’active. Sur ce Mac, ouvre Ma Moulinette dans Chrome ou Edge pour brancher ton trainer.';
   }
-  return 'Le Bluetooth web n’existe que dans Chrome ou Edge, sur ordinateur ou Android. Ici, seul le trainer simulé est disponible.';
+  return 'Le Bluetooth web n’existe que dans Chrome ou Edge, sur ordinateur ou Android.';
 }
 
 /** Ligne d'état de l'écran Appareils. */
 export function noBluetoothStatus(env: UaEnv): string {
   if (isAppleMobile(env)) {
-    return 'Pas de Bluetooth dans Safari, Chrome ou Edge sur iPad et iPhone : ouvre Ma Moulinette dans Bluefy (gratuit sur l’App Store) pour ton trainer. Le trainer simulé reste utilisable.';
+    return 'Pas de Bluetooth dans Safari, Chrome ou Edge sur iPad et iPhone : ouvre Ma Moulinette dans Bluefy (gratuit sur l’App Store) pour ton trainer.';
   }
   if (isMacSafari(env)) {
-    return 'Safari n’a pas de Bluetooth web (Apple ne l’a pas ajouté, aucun réglage ne l’active) : ouvre cette page dans Chrome ou Edge sur ce Mac pour ton trainer. Le trainer simulé reste utilisable.';
+    return 'Safari n’a pas de Bluetooth web (Apple ne l’a pas ajouté, aucun réglage ne l’active) : ouvre cette page dans Chrome ou Edge sur ce Mac pour ton trainer.';
   }
-  return 'Web Bluetooth indisponible ici (Chrome ou Edge, en HTTPS ou sur localhost). Le trainer simulé reste utilisable.';
+  return 'Web Bluetooth indisponible ici (Chrome ou Edge, en HTTPS ou sur localhost).';
 }
 
 export const browserUa = (): UaEnv =>

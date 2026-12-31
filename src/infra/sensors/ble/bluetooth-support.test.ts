@@ -70,3 +70,17 @@ describe('Bluetooth absent', () => {
     expect(noBluetoothHint(mac)).not.toContain('Android');
   });
 });
+
+// Le bouton « Trainer simulé » est réservé au développement (domain/devices/simulator-access.ts) : le promettre à un
+// cycliste sans Bluetooth, c'est l'envoyer chercher un bouton qu'il n'a pas.
+describe('sans Bluetooth, aucun message ne promet le trainer simulé', () => {
+  it.each([
+    ['iPhone', IPHONE],
+    ['Safari sur Mac', 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/19.0 Safari/605.1.15'],
+    ['Firefox', 'Mozilla/5.0 (X11; Linux x86_64) Firefox/130'],
+  ])('%s', (_nom, userAgent) => {
+    expect(noBluetoothHint({ userAgent })).not.toMatch(/simulé/);
+    expect(noBluetoothStatus({ userAgent })).not.toMatch(/simulé/);
+    for (const message of [noBluetoothHint({ userAgent }), noBluetoothStatus({ userAgent })]) expect(message).not.toContain('..');
+  });
+});
