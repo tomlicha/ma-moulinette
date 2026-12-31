@@ -7,7 +7,9 @@
 //               fermé puis rouvert (deuxième lancement), on est sur la nouvelle adresse, chemin, paramètres et #ancre
 //               gardés ; il ne reste ni service worker ni cache de l'application sur l'ancienne ;
 //   bouton    : la page demande à la version qui attend de prendre la main et recharge UNE fois, comme le bouton
-//               « Mettre à jour » (src/app/app-updater.ts).
+//               « Mettre à jour » (src/app/app-updater.ts) ;
+//   connecté  : avec une session à l'ancienne adresse, deux redirections (ticket puis `/api/auth/move`) mènent à la
+//               nouvelle, session ouverte, chemin, paramètres et #ancre gardés (src/server/accounts.ts).
 // Le serveur « ancien » imite les règles de worker/front-door.ts, que ses tests unitaires vérifient.
 const fs = require('node:fs');
 const http = require('node:http');
@@ -21,10 +23,10 @@ const OLD_PAGE = `<!doctype html><meta charset="utf-8"><title>ancienne</title><h
 <script>navigator.serviceWorker.register('/sw.js').then((r) => r.update()).catch(() => {});</script>`;
 
 /** Écoute sans adresse, pour que `localhost` se résolve comme le navigateur le veut (voir startServer dans lib.cjs). */
-function listen(handler) {
+function listen(handler, host = 'localhost') {
   return new Promise((resolve) => {
     const server = http.createServer(handler);
-    server.listen(0, () => resolve({ server, origin: `http://localhost:${server.address().port}` }));
+    server.listen(0, () => resolve({ server, origin: `http://${host}:${server.address().port}` }));
   });
 }
 
@@ -51,13 +53,24 @@ module.exports = async function demenagement({ browser }) {
   const { DEPARTURE_WORKER } = await import(pathToFileURL(path.join(ROOT, 'tools/offline/departure.mjs')).href);
   const oldWorker = `const VERSION = "e2e";\nconst PRECACHE = ["/"];\n${fs.readFileSync(path.join(ROOT, 'tools/offline/sw.js'), 'utf8')}`;
   const state = { moved: false };
-  const next = await listen((req, res) => send(res, 'text/html', '<!doctype html><meta charset="utf-8"><h1>nouvelle adresse</h1>'));
+  // Un autre nom d'hôte, pas seulement un autre port : les cookies ignorent le port, et les deux domaines n'en partagent pas.
+  const next = await listen((req, res) => {
+    const url = new URL(req.url, 'http://x');
+    if (url.pathname === '/api/auth/move') {
+      // Sans `Secure` : le serveur d'essai est en http.
+      res.writeHead(302, { location: url.searchParams.get('to'), 'set-cookie': 'mm_session=nouvelle; Path=/; HttpOnly; SameSite=Lax' });
+      return res.end();
+    }
+    const signedIn = /mm_session=nouvelle/.test(req.headers.cookie ?? '');
+    send(res, 'text/html', `<!doctype html><meta charset="utf-8"><h1>nouvelle adresse</h1><p id="compte">${signedIn ? 'connecté' : 'déconnecté'}</p>`);
+  }, '127.0.0.1');
   const old = await listen((req, res) => {
     const p = req.url.split('?')[0];
     if (p === '/sw.js') return send(res, 'text/javascript', state.moved ? DEPARTURE_WORKER : oldWorker);
     if (p.startsWith('/api/')) return send(res, 'text/html', '<p>api</p>');
     if (!state.moved) return send(res, 'text/html', OLD_PAGE);
-    res.writeHead(302, { location: next.origin + req.url });
+    const signedIn = /mm_session=ancienne/.test(req.headers.cookie ?? '');
+    res.writeHead(302, { location: signedIn ? `${next.origin}/api/auth/move?to=${encodeURIComponent(req.url)}` : next.origin + req.url });
     res.end();
   });
   const expected = next.origin + PATH;
@@ -118,6 +131,21 @@ module.exports = async function demenagement({ browser }) {
       trace[way] = { steps: steps.list, arrived };
       await context.close();
     }
+
+    // Un cycliste connecté, sans application hors ligne : la session suit à travers les deux redirections.
+    state.moved = true;
+    const { page, errors } = await openPage(browser, {}, `${old.origin}/api/ping`);
+    // `openPage` répond lui-même à tout `/api/` : WebKit lui présente aussi la redirection vers l'autre domaine, qui
+    // n'atteindrait alors jamais le serveur « nouveau ».
+    await page.unroute('**/api/**');
+    await page.context().addCookies([{ name: 'mm_session', value: 'ancienne', url: old.origin }]);
+    await page.goto(old.origin + PATH, { waitUntil: 'load' });
+    const account = await page.evaluate(() => document.querySelector('#compte')?.textContent ?? `une autre page (${document.body.textContent.slice(0, 80)})`);
+    if (page.url() !== expected) failures.push(`connecté : ${page.url()} au lieu de ${expected}`);
+    if (account !== 'connecté') failures.push(`connecté : arrivé ${account} sur la nouvelle adresse`);
+    if (errors.length) failures.push(`connecté : erreurs de la page : ${errors.join(' | ')}`);
+    trace.connecte = { arrived: page.url(), account };
+    await page.context().close();
   } finally {
     old.server.close();
     next.server.close();

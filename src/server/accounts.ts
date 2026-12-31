@@ -13,6 +13,10 @@ import { hasCsrfHeader } from '../shared/protocol/csrf';
 export const AUTH_PREFIX = '/api/auth/';
 export const SESSION_COOKIE = 'mm_session';
 const OAUTH_COOKIE = 'mm_oauth';
+/** Posé à l'ancienne adresse : la session y a déjà été emportée, une fois (`moveSession`). */
+const MOVED_COOKIE = 'mm_moved';
+/** Sous ce préfixe, le ticket de déménagement ne vaut pas une session, et aucune session ne vaut un ticket. */
+const MOVE_TICKET = 'move:';
 /** Même en-tête anti-CSRF que la passerelle Strava et la synchronisation (src/shared/protocol/csrf.ts). */
 export { CSRF_HEADER } from '../shared/protocol/csrf';
 /**
@@ -153,6 +157,21 @@ function redirect(to: string, cookies: string[] = []): Response {
   return new Response(null, { status: 302, headers });
 }
 
+/** Une redirection qui porte un ticket ou une session : ni gardée en cache, ni transmise en « Referer ». */
+function once(res: Response): Response {
+  res.headers.set('cache-control', 'no-store');
+  res.headers.set('referrer-policy', 'no-referrer');
+  return res;
+}
+
+/** `to` s'il désigne une page de ce site, sinon l'accueil : jamais une redirection vers ailleurs. */
+function localPath(to: string | null, origin: string): string {
+  // `//`, `/\\` … : illisibles comme adresses, `new URL` lèverait.
+  if (!to?.startsWith('/') || !URL.canParse(to, origin)) return '/';
+  const url = new URL(to, origin);
+  return url.origin === origin && !url.pathname.startsWith('//') ? url.pathname + url.search : '/';
+}
+
 export function createAccounts(opts: AccountOptions) {
   const f: Fetch = opts.fetch ?? ((...a) => fetch(...a));
   const now = opts.now ?? (() => Math.floor(Date.now() / 1000));
@@ -214,6 +233,39 @@ export function createAccounts(opts: AccountOptions) {
   /** Connexion de développement : un compte par nom, nom déjà validé. */
   async function devUser(name: string): Promise<User> {
     return (await store.userByIdentity('dev', name)) ?? store.createUser('dev', name, name, true);
+  }
+
+  /**
+   * Changement d'adresse : la session ne franchit pas les domaines. À l'ancienne, un cycliste connecté repart avec un
+   * ticket (2 minutes, un seul usage) que `/api/auth/move` de la nouvelle échange contre une session. L'ancienne session
+   * reste valable (un onglet en pleine sortie) ; `undefined` : rien à emporter.
+   */
+  async function moveSession(req: Request, toOrigin: string): Promise<Response | undefined> {
+    if (readCookie(req, MOVED_COOKIE)) return undefined;
+    const user = await userOf(req);
+    if (!user) return undefined;
+    const ticket = randomToken();
+    await store.createSession(await sha256Hex(MOVE_TICKET + ticket), user.id, now() + TICKET_TTL_S);
+    const url = new URL(req.url);
+    const to = `${toOrigin}${AUTH_PREFIX}move?ticket=${ticket}&to=${encodeURIComponent(url.pathname + url.search)}`;
+    return once(redirect(to, [cookie(MOVED_COOKIE, '1', SESSION_TTL_S)]));
+  }
+
+  /** L'arrivée : une session déjà ouverte ici n'est jamais remplacée. */
+  async function moveIn(req: Request, url: URL): Promise<Response> {
+    const to = localPath(url.searchParams.get('to'), url.origin);
+    try {
+      const hash = await sha256Hex(MOVE_TICKET + (url.searchParams.get('ticket') ?? ''));
+      const user = await store.userBySession(hash, now());
+      if (!user) return once(redirect(to));
+      // La session s'ouvre avant que le ticket disparaisse : une base qui flanche ne le consomme pas pour rien.
+      const cookies = (await userOf(req)) ? [] : [await openSession(user.id)];
+      await store.deleteSession(hash);
+      return once(redirect(to, cookies));
+    } catch {
+      // L'application plutôt qu'une page d'erreur ; au pire, le cycliste se reconnecte.
+      return once(redirect(to));
+    }
   }
 
   async function callback(req: Request, url: URL): Promise<Response> {
@@ -302,6 +354,8 @@ export function createAccounts(opts: AccountOptions) {
 
     if (route === 'callback' && req.method === 'GET') return callback(req, url);
 
+    if (route === 'move' && req.method === 'GET') return moveIn(req, url);
+
     if (route === 'redeem') {
       // Ticket rendu à la coquille native par la connexion Strava : à usage unique, échangé contre une session.
       if (!mutating(req)) return json({ error: 'forbidden' }, 403);
@@ -360,5 +414,5 @@ export function createAccounts(opts: AccountOptions) {
     return userOf(req);
   }
 
-  return { handle, resolveUser, userOf, sameOrigin, store, mutating, originOf };
+  return { handle, resolveUser, userOf, sameOrigin, store, mutating, originOf, moveSession };
 }

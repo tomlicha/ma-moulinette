@@ -68,6 +68,53 @@ describe('ancienne adresse', () => {
   });
 });
 
+describe('ancienne adresse, cycliste connecté', () => {
+  const handed = new Response(null, { status: 302, headers: { location: 'https://mamoulinette.com/api/auth/move?ticket=t' } });
+  const navigation = { headers: { 'sec-fetch-mode': 'navigate', 'sec-fetch-dest': 'document' } };
+  const visit = (url: string, init: RequestInit, carry: () => Promise<Response | undefined>) => frontDoor(new Request(url, init), assets, carry);
+
+  it('une page ouverte passe par le transfert de session, avec ou sans en-têtes Sec-Fetch', async () => {
+    expect(await visit(`${OLD}/conditions`, navigation, async () => handed)).toBe(handed);
+    expect(await visit(`${OLD}/`, { headers: { accept: 'text/html,application/xhtml+xml' } }, async () => handed)).toBe(handed);
+  });
+
+  it('un fichier, un cadre ou un envoi ne créent pas de ticket', async () => {
+    let asked = 0;
+    const carry = async () => ((asked += 1), handed);
+    for (const init of [{ headers: { 'sec-fetch-mode': 'no-cors', 'sec-fetch-dest': 'image' } }, { headers: { 'sec-fetch-mode': 'navigate', 'sec-fetch-dest': 'iframe' } }, { headers: { accept: '*/*' } }, { method: 'HEAD', headers: { accept: 'text/html' } }]) {
+      expect((await visit(`${OLD}/favicon.svg`, init, carry))!.headers.get('location')).toBe('https://mamoulinette.com/favicon.svg');
+    }
+    expect((await visit(`${OLD}/sw.js`, navigation, carry))!.status).toBe(200);
+    expect(asked).toBe(0);
+  });
+
+  it('un préchargement du navigateur est refusé : le vrai lancement redemande, avec son transfert', async () => {
+    const res = (await visit(`${OLD}/`, { headers: { 'sec-fetch-dest': 'document', 'sec-purpose': 'prefetch;prerender' } }, async () => handed))!;
+    expect(res.status).toBe(503);
+    expect(res.headers.get('cache-control')).toBe('no-store');
+  });
+
+  it('sans session, ou si la base ne répond pas, la redirection ordinaire', async () => {
+    for (const carry of [async () => undefined, async () => Promise.reject(new Error('D1'))]) {
+      const res = (await visit(`${OLD}/?x=1`, navigation, carry))!;
+      expect(res.status).toBe(302);
+      expect(res.headers.get('location')).toBe('https://mamoulinette.com/?x=1');
+    }
+  });
+
+  it('une panne ne laisse pas de redirection gardée : le passage suivant redemande le transfert', async () => {
+    const res = (await visit(`${OLD}/`, navigation, async () => Promise.reject(new Error('D1'))))!;
+    expect(res.status).toBe(302);
+    expect(res.headers.get('cache-control')).toBe('no-store');
+  });
+
+  it('le nouveau domaine et les aperçus n’appellent jamais le transfert', async () => {
+    for (const origin of ['https://mamoulinette.com', 'https://x-ma-moulinette-ride.moulinette-ride.workers.dev']) {
+      expect((await visit(origin + '/', navigation, async () => handed))!.status).toBe(200);
+    }
+  });
+});
+
 describe('wrangler.app.toml', () => {
   const config = readFileSync(new URL('../wrangler.app.toml', import.meta.url), 'utf8');
 

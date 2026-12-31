@@ -45,7 +45,11 @@ Ne fusionner la PR que le jour voulu : une fois fusionnée, le déploiement auto
 
 Sur un navigateur qui avait déjà l'application (elle y marche hors ligne), l'ancienne adresse affiche **encore une
 fois l'ancienne page** : toucher « Mettre à jour », ou fermer tous ses onglets et la rouvrir. La visite d'après est
-redirigée. Sur un navigateur neuf, la redirection est immédiate. Une fois le script de départ aux commandes, l'ancienne
+redirigée. Sur un navigateur neuf, la redirection est immédiate.
+
+Un cycliste connecté qui passe par l'ancienne adresse **arrive connecté** : la redirection emporte sa session (ticket de
+2 minutes à usage unique, une fois par navigateur). Sans ce passage (adresse nouvelle tapée directement, icône de
+l'écran d'accueil, app iOS), il se reconnecte. Une fois le script de départ aux commandes, l'ancienne
 adresse ne s'ouvre plus hors ligne : il faut être passé une fois en ligne sur la nouvelle.
 
 ## Après la bascule

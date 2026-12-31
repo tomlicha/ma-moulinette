@@ -71,7 +71,8 @@ Garder la redirection au moins un an.
 
 ## Ce que les cyclistes verront
 
-- Se reconnecter une fois ; les données synchronisées de leur compte restent.
+- Rester connecté en passant par l'ancienne adresse (ajout demandé après la bascule : le serveur emporte la session
+  par un ticket à usage unique) ; sinon, se reconnecter une fois. Les données synchronisées de leur compte restent.
 - Perdus : réglages et tout ce qui n'est que dans le navigateur, dont une sortie pas encore envoyée.
 - Réinstaller l'application ajoutée à l'écran d'accueil.
 

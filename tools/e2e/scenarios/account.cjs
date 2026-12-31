@@ -21,6 +21,16 @@ const VISIBLE = (selector) => {
   return null;
 };
 
+// En cas de débordement : les boîtes de l'en-tête des séances, pour savoir qui a poussé le compte hors de l'écran.
+const HEADER = () => {
+  const top = document.querySelector('[data-view="seances"] .home-top');
+  const box = (el) => {
+    const r = el.getBoundingClientRect();
+    return `${el.classList[0] ?? el.tagName} ${Math.round(r.left)}→${Math.round(r.right)} y${Math.round(r.top)}`;
+  };
+  return `en-tête ${box(top)} : ${[...top.children].map(box).join(' | ')}`;
+};
+
 // Chaque ligne du menu (Strava, Final Surge) tient sur une seule ligne : logo à la hauteur du texte, libellé qui ne passe pas dessous.
 const ONE_LINE = (selector) => {
   const el = document.querySelector(selector);
@@ -262,12 +272,15 @@ module.exports = async function account({ playwright, browser, url }) {
     const goToSeances = async () => {
       await page.evaluate(() => (location.hash = '#seances'));
       await waitFor(() => !document.querySelector('[data-view="seances"]').hidden);
+      // La feuille de style de l'écran vient avec l'éditeur, chargé à la demande (ui/editor/lazy-editor.ts) : on mesure
+      // l'écran habillé. Safari n'a pas `requestIdleCallback`, l'éditeur n'y arrive qu'1,5 s après le lancement.
+      await waitFor(() => getComputedStyle(document.querySelector('[data-view="seances"] .sea')).display === 'grid');
       await sleep(300);
     };
     const whole = async (label) => {
       for (const selector of ['[data-view="seances"] .strava-connect', '[data-view="seances"] .account-legal']) {
         const problem = await page.evaluate(VISIBLE, selector);
-        if (problem) s.fail(`« ${label} » : ${problem}`);
+        if (problem) s.fail(`« ${label} » : ${problem} — ${await page.evaluate(HEADER)}`);
       }
     };
     await goToSeances();
