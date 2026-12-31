@@ -31,6 +31,7 @@ Tom veut une meilleure façon de gérer les sorties de groupe : **des affiches, 
 - Sans aucune sortie (compte connecté), l'affiche « + Proposer une sortie » prend la première place et se voit dès le repos ; la toucher mène au mur. Demande de Tom, 31 décembre : avant, le mur restait nu.
 - Les affiches laissent un espace avec le coin du fond. Seule, « + » glisse au milieu du mur quand on se tourne vers lui ; au repos elle reste près du coin, où le bouton du son ne la cache pas (demande de Tom, 31 décembre).
 - La porte garde son enseigne et les noms des amis. Le menu peut couvrir le haut des affiches.
+- Sur le montant droit de la porte, « Qui est en ligne » ouvre « Rouler avec d'autres » (31 décembre : le titre du mur ne se trouvait pas).
 
 ## Face au mur
 

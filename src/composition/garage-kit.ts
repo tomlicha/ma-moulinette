@@ -155,6 +155,10 @@ export function composeGarageKit(w: Wiring, style: HomeStyle): OpenSlot {
     : undefined;
   const visitors = new GarageVisitorsView($('garage-visitors'), home.querySelector<HTMLElement>('.home-top')!, {
     open: (slot, from) => openDoor(false, from, { friend: slot }),
+    online: () => {
+      // Pendant un départ, un panneau par-dessus cacherait « Annuler ».
+      if (w.departure.phase === 'idle') onlineChip.click();
+    },
     sign: (s, from) => {
       openDoor(true, from, { ride: s.id }); // l'enseigne annonce un rendez-vous : droit à lui
       // Salle ouverte : la toucher entre ; un refus se lit dans la barre qui vient de s'ouvrir.

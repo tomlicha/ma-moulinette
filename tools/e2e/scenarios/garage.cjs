@@ -648,6 +648,25 @@ module.exports = async function garage({ browser, url }) {
   await page.keyboard.press('Escape');
   await sleep(300);
 
+  // « Qui est en ligne », sur la porte : la liste de tous les coureurs, sans passer par le mur ; le focus revient au bouton.
+  if (scene3d) {
+    const clear = await page.evaluate(() => {
+      const r = document.querySelector('.garage-online').getBoundingClientRect();
+      const hit = [...document.querySelectorAll('.garage-visitor, .garage-sign, [data-spot="computer"], #garage-menu')].some((e) => {
+        const o = e.getBoundingClientRect();
+        return o.width && r.left < o.right && o.left < r.right && r.top < o.bottom && o.top < r.bottom;
+      });
+      return !hit && r.width >= 44 && r.height >= 44 && r.left >= 0 && r.right <= innerWidth && r.top >= 0;
+    });
+    if (!clear) steps.fail('« Qui est en ligne » : trop petit, hors de l’écran ou par-dessus un nom');
+    await page.locator('.garage-online').click();
+    await waitFor(() => !!document.getElementById('online-panel')?.open);
+    await steps.mark('« Qui est en ligne » : la liste', { dialog: /online-panel/, wall: false });
+    await page.keyboard.press('Escape');
+    await waitFor(() => document.activeElement?.classList.contains('garage-online'));
+    await steps.mark('liste refermée', { dialog: '', focus: 'garage-online' });
+  }
+
   // La porte touchée : au garage, le mur des sorties (le scénario `calendar` en joue les gestes) ; sans la scène, « Avec les
   // amis ». Échap ferme et rend le focus à la porte. Un nom touché : sa barre au mur, sans lancer de départ.
   await tap('door');
