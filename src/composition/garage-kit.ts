@@ -595,6 +595,8 @@ export function composeGarageKit(w: Wiring, style: HomeStyle): OpenSlot {
       page: (d) => dressing.page(d),
       choice: () => dressing.choice(),
       tryOn: (id) => dressing.tryOn(id),
+      shop: (id) => dressing.shop(id),
+      buy: (id) => dressing.buy(id),
       take: (id) => dressing.take(id),
       later: () => dressing.later(),
       figure: (f) => dressing.figure(f),
@@ -664,13 +666,13 @@ export function composeGarageKit(w: Wiring, style: HomeStyle): OpenSlot {
       const m = await loadShots();
       const pending: Promise<unknown>[] = [];
       const host = document.createElement('div'); // hors page : la Vue ne sert qu'à demander les photos de ses cases
-      const signals = { slot: noop, wear: noop, page: noop, choice: noop, tryOn: noop, take: noop, later: noop, figure: noop, sport: noop, close: noop };
+      const signals = { slot: noop, wear: noop, page: noop, choice: noop, tryOn: noop, shop: noop, buy: noop, take: noop, later: noop, figure: noop, sport: noop, close: noop };
       const offscreen = new GarageWardrobeView(host, { kicker: document.createElement('div'), title: document.createElement('div') }, signals, (slot, paints, sport, figure) => {
         const shot = m.pieceShot(slot, paints, sport, figure);
         if (typeof shot !== 'string') pending.push(shot);
         return shot;
       });
-      offscreen.render({ mode: 'outfit', slot: 'jersey', page: 0, trying: undefined, content: w.closet!.content() });
+      offscreen.render({ mode: 'outfit', slot: 'jersey', page: 0, trying: undefined, confirming: false, content: w.closet!.content() });
       await Promise.allSettled(pending);
     },
     isOpen: () => dressing.isOpen,

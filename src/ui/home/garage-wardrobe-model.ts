@@ -1,15 +1,18 @@
 import type { DressState } from '../../app/dressing-state';
 import { CLOSET_PER_PAGE, pageCount, slotPieces } from '../../domain/progress/wardrobe/closet-content';
-import { BIKE_PARTS, pieceById, RECORD_CHOICE, recordCard, slotsOf, type Paints, type Slot, type WardrobeSport } from '../../domain/progress/wardrobe/pieces';
+import { BIKE_PARTS, pieceById, RECORD_CHOICE, recordCard, slotsOf, type Paints, type Piece, type Slot, type WardrobeSport } from '../../domain/progress/wardrobe/pieces';
 import type { Figure } from '../../shared/figure';
 import { figureChoices } from '../shared/figure-choices';
 import { choicesLabel, menuSlotOf, menuSlots, originLabel, shownSlot, slotLabel, subSlots } from '../progress/closet-model';
 import { tileArt } from '../progress/piece-tile-art';
+import { dropsLabel } from '../progress/progress-text';
 import { outfitWith, paintsOf, withRecordJersey } from '../../domain/progress/wardrobe/wardrobe';
 
 export interface WardrobePanel {
   title: string;
   level: string;
+  /** Les gouttes qu'il reste à dépenser. */
+  balance: string;
   figures: { figure: Figure; label: string; pressed: boolean }[];
   sports: { sport: WardrobeSport; label: string; pressed: boolean }[];
   /** À vélo, deux sous-menus : la tenue et le vélo ; `first`, l'emplacement que montre chacun en s'ouvrant. */
@@ -25,7 +28,10 @@ export interface WardrobePanel {
   /** Le sous-menu d'une entrée qui réunit deux emplacements (casque, lunettes). */
   parts?: { slot: Slot; label: string; pressed: boolean }[];
   slotTitle: string;
-  pieces: { id: string | undefined; name: string; art: string; paints: Paints; worn: boolean; badge?: 'Porté' | 'Défi' }[];
+  /** `price` : une pièce à vendre ; `trying` : celle qu'il porte à l'essai. */
+  pieces: { id: string | undefined; name: string; art: string; paints: Paints; worn: boolean; badge?: 'Porté' | 'Défi'; price?: string; trying?: boolean }[];
+  /** Le bouton d'achat de la pièce essayée. */
+  buy?: { id: string; label: string; enabled: boolean };
   pager: { page: number; pages: number };
   /** Le bouton doré d'un niveau en attente. */
   choose?: string;
@@ -39,6 +45,13 @@ const SPORTS: readonly [WardrobeSport, string][] = [
   ['run', 'Course'],
 ];
 
+/** « Acheter », puis « Confirmer l’achat » ; sans assez de gouttes, ce qui manque. */
+function buyButton(piece: Piece, balance: number, confirming: boolean): NonNullable<WardrobePanel['buy']> {
+  const price = piece.price!;
+  if (balance < price) return { id: piece.id, label: `Il manque ${dropsLabel(price - balance)}`, enabled: false };
+  return { id: piece.id, label: confirming ? 'Confirmer l’achat' : `Acheter · ${dropsLabel(price)}`, enabled: true };
+}
+
 /**
  * Ce que le panneau du vestiaire du garage montre (docs/superpowers/specs/2026-12-15-vestiaire-garage-design.md), à
  * partir de l'état que tient `GarageDressing`. Sans DOM : se teste seul.
@@ -46,7 +59,8 @@ const SPORTS: readonly [WardrobeSport, string][] = [
 export function wardrobePanel(s: DressState): WardrobePanel {
   const c = s.content;
   const slot = shownSlot(slotsOf(c.sport).includes(s.slot) ? s.slot : 'jersey', c.outfit);
-  const pages = pageCount(c.owned, slot, c.record);
+  const pages = pageCount(c.owned, slot, c.record, c.shop);
+  const tried = s.mode === 'outfit' ? c.shop.find((x) => x.id === s.trying && x.slot === slot) : undefined;
   const page = Math.max(0, Math.min(s.page, pages - 1));
   // Le maillot d'un record choisi et détenu : c'est lui qu'on porte.
   const chosen = withRecordJersey(c.outfit, c.record);
@@ -73,6 +87,7 @@ export function wardrobePanel(s: DressState): WardrobePanel {
   return {
     title: choosing ? `Niveau ${c.pending!.level}` : 'Ta tenue',
     level: `Niveau ${c.level.level}`,
+    balance: dropsLabel(c.balance),
     figures: figureChoices(c.figure),
     sports: SPORTS.map(([sport, label]) => ({ sport, label, pressed: sport === c.sport })),
     ...(grouped
@@ -85,17 +100,27 @@ export function wardrobePanel(s: DressState): WardrobePanel {
       : {}),
     slots: all.filter((x) => !grouped || part(x.slot) === onBike).map((x) => ({ ...x, pressed: x.slot === menu, art: tileArt(x.slot, wornIn(x.slot), around), paints: around })),
     slot,
-    count: slotPieces(c.owned, slot, c.record).length - 1,
+    count: slotPieces(c.owned, slot, c.record, c.shop).length - 1,
     ...(parts.length ? { parts } : {}),
     slotTitle: slotLabel(menu, c.sport),
-    pieces: slotPieces(c.owned, slot, c.record)
+    pieces: slotPieces(c.owned, slot, c.record, c.shop)
       .slice(page * CLOSET_PER_PAGE, (page + 1) * CLOSET_PER_PAGE)
       .map((p) => {
         const on = worn === p?.id;
         const badge = on ? 'Porté' : p?.from === 'challenge' ? 'Défi' : undefined;
-        return { id: p?.id, name: p?.name ?? originLabel(slot), art: tileArt(slot, p, around), paints: dressed(slot, p?.id), worn: on, ...(badge ? { badge } : {}) };
+        const forSale = p && c.shop.includes(p) ? p : undefined;
+        return {
+          id: p?.id,
+          name: p?.name ?? originLabel(slot),
+          art: tileArt(slot, p, around),
+          paints: dressed(slot, p?.id),
+          worn: on,
+          ...(badge ? { badge } : {}),
+          ...(forSale ? { price: dropsLabel(forSale.price!), trying: forSale === tried } : {}),
+        };
       }),
     pager: { page, pages },
+    ...(tried ? { buy: buyButton(tried, c.balance, s.confirming) } : {}),
     ...(c.pending ? { choose: `${choicesLabel(c.pending.count)} ›` } : {}),
     ...(choosing
       ? {
