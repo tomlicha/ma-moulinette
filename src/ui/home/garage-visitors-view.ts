@@ -53,6 +53,7 @@ export class GarageVisitorsView {
     this.board.append(date, body);
     this.board.addEventListener('click', () => this.content && this.actions.sign(this.content, this.board));
     this.online.type = 'button';
+    this.online.id = 'garage-online';
     this.online.className = 'garage-online';
     this.online.setAttribute('aria-label', 'Qui est en ligne');
     this.online.setAttribute('aria-haspopup', 'dialog');
