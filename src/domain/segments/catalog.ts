@@ -7,10 +7,11 @@ import { guideSteps } from '../course/network';
  * dénivelé, figés par le test), le segment prend un nouvel identifiant.
  */
 /**
- * `lap` : le tour complet d'un circuit ; `bend` : un virage de l'Alpe d'Huez au suivant. Tous deux se chronomètrent en
- * fond, par-dessus les montées et les sprints, et ne donnent pas de maillot.
+ * `lap` : le tour complet d'un circuit ; `bend` : un virage de l'Alpe d'Huez au suivant ; `sector` : une longue portion
+ * roulante ; `descent` : une descente. Tous se chronomètrent en fond, par-dessus les montées et les sprints, et ne donnent
+ * pas de maillot.
  */
-export type SegmentKind = 'climb' | 'sprint' | 'lap' | 'bend';
+export type SegmentKind = 'climb' | 'sprint' | 'lap' | 'bend' | 'sector' | 'descent';
 /** Une montée ou un sprint : annoncé, suivi à l'écran, avec son arche et son maillot. */
 export type SectionKind = 'climb' | 'sprint';
 export const isSection = (kind: SegmentKind): kind is SectionKind => kind === 'climb' || kind === 'sprint';
@@ -36,6 +37,10 @@ const on = (edgeId: string, from: number, to: number): SegmentLeg => ({ edgeId, 
 const whole = (edgeId: string): SegmentLeg => on(edgeId, 0, WORLDS.edges.get(edgeId)!.lengthM);
 const climb = (id: string, name: string, area: SegmentArea, ...legs: SegmentLeg[]): Segment => ({ id, name, kind: 'climb', area, legs });
 const sprint = (id: string, name: string, area: SegmentArea, ...legs: SegmentLeg[]): Segment => ({ id, name, kind: 'sprint', area, legs });
+/** La même portion, prise dans l'autre sens : de `to` à `from`. */
+const back = (edgeId: string, from: number, to: number): SegmentLeg => ({ edgeId, forward: false, from, to });
+const sector = (id: string, name: string, area: SegmentArea, leg: SegmentLeg): Segment => ({ id, name, kind: 'sector', area, legs: [leg] });
+const descent = (id: string, name: string, area: SegmentArea, leg: SegmentLeg): Segment => ({ id, name, kind: 'descent', area, legs: [leg] });
 
 /** La ligne d'un tour complet, sur sa première route, en m : sous l'arche d'arrivée du parcours, juste après son départ. */
 export const LAP_LINE_M = 22;
@@ -71,11 +76,23 @@ export const SEGMENTS: readonly Segment[] = [
   climb('polytechnique', 'Polytechnique', 'montreal', on('montreal-polytechnique', 1990, 2640)),
   climb('pagnuelo', 'Pagnuelo', 'montreal', on('montreal-pagnuelo', 1850, 2340)),
   lap('tour-tremblant', 'Tour de Mont-Tremblant', 'tremblant', 'tremblant'),
-  climb('duplessis', 'Chemin Duplessis', 'tremblant', on('tremblant-duplessis', 4890, 5270)),
+  // Dans l'ordre du parcours. La 117 à l'aller et la côte du Duplessis sont les segments Strava (4291158 et 7405578).
+  sector('secteur-ryan-117', 'Montée Ryan vers la 117', 'tremblant', on('tremblant-ryan', 100, 9340)),
+  descent('descente-ryan', 'Descente Ryan', 'tremblant', on('tremblant-ryan', 4780, 5480)),
+  sector('secteur-117-labelle', '117 vers Labelle', 'tremblant', on('tremblant-117', 880, 22_490)),
+  descent('descente-117', 'Descente de la 117', 'tremblant', on('tremblant-117', 5150, 7190)),
+  climb('cote-117', 'Côte de la 117', 'tremblant', back('tremblant-117', 5150, 7190)),
+  sector('secteur-117-tremblant', '117 vers Tremblant', 'tremblant', back('tremblant-117', 880, 22_490)),
+  sprint('sprint-saint-jovite', 'Sprint de Saint-Jovite', 'tremblant', on('tremblant-jovite', 2390, 2690)),
+  climb('cote-ryan', 'Côte Ryan', 'tremblant', back('tremblant-ryan', 4780, 5480)),
+  sector('secteur-ryan-village', 'Montée Ryan vers le village', 'tremblant', back('tremblant-ryan', 100, 9340)),
+  climb('duplessis-montee', 'Chemin Duplessis', 'tremblant', on('tremblant-duplessis', 1870, 5350)),
+  // Au retour, le mur le plus raide du chemin (Strava 10067711).
+  climb('duplessis-raidillon', 'Raidillon Duplessis', 'tremblant', back('tremblant-duplessis', 5520, 5700)),
+  descent('descente-duplessis', 'Descente Duplessis', 'tremblant', back('tremblant-duplessis', 2630, 5350)),
   sprint('sprint-vallee', 'Sprint de la Vallée', 'erables', on('vallee', 1620, 1920)),
   sprint('sprint-pres', 'Sprint des Prés', 'erables', on('pres', 3120, 3420)),
   sprint('sprint-canal', 'Sprint du Canal', 'erables', on('canal', 100, 400)),
-  sprint('sprint-saint-jovite', 'Sprint de Saint-Jovite', 'tremblant', on('tremblant-jovite', 2390, 2690)),
   sprint('tour-velodrome', 'Tour du vélodrome', 'erables', whole('velodrome-piste-2'), whole('velodrome-piste-1')),
   sprint('sprint-pagnuelo', 'Sprint Pagnuelo', 'montreal', on('montreal-pagnuelo', 20, 320)),
   sprint('sprint-crete', 'Sprint de la Crête', 'arc-en-ciel', on('crete', 2200, 2500)),

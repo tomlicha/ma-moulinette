@@ -18,9 +18,9 @@ function el<K extends keyof HTMLElementTagNameMap>(tag: K, className = '', text 
   return node;
 }
 
-const ICONS: Record<SegmentKind, [className: string, label: string]> = { climb: ['polka', 'Montée'], sprint: ['green', 'Sprint'], lap: ['lap', 'Tour complet'], bend: ['bend', 'Virage'] };
+const ICONS: Record<SegmentKind, [className: string, label: string]> = { climb: ['polka', 'Montée'], sprint: ['green', 'Sprint'], lap: ['lap', 'Tour complet'], bend: ['bend', 'Virage'], sector: ['sector', 'Secteur'], descent: ['descent', 'Descente'] };
 
-/** Un petit maillot : à pois pour les montées, vert pour les sprints ; sans maillot, un damier pour un tour, un panneau pour un virage. */
+/** Un petit maillot : à pois pour les montées, vert pour les sprints ; sans maillot, un damier pour un tour, un panneau pour un virage, un secteur ou une descente. */
 function jersey(kind: SegmentKind): HTMLElement {
   const [className, label] = ICONS[kind];
   const icon = el('span', `hall-jersey ${className}`);

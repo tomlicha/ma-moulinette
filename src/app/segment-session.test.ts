@@ -133,3 +133,24 @@ describe('les virages de l’Alpe, chronométrés en fond', () => {
     expect(seen().filter((s) => s.startsWith('finish:')).slice(-2)).toEqual(['finish:alpe-virage-1', 'finish:alpe-dhuez-21']);
   });
 });
+
+describe('les secteurs et les descentes de Tremblant, chronométrés en fond', () => {
+  const tour = () => segmentLengthM(segmentById('tour-tremblant')!) + 100;
+
+  it('un tour les rend tous, chacun à son sens de passage, sans les annoncer', () => {
+    const { ride, seen } = setup('tremblant');
+    ride(0, tour(), 20);
+    const finished = seen().filter((s) => s.startsWith('finish:secteur-') || s.startsWith('finish:descente-')).map((s) => s.slice(7));
+    expect(finished).toEqual([
+      'descente-ryan', 'secteur-ryan-117', 'descente-117', 'secteur-117-labelle', 'secteur-117-tremblant', 'secteur-ryan-village', 'descente-duplessis',
+    ]);
+    expect(seen().filter((s) => (s.includes('secteur-') || s.includes('descente-')) && !s.startsWith('finish:'))).toEqual([]);
+  });
+
+  it('la descente de la 117 se chronomètre au milieu de son secteur, sans l’interrompre', () => {
+    const { ride, seen } = setup('tremblant');
+    ride(0, 35_000, 20);
+    const order = seen().filter((s) => /finish:(descente-117|secteur-117-labelle)/.test(s));
+    expect(order).toEqual(['finish:descente-117', 'finish:secteur-117-labelle']);
+  });
+});

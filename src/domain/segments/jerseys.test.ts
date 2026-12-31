@@ -33,6 +33,8 @@ describe('les maillots du jour', () => {
     expect(jerseyHolders([best('tour-gp-montreal', 'ana', 1_200_000)]).size).toBe(0);
     // Ni les virages de l'Alpe : vingt et un maillots à pois de plus ne diraient plus rien.
     expect(jerseyHolders([best('alpe-virage-21', 'ana', 60_000)]).size).toBe(0);
+    // Ni les secteurs ni les descentes, chronométrés en fond.
+    expect(jerseyHolders([best('secteur-117-labelle', 'ana', 2_000_000), best('descente-117', 'ana', 100_000)]).size).toBe(0);
   });
 
   it('la couleur du maillot suit le type du segment', () => {
