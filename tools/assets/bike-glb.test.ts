@@ -42,3 +42,17 @@ describe('bike-tri.glb', () => {
     for (const name of [BIKE_NODE.pedalL, BIKE_NODE.pedalR]) expect(all.get(name)!.getTranslation()).toEqual(road.get(name)!.getTranslation());
   });
 });
+
+describe('bike-classic.glb', () => {
+  it('les roues sont des maillages, et le vélo porte les appuis et les pédales de la route', async () => {
+    const all = await nodes('bike-classic');
+    for (const name of [BIKE_NODE.frontWheel, BIKE_NODE.rearWheel]) expect(all.get(name)!.getMesh(), name).toBeTruthy();
+    const road = await nodes();
+    for (const name of [BIKE_NODE.crankset, BIKE_NODE.pedalL, BIKE_NODE.pedalR, BIKE_NODE.saddle, BIKE_NODE.hoodL, BIKE_NODE.hoodR]) {
+      expect(all.has(name), name).toBe(true);
+    }
+    for (const name of [BIKE_NODE.pedalL, BIKE_NODE.pedalR, BIKE_NODE.saddle, BIKE_NODE.hoodL, BIKE_NODE.hoodR]) {
+      expect(all.get(name)!.getTranslation(), name).toEqual(road.get(name)!.getTranslation());
+    }
+  });
+});

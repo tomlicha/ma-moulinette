@@ -1,10 +1,11 @@
 /**
  * Génère les modèles 3D du projet dans `src/assets/` (fichiers versionnés ; Vite les publie sous un nom à empreinte).
- * Lancer : `npm run assets` (tous), ou `npm run assets -- runner` (seulement ceux nommés : bike, bike-tri, avatar, runner, garage, shoes, helmet-climb, helmet-chrono, helmet-screen, helmet-leather, helmet-retro, helmet-tt89).
+ * Lancer : `npm run assets` (tous), ou `npm run assets -- runner` (seulement ceux nommés : bike, bike-tri, bike-classic, avatar, runner, garage, shoes, helmet-climb, helmet-chrono, helmet-screen, helmet-leather, helmet-retro, helmet-tt89).
  */
 import { mkdir } from 'node:fs/promises';
 import { buildAvatar } from './avatar.ts';
 import { buildBike } from './bike.ts';
+import { buildClassicBike } from './bike-classic.ts';
 import { GlbWriter } from './gltf.ts';
 import { buildHelmet } from './helmet-glb.ts';
 import { LEATHER } from './helmet-cage.ts';
@@ -31,6 +32,13 @@ if (wanted('bike-tri')) {
   const tri = await buildTriBike(path('bike-tri.glb'));
   const triTris = Object.values(tri.parts).reduce((a, b) => a + b, 0);
   console.log(`bike-tri.glb ${kb(tri.bytes)}  ${triTris} triangles`, tri.parts);
+}
+
+// « La Classique », en vente à la boutique : chargé seulement quand on le porte.
+if (wanted('bike-classic')) {
+  const classic = await buildClassicBike(path('bike-classic.glb'));
+  const classicTris = Object.values(classic.parts).reduce((a, b) => a + b, 0);
+  console.log(`bike-classic.glb ${kb(classic.bytes)}  ${classicTris} triangles`, classic.parts);
 }
 
 if (wanted('avatar')) {
