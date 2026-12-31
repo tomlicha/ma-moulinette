@@ -16,6 +16,8 @@ export const OLD_HOST = 'ma-moulinette-ride.moulinette-ride.workers.dev';
 export const MOVE_STATUS: 301 | 302 = 302;
 /** Servi sur place à l'ancienne adresse : l'application encore en cache y lit les nouveautés avant de se mettre à jour. */
 const KEPT_ON_OLD = '/nouveautes.json';
+/** Preuve que l'ancienne adresse est à nous, pour Google Search Console (« Changement d'adresse ») : à garder. */
+const GOOGLE_PROOF = 'google8446eaf7b91802e9.html';
 
 /** Le transfert de session d'un cycliste connecté (src/server/accounts.ts, `moveSession`) ; `undefined` : rien à emporter. */
 export type CarrySession = (req: Request) => Promise<Response | undefined>;
@@ -43,6 +45,9 @@ function isPageVisit(req: Request): boolean {
  * session comprise pour une page ouverte par un cycliste connecté.
  */
 function leave(req: Request, url: URL, carry: CarrySession | undefined): Response | Promise<Response> {
+  if (url.pathname === `/${GOOGLE_PROOF}`) {
+    return new Response(`google-site-verification: ${GOOGLE_PROOF}`, { headers: { 'Content-Type': 'text/html; charset=utf-8' } });
+  }
   if (url.pathname === '/sw.js') {
     return new Response(DEPARTURE_WORKER, { headers: { 'Content-Type': 'text/javascript; charset=utf-8', 'Cache-Control': 'no-cache' } });
   }

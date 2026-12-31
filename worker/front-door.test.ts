@@ -52,6 +52,17 @@ describe('ancienne adresse', () => {
     expect(await (await open(OLD + '/nouveautes.json?t=1'))!.text()).toBe('fichier /nouveautes.json');
   });
 
+  it('le fichier de validation Google Search Console est servi sur place, en 200 à son adresse exacte', async () => {
+    // Sans lui, pas de « Changement d'adresse » chez Google. Les fichiers .html du site partent en 307 vers l'adresse sans
+    // extension : celui-ci est rendu par le Worker, sans redirection.
+    for (const method of ['GET', 'HEAD']) {
+      const res = (await open(OLD + '/google8446eaf7b91802e9.html', { method }))!;
+      expect(res.status).toBe(200);
+      expect(res.headers.get('content-type')).toContain('text/html');
+      if (method === 'GET') expect(await res.text()).toBe('google-site-verification: google8446eaf7b91802e9.html');
+    }
+  });
+
   it('/sw.js rend le script de départ, sans cache', async () => {
     const res = (await open(OLD + '/sw.js'))!;
     expect(res.status).toBe(200);
