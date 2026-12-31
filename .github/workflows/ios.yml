@@ -41,9 +41,10 @@ jobs:
         run: |
           app="$RUNNER_TEMP/dd/Build/Products/Debug-iphonesimulator/App.app"
           mkdir -p captures
+          # L'iPhone Duo est écarté : avec ses deux écrans, « simctl io screenshot » ne sait pas lequel capturer.
           for famille in iPhone iPad; do
             id=$(xcrun simctl list devices available --json | jq -r --arg f "$famille" \
-              '[.devices | to_entries | sort_by(.key)[] | select(.key | test("SimRuntime.iOS")) | .value[] | select(.name | startswith($f))] | last | .udid')
+              '[.devices | to_entries | sort_by(.key)[] | select(.key | test("SimRuntime.iOS")) | .value[] | select((.name | startswith($f)) and (.name | contains("Duo") | not))] | last | .udid')
             xcrun simctl bootstatus "$id" -b
             xcrun simctl install "$id" "$app"
             xcrun simctl launch "$id" app.moulinette.ride
