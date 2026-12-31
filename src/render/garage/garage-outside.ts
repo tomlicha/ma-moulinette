@@ -5,6 +5,7 @@ import type { RiderAssets } from '../core/assets';
 import { unveilBikeOptions } from '../core/bike-options';
 import { mergeStatic } from '../core/merge-static';
 import type { Kit } from '../core/region-material';
+import { bikeBuildOf, type BikeBuild } from '../../domain/progress/wardrobe/bike-model';
 import type { LookSport } from '../../domain/progress/wardrobe/look';
 import type { Wardrobe } from '../../domain/progress/wardrobe/saved';
 import { paintsOf } from '../../domain/progress/wardrobe/wardrobe';
@@ -228,7 +229,7 @@ export class GarageOutside {
   private readonly rehearsed: (OutsideRider | OutsideRunner)[] = [];
   /** Le modèle des amis, une fois donné, et le vélo de triathlon arrivé avant lui. */
   private avatar?: THREE.Group;
-  private waitingTri?: () => void;
+  private readonly waitingBikes: (() => void)[] = [];
   private disposed = false;
   private friends: readonly OutsideFriend[] = [];
   /** Où en est leur sortie, de 0 (à leur place) à `EXIT_S` (partis). */
@@ -274,15 +275,14 @@ export class GarageOutside {
       p.root.add(rider.group);
     }
     this.setFriends(this.friends);
-    this.waitingTri?.();
-    this.waitingTri = undefined;
+    for (const resume of this.waitingBikes.splice(0)) resume();
   }
 
-  /** Le vélo de triathlon est là (chargé au premier ami qui l'a choisi) : ses porteurs le montent une fois compilé. */
-  setTriBike(bike: THREE.Group): Promise<void> {
+  /** Une monture autre que la route est là (chargée au premier ami qui l'a choisie) : ses porteurs la montent une fois compilée. */
+  setKitBike(build: BikeBuild, bike: THREE.Group): Promise<void> {
     const avatar = this.avatar;
-    // Il se compile avec le modèle des amis (`setRiders`) : la réponse, échec compris, attend jusque-là.
-    if (this.prepare && !avatar) return new Promise((done, failed) => (this.waitingTri = () => void this.setTriBike(bike).then(done, failed)));
+    // Elle se compile avec le modèle des amis (`setRiders`) : la réponse, échec compris, attend jusque-là.
+    if (this.prepare && !avatar) return new Promise((done, failed) => this.waitingBikes.push(() => void this.setKitBike(build, bike).then(done, failed)));
     const sample = () => {
       const rider = this.makeRider({ bike, avatar: avatar! });
       unveilBikeOptions(rider.group);
@@ -290,7 +290,7 @@ export class GarageOutside {
       return rider;
     };
     return this.compiled(sample, () => {
-      this.triBike = bike;
+      this.kitBikes.set(build, bike);
       this.setFriends(this.friends);
     });
   }
@@ -375,7 +375,7 @@ export class GarageOutside {
   }
 
   private roadBike?: THREE.Group;
-  private triBike?: THREE.Group;
+  private readonly kitBikes = new Map<BikeBuild, THREE.Group>();
 
   /** Se tient quand les écussons et combinaisons des amis montrés sont chargés (le dehors est alors à redessiner). */
   prints: Promise<unknown> = Promise.resolve();
@@ -394,8 +394,9 @@ export class GarageOutside {
       if (!f || !body) return;
       const sport = body === p.runner ? 'run' : 'bike';
       const outfit = f.outfit ?? BARE;
-      const kitBike = sport === 'bike' && paintsOf(outfit).bike === 'tri' && this.triBike ? this.triBike : this.roadBike;
-      const worn = JSON.stringify([f.slot, f.name, outfit, kitBike === this.triBike]);
+      const own = sport === 'bike' ? this.kitBikes.get(bikeBuildOf(paintsOf(outfit))) : undefined;
+      const kitBike = own ?? this.roadBike;
+      const worn = JSON.stringify([f.slot, f.name, outfit, !!own]);
       if (p.painted.get(body) !== worn) {
         p.painted.set(body, worn);
         const kit = kitOfRider({ slot: f.slot, name: f.name ?? '', sport, outfit }, true);

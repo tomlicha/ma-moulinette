@@ -4,7 +4,7 @@
  * change jamais : il est gardé avec la tenue.
  */
 
-import type { BikeModel } from './bike-model';
+import type { BikeModel, WheelModel } from './bike-model';
 import type { Glasses } from './glasses';
 import type { HelmetModel } from './helmet-model';
 import type { JerseyKind } from '../../segments/jerseys';
@@ -52,6 +52,7 @@ export interface Shape {
   glasses?: Glasses;
   helmetModel?: HelmetModel;
   bike?: BikeModel;
+  wheels?: WheelModel;
   batons?: boolean;
   disc?: boolean;
   rearBottle?: boolean;
