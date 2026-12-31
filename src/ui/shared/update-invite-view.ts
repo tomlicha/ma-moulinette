@@ -1,3 +1,4 @@
+import type { WhatsNewEntry } from '../../domain/whatsnew/entries';
 import type { Incoming } from '../../domain/whatsnew/incoming';
 import { fillNewsCardBody, newsCardBody } from '../whatsnew/news-card-body';
 import { ICON_CLOSE } from '../whatsnew/whats-new-art';
@@ -6,30 +7,26 @@ import './update-invite.css';
 
 /**
  * L'invitation à passer à la nouvelle version : une fenêtre sur l'accueil (plein écran sur iPhone), « Mettre à jour » et
- * « Plus tard ». Quand on connaît les nouveautés qui arrivent, elle a l'habillage de la carte des nouveautés ; sinon, c'est
- * un grand bandeau orange. Elle affiche et signale des intentions ; quand l'ouvrir, c'est `UpdateInvite`.
+ * « Plus tard », toujours à l'habillage de la carte des nouveautés. Sans nouveauté à annoncer (ou catalogue illisible),
+ * la grande icône de mise à jour tient la place du héros. Elle affiche et signale des intentions ; quand l'ouvrir, c'est
+ * `UpdateInvite`.
  */
 
-const ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M20 12a8 8 0 1 1-2.6-5.9"/><path d="M20 4v5h-5"/></svg>';
+/** Ce que la carte dit quand il n'y a rien à détailler. */
+const NOTHING_NEW: WhatsNewEntry = {
+  id: '',
+  kind: 'improved',
+  title: 'Prête en quelques secondes',
+  text: 'Tes réglages et tes séances restent là.',
+  icon: 'sync',
+};
 
-// Gabarits statiques : aucune donnée n'y est écrite.
-const PLAIN = `
-<div class="upd-card" tabindex="-1" autofocus>
-  <div class="upd-hero" aria-hidden="true"><span class="upd-orb">${ICON}</span></div>
-  <div class="upd-body">
-    <p class="upd-eyebrow">Mise à jour prête</p>
-    <h2 id="upd-title" class="upd-title">Une nouvelle version t’attend</h2>
-    <p id="upd-text" class="upd-text">Quelques secondes, et tu roules avec les dernières nouveautés. Tes réglages et tes séances restent là.</p>
-    <button class="upd-go" type="button" data-u="go">${ICON}<span data-u="goLabel">Mettre à jour</span></button>
-    <button class="upd-later" type="button" data-u="later">Plus tard</button>
-  </div>
-</div>`;
-
-const NEWS = `
+// Gabarit statique : aucune donnée n'y est écrite.
+const CARD = `
 <div class="wn-card" tabindex="-1" autofocus>
   <header class="wn-head">
     <p class="wn-eyebrow">Mise à jour prête</p>
-    <h2 id="upd-title" class="wn-title">Ce qui t’attend</h2>
+    <h2 id="upd-title" class="wn-title" data-u="title"></h2>
     <p id="upd-text" class="wn-sub" data-u="sub"></p>
     <button class="wn-close" type="button" data-u="later" aria-label="Fermer">${ICON_CLOSE}</button>
   </header>
@@ -46,14 +43,16 @@ export function setupUpdateInviteView(dialog: HTMLDialogElement, actions: { onAp
   const u = (key: string) => dialog.querySelector<HTMLElement>(`[data-u="${key}"]`)!;
 
   const render = (news: Incoming | undefined): void => {
-    dialog.className = news ? 'wn wn-update' : 'upd';
-    dialog.innerHTML = news ? NEWS : PLAIN;
-    const [hero, ...rest] = news?.shown ?? [];
-    if (!news || !hero) return;
+    dialog.innerHTML = CARD;
+    const [hero = NOTHING_NEW, ...rest] = news?.shown ?? [];
     fillNewsCardBody(dialog, hero, rest);
-    u('sub').textContent = countLabel(news.total);
+    u('title').textContent = news ? 'Ce qui t’attend' : 'Une nouvelle version t’attend';
+    u('sub').textContent = news ? countLabel(news.total) : '';
+    // La puce « Nouveau / Amélioration » ne décrit qu'une vraie entrée.
+    dialog.querySelector<HTMLElement>('[data-w="badge"]')!.hidden = !news;
   };
 
+  dialog.className = 'wn wn-update';
   dialog.setAttribute('aria-labelledby', 'upd-title');
   dialog.setAttribute('aria-describedby', 'upd-text');
   render(undefined);
