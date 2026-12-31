@@ -1,0 +1,44 @@
+# Parcours filmé pour App Review : lancement, mode démo, une minute de route, fin de sortie.
+appId: app.moulinette.ride
+---
+- launchApp
+- setOrientation: LANDSCAPE_LEFT
+- extendedWaitUntil:
+    visible: "Brancher"
+    timeout: 120000
+- takeScreenshot: captures/1-accueil
+- tapOn: "Brancher"
+- tapOn:
+    text: "OK|Allow|Autoriser"
+    optional: true
+- extendedWaitUntil:
+    visible: "Mode démo.*"
+    timeout: 30000
+- takeScreenshot: captures/2-appareils
+- tapOn: "Mode démo.*"
+- extendedWaitUntil:
+    visible: "Connecté"
+    timeout: 30000
+- tapOn: "Revenir au garage|Retour.*|Fermer"
+- extendedWaitUntil:
+    visible: "Rouler"
+    timeout: 30000
+- takeScreenshot: captures/3-pret
+- tapOn: "Rouler"
+- extendedWaitUntil:
+    visible: "Menu de la sortie"
+    timeout: 90000
+# Une minute sur la route : « visible » d'un texte absent sert d'attente.
+- extendedWaitUntil:
+    visible: "attente-video"
+    timeout: 60000
+    optional: true
+- takeScreenshot: captures/4-route
+- tapOn: "Menu de la sortie"
+- takeScreenshot: captures/5-menu
+- tapOn: "Arrêter.*"
+- extendedWaitUntil:
+    visible: "attente-video"
+    timeout: 10000
+    optional: true
+- takeScreenshot: captures/6-bilan

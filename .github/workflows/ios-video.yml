@@ -1,0 +1,65 @@
+# Vidéo de l'application iOS sur un iPhone simulé (artefact « video-ios ») : le parcours de tools/ios-video/demo.yaml,
+# joué par Maestro et filmé par simctl. Ce n'est pas un appareil réel : pas de Bluetooth, à dire à qui la regarde.
+name: Vidéo iOS
+
+on:
+  pull_request:
+    paths:
+      - 'tools/ios-video/**'
+      - '.github/workflows/ios-video.yml'
+  workflow_dispatch:
+
+concurrency:
+  group: ios-video-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  video:
+    runs-on: xcode-27
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 21
+      - run: npm ci
+      - run: npm run ios:sync
+      - name: Compiler pour le simulateur
+        run: |
+          xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Debug \
+            -destination 'generic/platform=iOS Simulator' -derivedDataPath "$RUNNER_TEMP/dd" \
+            CODE_SIGNING_ALLOWED=NO build
+      - name: Installer Maestro
+        run: |
+          curl -fsSL "https://get.maestro.mobile.dev" | bash
+          echo "$HOME/.maestro/bin" >> "$GITHUB_PATH"
+      - name: Filmer le parcours
+        env:
+          MAESTRO_DRIVER_STARTUP_TIMEOUT: 180000
+          MAESTRO_CLI_NO_ANALYTICS: 1
+        run: |
+          id=$(xcrun simctl list devices available --json | jq -r \
+            '[.devices | to_entries | sort_by(.key)[] | select(.key | test("SimRuntime.iOS")) | .value[] | select((.name | startswith("iPhone")) and (.name | contains("Duo") | not))] | last | .udid')
+          xcrun simctl bootstatus "$id" -b
+          xcrun simctl install "$id" "$RUNNER_TEMP/dd/Build/Products/Debug-iphonesimulator/App.app"
+          mkdir -p captures
+          xcrun simctl io "$id" recordVideo --codec h264 captures/demo.mp4 &
+          film=$!
+          code=0
+          maestro --device "$id" test tools/ios-video/demo.yaml --debug-output captures/debug || code=$?
+          xcrun simctl io "$id" screenshot captures/fin.png
+          kill -INT "$film"
+          wait "$film" || true
+          exit $code
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: video-ios
+          path: captures/
+          include-hidden-files: true
+          if-no-files-found: ignore
