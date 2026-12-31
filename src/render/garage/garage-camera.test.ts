@@ -294,3 +294,27 @@ describe('le mur des sorties', () => {
     expect(frameFor('wall', 2, { x: 0, z: 0 }, 1, band)).toEqual(wallFrame(2, band));
   });
 });
+
+describe('la penderie ne mord pas sur l’affiche du parcours', () => {
+  const SCREENS = { desktop: 1280 / 800, mac: 1280 / 800, pixel9: 915 / 412, iphone13: 844 / 390, ipad: 1194 / 834 };
+
+  it.each(Object.entries(SCREENS))('%s : un peu de mur les sépare', (_, aspect) => {
+    const c = garageCamera(aspect);
+    const camera = new THREE.PerspectiveCamera(c.fov, aspect);
+    camera.position.set(c.position.x, c.position.y, c.position.z);
+    camera.lookAt(c.target.x, c.target.y, c.target.z);
+    camera.updateMatrixWorld();
+    const at = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z).project(camera);
+    // La caméra plonge : les verticales penchent, on compare donc à la même hauteur d’écran. Le bord droit de la
+    // penderie est son arête du fond (corniche comprise), le bord gauche de l’affiche son cadre (garage-room.ts).
+    const W = OBJECTS.wardrobe;
+    const [low, high] = [at(W.max[0] + 0.02, 0, W.min[2]), at(W.max[0] + 0.02, W.max[1], W.min[2])];
+    const P = OBJECTS.poster;
+    for (const y of [P.min[1] - 0.035, P.max[1] + 0.035]) {
+      const frame = at(P.min[0] - 0.035, y, P.max[2]);
+      const edge = low.x + ((high.x - low.x) * (frame.y - low.y)) / (high.y - low.y);
+      // En coordonnées d’écran de −1 à 1 : 0,008 fait 3 à 5 px selon l’appareil.
+      expect(frame.x - edge).toBeGreaterThan(0.008);
+    }
+  });
+});

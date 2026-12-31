@@ -189,8 +189,9 @@ export const SKY = 0x8cc8ef;
 
 /** Cintres de la penderie. */
 export const RACK_SIZE = 4;
-/** Ouverture des portes de la penderie au repos (radians) : la gauche grande ouverte sur son miroir, la droite entrouverte. */
-export const WARDROBE_REST = [2.75, 0.3] as const;
+/** Ouverture des portes de la penderie au repos (radians) : la gauche grande ouverte sur son miroir ; la droite, côté
+ * affiche, fermée pour ne pas passer devant. */
+export const WARDROBE_REST = [2.75, 0] as const;
 
 export interface GarageRoom {
   root: THREE.Group;
@@ -288,7 +289,7 @@ export function buildGarageRoom(canvases: { board: HTMLCanvasElement; blankBoard
   root.add(sunPatch);
 
   // La penderie, adossée au mur de gauche : construite de face, puis tournée vers la pièce. Porte gauche grande ouverte
-  // (son miroir regarde la pièce), porte droite entrouverte : on voit les maillots pendus.
+  // (son miroir regarde la pièce), porte droite fermée : on voit les maillots pendus.
   const L = OBJECTS.wardrobe;
   const [ld, lh, lw] = size(L);
   const [lx, , lz] = centerOf(L);
@@ -314,7 +315,7 @@ export function buildGarageRoom(canvases: { board: HTMLCanvasElement; blankBoard
   for (let i = 0; i < RACK_SIZE; i++) {
     const group = new THREE.Group();
     group.position.set(-0.24 + i * 0.16, railY, 0.02);
-    group.scale.setScalar(0.8); // en travers, un maillot tient dans la profondeur de la penderie
+    group.scale.setScalar(0.72); // en travers, un maillot tient dans la profondeur de la penderie
     group.rotation.y = Math.PI / 2 + (i - 1.5) * 0.08; // la face vers la pièce, en éventail
     locker.add(group);
     const cloth = new THREE.Group();

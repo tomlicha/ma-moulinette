@@ -21,8 +21,9 @@ export const ROOM = { halfWidth: 3, back: -2, front: 2, height: 2.5 } as const;
 export type GarageObject = 'wardrobe' | 'board' | 'poster' | 'computer' | 'envelope' | 'door' | 'bike' | 'shoes' | 'posterPrev' | 'posterNext' | 'showcase' | 'records' | 'rides';
 
 export const OBJECTS: Record<GarageObject, Box> = {
-  // La penderie, adossée au mur de gauche ; ses portes regardent la pièce (+x).
-  wardrobe: { min: [-3, 0, -1.75], max: [-2.54, 2.15, -1.05] },
+  // La penderie, adossée au mur de gauche ; ses portes regardent la pièce (+x). Assez en avant pour ne pas mordre sur
+  // l’affiche (garage-camera.test.ts).
+  wardrobe: { min: [-3, 0, -1.5], max: [-2.58, 2.15, -0.82] },
   // Le tableau blanc, au mur du fond, à gauche de la porte : grand, il porte la séance du jour.
   board: { min: [-1.4, 0.66, -2], max: [-0.26, 1.6, -1.96] },
   // La vitrine, au mur au-dessus du tableau, de sa largeur (choix de Tom, 15/12/2026) : les défis en bas…
@@ -82,9 +83,9 @@ export const SPOTS: Record<SpotId, Spot> = {
   // Au repos : adossé au montant gauche de la porte, face à la caméra.
   home: { x: 0, z: -1.74, yaw: 0 },
   // Devant la penderie ouverte, tournée vers elle.
-  wardrobe: { x: -2.05, z: -1.4, yaw: -Math.PI / 2 },
+  wardrobe: { x: -2.09, z: -1.16, yaw: -Math.PI / 2 },
   // Devant la penderie, face à la caméra : là où il s'habille (vestiaire). Même place que `wardrobe`, retourné vers la pièce.
-  dressing: { x: -2.05, z: -1.4, yaw: 0 },
+  dressing: { x: -2.09, z: -1.16, yaw: 0 },
   // Devant le tableau, la main droite sur sa moitié droite.
   board: { x: -0.8, z: -1.48, yaw: Math.PI },
   // Contre le vélo, côté porte, à hauteur du pédalier et face au guidon : il le prend là où il est, sans le tirer en
