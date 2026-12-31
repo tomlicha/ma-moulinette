@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { PIECES, SHOP_PIECES } from '../wardrobe/pieces';
 import { checkWardrobe, EMPTY_WARDROBE, mergeWardrobes } from '../wardrobe/saved';
 import { offerAt, ownedPieces, wear } from '../wardrobe/wardrobe';
-import { balanceOf, buy } from './wallet';
+import { balanceOf, buy, pressBuy } from './wallet';
 
 const w = EMPTY_WARDROBE;
 
@@ -50,5 +50,16 @@ describe('la boutique', () => {
   it('refuse des achats mal formés', () => {
     const bad = [{ a: -1 }, { a: 1.5 }, { a: 1_000_001 }, { a: '10' }, { 'A B': 10 }, [10], Object.fromEntries(Array.from({ length: 65 }, (_, i) => [`p-${i}`, 1]))];
     for (const bought of bad) expect(checkWardrobe({ choices: {}, outfit: {}, bought }), JSON.stringify(bought).slice(0, 40)).toBeUndefined();
+  });
+});
+
+describe('« Acheter » en deux touchers', () => {
+  it('le premier arme, le deuxième achète', () => {
+    expect(pressBuy(false, 800, 800)).toEqual({ armed: true, buy: false });
+    expect(pressBuy(true, 800, 800)).toEqual({ armed: false, buy: true });
+  });
+  it('sans assez de gouttes, ni l’un ni l’autre, même armé', () => {
+    expect(pressBuy(false, 800, 799)).toEqual({ armed: false, buy: false });
+    expect(pressBuy(true, 800, 799)).toEqual({ armed: false, buy: false });
   });
 });

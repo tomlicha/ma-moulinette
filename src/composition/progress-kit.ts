@@ -2,7 +2,7 @@
 import { ChallengeWatch } from '../app/challenge-watch';
 import { LevelWatch } from '../app/level-watch';
 import { teasedChallenge } from '../domain/progress/climb';
-import { earningsOf, totalCredits } from '../domain/progress/credits/earnings';
+import { creditsBetween, earningsOf, totalCredits } from '../domain/progress/credits/earnings';
 import { balanceOf, buy } from '../domain/progress/credits/wallet';
 import { courseLoops } from '../domain/progress/course-loops';
 import { levelAt } from '../domain/progress/level';
@@ -179,7 +179,7 @@ export function createProgressKit(w: Wiring) {
       const gains = gainsBetween(p.scored, fromMs, toMs);
       if (!gains) return;
       w.recap.showProgress(fromMs, (host) => {
-        renderRecapProgress(host, gains, courseName);
+        renderRecapProgress(host, gains, courseName, creditsBetween(earningsOf(p.scored, loops), fromMs, toMs));
         discovery.show(unlockedBetween(p, fromMs, toMs));
       });
     },

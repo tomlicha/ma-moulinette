@@ -1,9 +1,9 @@
 import type { DressState } from '../../app/dressing-state';
 import { CLOSET_PER_PAGE, pageCount, slotPieces } from '../../domain/progress/wardrobe/closet-content';
-import { BIKE_PARTS, pieceById, RECORD_CHOICE, recordCard, slotsOf, type Paints, type Piece, type Slot, type WardrobeSport } from '../../domain/progress/wardrobe/pieces';
+import { BIKE_PARTS, pieceById, RECORD_CHOICE, recordCard, slotsOf, type Paints, type Slot, type WardrobeSport } from '../../domain/progress/wardrobe/pieces';
 import type { Figure } from '../../shared/figure';
 import { figureChoices } from '../shared/figure-choices';
-import { choicesLabel, menuSlotOf, menuSlots, originLabel, shownSlot, slotLabel, subSlots } from '../progress/closet-model';
+import { buyButton, type BuyButton, choicesLabel, menuSlotOf, menuSlots, originLabel, shownSlot, slotLabel, subSlots } from '../progress/closet-model';
 import { tileArt } from '../progress/piece-tile-art';
 import { dropsLabel } from '../progress/progress-text';
 import { outfitWith, paintsOf, withRecordJersey } from '../../domain/progress/wardrobe/wardrobe';
@@ -31,7 +31,7 @@ export interface WardrobePanel {
   /** `price` : une pièce à vendre ; `trying` : celle qu'il porte à l'essai. */
   pieces: { id: string | undefined; name: string; art: string; paints: Paints; worn: boolean; badge?: 'Porté' | 'Défi'; price?: string; trying?: boolean }[];
   /** Le bouton d'achat de la pièce essayée. */
-  buy?: { id: string; label: string; enabled: boolean };
+  buy?: BuyButton;
   pager: { page: number; pages: number };
   /** Le bouton doré d'un niveau en attente. */
   choose?: string;
@@ -44,13 +44,6 @@ const SPORTS: readonly [WardrobeSport, string][] = [
   ['bike', 'Vélo'],
   ['run', 'Course'],
 ];
-
-/** « Acheter », puis « Confirmer l’achat » ; sans assez de gouttes, ce qui manque. */
-function buyButton(piece: Piece, balance: number, confirming: boolean): NonNullable<WardrobePanel['buy']> {
-  const price = piece.price!;
-  if (balance < price) return { id: piece.id, label: `Il manque ${dropsLabel(price - balance)}`, enabled: false };
-  return { id: piece.id, label: confirming ? 'Confirmer l’achat' : `Acheter · ${dropsLabel(price)}`, enabled: true };
-}
 
 /**
  * Ce que le panneau du vestiaire du garage montre (docs/superpowers/specs/2026-12-15-vestiaire-garage-design.md), à

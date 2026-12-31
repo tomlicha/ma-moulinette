@@ -1,4 +1,5 @@
 import { fitGestureOf, type FitGesture } from '../domain/garage/fit';
+import { pressBuy } from '../domain/progress/credits/wallet';
 import { pageCount, type ClosetContent } from '../domain/progress/wardrobe/closet-content';
 import { slotsOf, type Paints, type Piece, type Slot, type WardrobeSport } from '../domain/progress/wardrobe/pieces';
 import { kitsOf, tryOn, type Wardrobe } from '../domain/progress/wardrobe/wardrobe';
@@ -152,9 +153,9 @@ export class GarageDressing implements WardrobeSignals {
     const price = c.shop.find((p) => p.id === pieceId)?.price;
     if (price === undefined) return;
     // Le solde a pu baisser depuis le premier toucher (un autre appareil) : on le revoit avant d'acheter.
-    const armed = this.confirming;
-    this.confirming = !armed && c.balance >= price;
-    if (armed && c.balance >= price) {
+    const press = pressBuy(this.confirming, price, c.balance);
+    this.confirming = press.armed;
+    if (press.buy) {
       this.deps.closet.buy(pieceId);
       this.dropTrial();
     }

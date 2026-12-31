@@ -3,7 +3,7 @@ import { CHALLENGE_POINTS } from '../../domain/progress/challenges/model';
 import { GLASSES_NAME, type Glasses } from '../../domain/progress/wardrobe/glasses';
 import { glassesArt, pieceArt, slotArt } from './piece-art';
 import { pieceById, slotsOf, type Paint, type Piece, type Slot, type WardrobeSport } from '../../domain/progress/wardrobe/pieces';
-import { number } from './progress-text';
+import { dropsLabel, number } from './progress-text';
 export { figureChoices } from '../shared/figure-choices';
 
 /** Ce que le vestiaire et le mur des défis écrivent et peignent (docs/design/defis.md). */
@@ -118,6 +118,20 @@ export function shownSlot(slot: Slot, outfit: Readonly<Partial<Record<Slot, stri
 export function subSlots(slot: Slot, sport: WardrobeSport, outfit: Readonly<Partial<Record<Slot, string>>> = {}): { slot: Slot; label: string; pressed: boolean }[] {
   const parts = (mergedWith(slot) ?? []).filter(([s]) => slotsOf(sport).includes(s) && shownSlot(s, outfit) === s);
   return parts.length < 2 ? [] : parts.map(([s, label]) => ({ slot: s, label, pressed: s === slot }));
+}
+
+/** Le bouton d'achat d'une pièce essayée (garage et « Ta tenue »). */
+export interface BuyButton {
+  id: string;
+  label: string;
+  enabled: boolean;
+}
+
+/** « Acheter », puis « Confirmer l’achat » ; sans assez de gouttes, ce qui manque. */
+export function buyButton(piece: Piece, balance: number, confirming: boolean): BuyButton {
+  const price = piece.price!;
+  if (balance < price) return { id: piece.id, label: `Il manque ${dropsLabel(price - balance)}`, enabled: false };
+  return { id: piece.id, label: confirming ? 'Confirmer l’achat' : `Acheter · ${dropsLabel(price)}`, enabled: true };
 }
 
 export const choicesLabel = (n: number) => (n > 1 ? `${n} pièces à choisir` : '1 pièce à choisir');

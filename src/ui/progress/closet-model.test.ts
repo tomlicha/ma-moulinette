@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { CHALLENGES, type ChallengeState } from '../../domain/progress/challenges/challenges';
-import { PIECES, pieceById } from '../../domain/progress/wardrobe/pieces';
+import { PIECES, pieceById, SHOP_PIECES } from '../../domain/progress/wardrobe/pieces';
 import { DEFAULT_FINISH } from '../../render/core/asset-contract';
-import { ORIGIN_SWATCH, challengeCard, choicesLabel, figureChoices, menuSlotOf, menuSlots, originLabel, shownSlot, slotCounts, slotLabel, subSlots, swatchOf } from './closet-model';
+import { buyButton, ORIGIN_SWATCH, challengeCard, choicesLabel, figureChoices, menuSlotOf, menuSlots, originLabel, shownSlot, slotCounts, slotLabel, subSlots, swatchOf } from './closet-model';
 
 const state = (id: string, over: Partial<ChallengeState> = {}): ChallengeState => ({ challenge: CHALLENGES.find((c) => c.id === id)!, value: 0, done: false, hinted: false, ...over });
 
@@ -149,5 +149,14 @@ describe('les emplacements réunis : le casque (couleur et modèle), les lunette
   it('pas de sous-menu pour la casquette (une seule partie) ni pour un autre emplacement', () => {
     expect(subSlots('helmet', 'run')).toEqual([]);
     expect(subSlots('jersey', 'bike')).toEqual([]);
+  });
+});
+
+describe('le bouton d’achat (garage et « Ta tenue »)', () => {
+  const [, wheels] = SHOP_PIECES;
+  it('« Acheter », puis « Confirmer l’achat », ou ce qui manque', () => {
+    expect(buyButton(wheels!, 800, false)).toEqual({ id: 'roues-carbone', label: 'Acheter · 800 gouttes', enabled: true });
+    expect(buyButton(wheels!, 800, true)).toEqual({ id: 'roues-carbone', label: 'Confirmer l’achat', enabled: true });
+    expect(buyButton(wheels!, 799, true)).toEqual({ id: 'roues-carbone', label: 'Il manque 1 goutte', enabled: false });
   });
 });

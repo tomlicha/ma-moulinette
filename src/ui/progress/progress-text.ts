@@ -13,6 +13,8 @@ const km = (m: number) => `${number(m / 1000, m < 100_000 ? 1 : 0)} km`;
 export const plural = (n: number, one: string, many = `${one}s`) => `${number(n)} ${n > 1 ? many : one}`;
 /** La monnaie de la boutique, gagnée en roulant. */
 export const dropsLabel = (n: number) => plural(n, 'goutte');
+/** Les gouttes d'une sortie au récapitulatif ; rien pour zéro. */
+export const dropsEarned = (n: number) => (n > 0 ? `+${dropsLabel(n)}` : undefined);
 
 export function duration(seconds: number): string {
   const min = Math.round(seconds / 60);
