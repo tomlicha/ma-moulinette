@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { BIKE_AHEAD_M, BIKE_SIDE_M, mountShift } from '../../domain/garage/director';
 import { add, DEFAULT_BODY, dist, dot, length, sub, v3, type BikeFit, type Pose, type V3 } from './rider-pose';
-import { modelLifeAt, solveTendPose, glanceAt, glanceWait, groundedCrank, groundedStep, STRADDLE_CRANK, solveHelmetPose, solveLeanPose, gripAt, solveHoldPose, leaned, mountLean, solveMountPose, solveStraddlePose, solveWritePose, waitLifeAt, waitLifeWake, writingTarget } from './garage-pose';
+import { modelLifeAt, solveTendPose, glanceAt, glanceWait, groundedCrank, groundedStep, STRADDLE_CRANK, solveHelmetPose, solveLeanPose, solveRestPose, restAt, restWait, REST_HOLD_S, REST_MOVE_S, gripAt, solveHoldPose, leaned, mountLean, solveMountPose, solveStraddlePose, solveWritePose, waitLifeAt, waitLifeWake, writingTarget } from './garage-pose';
 import { solveStandPose } from './run-pose';
 
 const arm = (p: Pose, s: 'l' | 'r') => ({
@@ -37,8 +37,28 @@ describe('poses du garage', () => {
     expect(p.joints.wrist_l.y).toBeLessThan(1);
   });
 
-  it('adossé : bras croisés devant la poitrine, la cheville droite croisée devant la gauche, pointe au sol', () => {
+  it('adossé : main gauche sur la hanche, l’autre le long du corps, les pieds à plat et écartés, rien de croisé', () => {
     const p = solveLeanPose();
+    for (const s of ['l', 'r'] as const) {
+      const a = arm(p, s);
+      expect(a.upper).toBeCloseTo(DEFAULT_BODY.upperArm, 5);
+      expect(a.fore).toBeCloseTo(DEFAULT_BODY.forearm, 5);
+    }
+    // Chaque main et chaque pied reste de son côté (x positif : la gauche) : les modèles n'ont pas d'os de doigts.
+    for (const j of ['wrist', 'knuckle'] as const) {
+      expect(p.joints[`${j}_l`].x).toBeGreaterThan(DEFAULT_BODY.hipHalfWidth);
+      expect(p.joints[`${j}_r`].x).toBeLessThan(-DEFAULT_BODY.hipHalfWidth);
+    }
+    expect(p.joints.wrist_l.y).toBeGreaterThan(p.joints.hip_l.y); // sur la hanche
+    expect(p.joints.ankle_l.x - p.joints.ankle_r.x).toBeGreaterThan(0.2);
+    expect(p.joints.ankle_r.z).toBeGreaterThan(p.joints.ankle_l.z + 0.08); // le droit avancé
+    expect(dist(p.joints.hip_r, p.joints.knee_r)).toBeCloseTo(DEFAULT_BODY.thigh, 5);
+    expect(dist(p.joints.knee_r, p.joints.ankle_r)).toBeCloseTo(DEFAULT_BODY.shin, 5);
+    for (const s of ['l', 'r'] as const) expect(Math.abs(p.joints[`ball_${s}`].y)).toBeLessThan(0.03);
+  });
+
+  it('l’autre attitude : bras croisés, la cheville droite croisée devant la gauche, pointe au sol à côté d’elle', () => {
+    const p = solveRestPose(1);
     for (const s of ['l', 'r'] as const) {
       const a = arm(p, s);
       expect(a.upper).toBeCloseTo(DEFAULT_BODY.upperArm, 5);
@@ -46,11 +66,35 @@ describe('poses du garage', () => {
     }
     expect(p.joints.wrist_l.x).toBeLessThan(0); // la main gauche passe à droite
     expect(p.joints.wrist_r.x).toBeGreaterThan(0);
-    expect(dist(p.joints.hip_r, p.joints.knee_r)).toBeCloseTo(DEFAULT_BODY.thigh, 5);
-    expect(dist(p.joints.knee_r, p.joints.ankle_r)).toBeCloseTo(DEFAULT_BODY.shin, 5);
-    expect(p.joints.ankle_r.x).toBeGreaterThan(p.joints.ankle_l.x); // croisée
-    expect(p.joints.ankle_r.z).toBeGreaterThan(p.joints.ankle_l.z); // devant
-    expect(Math.abs(p.joints.ball_r.y)).toBeLessThan(0.03); // la pointe touche le sol
+    // L'avant-bras droit passe devant et au-dessus du gauche, sans le toucher.
+    expect(p.joints.wrist_r.y - p.joints.wrist_l.y).toBeGreaterThan(0.06);
+    expect(p.joints.wrist_r.z).toBeGreaterThan(p.joints.wrist_l.z);
+    expect(p.joints.ankle_r.z).toBeGreaterThan(p.joints.ankle_l.z + 0.08); // devant
+    expect(p.joints.ankle_r.x - p.joints.ankle_l.x).toBeGreaterThan(0.1); // les chaussures ne se touchent pas
+    expect(Math.abs(p.joints.ball_r.y)).toBeLessThan(0.04);
+  });
+
+  it('d’une attitude à l’autre, les bras gardent leur longueur et rien ne saute', () => {
+    let before = solveRestPose(0);
+    for (let i = 1; i <= 30; i++) {
+      const p = solveRestPose(i / 30);
+      for (const s of ['l', 'r'] as const) {
+        expect(arm(p, s).upper).toBeCloseTo(DEFAULT_BODY.upperArm, 5);
+        expect(dist(p.joints[`wrist_${s}`], before.joints[`wrist_${s}`])).toBeLessThan(0.06);
+      }
+      expect(dist(p.joints.ankle_r, before.joints.ankle_r)).toBeLessThan(0.06);
+      before = p;
+    }
+  });
+
+  it('il tient une attitude, passe à l’autre, la tient, et revient', () => {
+    expect(restAt(0)).toEqual({ k: 0, moving: false });
+    expect(restWait(0)).toBe(REST_HOLD_S);
+    expect(restAt(REST_HOLD_S + REST_MOVE_S / 2).k).toBeCloseTo(0.5);
+    expect(restAt(REST_HOLD_S + REST_MOVE_S / 2).moving).toBe(true);
+    expect(restWait(REST_HOLD_S + REST_MOVE_S / 2)).toBe(0);
+    expect(restAt(REST_HOLD_S + REST_MOVE_S + 1)).toEqual({ k: 1, moving: false });
+    expect(restAt(2 * (REST_HOLD_S + REST_MOVE_S) + 1)).toEqual({ k: 0, moving: false });
   });
 
   it('adossé, il regarde devant lui, puis à gauche, puis à droite, et recommence', () => {

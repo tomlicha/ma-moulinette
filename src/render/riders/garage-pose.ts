@@ -107,16 +107,88 @@ export function withLeg(base: Pose, side: Side, ankle: V3, pitch: number, pole: 
   return { joints, bases, torsoAngle: base.torsoAngle };
 }
 
+/** La main du bras `side` tournée : `across` est le travers de la paume (l'axe x de son os), l'avant-bras suit. */
+function turnHand(pose: Pose, side: Side, across: V3): Pose {
+  const { joints, bases } = pose;
+  const elbow = joints[`elbow_${side}`];
+  const wrist = joints[`wrist_${side}`];
+  const knuckle = joints[`knuckle_${side}`];
+  return {
+    ...pose,
+    bases: { ...bases, [`forearm_${side}`]: aimBasis(sub(wrist, elbow), across), [`hand_${side}`]: aimBasis(sub(knuckle, wrist), across) },
+  };
+}
+
 /**
- * Au repos, adossé au mur : bras croisés (la main gauche sous le coude droit, la droite sur le bras gauche), la cheville
- * droite croisée devant la gauche, pointe au sol. L'inclinaison du corps vers le mur est donnée par la vue (tout le
- * personnage pivote autour de ses pieds).
+ * Au repos, adossé au mur, première attitude : la main gauche sur la hanche, le bras droit le long du corps, le pied droit
+ * avancé et écarté, le genou souple. L'inclinaison du corps vers le mur est donnée par la vue (tout le personnage pivote
+ * autour de ses pieds).
  */
 export function solveLeanPose(body: Body = DEFAULT_BODY): Pose {
-  let p = solveStandPose(body);
-  p = withArm(p, 'l', v3(-0.07, 1.17, 0.18), v3(1, -0.7, 0.2), v3(-0.45, 0, -0.9), body);
-  p = withArm(p, 'r', v3(0.09, 1.212, 0.217), v3(-1, -0.7, 0.2), v3(0.5, -0.2, -0.85), body);
-  return withLeg(p, 'r', v3(0.13, body.ankleHeight + 0.07, 0.12), 0.75, v3(0.25, 0, 1), body);
+  return solveRestPose(0, body);
+}
+
+/**
+ * D'une attitude de repos à l'autre : `k` = 0, main sur la hanche (`solveLeanPose`) ; `k` = 1, bras et chevilles croisés.
+ * Les modèles n'ont pas d'os de doigts : croisés, l'avant-bras droit passe devant et au-dessus du gauche, la main droite se
+ * pose à plat sur le bras gauche, la gauche se glisse sous le bras droit ; la cheville droite passe devant la gauche, la
+ * pointe posée à côté de l'autre chaussure. Entre les deux, les mains et le pied contournent le corps par devant.
+ */
+export function solveRestPose(k: number, body: Body = DEFAULT_BODY): Pose {
+  const stand = solveStandPose(body);
+  const j = stand.joints;
+  const e = smooth(0, 1, k);
+  const path = (from: V3, via: V3, to: V3) => along([[0, from], [0.5, via], [1, to]], k);
+  let p = stand;
+  // [poignet, côté du coude, doigts, travers de la paume] : sur la hanche ou le long du corps, puis croisé.
+  const arms = {
+    l: {
+      wrist: path(v3(0.205, 1.045, 0.01), v3(0.13, 1.08, 0.23), v3(-0.092, 1.15, 0.15)),
+      pole: mix(v3(1, 0, -0.45), v3(0.045, -0.265, 0.09), e),
+      dir: mix(v3(-0.3, -0.55, 0.75), v3(-0.25, 0, -0.97), e),
+      across: mix(v3(1, 0, 0), v3(-0.92, 0, 0.4), e),
+    },
+    r: {
+      wrist: path(j.wrist_r, v3(-0.08, 1.12, 0.29), v3(0.095, 1.222, 0.172)),
+      pole: mix(sub(j.elbow_r, j.shoulder_r), v3(-0.045, -0.25, 0.1), e),
+      dir: mix(sub(j.knuckle_r, j.wrist_r), v3(0.94, 0.14, -0.3), e),
+      across: mix(v3(1, 0, 0), v3(-0.3, 0, -0.95), e),
+    },
+  };
+  for (const s of ['l', 'r'] as const) {
+    const a = arms[s];
+    p = turnHand(withArm(p, s, a.wrist, a.pole, a.dir, body), s, a.across);
+  }
+  const ankle = path(v3(-0.15, body.ankleHeight, 0.14), v3(0.02, 0.14, 0.27), v3(0.21, body.ankleHeight + 0.11, 0.12));
+  return withLeg(p, 'r', ankle, 0.9 * e, mix(v3(-0.12, 0, 1), v3(0.2, 0, 1), e), body);
+}
+
+/**
+ * Bras croisés, la main gauche disparaît sous le bras droit : sans os de doigts, des doigts écartés le traverseraient et
+ * ressortiraient de l'autre côté. La vue réduit donc cette main d'autant (travers, longueur, épaisseur de son os) à `k` = 1.
+ */
+export const TUCKED_HAND: V3 = v3(0.5, 0.35, 0.65);
+
+/** Le temps qu'il tient chaque attitude de repos, puis celui qu'il met à passer à l'autre, en s. */
+export const REST_HOLD_S = 14;
+export const REST_MOVE_S = 1.4;
+const REST_LOOP = 2 * (REST_HOLD_S + REST_MOVE_S);
+
+/** L'attitude au temps `t` du repos (`k` de `solveRestPose`), et en train d'en changer ? Il commence main sur la hanche. */
+export function restAt(t: number): { k: number; moving: boolean } {
+  const u = ((t % REST_LOOP) + REST_LOOP) % REST_LOOP;
+  const half = REST_LOOP / 2;
+  const v = u % half;
+  const moving = v >= REST_HOLD_S;
+  const done = moving ? (v - REST_HOLD_S) / REST_MOVE_S : 0;
+  return { k: u < half ? done : 1 - done, moving };
+}
+
+/** Au temps `t` du repos, dans combien de secondes il change d'attitude (0 s'il est en train). */
+export function restWait(t: number): number {
+  const half = REST_LOOP / 2;
+  const v = ((t % half) + half) % half;
+  return Math.max(0, REST_HOLD_S - v);
 }
 
 /** Les coups d'œil au repos : [instant (s), tourné de (rad, + vers sa gauche)], en boucle. */

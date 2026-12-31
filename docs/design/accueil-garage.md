@@ -25,6 +25,7 @@ L'accueil n'est plus une page de cartes : c'est **le garage du coureur**, une sc
 | 2026-12-04 | **La porte du garage** mène à « Rouler avec d'autres » (elle se relève quand d'autres roulent) ; la mise à jour reste une petite pastille. | Dehors, les autres roulent : l'image dit d'elle-même où les trouver. |
 | 2026-12-04 | Le personnage porte **la tenue de vélo** : le cycliste (`avatar.glb`) lié debout, `garage.glb`. | C'est le même que sur la route, casque compris. |
 | 2026-12-04 | Au repos, il est **adossé au mur** entre le tableau et l'affiche, bras et chevilles croisés, et **regarde à gauche puis à droite** de temps en temps (Tom : « complètement raide » debout au centre). | Détendu, et il ne cache plus ni le tableau ni l'affiche. |
+| 2026-12-31 | Au repos, il **alterne** (14 s chacune, passage de 1,4 s) entre une main sur la hanche, pied droit avancé, et bras et chevilles croisés. | Tom : les croisés d'avant étaient « tout entremêlés » (mains ouvertes sans os de doigts qui traversaient les bras) ; refaits sans rien qui se traverse, et gardés en alternance avec la nouvelle pose. |
 | 2026-12-04 | **La porte passe au mur du fond** et se lève au toucher sur les amis dehors ; le bureau avance à droite. | Demande de Tom ; sur le mur de côté, vu de profil, on ne voyait rien dehors. |
 | 2026-12-04 | Tout dans **une seule PR** (#139) : les trois lots. | Demande de Tom. |
 | 2026-12-24 | **Le calendrier quitte le mur** : le tableau parle de moi (la séance du jour, d'office), la porte des autres (amis, puis rendez-vous). | Choix de Tom (façon B) : le petit calendrier se lisait comme la date du jour. |
@@ -81,7 +82,7 @@ Chorégraphie, sans jamais bloquer l'écran (on peut toucher autre chose pendant
 
 | Déclencheur | Ce qu'il fait | Durée |
 |---|---|---|
-| Rien | adossé au mur, bras et chevilles croisés ; toutes les 10 s environ, regarde à gauche, puis à droite | — |
+| Rien | adossé au mur, une main sur la hanche et un pied avancé, puis bras et chevilles croisés, en alternance (toutes les 15 s environ) ; toutes les 10 s environ, regarde à gauche, puis à droite | — |
 | « Ajouter » un appareil | marche jusqu'au vélo ou aux chaussures et s'y penche le temps de la recherche ; trouvé, l'appareil apparaît (pastille verte, ceinture sur lui) ; sinon il revient | le temps de la recherche |
 | Appareil connecté par ailleurs (reconnexion au lancement, écran du garage) | apparaît directement, sans le trajet | — |
 | Toucher un objet | marche jusqu'à lui (le panneau s'ouvre sans l'attendre) et reste debout devant ; revient au mur à la fermeture. Vélo ou chaussures : il va devant et le matériel s'ouvre. Le toucher lui-même (sa fiche) ne le déplace pas | selon la distance |
@@ -98,7 +99,7 @@ Chorégraphie, sans jamais bloquer l'écran (on peut toucher autre chose pendant
 
 ## Technique
 
-- **Personnage** : `garage.glb`, le cycliste (`tools/assets/avatar.ts`, option `standing`) lié debout, avec la tenue du vestiaire. Poses calculées (`render/riders/garage-pose.ts`) : adossé (bras et chevilles croisés), penché sur le vélo ou les chaussures (installer un appareil), pose du vestiaire et gestes d'essai, écriture au tableau (cinématique inverse du bras vers la pointe du feutre) ; la marche vient de `run-pose.ts`. Le corps s'incline vers le mur autour des pieds ; les coups d'œil tournent le cou et la tête (`glanceAt`).
+- **Personnage** : `garage.glb`, le cycliste (`tools/assets/avatar.ts`, option `standing`) lié debout, avec la tenue du vestiaire. Poses calculées (`render/riders/garage-pose.ts`) : adossé (deux attitudes, `solveRestPose` : main sur la hanche, puis bras et chevilles croisés), penché sur le vélo ou les chaussures (installer un appareil), pose du vestiaire et gestes d'essai, écriture au tableau (cinématique inverse du bras vers la pointe du feutre) ; la marche vient de `run-pose.ts`. Le corps s'incline vers le mur autour des pieds ; les coups d'œil tournent le cou et la tête (`glanceAt`).
 - **Chorégraphie** : `domain/garage/director.ts` (file de gestes, positions, durées, interruption), testé seul ; `app/garage-stage.ts` cadence les images et décide de ce qui est installé (un appareil cherché n'apparaît qu'une fois rapporté). La vue 3D (`render/garage/`) ne fait que jouer ce qu'ils disent ; les boutons des objets (`ui/home/garage-spots.ts`) suivent ses rectangles projetés.
 - **Décor** : pièces simples (boîtes, cylindres) à facettes, palette du jeu, éclairage chaud d'une lampe ; vélo `bike.glb` ; support et coupes de la vitrine modélisés simplement, chaussures `shoes.glb`. Tableau et affiche : textures dessinées dans un canevas (le profil de la séance vient de `digestWorkout`, celui du parcours de `renderCourseSparkline`).
 - **Poids et lancement** : le moteur 3D n'est **pas** dans le lancement (budget de 165 Kio) : `composition/garage.ts` charge à part `garage-kit.ts` (panneaux, metteur en scène), qui charge à son tour la scène (`garage-view`, avec three.js). Le garage ne rend une image que quand quelque chose bouge : **aucune au repos**, une minuterie le réveille pour le prochain coup d'œil ; rien quand l'accueil est caché.

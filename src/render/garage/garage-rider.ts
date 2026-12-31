@@ -1,3 +1,4 @@
+import { handCurl } from '../riders/hand-curl';
 import * as THREE from 'three/webgpu';
 import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js';
 import { BIKE_AHEAD_M, BIKE_SIDE_M, WALK_SPEED, type GarageFrame } from '../../domain/garage/director';
@@ -11,7 +12,10 @@ import {
   glanceWait,
   HOLD_BONES,
   solveHelmetPose,
-  solveLeanPose,
+  solveRestPose,
+  restAt,
+  restWait,
+  TUCKED_HAND,
   solveHoldPose,
   solveMountPose,
   modelLifeAt,
@@ -41,6 +45,8 @@ const WRITE_HZ = 1.4;
 const BLEND_RATE = 5;
 /** Au repos, adossé au mur : le corps pivote vers lui autour des pieds, en rad. */
 const LEAN_TILT = 0.1;
+/** Échantillons du passage d'une attitude de repos à l'autre (un de plus pour sa fin). */
+const REST_SAMPLES = 30;
 /** Penché sur le vélo ou les chaussures : le corps incliné vers l'avant autour des pieds, en rad. */
 const TEND_TILT = 0.32;
 /** Au vestiaire : amplitude de la respiration (rad, au buste) et du balancement d'une jambe sur l'autre (rad, autour des pieds). */
@@ -100,7 +106,7 @@ const tables = (bike: GarageBike): Tables => {
     stand: poseTable([solveStandPose()]),
     tend: poseTable([solveTendPose()]),
     write: poseTable(Array.from({ length: WRITE_SAMPLES }, (_, k) => solveWritePose(k / WRITE_SAMPLES))),
-    lean: poseTable([solveLeanPose()]),
+    lean: poseTable(Array.from({ length: REST_SAMPLES + 1 }, (_, k) => solveRestPose(k / REST_SAMPLES))),
     unhook: poseTable([solveHoldPose(seated, bike.onTrainer)]),
     push: poseTable([solveHoldPose(seated, v3(-BIKE_SIDE_M, 0, -BIKE_AHEAD_M))]),
     straddle: poseTable([straddle]),
@@ -146,6 +152,9 @@ const landed = (from: number, to: number) => Math.floor(from * 2) !== Math.floor
 
 const indexOf = (bones: readonly string[]) => new Set(bones.map((b) => SKELETON.findIndex((s) => s.bone === b)));
 const ARM_INDEX = indexOf(ARM_BONES);
+const HAND_L = SKELETON.findIndex((s) => s.bone === 'hand_l');
+/** Le rayon du bras que la main droite enserre, bras croisés (m). */
+const GRIP_RADIUS_M = 0.05;
 const HOLD_INDEX = indexOf(HOLD_BONES);
 const NECK = SKELETON.findIndex((s) => s.bone === 'neck');
 const HEAD = SKELETON.findIndex((s) => s.bone === 'head');
@@ -198,6 +207,7 @@ export class GarageRider {
   private glancing = false;
   private readonly pod: THREE.Object3D;
   private t: Tables;
+  private curl: (k: number) => void = () => {};
   private readonly q = [new THREE.Quaternion(), new THREE.Quaternion(), new THREE.Quaternion(), new THREE.Quaternion()];
   private readonly p = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()];
 
@@ -241,6 +251,8 @@ export class GarageRider {
     this.bones[SKELETON.findIndex((b) => b.bone === 'foot_r')]!.add(this.pod);
     this.avatar = avatar;
     this.soles = solesOf(avatar);
+    const grips = [handCurl(avatar, 'hand_l', -1, GRIP_RADIUS_M), handCurl(avatar, 'hand_r', 1, GRIP_RADIUS_M)];
+    this.curl = (k) => grips.forEach((grip) => grip(k));
   }
 
   /** Change de vélo (route, triathlon) : ses gestes autour de lui se calculent sur les appuis du nouveau. */
@@ -324,8 +336,8 @@ export class GarageRider {
   get idleWakeMs(): number | undefined {
     if (this.modelW > 0) return undefined; // au vestiaire, la scène dessine sans cesse
     if (this.waiting) return this.lifeMoving ? undefined : Math.max(1, waitLifeWake(this.waitS) * 1000);
-    if (this.leanW < 1 || this.glancing) return undefined;
-    return Math.max(1, glanceWait(this.glanceT) * 1000);
+    if (this.leanW < 1 || this.glancing || restAt(this.glanceT).moving) return undefined;
+    return Math.max(1, Math.min(glanceWait(this.glanceT), restWait(this.glanceT)) * 1000);
   }
 
   /** Le personnage est en mouvement (un fondu n'est pas fini) : la vue doit continuer de dessiner. */
@@ -340,6 +352,7 @@ export class GarageRider {
       this.lifeMoving ||
       (this.leanW > 0 && this.leanW < 1) ||
       this.glancing ||
+      (this.leanW > 0 && restAt(this.glanceT).moving) ||
       Object.values(this.w).some(fading)
     );
   }
@@ -368,10 +381,14 @@ export class GarageRider {
     const m0 = Math.min(MOUNT_SAMPLES, Math.floor(fm));
     const m1 = Math.min(MOUNT_SAMPLES, m0 + 1);
     const mt = fm - m0;
+    const fl = restAt(this.glanceT).k * REST_SAMPLES;
+    const l0 = Math.min(REST_SAMPLES, Math.floor(fl));
+    const l1 = Math.min(REST_SAMPLES, l0 + 1);
+    const lt = fl - l0;
     const [qa, qb, qc, qd] = this.q;
     for (let i = 0; i < n; i++) {
       at(stand, 0, i, qa!);
-      if (this.leanW > 0) qa!.slerp(at(lean, 0, i, qb!), this.leanW);
+      if (this.leanW > 0) qa!.slerp(at(lean, l0, i, qb!).slerp(at(lean, l1, i, qc!), lt), this.leanW);
       if (this.walkW > 0) qa!.slerp(at(walk, w0, i, qb!).slerp(at(walk, w1, i, qc!), wt), this.walkW);
       if (this.trotW > 0) qa!.slerp(at(trot, t0, i, qb!).slerp(at(trot, t1, i, qc!), tt), this.trotW);
       if (ARM_INDEX.has(i)) {
@@ -397,6 +414,11 @@ export class GarageRider {
       }
       this.bones[i]!.quaternion.copy(qa!);
     }
+    // Bras croisés : les doigts se replient, la main droite sur le bras gauche, la gauche, réduite, sous le bras droit (et
+    // les deux reprennent leur forme dès qu'il en sort).
+    const crossed = restAt(this.glanceT).k * this.leanW;
+    this.curl(crossed);
+    this.bones[HAND_L]!.scale.set(1 + (TUCKED_HAND.x - 1) * crossed, 1 + (TUCKED_HAND.y - 1) * crossed, 1 + (TUCKED_HAND.z - 1) * crossed);
     // Adossé, il regarde à gauche, puis à droite ; à la porte, il tourne la tête de temps en temps : le cou et la tête se
     // partagent le mouvement debout, la tête seule le fait penché sur le vélo.
     const g = glanceAt(this.glanceT);
