@@ -14,7 +14,7 @@ import { BIND_CRANK, DEFAULT_BODY, footPitch, SKELETON, SEATED_STILL, solvePose,
 import { bakeAo } from './ao.ts';
 import { BIKE_FIT } from './bike.ts';
 import { GlbWriter } from './gltf.ts';
-import { angleDiff, bumps, buriedEnd, keys, loop, MeshBuilder, oval, roundEnds, smooth, type Bump, type Skin } from './mesh.ts';
+import { angleDiff, bumps, buriedEnd, keys, loop, MeshBuilder, oval, polyline, roundEnds, smooth, type Bump, type Skin } from './mesh.ts';
 import { addHand, atWristSeam, clipForearm, forearmOwnership, mixSkins, wristAcross, type HandGrip, type HandOptions } from './hand.ts';
 import { addRoadShoe, ROAD_SHOE_BALL_X } from './road-shoe.ts';
 import { addRunningShoe } from './running-shoe.ts';
@@ -226,8 +226,8 @@ export function torsoTube(pose: Pose, shape: TorsoShape = FIGURE.m.torso): TubeS
       // Bande claire bordée de deux filets sombres, sous les aisselles : elle fait le tour du buste et barre le dos,
       // là où la caméra de poursuite regarde.
       if (s > hoop && s < hoop + 0.058) return s < hoop + 0.009 || s > hoop + 0.049 ? REGION.jerseyAlt : REGION.jerseyAccent;
-      if (Math.abs(th) < 0.03 && s > hoop + 0.058) return REGION.jerseyAlt; // fermeture éclair, jusqu'au col
       if (s > yoke) return REGION.jersey;
+      if (Math.abs(th) < 0.025 && s > sN - 0.12) return REGION.jerseyAccent; // fermeture éclair
       if (s > pocketTop && s < pocketTop + 0.006 && Math.abs(angleDiff(th, Math.PI)) < 1.15) return REGION.jerseyAccent;
       return REGION.jersey;
     },
@@ -315,7 +315,7 @@ const NECK_RELIEF = (sn: number, adamsApple: boolean): Bump[] => {
  */
 export const collarHeight = (th: number) => {
   const back = (1 - Math.cos(th)) / 2;
-  return lerp(-0.022, 0.018, smooth(0.02, 0.95, back));
+  return lerp(-0.012, 0.03, smooth(0.02, 0.95, back));
 };
 
 /**
@@ -343,17 +343,23 @@ export function neckTube(pose: Pose, collar: boolean, shape: TorsoShape = FIGURE
       // sterno-cléido-mastoïdiens qui montent en biais du creux du sternum vers l'arrière des oreilles.
       // À sa base, il s'évase vers les épaules et la nuque : c'est le départ des trapèzes, pas un tuyau.
       const root = 1 - smooth(-0.1, 0.45, t);
-      const side = lerp(0.053, 0.05, t) + 0.007 * root;
-      const bare = CHUNK.neck * shape.neck * ovalRadius(th, lerp(0.05, 0.045, t), lerp(0.062, 0.055, t) + 0.006 * root, side, side);
+      const side = lerp(0.052, 0.05, t) + 0.002 * root;
+      const bare = CHUNK.neck * shape.neck * ovalRadius(th, lerp(0.05, 0.045, t), lerp(0.059, 0.055, t) + 0.002 * root, side, side);
       // Les reliefs de la peau ne vont pas sous le col : ils froisseraient le tissu.
       if (!collar) return bare + (shape.neckRelief ?? 1) * bumps(NECK_RELIEF(sn, shape.adamsApple), s, th);
       // Le tissu du col : 4 mm d'épaisseur, sans ressaut (son bord est la coupe de `bodyImplicit` et le bourrelet de
       // `collarRim`) ; un ressaut du rayon marquait le maillot de facettes en dents de scie sous le col.
-      return bare + 0.004;
+      return bare + 0.0035;
     },
     region: () => (collar ? REGION.jersey : REGION.skin),
     skin,
   };
+}
+
+/** Assombrit (part `k`) les sommets ajoutés depuis `from` : une couture se voit sur un maillot uni, de la couleur choisie. */
+function shade(b: MeshBuilder, from: number, k: number) {
+  while (b.paint.length < from * 3) b.paint.push(0);
+  for (let i = from * 3; i < b.positions.length; i++) b.paint[i] = -k;
 }
 
 /**
@@ -379,7 +385,7 @@ function collarRim(b: MeshBuilder, body: Body, head: Body, neck: Tube) {
     }
     return { p, dir };
   };
-  const ring: Vector3[] = [];
+  const edge: number[] = [];
   const N = 72;
   for (let i = 0; i < N; i++) {
     const th = (2 * Math.PI * i) / N;
@@ -398,20 +404,57 @@ function collarRim(b: MeshBuilder, body: Body, head: Body, neck: Tube) {
       if (body.sdf(p.x, p.y, p.z) < 0) lo = m;
       else hi = m;
     }
-    const { p, dir } = surface(hi, th);
-    ring.push(p.addScaledVector(dir, 0.0008));
+    edge.push(hi);
   }
+  // Lissé sur le tour : suivi au plus près, le bord ondulait, avec une encoche sous la gorge.
+  const ring = edge.map((s, i) => {
+    let sum = 0;
+    for (let k = -5; k <= 5; k++) sum += edge[(i + k + N) % N]!;
+    const { p, dir } = surface(Math.max(s, sum / 11), (2 * Math.PI * i) / N);
+    return p.addScaledVector(dir, 0.0008);
+  });
   const path = loop(ring, 0.004);
   neck.path.at(sn, pos, tan);
+  const from = b.positions.length / 3;
   b.sweep({
     path,
     ds: path.length / 64,
     radial: 8,
     front: ring[0]!.clone().sub(pos).normalize(),
-    section: (_s, th) => oval(th, 0.0028, 0.0028, 0.0028, 0.0028),
+    // À plat contre le cou : un bord de tissu, pas un bourrelet.
+    section: (_s, th) => oval(th, 0.0007, 0.0007, 0.0028, 0.0028),
     region: REGION.jerseyAlt,
     skin: (_s, p) => neck.skinAt(p),
   });
+  shade(b, from, 0.12);
+}
+
+/**
+ * La fermeture éclair et sa tirette, comme sur un maillot du peloton : sombre sur tous les maillots, elle se lit aussi sur
+ * un maillot uni.
+ */
+function collarTrim(b: MeshBuilder, pose: Pose, body: Body, torso: Tube, collar: Tube) {
+  const front = vec(pose.bases.chest.z);
+  const pts = collar.spec.points;
+  const sn = pts[0]!.distanceTo(pts[1]!);
+  const skin = (_s: number, q: Vector3) => body.skin(q, 0.045);
+
+  // La fermeture : du haut du col jusqu'au bas du buste, posée sur la surface (du dedans vers l'avant).
+  const s0 = sn + collarHeight(0);
+  const top = collar.at(s0, 0, collar.spec.radius(s0, 0));
+  // Puis le long du devant du buste, qui se plie : une droite quittait le maillot dès que le coureur est assis.
+  const zip: Vector3[] = [top.addScaledVector(front, 0.0005)];
+  const sN = 0.12 + DEFAULT_BODY.pelvis + DEFAULT_BODY.spine + DEFAULT_BODY.chest;
+  const q = new Vector3();
+  for (let s = sN - 0.05; s >= TORSO_HEM + 0.01; s -= 0.01) {
+    let r = 0.02;
+    while (r < 0.2 && body.sdf(torso.at(s, 0, r, q).x, q.y, q.z) < 0) r += 0.0005;
+    zip.push(torso.at(s, 0, r + 0.0004).clone());
+  }
+  const line = polyline(zip);
+  b.sweep({ path: line, ds: 0.008, radial: 6, front, section: (_s, th) => oval(th, 0.001, 0.001, 0.0013, 0.0013), region: REGION.rubber, skin });
+  const tab = polyline([zip[0]!, zip[0]!.clone().lerp(zip[1]!, 0.35)].map((v) => v.clone().addScaledVector(front, 0.0022)));
+  b.sweep({ path: tab, ds: 0.004, radial: 6, front, section: (_s, th) => oval(th, 0.0012, 0.0012, 0.0032, 0.0032), region: REGION.steel, skin });
 }
 
 type V3Tuple = [number, number, number];
@@ -587,7 +630,7 @@ export function bodyImplicit(pose: Pose, seated: boolean, hands: HandOptions, sh
       return smax(collared.sdf(x, y, z), at.s - sn - collarHeight(at.theta), 0.004);
     },
     // Tout ce que le corps garde du cou est du maillot : la peau du cou appartient à la tête.
-    regionAt: (p) => (Math.abs(collared.locate(p.x, p.y, p.z).theta) < 0.06 ? REGION.jerseyAlt : REGION.jersey),
+    regionAt: () => REGION.jersey,
     skinAt: (p) => collared.skinAt(p),
   };
   const neck = new Tube(neckTube(pose, false, shape));
@@ -603,7 +646,8 @@ export function bodyImplicit(pose: Pose, seated: boolean, hands: HandOptions, sh
     const [dT, dP, dLL, dLR, dAL, dAR, dN, dTr, dDL, dDR, dRL, dRR] = d as [number, number, number, number, number, number, number, number, number, number, number, number];
     let trunk = smin(dT, dP, seated ? 0.025 : 0.045);
     if (!shape.cage) trunk = smin(trunk, dTr, 0.09);
-    trunk = smin(trunk, dN, 0.035);
+    // Fusion courte : le col droit se détache du haut du buste par un pli net, au lieu de s'y évaser en entonnoir.
+    trunk = smin(trunk, dN, 0.016);
     trunk = smin(trunk, dDL, 0.025);
     trunk = smin(trunk, dDR, 0.025);
     trunk = smin(trunk, dRL, 0.045);
@@ -626,12 +670,12 @@ export function bodyImplicit(pose: Pose, seated: boolean, hands: HandOptions, sh
     }
     return d.regionAt(p);
   };
-  return { implicit, torso, armL, armR, neck, min, max };
+  return { implicit, torso, collared, armL, armR, neck, min, max };
 }
 
 /** Corps continu (`bodyImplicit`), extrait d'une grille de 5 mm puis simplifié à 18 000 triangles. */
 async function body(b: MeshBuilder, pose: Pose, seated: boolean, hands: HandOptions, shape: TorsoShape) {
-  const { implicit, armL, armR, neck, min, max } = bodyImplicit(pose, seated, hands, shape);
+  const { implicit, torso, collared, armL, armR, neck, min, max } = bodyImplicit(pose, seated, hands, shape);
   const dense = polygonize(implicit, min, max, 0.005);
   // Couleurs découpées sur le maillage dense (liserés fins compris), puis simplification à limites figées.
   const split = splitRegions(implicit, dense.positions, dense.indices);
@@ -666,7 +710,7 @@ async function body(b: MeshBuilder, pose: Pose, seated: boolean, hands: HandOpti
     }),
     simple.indices,
   );
-  return { dense: dense.indices.length / 3, simplified: simple.indices.length / 3, neck, implicit };
+  return { dense: dense.indices.length / 3, simplified: simple.indices.length / 3, neck, implicit, torso, collared };
 }
 
 
@@ -743,6 +787,7 @@ export async function buildAvatar(out: string, opts: AvatarOptions = {}) {
     implicit.implicit.sdf(p.x, p.y, p.z),
   );
   collarRim(b, implicit.implicit, headStats.head, implicit.neck);
+  collarTrim(b, pose, implicit.implicit, implicit.torso, implicit.collared);
   // Occlusion ambiante dans la pose de référence, du corps par lui-même. Le vélo n'y entre pas : la selle traverse
   // le cuissard et y laisserait des taches.
   bakeAo({ mesh: b }, [{ mesh: b }], { radius: 0.11 });

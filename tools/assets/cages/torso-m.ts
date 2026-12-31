@@ -19,13 +19,13 @@ const ROWS: TorsoRow[] = [
   // Pectoraux de part et d'autre du sternum, omoplates, sillon de la colonne.
   { s: 0.46, w: 0.155, front: 0.104, back: 0.098, dr: [0.001, 0.008, 0.007, 0.001, 0, 0, 0.005, 0.004, -0.004] },
   { s: 0.53, w: 0.153, front: 0.1, back: 0.1, dr: [0.001, 0.006, 0.007, 0.002, 0, 0, 0.006, 0.004, -0.003] }, // aisselles
-  { s: 0.578, w: 0.14, front: 0.08, back: 0.09, n: 2.4 }, // clavicules
+  { s: 0.578, w: 0.147, front: 0.08, back: 0.09, n: 2.4 }, // clavicules
   // Acromion : le bout de l'épaule, un peu au-dessus de la tête de l'humérus ; devant, le creux sous la gorge.
-  { s: 0.604, w: 0.134, front: 0.064, back: 0.08, n: 2.2, ds: [-0.008, -0.007, -0.002, 0.004, 0.009, 0.01, 0.01, 0.009, 0.008] },
+  { s: 0.604, w: 0.142, front: 0.064, back: 0.08, n: 2.2, ds: [-0.008, -0.007, -0.002, 0.004, 0.009, 0.01, 0.01, 0.009, 0.008] },
   // Trapèzes : en pente douce vers l'épaule (environ 25°), en creux jusqu'au flanc du cou, où ils remontent vers la nuque.
-  { s: 0.63, w: 0.098, front: 0.055, back: 0.072, n: 2.3, ds: [-0.026, -0.022, -0.012, -0.002, 0.004, 0.012, 0.018, 0.022, 0.024] },
+  { s: 0.63, w: 0.092, front: 0.055, back: 0.072, n: 2.3, ds: [-0.026, -0.022, -0.012, -0.002, 0.004, 0.006, 0.008, 0.01, 0.012] },
   // Base du cou : basse sous la gorge, haute vers la nuque où les trapèzes montent le long du cou.
-  { s: 0.66, w: 0.064, front: 0.05, back: 0.058, n: 2, ds: [-0.046, -0.04, -0.028, -0.01, 0, 0.008, 0.016, 0.02, 0.022] },
+  { s: 0.66, w: 0.064, front: 0.05, back: 0.058, n: 2, ds: [-0.046, -0.04, -0.028, -0.014, -0.006, -0.002, 0.002, 0.006, 0.008] },
 ];
 
 /**

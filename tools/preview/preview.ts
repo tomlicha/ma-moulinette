@@ -287,7 +287,7 @@ if (shot === 'head') {
   const { loadGarageAssets } = await import('../../src/render/core/assets');
   const { GarageRider } = await import('../../src/render/garage/garage-rider');
   const { avatar } = await loadGarageAssets(figureOf(0));
-  const r = new GarageRider(custom ?? avatar, { fit: fit as never, onTrainer: { x: 0.1, y: 0, z: 1.06 } }, { jersey: { color: 0x1f9a44 }, jerseyAlt: { color: 0x146b30 }, jerseyAccent: { color: 0x146b30 }, lens: { color: 0xd98a9a } });
+  const r = new GarageRider(custom ?? avatar, { fit: fit as never, onTrainer: { x: 0.1, y: 0, z: 1.06 } }, { ...(await import('../../src/domain/progress/wardrobe/pieces')).RECORD_PAINTS['maillot-sprint'], lens: { color: 0xd98a9a } });
   r.group.rotation.y = (num('yaw', 0) * Math.PI) / 180;
   r.group.traverse((o) => void (o.castShadow = o.receiveShadow = true));
   scene.add(r.group);
