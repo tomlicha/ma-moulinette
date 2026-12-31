@@ -226,8 +226,8 @@ export function torsoTube(pose: Pose, shape: TorsoShape = FIGURE.m.torso): TubeS
       // Bande claire bordée de deux filets sombres, sous les aisselles : elle fait le tour du buste et barre le dos,
       // là où la caméra de poursuite regarde.
       if (s > hoop && s < hoop + 0.058) return s < hoop + 0.009 || s > hoop + 0.049 ? REGION.jerseyAlt : REGION.jerseyAccent;
+      if (Math.abs(th) < 0.03 && s > hoop + 0.058) return REGION.jerseyAlt; // fermeture éclair, jusqu'au col
       if (s > yoke) return REGION.jersey;
-      if (Math.abs(th) < 0.025 && s > sN - 0.12) return REGION.jerseyAccent; // fermeture éclair
       if (s > pocketTop && s < pocketTop + 0.006 && Math.abs(angleDiff(th, Math.PI)) < 1.15) return REGION.jerseyAccent;
       return REGION.jersey;
     },
@@ -270,7 +270,7 @@ export function armTube(pose: Pose, s: 'l' | 'r', mirror: 1 | -1, bare = false, 
     ],
   };
   const r = profileRadius(prof);
-  const sleeveEnd = s0 + 0.165;
+  const sleeveEnd = s0 + 0.228; // le manchon descend jusqu'au-dessus du coude, comme au peloton
   const cuff = sw - 0.018;
   // Le grand axe du poignet, dans les angles du tube : son dessus, transporté comme le fait `Tube` le long des segments.
   const front = new Vector3(0, 1, 0);
@@ -315,7 +315,7 @@ const NECK_RELIEF = (sn: number, adamsApple: boolean): Bump[] => {
  */
 export const collarHeight = (th: number) => {
   const back = (1 - Math.cos(th)) / 2;
-  return lerp(-0.004, 0.037, smooth(0.02, 0.9, back));
+  return lerp(-0.022, 0.018, smooth(0.02, 0.95, back));
 };
 
 /**
@@ -325,9 +325,9 @@ export const collarHeight = (th: number) => {
 export function neckTube(pose: Pose, collar: boolean, shape: TorsoShape = FIGURE.m.torso): TubeSpec {
   const F = headFrame(pose);
   const neckBase = vec(pose.joints.neckBase);
-  const chestDir = neckBase.clone().sub(vec(pose.joints.thorax)).normalize();
   const headBase = vec(pose.joints.headBase);
-  const neckStart = neckBase.clone().addScaledVector(chestDir, -0.05);
+  // Sous sa base, le cou prolonge son propre axe : un départ dans l'axe du buste le coudait à hauteur de l'encolure.
+  const neckStart = neckBase.clone().addScaledVector(headBase.clone().sub(neckBase).normalize(), -0.07);
   const elevation = Math.asin(headBase.clone().sub(neckBase).normalize().y);
   const back = shape.neckBack * smooth(Math.PI / 3, (Math.PI * 17) / 36, elevation);
   for (const p of [neckStart, neckBase]) p.z -= back;
@@ -408,7 +408,7 @@ function collarRim(b: MeshBuilder, body: Body, head: Body, neck: Tube) {
     ds: path.length / 64,
     radial: 8,
     front: ring[0]!.clone().sub(pos).normalize(),
-    section: (_s, th) => oval(th, 0.0042, 0.0042, 0.0042, 0.0042),
+    section: (_s, th) => oval(th, 0.0028, 0.0028, 0.0028, 0.0028),
     region: REGION.jerseyAlt,
     skin: (_s, p) => neck.skinAt(p),
   });
@@ -587,7 +587,7 @@ export function bodyImplicit(pose: Pose, seated: boolean, hands: HandOptions, sh
       return smax(collared.sdf(x, y, z), at.s - sn - collarHeight(at.theta), 0.004);
     },
     // Tout ce que le corps garde du cou est du maillot : la peau du cou appartient à la tête.
-    regionAt: () => REGION.jersey,
+    regionAt: (p) => (Math.abs(collared.locate(p.x, p.y, p.z).theta) < 0.06 ? REGION.jerseyAlt : REGION.jersey),
     skinAt: (p) => collared.skinAt(p),
   };
   const neck = new Tube(neckTube(pose, false, shape));

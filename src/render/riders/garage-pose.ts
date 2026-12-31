@@ -115,7 +115,7 @@ export function withLeg(base: Pose, side: Side, ankle: V3, pitch: number, pole: 
 export function solveLeanPose(body: Body = DEFAULT_BODY): Pose {
   let p = solveStandPose(body);
   p = withArm(p, 'l', v3(-0.07, 1.17, 0.18), v3(1, -0.7, 0.2), v3(-0.45, 0, -0.9), body);
-  p = withArm(p, 'r', v3(0.09, 1.21, 0.21), v3(-1, -0.7, 0.2), v3(0.5, -0.2, -0.85), body);
+  p = withArm(p, 'r', v3(0.095, 1.215, 0.23), v3(-1, -0.7, 0.2), v3(0.5, -0.2, -0.85), body);
   return withLeg(p, 'r', v3(0.13, body.ankleHeight + 0.07, 0.12), 0.75, v3(0.25, 0, 1), body);
 }
 
