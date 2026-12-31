@@ -1,3 +1,4 @@
+import { language, locale } from '../../shared/i18n/tr';
 import { localDay } from '../../domain/workout/plan-return';
 import type { GroupEvent } from '../../infra/net/events-protocol';
 import { durationText } from '../online/online-model';
@@ -14,7 +15,8 @@ export interface SharePoster {
 
 export function sharePoster(e: GroupEvent, courseName: string): SharePoster {
   // La date entière, jamais « Demain » : l'image se lit plus tard, chez quelqu'un d'autre.
-  const date = new Date(e.startAt).toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' }).replace(/ 1 /, ' 1er ');
+  const written = new Date(e.startAt).toLocaleDateString(locale(), { weekday: 'long', day: 'numeric', month: 'long' });
+  const date = language() === 'fr' ? written.replace(/ 1 /, ' 1er ') : written;
   return {
     title: e.workout.name,
     when: `${date.charAt(0).toUpperCase()}${date.slice(1)} · ${timeText(e.startAt)}`,

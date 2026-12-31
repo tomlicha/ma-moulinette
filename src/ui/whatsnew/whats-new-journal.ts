@@ -1,3 +1,4 @@
+import { locale } from '../../shared/i18n/tr';
 import './whatsnew.css';
 import type { WhatsNewEntry } from '../../domain/whatsnew/entries';
 import { ART, ICON_CLOSE } from './whats-new-art';
@@ -122,7 +123,7 @@ export function setupWhatsNewJournal(dialog: HTMLDialogElement, actions: Journal
     const since = actions.visitedAt();
     w('sub').textContent =
       unreadTotal > 0
-        ? `${countLabel(unreadTotal)} depuis ta dernière visite${since ? `, le ${new Date(since).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long' })}` : ''}.`
+        ? `${countLabel(unreadTotal)} depuis ta dernière visite${since ? `, le ${new Date(since).toLocaleDateString(locale(), { day: 'numeric', month: 'long' })}` : ''}.`
         : 'Tu as tout lu.';
 
     w('filters').replaceChildren(

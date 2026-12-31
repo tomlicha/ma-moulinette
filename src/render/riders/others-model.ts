@@ -1,4 +1,5 @@
 /** Logique pure des autres coureurs (sans Three.js), pour la tester : voie, et noms qui ne se recouvrent pas. */
+import { decimalMark } from '../../shared/i18n/tr';
 import type { HeardRider } from '../../domain/sound/passers';
 
 /** Voie du coureur : proche de celle du joueur sans la recouvrir, étalée selon sa place pour que deux autres ne se confondent pas. */
@@ -150,5 +151,5 @@ export function formatGap(gapM: number): string {
     const m = Math.round(a / 5) * 5;
     return m === 0 ? '0 m' : `${sign}${m} m`; // pas de « −0 m » pour un coureur à côté
   }
-  return `${sign}${(a / 1000).toFixed(1).replace('.', ',')} km`;
+  return `${sign}${decimalMark((a / 1000).toFixed(1))} km`;
 }

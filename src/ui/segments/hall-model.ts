@@ -1,4 +1,5 @@
 /** Ce que montre le Hall of fame (docs/design/segments.md) : porteurs des maillots, segments par parcours, top d'un segment. */
+import { locale } from '../../shared/i18n/tr';
 import { segmentById, SEGMENTS, type SegmentArea, type SegmentKind } from '../../domain/segments/catalog';
 import { formatEffort, segmentFigures } from '../../domain/segments/format';
 import { jerseyHolders, type JerseyKind } from '../../domain/segments/jerseys';
@@ -43,7 +44,7 @@ const AREAS: readonly [SegmentArea, string][] = [
 function formatDay(atMs: number, nowMs: number): string {
   const date = new Date(atMs);
   const year = date.getFullYear() === new Date(nowMs).getFullYear() ? {} : ({ year: 'numeric' } as const);
-  return new Intl.DateTimeFormat('fr-FR', { day: 'numeric', month: 'short', ...year }).format(date);
+  return new Intl.DateTimeFormat(locale(), { day: 'numeric', month: 'short', ...year }).format(date);
 }
 
 export function hallModel({ me, boards }: SegmentsResponse, selectedId?: string, nowMs = Date.now()): HallModel {

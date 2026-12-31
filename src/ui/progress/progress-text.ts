@@ -1,3 +1,4 @@
+import { locale } from '../../shared/i18n/tr';
 import type { Highlight } from '../../domain/progress/highlights';
 import type { Level } from '../../domain/progress/level';
 import type { BestPower } from '../../domain/progress/ride-entry';
@@ -8,7 +9,7 @@ import type { Gain, ScoredRide } from '../../domain/progress/score';
 /** Le nom d'un parcours d'après son identifiant. */
 export type CourseName = (id: string) => string | undefined;
 
-export const number = (x: number, digits = 0) => x.toLocaleString('fr-FR', { minimumFractionDigits: digits, maximumFractionDigits: digits });
+export const number = (x: number, digits = 0) => x.toLocaleString(locale(), { minimumFractionDigits: digits, maximumFractionDigits: digits });
 const km = (m: number) => `${number(m / 1000, m < 100_000 ? 1 : 0)} km`;
 export const plural = (n: number, one: string, many = `${one}s`) => `${number(n)} ${n > 1 ? many : one}`;
 
@@ -72,7 +73,7 @@ export function toNext(level: Level): string {
 /** Une sortie dans la liste : son nom, puis le jour, la durée, la distance et ce qu'elle a eu de particulier. */
 export function rideLine(s: ScoredRide, courseName: CourseName): { title: string; detail: string } {
   const { ride } = s;
-  const day = new Date(ride.startMs).toLocaleDateString('fr-FR', { weekday: 'short', day: 'numeric', month: 'short' });
+  const day = new Date(ride.startMs).toLocaleDateString(locale(), { weekday: 'short', day: 'numeric', month: 'short' });
   const feat = s.gains.some((g) => g.kind === 'record')
     ? 'record'
     : s.gains.some((g) => g.kind === 'loop')

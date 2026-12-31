@@ -1,3 +1,4 @@
+import { decimalMark } from '../shared/i18n/tr';
 import { FootpodCalibration } from '../app/footpod-calibration';
 import { RunSensors } from '../infra/sensors/run-sensors';
 import { createFootpodCalibrationDialog } from '../ui/devices/footpod-calibration-view';
@@ -32,7 +33,7 @@ function calibrate(w: Wiring, sensors: RunSensors): void {
     const factor = calibration.of(name);
     sensors.setCalibration(factor);
     button.hidden = name === undefined;
-    button.textContent = factor === 1 ? 'Étalonner' : `Étalonné × ${factor.toFixed(3).replace('.', ',')}`;
+    button.textContent = factor === 1 ? 'Étalonner' : `Étalonné × ${decimalMark(factor.toFixed(3))}`;
   }
 
   const dialog = createFootpodCalibrationDialog((name, factor) => {

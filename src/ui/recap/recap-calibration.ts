@@ -1,3 +1,4 @@
+import { decimalMark } from '../../shared/i18n/tr';
 import type { RecapCalibration } from './recap';
 import './recap-calibration.css';
 
@@ -79,7 +80,7 @@ export function createCalibrationSheet(card: HTMLElement, deps: CalibrationSheet
 
   return {
     open(distanceKm) {
-      km.value = distanceKm.toFixed(2).replace('.', ',');
+      km.value = decimalMark(distanceKm.toFixed(2));
       msg.textContent = '';
       form.hidden = false;
       km.focus();
