@@ -167,7 +167,7 @@ module.exports = async function segments({ browser, url }) {
   await expectHall('Hall of fame, la croix', page, { open: false });
   // Le maillot détenu : une case parmi les maillots, portée seulement si on la touche ; l'origine la range.
   if ((await page.evaluate(() => document.querySelector('.home').dataset.garage)) === 'ready') {
-    const tile = (id) => page.locator(`#garage-wardrobe .gw-piece[data-piece="${id}"]`);
+    const tile = (id) => `#garage-wardrobe .gw-piece[data-piece="${id}"]`;
     const state = () =>
       page.evaluate(() => ({
         pressed: document.querySelector('#garage-wardrobe .gw-piece[data-piece="maillot-sprint"]')?.getAttribute('aria-pressed'),
@@ -177,16 +177,16 @@ module.exports = async function segments({ browser, url }) {
       let got;
       if (!(await until(async () => ((got = await state()), got.pressed === pressed && got.choice === choice), 30_000))) steps.fail(`${label} : ${JSON.stringify(got)}`);
     };
-    // La carte des nouveautés peut s'ouvrir sur l'accueil à tout moment : la fermer avant le geste qu'elle bloquerait.
-    await page.addLocatorHandler(page.locator('#whatsnew-card[open]'), () => page.locator('#whatsnew-card [data-w="go"]').click());
-    await page.locator('[data-spot="wardrobe"]').click();
+    // Des clics posés par la page : sans GPU, la penderie s'ouvre sur une image de plusieurs secondes, plus que le délai d'un
+    // geste, et la carte des nouveautés peut couvrir l'accueil à tout moment.
+    await click('[data-spot="wardrobe"]');
     await expectJersey('maillot détenu, pas porté d’office', 'false', null);
-    await tile('maillot-sprint').click();
+    await click(tile('maillot-sprint'));
     await expectJersey('maillot enfilé', 'true', 'on');
     await capture('vestiaire');
-    await tile('origine').click();
+    await click(tile('origine'));
     await expectJersey('maillot rangé', 'false', null);
-    await page.keyboard.press('Escape');
+    await click('#garage-wardrobe .garage-panel-close');
     await until(() => page.evaluate(() => !document.getElementById('garage-wardrobe').hasAttribute('data-open')), 10_000);
   }
   await click('#connect-sim');
