@@ -94,6 +94,8 @@ export interface WallScene {
 export interface Wiring {
   /** Le compte est connu et la première synchronisation passée (ou sans compte : tout de suite). Rangé par `account`. */
   accountSettled: Promise<void>;
+  /** Le mode démo (application iPhone et iPad) a servi depuis l'ouverture : plus d'envoi automatique. */
+  demoUsed?: boolean;
   autoStart: AutoStart;
   blockLibrary: BlockLibrary;
   /** Le calendrier des séances de groupe (composition/calendar.ts) : l'ouvrir, seul ou avec les amis ; l'enseigne de la porte ; y entrer. */

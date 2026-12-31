@@ -29,7 +29,8 @@ export function composeRecap(w: Wiring): void {
     send: (name) => exporter.sendEverywhere(name),
     pedaling: () => exporter.pedaling(),
     // En attendant un groupe, l'échauffement n'est pas fini : envoyé maintenant, la séance ferait une seconde activité.
-    held: () => w.group?.pending === true,
+    // Après un mode démo, rien ne part seul : une sortie simulée n'a pas à arriver sur Strava sans un geste.
+    held: () => w.group?.pending === true || w.demoUsed === true,
     downloadFit: () => void exporter.downloadFit(),
     exportGarmin: () => void garminExport.run(),
     // Après un arrêt de la sortie, « Reprendre la sortie » la relance ; après une séance, elle n'a jamais cessé.

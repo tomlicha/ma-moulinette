@@ -100,6 +100,12 @@ export class DevicesView {
   /** Boutons « Trainer simulé » et « Tapis simulé » proposés (domain/devices/simulator-access.ts) ; redessiner après un changement. */
   simulator: boolean = offersSimulator(import.meta.env.DEV, location.hostname);
 
+  /**
+   * « Mode démo » : le trainer simulé seul, dans l'application iPhone et iPad, pour qui n'a pas de home trainer sous la
+   * main (dont l'examinateur de l'App Store). Redessiner après un changement.
+   */
+  demo = false;
+
   constructor(
     private readonly statusDisplays: readonly DeviceStatusDisplay[],
     private readonly actions: DevicesViewActions,
@@ -200,7 +206,8 @@ export class DevicesView {
     const liveT = m.trainer.state === 'connected';
     const liveH = m.hr.state === 'connected';
     this.connectBle.hidden = liveT;
-    this.connectSim.hidden = liveT || !this.simulator;
+    this.connectSim.hidden = liveT || !(this.simulator || this.demo);
+    this.connectSim.textContent = this.demo ? 'Mode démo (sans home trainer)' : 'Trainer simulé';
     this.disconnectBtn.hidden = !liveT;
     this.connectHr.hidden = liveH;
     this.disconnectHr.hidden = !liveH;

@@ -83,7 +83,10 @@ export function composeDevices(w: Wiring): void {
    *  Le trainer simulé : en développement, sur les aperçus de branche et sur les comptes de développement. */
   const devicesView = new DevicesView(statusDisplays, {
     connectTrainer: (useKnown) => void devices.connectTrainer(useKnown ? devices.known('trainer')?.name : undefined),
-    connectSimulator: () => void w.trainerCtl.connect(new SimulatedTrainer()),
+    connectSimulator: () => {
+      if (devicesView.demo) w.demoUsed = true;
+      void w.trainerCtl.connect(new SimulatedTrainer());
+    },
     disconnectTrainer: () => w.trainerCtl.disconnect(),
     connectHeartRate: (useKnown) => void devices.connectHeartRate(useKnown ? devices.known('hr')?.name : undefined),
     disconnectHeartRate: () => devices.disconnectHeartRate(),
@@ -110,6 +113,7 @@ export function composeDevices(w: Wiring): void {
       w.refreshRideBlock(); // « Rouler » attend le tapis ou le trainer
     },
   });
+  devicesView.demo = isNativeShell();
   w.devicesView = devicesView;
 
   // Le capteur de cadence, facultatif, est chargé à part, le garage d'abord : le lancement ne le paie pas.
