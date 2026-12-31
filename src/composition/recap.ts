@@ -12,7 +12,8 @@ import { localDay } from '../domain/workout/plan-return';
 import { sendActivity } from '../infra/net/activity-upload';
 import { SAMPLE_WORKOUTS } from '../domain/workout/samples';
 import { parseWorkout } from '../domain/workout/runner';
-import { setupRecap } from '../ui/recap/recap';
+import { lazyRecap } from '../ui/recap/lazy-recap';
+import type { RecapActions } from '../ui/recap/recap';
 import { summarize, summarizeRun } from '../ui/recap/recap-model';
 import { byId as $ } from '../ui/shared/dom';
 import type { Workout } from '../domain/workout/model';
@@ -25,7 +26,7 @@ export function composeRecap(w: Wiring): void {
   w.offerRecap = offerRecap;
 
   // Avant le routeur, qui applique l'écran courant dès sa création et ferme le récapitulatif hors de la Sortie.
-  const recap = setupRecap($<HTMLDialogElement>('recap'), {
+  const actions: RecapActions = {
     send: (name) => exporter.sendEverywhere(name),
     pedaling: () => exporter.pedaling(),
     // En attendant un groupe, l'échauffement n'est pas fini : envoyé maintenant, la séance ferait une seconde activité.
@@ -55,7 +56,11 @@ export function composeRecap(w: Wiring): void {
     },
     sendToPlan: () => void planReturn.send(),
     toggleArchive: () => planProgress.toggle(),
-  });
+  };
+  const recap = lazyRecap(
+    () => import('../ui/recap/recap').then((m) => m.setupRecap($<HTMLDialogElement>('recap'), actions)),
+    (e) => w.log(`récapitulatif : chargement impossible (${e instanceof Error ? e.message : e})`),
+  );
   w.recap = recap;
 
   /** L'export de la sortie : enregistrement, fichier FIT, envoi à Strava. */

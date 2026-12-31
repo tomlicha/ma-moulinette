@@ -398,9 +398,14 @@ module.exports = async function garage({ browser, url }) {
   // Tant que la sortie ne commence pas, rien n'est redessiné derrière la porte : la route est une image fixe (une fois posée).
   if (ready && (await waitFor(() => !!document.querySelector('.ride-underlay'), undefined, 60_000))) {
     await sleep(2000);
-    await page.evaluate(() => (window.__worldDraws = 0));
-    await sleep(2500);
-    const idle = await page.evaluate(() => window.__worldDraws);
+    // Sur un poste chargé, le cadrage du garage se pose parfois après coup et demande une image de plus : on attend un
+    // moment calme. Une route qui s'anime n'en a aucun.
+    let idle;
+    for (let essai = 0; essai < 4 && idle !== 0; essai++) {
+      await page.evaluate(() => (window.__worldDraws = 0));
+      await sleep(2500);
+      idle = await page.evaluate(() => window.__worldDraws);
+    }
     if (idle !== 0) steps.fail(`accueil au repos : la route a été redessinée ${idle} fois derrière la porte (aucune attendue)`);
     // Le canevas de la route change de taille sans que la fenêtre bouge (un pixel d’arrondi sur un écran à densité
     // fractionnaire, comme le Pixel 9) : il est effacé, la route doit se redessiner.
