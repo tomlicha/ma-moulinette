@@ -520,7 +520,7 @@ export function neckedHead(pose: Pose, neck: Tube, headSkin: Skin = { joints: [0
   const neckDir = vec(pose.joints.headBase).sub(neckBase).normalize();
   // Coupé sous le point le plus bas du col (`collarHeight`), pas plus : plus bas, le coude du cou vers la poitrine
   // passait dans la tête et y dessinait un pli en travers de la gorge (Tom : « il y a un pli résiduel »).
-  const cut = neckBase.clone().addScaledVector(neckDir, -0.012);
+  const cut = neckBase.clone().addScaledVector(neckDir, -0.048);
   // Le cou entre droit dans le crâne : un coude à la base de la tête ferait sauter la distance d'un tronçon à
   // l'autre, d'où une couture derrière les oreilles.
   const straight = new Tube({ ...neck.spec, points: [neck.spec.points[0]!, neckBase, neckBase.clone().addScaledVector(neckDir, 0.14)] });

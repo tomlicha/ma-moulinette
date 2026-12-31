@@ -281,6 +281,19 @@ if (shot === 'head') {
     const layer = world.group.children[Number(k)];
     if (layer) layer.visible = false;
   }
+} else if (shot === 'garage') {
+  // `shot=garage` : le personnage du garage de l'accueil, adossé bras croisés ; `fig=f`, `yaw`, `dist`, `looky`, `camy`.
+  const fit = { saddle: { x: 0, y: 0.96, z: -0.19 }, hoodL: { x: 0.205, y: 0.892, z: 0.588 }, hoodR: { x: -0.205, y: 0.892, z: 0.588 }, bb: { x: 0, y: 0.27, z: 0 }, crankLength: 0.1725, pedalHalfWidth: 0.1 };
+  const { loadGarageAssets } = await import('../../src/render/core/assets');
+  const { GarageRider } = await import('../../src/render/garage/garage-rider');
+  const { avatar } = await loadGarageAssets(figureOf(0));
+  const r = new GarageRider(custom ?? avatar, { fit: fit as never, onTrainer: { x: 0.1, y: 0, z: 1.06 } }, { ...(await import('../../src/domain/progress/wardrobe/pieces')).RECORD_PAINTS['maillot-sprint'], lens: { color: 0xd98a9a } });
+  r.group.rotation.y = (num('yaw', 0) * Math.PI) / 180;
+  r.group.traverse((o) => void (o.castShadow = o.receiveShadow = true));
+  scene.add(r.group);
+  camera.fov = 30;
+  camera.position.set(0, num('camy', 1.55), num('dist', 1.6));
+  camera.lookAt(0, num('looky', 1.45), 0);
 } else if (shot === 'velodrome') {
   // Le vélodrome seul, sur une prairie, à la lumière de jour du monde. `view` : aerial (défaut), tribune, piste, virage, entree, facade.
   const v = buildVelodrome();

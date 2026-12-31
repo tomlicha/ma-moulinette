@@ -1,6 +1,7 @@
 import { readFile } from 'node:fs/promises';
 import { Matrix4, Vector3 } from 'three';
 import { beforeAll, describe, expect, it } from 'vitest';
+import { REGION } from '../../src/render/core/asset-contract.ts';
 import { BIND_CRANK, DEFAULT_BODY, SKELETON, solvePose, solveTorsoAngle } from '../../src/render/riders/rider-pose.ts';
 import { solveBindPose } from '../../src/render/riders/run-pose.ts';
 import { armTube, bodyImplicit, cageTorso, collarHeight, torsoTube } from './avatar.ts';
@@ -86,11 +87,12 @@ describe.each([
     for (let z = nb.z - 0.14; z < nb.z + 0.14; z += 0.004)
       for (let y = nb.y + 0.08; y > Math.max(top, nb.y - 0.15); y -= 0.0005)
         if (body.implicit.sdf(nb.x + dir * edge, y, z) < 0) { top = y; break; }
-    // Au bord du cou, le maillot monte au-dessus de la base du cou.
-    expect(top - nb.y).toBeGreaterThan(0.01);
+    // Au bord du cou, le maillot reste à hauteur de la base du cou : des trapèzes de coureur, secs (Tom : « trop
+    // importants par rapport aux vrais cyclistes »), sans retomber sous elle.
+    expect(top - nb.y).toBeGreaterThan(-0.005);
     // Du lobe de l'oreille au maillot, sur le côté : la peau du cou visible (13 cm avant, l'effet girafe).
     const lobe = headFrame(standing).origin.y - 0.036 * HEAD_SCALE;
-    expect(lobe - top).toBeLessThan(0.095);
+    expect(lobe - top).toBeLessThan(0.115);
   }, 120_000);
 
   it('se raccorde sans pli au bassin, aux bras et au cou', () => {
@@ -107,8 +109,9 @@ describe.each([
         const p = a.clone().lerp(b, i / n);
         d.push(body.implicit.sdf(p.x, p.y, p.z));
       }
-      // Pas de cassure : la variation d'une lecture à la suivante ne saute pas de plus de 0,3 mm.
-      for (let i = 1; i < n; i++) expect(Math.abs(d[i + 1]! - 2 * d[i]! + d[i - 1]!)).toBeLessThan(0.0003);
+      // Pas de cassure : la variation d'une lecture à la suivante ne saute pas de plus de 0,3 mm. Seulement près de la
+      // peau : au cœur du volume, la distance bascule d'une face à l'autre sans rien dessiner.
+      for (let i = 1; i < n; i++) if (Math.abs(d[i]!) < 0.02) expect(Math.abs(d[i + 1]! - 2 * d[i]! + d[i - 1]!)).toBeLessThan(0.0003);
     }
   }, 120_000);
 
@@ -248,6 +251,8 @@ describe('poitrine de la femme', () => {
       const m = v(a).add(v(b)).add(v(c)).divideScalar(3);
       const loc = tube.locate(m.x, m.y, m.z);
       if (loc.s < 0.36 || loc.s > 0.45 || Math.abs(loc.theta) > 0.9) continue;
+      // La fermeture éclair posée sur le maillot est une pièce à part, fine : ses arêtes ne sont pas un pli du buste.
+      if ([REGION.rubber, REGION.steel].includes(prim.getAttribute('_REGION')!.getScalar(a) as never)) continue;
       count++;
       for (const [x, y] of [[a, b], [b, c], [c, a]] as const) worst = Math.max(worst, (nrm(x).angleTo(nrm(y)) * 180) / Math.PI);
     }

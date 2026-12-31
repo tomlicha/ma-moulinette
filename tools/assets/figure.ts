@@ -94,15 +94,15 @@ const MALE: FigureShape = {
       { s: 0.5, theta: 0.5, h: 0.003, ws: 0.06, wt: 0.45 }, // pectoraux
       { s: 0.5, theta: -0.5, h: 0.003, ws: 0.06, wt: 0.45 },
     ],
-    deltoid: [0.031, 0.068, 0.044],
-    rearShoulder: { side: 0.135, back: 0.028, radii: [0.052, 0.074, 0.045] },
+    deltoid: [0.022, 0.066, 0.036],
+    rearShoulder: { side: 0.126, back: 0.028, radii: [0.042, 0.066, 0.04] },
     trapezius: [0.82, 0.052, 0.062],
-    neck: 1,
+    neck: 0.93,
     neckBack: 0.018,
     adamsApple: true,
     cage: TORSO_M,
     // Bras de cycliste : secs, sans la masse d'un haltérophile (tour de bras d'environ 31 cm).
-    arm: { inset: 0.009, upper: 0.98, forearm: 1.06, wrist: 1 },
+    arm: { inset: 0.014, upper: 0.9, forearm: 1.06, wrist: 1 },
   },
   face: { head: 'm', eye: { x: 0.0323, radius: 0.01364, iris: 0.539, colour: 0x407a86 }, mouth: { y: -0.0616, half: 0.0262, smile: 0.004 }, hairColour: 0x62361e, ponytail: false, nape: [-0.03, 0.02] },
 };
@@ -120,17 +120,17 @@ const FEMALE: FigureShape = {
       { s: 0.455, theta: 0.42, h: 0.034, ws: 0.05, wt: 0.36 }, // poitrine, sous le maillot
       { s: 0.455, theta: -0.42, h: 0.034, ws: 0.05, wt: 0.36 },
     ],
-    deltoid: [0.026, 0.062, 0.038],
-    rearShoulder: { side: 0.118, back: 0.022, radii: [0.048, 0.068, 0.04] },
+    deltoid: [0.02, 0.06, 0.033],
+    rearShoulder: { side: 0.112, back: 0.022, radii: [0.04, 0.062, 0.036] },
     trapezius: [0.76, 0.043, 0.055],
     neckRelief: 0, // cou lisse : trois bosses par côté, sur un cou plus fin, s'y lisaient en bosses
-    neck: 0.82, // cou de femme : 31 à 33 cm de tour contre 38 à 40 pour l'homme ; plus large, il débordait de la mâchoire
+    neck: 0.78, // cou de femme : 31 à 33 cm de tour contre 38 à 40 pour l'homme ; plus large, il débordait de la mâchoire
     neckBack: 0, // reculé, le dessous de la mâchoire modelée dépassait de la gorge : un cran sous le menton
     adamsApple: false,
     // La cage porte la forme visible ; les profils et les bosses de poitrine ci-dessus restent la référence du tube
     // (zones du maillot, repli sans cage).
     cage: TORSO_F,
-    arm: { inset: 0.018, upper: 0.9, forearm: 0.96, wrist: 0.91 }, // plus fins que ceux de l'homme (Tom : trop costauds pour une femme)
+    arm: { inset: 0.023, upper: 0.85, forearm: 0.96, wrist: 0.91 }, // plus fins que ceux de l'homme (Tom : trop costauds pour une femme)
   },
   face: { head: 'f', eye: { x: 0.0329, radius: 0.01452, iris: 0.535, colour: 0x7a502a }, mouth: { y: -0.0536, half: 0.0245, smile: 0.0035 }, hairColour: 0x6c3a1e, ponytail: true, nape: [-0.012, 0.045] },
 };
