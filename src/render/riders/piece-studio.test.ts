@@ -2,7 +2,7 @@ import * as THREE from 'three/webgpu';
 import { describe, expect, it } from 'vitest';
 import { REGION } from '../core/asset-contract';
 import { framingOf } from './piece-framing';
-import { isolate } from './piece-studio';
+import { isolate, uncut } from './piece-studio';
 import type { PosedFigure } from './posed-figure';
 
 /** Un triangle de la zone `region`, à l'abscisse `x`. */
@@ -41,5 +41,20 @@ describe('photo d’une pièce : ce qui est gardé', () => {
     group.add(bike);
     const shown = [...new Array(64).keys()].map(() => 1);
     expect(() => isolate({ group, material } as unknown as PosedFigure, shown, framingOf('frontbottle', 'bike'))).toThrow();
+  });
+});
+
+describe('photo d’une pièce : la découpe ne reste pas', () => {
+  it('rend le maillage entier avant la photo suivante, dont les dessins se posent d’après lui', () => {
+    const material = new THREE.MeshStandardMaterial();
+    const geometry = triangle(REGION.carbon, 0);
+    const bike = new THREE.Mesh(geometry, material);
+    const group = new THREE.Group();
+    group.add(bike);
+    const posed = { group, material } as unknown as PosedFigure;
+    isolate(posed, [...new Array(64).keys()].map(() => 1), framingOf('frame', 'bike'));
+    expect(bike.geometry).not.toBe(geometry);
+    uncut(posed);
+    expect(bike.geometry).toBe(geometry);
   });
 });

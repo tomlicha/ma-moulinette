@@ -110,7 +110,7 @@ export class GarageDressing implements WardrobeSignals {
 
   page(delta: -1 | 1): void {
     const c = this.deps.closet.content();
-    this.page_ = Math.max(0, Math.min(this.page_ + delta, pageCount(c.owned, this.slot_) - 1));
+    this.page_ = Math.max(0, Math.min(this.page_ + delta, pageCount(c.owned, this.slot_, c.record) - 1));
     this.show();
   }
 

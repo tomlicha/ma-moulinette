@@ -1,8 +1,9 @@
 import './closet.css';
-import { pieceById, slotsOf, type Slot, type WardrobeSport } from '../../domain/progress/wardrobe/pieces';
+import { pieceById, RECORD_CHOICE, RECORD_PIECE, slotsOf, type Slot, type WardrobeSport } from '../../domain/progress/wardrobe/pieces';
 import { ClosetTurn } from './closet-turn';
 import { challengeCard, choicesLabel, doneCount, figureChoices, ORIGIN_SWATCH, menuSlotOf, menuSlots, originLabel, shownSlot, slotLabel, subSlots, swatchOf, type ChallengeCard } from './closet-model';
 import type { Figure } from '../../shared/figure';
+import { withRecordJersey } from '../../domain/progress/wardrobe/wardrobe';
 import { CLOSET_PER_PAGE, slotPieces, type ClosetContent } from '../../domain/progress/wardrobe/closet-content';
 
 /**
@@ -175,12 +176,13 @@ export function setupClosetScreen(deps: ClosetDeps) {
         return b;
       }),
     );
-    const mine = slotPieces(c.owned, slot);
+    const mine = slotPieces(c.owned, slot, c.record);
     const pages = Math.ceil(mine.length / PER_PAGE);
     page = Math.min(page, pages - 1);
     el('pieces').replaceChildren(
       ...mine.slice(page * PER_PAGE, (page + 1) * PER_PAGE).map((p) => {
-        const worn = (c.outfit[slot] && pieceById(c.outfit[slot]!)?.slot === slot ? c.outfit[slot] : undefined) === p?.id;
+        const record = slot === 'jersey' && c.record && c.outfit[RECORD_CHOICE] === 'on' ? RECORD_PIECE[c.record] : undefined;
+        const worn = (record ?? (c.outfit[slot] && pieceById(c.outfit[slot]!)?.slot === slot ? c.outfit[slot] : undefined)) === p?.id;
         const b = button('cl-piece', () => {
           deps.wear(slot, p?.id);
           render();
@@ -212,7 +214,7 @@ export function setupClosetScreen(deps: ClosetDeps) {
     );
     openStage();
     void stage?.then((s) => {
-      s?.paint(c.outfit);
+      s?.paint(withRecordJersey(c.outfit, c.record));
       s?.setFigure(c.figure).catch(() => {}); // le personnage d'avant reste montré
     });
   }

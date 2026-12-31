@@ -92,6 +92,7 @@ export function pieceKit(kit: Kit, f: Framing): Kit {
     if (r === 'runUpper') keys.add('shoe').add('jersey');
     if (GLASSES.includes(r)) keys.add('glasses');
     if (r === 'shell') keys.add('helmetModel');
+    if (r === 'jersey') keys.add('dots');
   }
   if (f.logo) keys.add('logo');
   if (f.figure === 'bike') keys.add('bike').add('batons').add('disc').add('frontBottle').add('rearBottle');

@@ -228,9 +228,17 @@ export const pieceById = (id: string): Piece | undefined => PIECES.find((p) => p
  */
 export const RECORD_SLOT = 'record';
 export const RECORD_PIECE: Record<JerseyKind, string> = { polka: 'maillot-a-pois', green: 'maillot-sprint' };
+/** Porter son maillot de record est un choix : la clé de la tenue du vélo qui le dit (`on`), lue aussi chez les autres. */
+export const RECORD_CHOICE = 'record-choice';
 
 const whole = (color: number): ZonePaints => ({ jersey: { color }, jerseyAlt: { color }, jerseyAccent: { color } });
 export const RECORD_PAINTS: Readonly<Record<string, Paints>> = {
   [RECORD_PIECE.polka]: { ...whole(0xffffff), dots: 0xe0182d },
   [RECORD_PIECE.green]: whole(0x15a04a),
 };
+
+/** La case du vestiaire d'un maillot de record qu'on détient : hors catalogue, elle ne se gagne ni ne se garde. */
+export function recordCard(kind: JerseyKind): Piece {
+  const { dots: _, ...paint } = RECORD_PAINTS[RECORD_PIECE[kind]]!;
+  return { id: RECORD_PIECE[kind], slot: 'jersey', name: kind === 'polka' ? 'Maillot à pois' : 'Maillot vert', from: 'base', paint };
+}

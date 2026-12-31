@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { pieceById, PIECES, RECORD_PIECE, RECORD_SLOT, RUN_SLOTS, SLOTS, slotsOf, sportFor } from './pieces';
+import { pieceById, PIECES, RECORD_CHOICE, RECORD_PIECE, RECORD_SLOT, RUN_SLOTS, SLOTS, slotsOf, sportFor } from './pieces';
 import { choose, EMPTY_WARDROBE, kitsOf, offerAt, outfitOf, ownedPieces, paintsOf, pendingLevels, tryOn, trySlot, wear, withRecordJersey } from './wardrobe';
 
 describe('catalogue des pièces', () => {
@@ -295,6 +295,8 @@ describe('les modèles de casque', () => {
 
 describe('les maillots des records', () => {
   const vertBlanc = { jersey: 'tenue-vert-blanc', shorts: 'cuissard-blanc' };
+  /** La même, quand on a choisi de porter son maillot de record. */
+  const choisi = { ...vertBlanc, [RECORD_CHOICE]: 'on' };
 
   it('ne se choisissent pas au vestiaire et ne se mettent pas à la place d’un maillot', () => {
     for (const id of Object.values(RECORD_PIECE)) {
@@ -309,14 +311,14 @@ describe('les maillots des records', () => {
   });
 
   it('à pois : un haut blanc aux pois rouges, sans l’écusson du maillot choisi', () => {
-    const worn = paintsOf(withRecordJersey(vertBlanc, 'polka'));
+    const worn = paintsOf(withRecordJersey(choisi, 'polka'));
     expect([worn.jersey?.color, worn.jerseyAlt?.color, worn.jerseyAccent?.color, worn.dots]).toEqual([0xffffff, 0xffffff, 0xffffff, 0xe0182d]);
     expect(worn.logo).toBeUndefined();
     expect(worn.shorts?.color).toBe(0xf4f6f2);
   });
 
   it('vert : uni, sans pois ni écusson', () => {
-    const worn = paintsOf(withRecordJersey(vertBlanc, 'green'));
+    const worn = paintsOf(withRecordJersey(choisi, 'green'));
     expect([worn.jersey?.color, worn.jerseyAlt?.color, worn.jerseyAccent?.color]).toEqual([0x15a04a, 0x15a04a, 0x15a04a]);
     expect(worn.dots).toBeUndefined();
     expect(worn.logo).toBeUndefined();
@@ -324,20 +326,41 @@ describe('les maillots des records', () => {
 
   it('sur une combinaison, remplace le haut et garde le bas', () => {
     const suit = paintsOf({ jersey: 'combinaison-dynamos' });
-    const worn = paintsOf(withRecordJersey({ jersey: 'combinaison-dynamos' }, 'green'));
+    const worn = paintsOf(withRecordJersey({ jersey: 'combinaison-dynamos', [RECORD_CHOICE]: 'on' }, 'green'));
     expect(worn.jersey?.color).toBe(0x15a04a);
     expect([worn.shorts, worn.shortsBand]).toEqual([suit.shorts, suit.shortsBand]);
     expect(worn.logo).toBeUndefined();
   });
 
   it('se retire : une tenue sans record ne garde pas l’ancien', () => {
-    expect(withRecordJersey(withRecordJersey(vertBlanc, 'polka'), undefined)).toEqual(vertBlanc);
-    expect(RECORD_SLOT in withRecordJersey(withRecordJersey(vertBlanc, 'polka'), undefined)).toBe(false);
+    expect(withRecordJersey(withRecordJersey(choisi, 'polka'), undefined)).toEqual(choisi);
+    expect(RECORD_SLOT in withRecordJersey(withRecordJersey(choisi, 'polka'), undefined)).toBe(false);
   });
 
   it('habille le cycliste, jamais le coureur à pied', () => {
-    const kits = kitsOf({ choices: {}, outfit: vertBlanc, runOutfit: { jersey: 'tenue-vert-blanc' } }, 'green');
+    const kits = kitsOf({ choices: {}, outfit: choisi, runOutfit: { jersey: 'tenue-vert-blanc' } }, 'green');
     expect(kits.bike.jersey?.color).toBe(0x15a04a);
     expect(kits.run.jersey?.color).toBe(0x0a8a3c);
+  });
+});
+
+describe('porter ou non son maillot de record', () => {
+  const tenue = { choices: {}, outfit: { jersey: 'tenue-vert-blanc' } };
+
+  it('sans l’avoir choisi, on garde sa tenue même en détenant un record', () => {
+    expect(kitsOf(tenue, 'green').bike).toEqual(paintsOf(tenue.outfit));
+  });
+
+  it('choisi au vestiaire, il se pose ; un autre maillot, ou l’origine, le range', () => {
+    const porte = wear(tenue, [], 'jersey', RECORD_PIECE.green, 'bike');
+    expect(porte.outfit).toEqual({ jersey: 'tenue-vert-blanc', [RECORD_CHOICE]: 'on' });
+    expect(kitsOf(porte, 'green').bike.jersey?.color).toBe(0x15a04a);
+    expect(wear(porte, [], 'jersey', undefined, 'bike').outfit).toEqual({});
+    expect(wear(porte, ['jersey-corail'], 'jersey', 'jersey-corail', 'bike').outfit).toEqual({ jersey: 'jersey-corail' });
+    expect(wear(porte, [], 'glove', 'gants-gris', 'bike').outfit[RECORD_CHOICE as 'glove']).toBe('on');
+  });
+
+  it('à pied, il ne se choisit pas', () => {
+    expect(wear(tenue, [], 'jersey', RECORD_PIECE.polka, 'run')).toBe(tenue);
   });
 });

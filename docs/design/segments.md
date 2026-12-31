@@ -100,8 +100,10 @@ Demande de Tom : le segment du chemin Duplessis n'était pas le bon, et le reste
 - **Qui** : le détenteur d'au moins un record du jour en montée porte le maillot à pois rouges, en sprint le vert ; les deux,
   le vert (`domain/segments/jerseys.ts`). Il part quand le record est battu ou a plus de 24 h.
 - **Où** : partout où le coureur est dessiné à vélo (sa route, chez les autres, garage, portrait), à la place du maillot
-  choisi ou du haut d'une combinaison. Il ne se choisit pas au vestiaire et ne change rien à la physique ; à pied, la tenue
-  ne change pas.
+  choisi ou du haut d'une combinaison, **seulement si le détenteur a choisi de le porter**. Sans ce choix, il garde sa
+  tenue. Le choix se fait au vestiaire (vélo, Maillot), où le maillot détenu est une case parmi les autres ; prendre un
+  autre maillot, ou l'origine, le range. Il est retenu dans la tenue (`record-choice`), donc suivi par le compte et lu chez les
+  autres. Il ne change rien à la physique ; à pied, la tenue ne change pas.
 - **Les autres** : la page ne décide du maillot de personne. La salle relit les records du jour (`dayBests`, `server/room.ts`)
   à une arrivée, quand une page signale un temps envoyé (au plus toutes les 5 s) et toutes les 60 s tant qu'on roule, et ne
   diffuse que les changements (`jerseys`). Neuve ou réveillée, elle n'en dit rien tant qu'elle n'a pas lu la base.

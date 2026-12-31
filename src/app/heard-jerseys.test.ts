@@ -3,13 +3,13 @@ import type { Look } from '../domain/progress/wardrobe/look';
 import { withRecordJersey } from '../domain/progress/wardrobe/wardrobe';
 import { HeardJerseys } from './heard-jerseys';
 
-const look: Look = { sport: 'bike', outfit: { jersey: 'jersey-corail' }, activity: 'free' };
+const look: Look = { sport: 'bike', outfit: { jersey: 'jersey-corail', 'record-choice': 'on' } as Look['outfit'], activity: 'free' };
 
 describe('HeardJerseys : les maillots des autres', () => {
   it('pose sur sa tenue le maillot que la salle lui donne, et la rend quand il le perd', () => {
     const heard = new HeardJerseys();
     expect(heard.hear({ type: 'jerseys', slots: { 2: 'polka' } })).toBe(true);
-    expect(heard.dress(2, look, withRecordJersey).outfit).toEqual({ jersey: 'jersey-corail', record: 'maillot-a-pois' });
+    expect(heard.dress(2, look, withRecordJersey).outfit).toEqual({ ...look.outfit, record: 'maillot-a-pois' });
     expect(heard.dress(3, look, withRecordJersey)).toBe(look);
     expect(heard.hear({ type: 'jerseys', slots: {} })).toBe(true);
     expect(heard.dress(2, look, withRecordJersey)).toBe(look);
@@ -21,7 +21,14 @@ describe('HeardJerseys : les maillots des autres', () => {
     const first = heard.dress(2, look, withRecordJersey).outfit;
     expect(heard.dress(2, look, withRecordJersey).outfit).toBe(first);
     heard.hear({ type: 'jerseys', slots: { 2: 'polka' } });
-    expect(heard.dress(2, look, withRecordJersey).outfit).toEqual({ jersey: 'jersey-corail', record: 'maillot-a-pois' });
+    expect(heard.dress(2, look, withRecordJersey).outfit).toEqual({ ...look.outfit, record: 'maillot-a-pois' });
+  });
+
+  it('qui n’a pas choisi de le porter garde sa tenue', () => {
+    const heard = new HeardJerseys();
+    heard.hear({ type: 'jerseys', slots: { 2: 'polka' } });
+    const own: Look = { ...look, outfit: { jersey: 'jersey-corail' } };
+    expect(heard.dress(2, own, withRecordJersey).outfit).toEqual(own.outfit);
   });
 
   it('pas de maillot à pied ; un message d’autre chose ou le même ne change rien', () => {

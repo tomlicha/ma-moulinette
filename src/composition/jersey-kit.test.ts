@@ -5,7 +5,7 @@ import { startJerseys } from './jersey-kit';
 import type { Wiring } from './wiring';
 
 const flush = () => new Promise((r) => setTimeout(r, 50));
-const look: Look = { sport: 'bike', outfit: { jersey: 'jersey-corail' }, activity: 'free' };
+const look: Look = { sport: 'bike', outfit: { jersey: 'jersey-corail', 'record-choice': 'on' } as Look['outfit'], activity: 'free' };
 
 function setup() {
   const server = { jersey: 'green' as string | undefined };
@@ -21,7 +21,7 @@ function setup() {
   const rideSession = { active: false, on: (name: string, fn: () => void) => events.set(name, fn) };
   const road = { dress: vi.fn() };
   const rideViews = { view: road, on: (_: string, fn: () => void) => (ready = fn) };
-  const w = { world, accountUserId: 'u1' as string | undefined, wardrobe: { current: () => ({ choices: {}, outfit: {} }) }, dressSport: vi.fn(), garageRedress: vi.fn(), rideSession, rideViews } as unknown as Wiring;
+  const w = { world, accountUserId: 'u1' as string | undefined, wardrobe: { current: () => ({ choices: {}, outfit: { 'record-choice': 'on' } }) }, dressSport: vi.fn(), garageRedress: vi.fn(), rideSession, rideViews } as unknown as Wiring;
   const own = startJerseys(w);
   return { w, world, said, asked, own, server, road, rideSession, start: () => events.get('started')!(), stop: () => events.get('stopped')!(), viewReady: () => ready() };
 }
@@ -35,7 +35,7 @@ describe('les maillots dans la page', () => {
     expect(s.world.lookOf(2)).toBe(look);
     s.world.onOther!({ type: 'jerseys', slots: { 2: 'polka' } });
     await flush();
-    expect(s.world.lookOf(2).outfit).toEqual({ jersey: 'jersey-corail', record: 'maillot-a-pois' });
+    expect(s.world.lookOf(2).outfit).toEqual({ ...look.outfit, record: 'maillot-a-pois' });
     expect(s.world.lookOf(3)).toBe(look);
     expect(s.world.onLook).toHaveBeenCalled();
     s.world.onOther!({ type: 'jerseys', slots: {} });
