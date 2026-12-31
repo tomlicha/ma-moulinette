@@ -2,12 +2,14 @@ import './garage-door.css';
 import type { DoorState } from '../../app/garage-door';
 import type { DoorSign } from '../calendar/calendar-model';
 import { ACTIVITY_LABEL } from '../../domain/progress/wardrobe/look';
-import { placeNames, placeSignBox, shortName, type Rect } from '../../domain/garage/name-places';
+import { placeNames, placeOnlineBox, placeSignBox, shortName, type Rect } from '../../domain/garage/name-places';
 import type { SpotRect } from './garage-spots';
 
 export interface VisitorsActions {
   /** Un nom touché : l'ami à la place `slot`. */
   open(slot: number, from: HTMLElement): void;
+  /** « Qui est en ligne » touché. */
+  online(from: HTMLElement): void;
   /** L'enseigne touchée. */
   sign(s: DoorSign, from: HTMLElement): void;
 }
@@ -28,6 +30,7 @@ export class GarageVisitorsView {
   private readonly from = document.createElement('span');
   private readonly inviter = document.createElement('span');
   private content: DoorSign | undefined;
+  private readonly online = document.createElement('button');
 
   /** `header` : l'en-tête de l'accueil, au-dessus duquel aucun nom ne monte. */
   constructor(host: HTMLElement, private readonly header: HTMLElement, private readonly actions: VisitorsActions) {
@@ -49,12 +52,26 @@ export class GarageVisitorsView {
     body.append(this.what, this.riders, this.from);
     this.board.append(date, body);
     this.board.addEventListener('click', () => this.content && this.actions.sign(this.content, this.board));
-    host.append(this.board, this.names);
+    this.online.type = 'button';
+    this.online.className = 'garage-online';
+    this.online.setAttribute('aria-label', 'Qui est en ligne');
+    this.online.setAttribute('aria-haspopup', 'dialog');
+    this.online.append(
+      Object.assign(document.createElement('span'), { textContent: 'Qui est' }),
+      Object.assign(document.createElement('span'), { textContent: 'en ligne ›' }),
+    );
+    // Safari ne donne pas le focus au bouton touché : sans cela, la fenêtre refermée ne l'y rendrait pas.
+    this.online.addEventListener('click', () => {
+      this.online.focus({ preventScroll: true });
+      this.actions.online(this.online);
+    });
+    host.append(this.board, this.names, this.online);
     this.setSign(undefined);
     this.render({ open: false, connected: false, friends: [], shown: [], more: 0 });
   }
 
   render(s: DoorState): void {
+    this.online.hidden = !s.connected;
     this.names.replaceChildren(
       ...s.shown.map((v) => {
         // Le prénom seul, « ▸ » s’il roule et, dessous, ce qu’il fait : trois noms tiennent côte à côte sur un téléphone.
@@ -128,7 +145,9 @@ export class GarageVisitorsView {
     const namesTop = Math.min(...wishes.flatMap((w) => (w ? [Math.max(minTop, w.bottom - w.h)] : [])));
     const sign = this.placeSign(door, width, namesTop);
     const underSign = !!(sign && me && overlaps(sign, me));
-    const { places, meLow } = placeNames(wishes, { width, minTop, ...(sign ? { avoid: [sign] } : {}), ...(me && !underSign ? { me } : {}) });
+    const online = this.placeOnline(door, width, sign);
+    const avoid = [sign, online].filter((r): r is Rect => !!r);
+    const { places, meLow } = placeNames(wishes, { width, minTop, ...(avoid.length ? { avoid } : {}), ...(me && !underSign ? { me } : {}) });
     places.forEach((p, k) => {
       // La feuille de style pose le bouton par le milieu de son bas.
       if (p) Object.assign(buttons[k]!.style, { left: `${Math.round(p.x + p.w / 2)}px`, top: `${Math.round(p.y + p.h)}px` });
@@ -146,6 +165,16 @@ export class GarageVisitorsView {
     if (!w) return undefined; // cachée (chargement, panneau ouvert)
     const place = placeSignBox(door, { w, h }, { width, namesTop, header: this.headerBoxes() });
     Object.assign(this.board.style, { left: `${Math.round(place.x)}px`, top: `${Math.round(place.y)}px` });
+    return place;
+  }
+
+  private placeOnline(door: SpotRect | null, width: number, sign: Rect | undefined): Rect | undefined {
+    if (this.online.hidden) return undefined;
+    this.online.style.display = door ? '' : 'none';
+    const w = this.online.offsetWidth;
+    if (!door || !w) return undefined;
+    const place = placeOnlineBox(door, { w, h: this.online.offsetHeight }, { width, sign });
+    Object.assign(this.online.style, { left: `${Math.round(place.x)}px`, top: `${Math.round(place.y)}px` });
     return place;
   }
 
