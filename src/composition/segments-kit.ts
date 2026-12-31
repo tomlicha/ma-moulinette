@@ -18,6 +18,8 @@ export interface SegmentRide {
   massKg: () => number;
   /** Faux avec un trainer simulé. */
   counts: () => boolean;
+  /** Un segment mené au bout : son temps va au carnet, compte ou non pour les classements. */
+  done: (segmentId: string, ms: number) => void;
 }
 
 /** Les segments de la sortie : le chrono, les records et ce qu'on en voit (chargé à part par composition/ride-log-kit.ts). */
@@ -61,6 +63,7 @@ export function createSegmentsKit(w: Wiring, ride: SegmentRide): void {
   session.on('events', (events) => {
     screen.events(events, nowMs);
     records.events(events);
+    for (const e of events) if (e.type === 'finish') ride.done(e.effort.segmentId, e.effort.durationMs);
   });
   session.on('progress', (progress) => {
     screen.progress = progress;
