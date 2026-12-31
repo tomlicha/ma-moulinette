@@ -40,6 +40,7 @@ const IGNORED = [
 
 const SCENARIOS = {
   boot: ['src/composition/**', 'src/ui/home/**', 'src/app/settings-store.ts'],
+  pages: ['public/*.html', 'public/pages.css', 'src/ui/home/home.css'],
   reprise: ['index.html', 'src/infra/offline/**'],
   autostart: [
     'src/app/{auto-start,ride-session,workout-session,trainer-controller,garage-departure}.ts', 'src/domain/workout/runner.ts',

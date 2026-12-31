@@ -24,10 +24,18 @@ Cyclistes sur home trainer, pratiquants de vélo d'intérieur, utilisateurs de h
 
 ## Compatibilité et limites
 
-- La connexion Web Bluetooth nécessite un navigateur compatible, notamment Chrome ou Edge, et un contexte sécurisé HTTPS (ou localhost).
+- La connexion Web Bluetooth nécessite un navigateur compatible (Chrome ou Edge sur ordinateur et Android) et un contexte sécurisé HTTPS (ou localhost).
+- Sur iPad et iPhone, Safari n'a pas le Bluetooth : l'application s'utilise dans Bluefy, un navigateur gratuit de l'App Store, ou dans Safari avec l'extension beacio.
 - Les fonctions disponibles dépendent du modèle de home trainer et des protocoles Bluetooth qu'il expose.
 - Un compte Strava est facultatif ; l'application peut être utilisée sans synchronisation Strava.
 - L'application est accessible gratuitement depuis le navigateur.
+
+## Pages
+
+- Application gratuite : https://mamoulinette.com/application-home-trainer-gratuite
+- iPad et iPhone : https://mamoulinette.com/home-trainer-ipad-iphone
+- Home trainers compatibles : https://mamoulinette.com/home-trainers-compatibles
+- Fichiers ZWO, ERG et MRC : https://mamoulinette.com/seances-zwo-erg-mrc
 
 ## Site officiel
 
