@@ -96,7 +96,7 @@ export function translateHtml(html: string, dict: Dictionary, lang: string): Tra
     return out;
   };
   const attributes = (tag: string) => {
-    const value = (all: string, before: string, text: string, after: string) => (hasLetters(text) ? before + (translate(text) ?? text) + after : all);
+    const value = (all: string, before: string, text: string, after: string) => (hasLetters(text) ? before + (translate(text) ?? text).replaceAll('"', '&quot;') + after : all);
     let out = tag.replace(ATTRIBUTES, value);
     if (/^<meta\b/i.test(out) && META.test(out)) out = out.replace(/(\scontent=")([^"]*)(")/, value);
     return out.replace(/^(<html\b[^>]*\slang=")[^"]*(")/i, `$1${lang}$2`);

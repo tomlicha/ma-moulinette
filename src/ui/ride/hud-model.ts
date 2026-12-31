@@ -200,7 +200,7 @@ export function zoneLabel(powerW: number, ftpW: number): { id: string; label: st
 }
 
 const nf1 = new Intl.NumberFormat(locale(), { minimumFractionDigits: 1, maximumFractionDigits: 1 });
-/** Un chiffre après la virgule, à la française : 18,4. */
+/** Un chiffre après la virgule, écrit comme dans la langue de la page : 18,4 en français. */
 /**
  * Place sur la barre de zones (graduée en fractions de FTP) d'une vitesse rapportée au seuil : chaque zone d'allure se
  * reporte sur la zone de puissance de même rang, pour que le repère tombe dans la bonne couleur.

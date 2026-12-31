@@ -34,6 +34,10 @@ describe('translateHtml', () => {
     expect(got.html).toBe('<button aria-label="Close" data-row="Fermer"></button><meta name="description" content="A free app"><meta name="author" content="Ma Moulinette">');
   });
 
+  it('une traduction avec des guillemets droits ne coupe pas l’attribut', () => {
+    expect(translateHtml('<button aria-label="Fermer"></button>', { Fermer: 'Close "Guides"' }, 'en').html).toBe('<button aria-label="Close &quot;Guides&quot;"></button>');
+  });
+
   it('ne touche ni aux scripts, ni aux styles, ni aux commentaires, ni au texte sans lettres', () => {
     const html = '<!-- Brancher --><script>const a = "Brancher";</script><style>.a::after{content:"Brancher"}</style><b>42 · </b>&nbsp;';
     expect(run(html)).toEqual({ html, keys: [], missing: [] });
