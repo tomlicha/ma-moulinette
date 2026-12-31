@@ -1,3 +1,4 @@
+import { tr } from '../../shared/i18n/tr';
 import './garage-showcase.css';
 import type { PlaceKey, ShowcaseState } from '../../app/garage-showcase';
 import { showcasePanel } from './garage-showcase-model';
@@ -56,8 +57,8 @@ export class GarageShowcaseView {
       b.addEventListener('click', () => this.signals.step(key));
       return b;
     };
-    this.prev = arrow('ArrowLeft', 'Défi précédent', '‹');
-    this.next = arrow('ArrowRight', 'Défi suivant', '›');
+    this.prev = arrow('ArrowLeft', tr('Défi précédent'), '‹');
+    this.next = arrow('ArrowRight', tr('Défi suivant'), '›');
     this.cardHost.setAttribute('aria-live', 'polite');
     const nav = node('div', 'gs-nav');
     nav.append(this.prev, this.at, this.next);

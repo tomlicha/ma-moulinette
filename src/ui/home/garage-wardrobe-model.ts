@@ -1,3 +1,4 @@
+import { tr } from '../../shared/i18n/tr';
 import type { DressState } from '../../app/dressing-state';
 import { CLOSET_PER_PAGE, pageCount, slotPieces } from '../../domain/progress/wardrobe/closet-content';
 import { BIKE_PARTS, pieceById, RECORD_CHOICE, recordCard, slotsOf, type Paints, type Slot, type WardrobeSport } from '../../domain/progress/wardrobe/pieces';
@@ -13,7 +14,7 @@ export interface WardrobePanel {
   figures: { figure: Figure; label: string; pressed: boolean }[];
   sports: { sport: WardrobeSport; label: string; pressed: boolean }[];
   /** À vélo, deux sous-menus : la tenue et le vélo ; `first`, l'emplacement que montre chacun en s'ouvrant. */
-  groups?: { group: 'outfit' | 'bike'; label: 'Tenue' | 'Vélo'; pressed: boolean; first: Slot }[];
+  groups?: { group: 'outfit' | 'bike'; label: string; pressed: boolean; first: Slot }[];
   /**
    * `paints` : la tenue à photographier pour la case (ce qu'on porte, la pièce de la case à sa place) ; `art` : son dessin,
    * montré si la photo ne peut pas se faire.
@@ -25,7 +26,7 @@ export interface WardrobePanel {
   /** Le sous-menu d'une entrée qui réunit deux emplacements (casque, lunettes). */
   parts?: { slot: Slot; label: string; pressed: boolean }[];
   slotTitle: string;
-  pieces: { id: string | undefined; name: string; art: string; paints: Paints; worn: boolean; badge?: 'Porté' | 'Défi' }[];
+  pieces: { id: string | undefined; name: string; art: string; paints: Paints; worn: boolean; /** « Porté » ou « Défi », dans la langue de la page. */ badge?: string }[];
   pager: { page: number; pages: number };
   /** Le bouton doré d'un niveau en attente. */
   choose?: string;
@@ -35,8 +36,8 @@ export interface WardrobePanel {
 }
 
 const SPORTS: readonly [WardrobeSport, string][] = [
-  ['bike', 'Vélo'],
-  ['run', 'Course'],
+  ['bike', tr('Vélo')],
+  ['run', tr('Course')],
 ];
 
 /**
@@ -71,15 +72,15 @@ export function wardrobePanel(s: DressState): WardrobePanel {
     return paintsOf(outfitWith(c.outfit, x, id === undefined ? undefined : pieceById(id)));
   };
   return {
-    title: choosing ? `Niveau ${c.pending!.level}` : 'Ta tenue',
-    level: `Niveau ${c.level.level}`,
+    title: choosing ? tr('Niveau {level}', { level: c.pending!.level }) : tr('Ta tenue'),
+    level: tr('Niveau {level}', { level: c.level.level }),
     figures: figureChoices(c.figure),
     sports: SPORTS.map(([sport, label]) => ({ sport, label, pressed: sport === c.sport })),
     ...(grouped
       ? {
           groups: [
-            { group: 'outfit' as const, label: 'Tenue' as const, pressed: !onBike, first: all.find((x) => !part(x.slot))!.slot },
-            { group: 'bike' as const, label: 'Vélo' as const, pressed: onBike, first: all.find((x) => part(x.slot))!.slot },
+            { group: 'outfit' as const, label: tr('Tenue'), pressed: !onBike, first: all.find((x) => !part(x.slot))!.slot },
+            { group: 'bike' as const, label: tr('Vélo'), pressed: onBike, first: all.find((x) => part(x.slot))!.slot },
           ],
         }
       : {}),
@@ -92,7 +93,7 @@ export function wardrobePanel(s: DressState): WardrobePanel {
       .slice(page * CLOSET_PER_PAGE, (page + 1) * CLOSET_PER_PAGE)
       .map((p) => {
         const on = worn === p?.id;
-        const badge = on ? 'Porté' : p?.from === 'challenge' ? 'Défi' : undefined;
+        const badge = on ? tr('Porté') : p?.from === 'challenge' ? tr('Défi') : undefined;
         return { id: p?.id, name: p?.name ?? originLabel(slot), art: tileArt(slot, p, around), paints: dressed(slot, p?.id), worn: on, ...(badge ? { badge } : {}) };
       }),
     pager: { page, pages },
@@ -100,7 +101,7 @@ export function wardrobePanel(s: DressState): WardrobePanel {
     ...(choosing
       ? {
           offers: c.pending!.offer.map((p) => ({ id: p.id, slot: p.slot, name: p.name, slotLabel: slotLabel(p.slot, c.sport), art: tileArt(p.slot, p, around), paints: dressed(p.slot, p.id), trying: p.id === s.trying })),
-          after: c.pending!.count > 1 ? `Encore ${choicesLabel(c.pending!.count - 1)} après celle-ci.` : '',
+          after: c.pending!.count > 1 ? tr('Encore {n} après celle-ci.', { n: choicesLabel(c.pending!.count - 1) }) : '',
         }
       : {}),
   };

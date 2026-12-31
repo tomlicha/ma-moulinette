@@ -1,3 +1,4 @@
+import { tr } from '../../shared/i18n/tr';
 import './garage-rider.css';
 import type { GarageRiderSheet, RiderSheetState } from '../../app/garage-rider-sheet';
 import { FTP_LIMITS, MASS_LIMITS } from '../../domain/sim/rider-limits';
@@ -9,11 +10,11 @@ export type RiderSheetSignals = Pick<GarageRiderSheet, 'sport' | 'mass' | 'stepM
 
 /** La colonne cardio d'un sport : ses plafonds, le refus d'une saisie, l'import. */
 const heartColumn = (heart: string, error: string) => `
-  <section aria-label="Zones cardiaques">
-    <span class="gr-label">Fréquence cardiaque</span>
+  <section aria-label="${tr('Zones cardiaques')}">
+    <span class="gr-label">${tr('Fréquence cardiaque')}</span>
     <ul class="gr-rows gr-heart" data-r="${heart}"></ul>
     <p class="gr-error" data-r="${error}" role="alert"></p>
-    <button type="button" class="secondary gr-import">Importer…</button>
+    <button type="button" class="secondary gr-import">${tr('Importer…')}</button>
   </section>`;
 
 const stepper = (key: string, label: string, unit: string, minus: string, plus: string, mode = 'numeric') => `
@@ -26,28 +27,28 @@ const stepper = (key: string, label: string, unit: string, minus: string, plus: 
 // Gabarit statique : les valeurs sont posées ensuite (textContent et value).
 const TEMPLATE = `
 <div class="gr-top">
-  <div class="gw-switch" role="group" aria-label="Sport de la fiche" data-r="sports">
-    <button type="button" data-sport="bike">Vélo</button><button type="button" data-sport="run">Course</button>
+  <div class="gw-switch" role="group" aria-label="${tr('Sport de la fiche')}" data-r="sports">
+    <button type="button" data-sport="bike">${tr('Vélo')}</button><button type="button" data-sport="run">${tr('Course')}</button>
   </div>
-  <p class="gr-wkg" data-r="wkgLine"><b data-r="wkg"></b> W/kg</p>
+  <p class="gr-wkg" data-r="wkgLine"><b data-r="wkg"></b> ${tr('W/kg')}</p>
 </div>
 <div class="gr-pane" data-pane="bike">
   <div class="gr-fields">
-    <div class="rider-field"><span class="gr-label">Masse (coureur + vélo)</span>${stepper('mass', 'Masse en kilogrammes', 'kg', 'Masse moins 1 kg', 'Masse plus 1 kg')}</div>
-    <div class="rider-field"><span class="gr-label">FTP</span>${stepper('ftp', 'FTP en watts', 'W', 'FTP moins 1 W', 'FTP plus 1 W')}</div>
+    <div class="rider-field"><span class="gr-label">${tr('Masse (coureur + vélo)')}</span>${stepper('mass', tr('Masse en kilogrammes'), 'kg', tr('Masse moins 1 kg'), tr('Masse plus 1 kg'))}</div>
+    <div class="rider-field"><span class="gr-label">${tr('FTP')}</span>${stepper('ftp', tr('FTP en watts'), 'W', tr('FTP moins 1 W'), tr('FTP plus 1 W'))}</div>
   </div>
-  <p class="note" data-r="massNote" hidden>La masse est figée pendant la sortie.</p>
+  <p class="note" data-r="massNote" hidden>${tr('La masse est figée pendant la sortie.')}</p>
   <div class="gr-columns">
-    <section aria-label="Zones de puissance">
-      <span class="gr-label">Puissance</span>
+    <section aria-label="${tr('Zones de puissance')}">
+      <span class="gr-label">${tr('Puissance')}</span>
       <ul class="gr-zones" data-r="power"></ul>
     </section>${heartColumn('bikeHeart', 'bikeError')}
   </div>
 </div>
 <div class="gr-pane" data-pane="run"><div class="gr-columns">
-  <section aria-label="Zones d’allure">
-    <span class="gr-label">Allure au seuil</span>
-    ${stepper('pace', 'Allure au seuil, minutes et secondes par kilomètre', '/km', 'Seuil plus lent', 'Seuil plus rapide', 'decimal')}
+  <section aria-label="${tr('Zones d’allure')}">
+    <span class="gr-label">${tr('Allure au seuil')}</span>
+    ${stepper('pace', tr('Allure au seuil, minutes et secondes par kilomètre'), '/km', tr('Seuil plus lent'), tr('Seuil plus rapide'), 'decimal')}
     <ul class="gr-rows" data-r="paceZones"></ul>
   </section>
   ${heartColumn('heart', 'error')}
@@ -126,13 +127,13 @@ export class GarageRiderView {
     const last = p.heart.length - 1;
     this.rows(list, p.heart.length, (i) =>
       i < last
-        ? `<li><span>Z${i + 1} <em></em></span><b><input type="text" data-ceiling="${i}" inputmode="numeric" maxlength="3" autocomplete="off" aria-label="Plafond de la zone ${i + 1}, en battements par minute"> bpm</b></li>`
-        : `<li><span>Z${i + 1}</span><b><em></em> bpm et plus</b></li>`,
+        ? `<li><span>Z${i + 1} <em></em></span><b><input type="text" data-ceiling="${i}" inputmode="numeric" maxlength="3" autocomplete="off" aria-label="${tr('Plafond de la zone {zone}, en battements par minute', { zone: i + 1 })}"> bpm</b></li>`
+        : `<li><span>Z${i + 1}</span><b><em></em> ${tr('bpm et plus')}</b></li>`,
     ).forEach((li, i) => {
       const row = p.heart[i]!;
       li.dataset.zone = `z${row.n}`;
       const input = li.querySelector('input');
-      li.querySelector('em')!.textContent = input ? (row.from ? `${row.from} à` : 'jusqu’à') : row.from;
+      li.querySelector('em')!.textContent = input ? (row.from ? tr('{from} à', { from: row.from }) : tr('jusqu’à')) : row.from;
       if (input) this.write(input, row.value ?? '');
     });
     this.el(error).textContent = p.heartError;
@@ -179,7 +180,7 @@ export class GarageRiderView {
     if (!s || (key === 'mass' && s.massLocked)) return;
     const mass = key === 'mass';
     this.wheel.open({
-      title: mass ? 'Masse' : 'FTP',
+      title: mass ? tr('Masse') : 'FTP',
       unit: mass ? 'kg' : 'W',
       ...(mass ? MASS_LIMITS : FTP_LIMITS),
       step: 1,

@@ -1,3 +1,4 @@
+import { tr } from '../shared/i18n/tr';
 import { DEFAULT_LOOK } from '../domain/progress/wardrobe/look';
 import { GarageAttention } from '../app/garage-attention';
 import { GarageDressing } from '../app/garage-dressing';
@@ -217,7 +218,7 @@ export function composeGarageKit(w: Wiring, style: HomeStyle): OpenSlot {
   function labelDoor(): void {
     const soon = w.calendar.today();
     spots.setDot('door', soon);
-    spots.setLabel('door', `La porte du garage : ${soon ? 'un rendez-vous aujourd’hui' : 'rouler avec d’autres'}`);
+    spots.setLabel('door', tr('La porte du garage : {what}', { what: soon ? tr('un rendez-vous aujourd’hui') : tr('rouler avec d’autres') }));
     showMenu();
   }
   let doorOpener: HTMLElement | undefined;
@@ -334,7 +335,7 @@ export function composeGarageKit(w: Wiring, style: HomeStyle): OpenSlot {
     });
     levelRow.hidden = !mine;
     if (!mine) return;
-    levelRow.querySelector('b')!.textContent = `Niveau ${mine.level.level}`;
+    levelRow.querySelector('b')!.textContent = tr('Niveau {level}', { level: mine.level.level });
     levelRow.querySelector('small')!.textContent = toNext(mine.level);
   }
   levelRow.addEventListener('click', () => {
@@ -412,7 +413,7 @@ export function composeGarageKit(w: Wiring, style: HomeStyle): OpenSlot {
         })()
       : null;
     const key = [wo ? value || wo.name : '', notes.today ? 'today' : '', notes.next].filter(Boolean).join('|');
-    view?.setBoardContent(key, { session: content, ...(notes.today ? { kicker: 'Aujourd’hui' } : {}), ...(notes.next ? { next: notes.next } : {}) });
+    view?.setBoardContent(key, { session: content, ...(notes.today ? { kicker: tr('Aujourd’hui') } : {}), ...(notes.next ? { next: notes.next } : {}) });
     stage.write(key);
   };
   w.tripChanged = showBoard;
@@ -714,7 +715,7 @@ export function composeGarageKit(w: Wiring, style: HomeStyle): OpenSlot {
         if (panels.open === 'rider') panels.close();
       },
     },
-    tag: (text) => spots.setLabel('rider', 'Ta fiche de coureur', text),
+    tag: (text) => spots.setLabel('rider', tr('Ta fiche de coureur'), text),
   });
   let riderOpener: HTMLElement | undefined;
   /** Ouvre la fiche si le garage est là ; faux sinon (scène pas prête, accueil caché, départ). */

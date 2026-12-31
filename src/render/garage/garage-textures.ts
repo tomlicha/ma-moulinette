@@ -4,6 +4,7 @@
  * Le contenu arrive déjà calculé (textes, formes du profil) : rien ici ne connaît une séance.
  */
 
+import { tr } from '../../shared/i18n/tr';
 import { OBJECTS } from '../../domain/garage/layout';
 import { posterPalette, type PosterPalette } from './poster-art';
 
@@ -49,10 +50,10 @@ export function drawRecordsPlaque(c: HTMLCanvasElement): void {
   let size = Math.round(H * 0.72);
   g.font = `700 ${size}px ${SANS}`;
   // La police de secours est plus large : resserrée pour rester dans la plaque.
-  const { width } = g.measureText('HALL OF FAME');
+  const { width } = g.measureText(tr('HALL OF FAME'));
   if (width > W * 0.86) size = Math.floor((size * W * 0.86) / width);
   g.font = `700 ${size}px ${SANS}`;
-  g.fillText('HALL OF FAME', W / 2, H * 0.54);
+  g.fillText(tr('HALL OF FAME'), W / 2, H * 0.54);
 }
 
 export interface PosterContent {
@@ -118,10 +119,10 @@ export function drawBoard(c: HTMLCanvasElement, page: BoardPage | null, reveal: 
   if (page?.kicker) write(page.kicker, W * 0.135, 0.1, '#c2410c');
   const bottom = H - (page?.next ? W * 0.18 : W * 0.06);
   if (!content) {
-    write('Sortie libre', top + W * 0.22, 0.145, INK);
+    write(tr('Sortie libre'), top + W * 0.22, 0.145, INK);
     // Sur deux lignes, et resserrées au besoin : la police « feutre » change d'un système à l'autre.
-    write('pas de consigne,', top + W * 0.39, 0.09, '#4a5a78');
-    write('la pente fait le reste', top + W * 0.52, 0.09, '#4a5a78');
+    write(tr('pas de consigne,'), top + W * 0.39, 0.09, '#4a5a78');
+    write(tr('la pente fait le reste'), top + W * 0.52, 0.09, '#4a5a78');
   } else {
     write(content.title, top + W * 0.16, 0.125, INK);
     write(content.sub, top + W * 0.27, 0.08, '#4a5a78');

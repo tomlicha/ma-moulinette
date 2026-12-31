@@ -1,3 +1,4 @@
+import { tr } from '../../shared/i18n/tr';
 import type { GarageObject } from '../../domain/garage/layout';
 
 /** Ce qu'on peut toucher dans le garage : ses objets et le personnage. */
@@ -19,20 +20,20 @@ interface SpotSpec {
 
 /** Du fond vers l'avant : un objet posé devant un autre (l'enveloppe sur le bureau, le personnage) passe dessus. */
 export const SPOTS: Record<GarageSpot, SpotSpec> = {
-  wardrobe: { label: 'La penderie : ta tenue', tag: 'Tenue' },
-  board: { label: 'Le tableau : ta séance', tag: 'Séance' },
-  showcase: { label: 'La vitrine : tes défis', tag: 'Défis' },
-  records: { label: 'La vitrine : le Hall of fame', tag: 'Records' },
-  poster: { label: 'L’affiche : les parcours', tag: 'Parcours' },
-  posterPrev: { label: 'Parcours précédent', tag: 'Précédent' },
-  posterNext: { label: 'Parcours suivant', tag: 'Suivant' },
-  rides: { label: 'Les affiches : les sorties', tag: 'Sorties' },
-  computer: { label: 'L’ordinateur : tes comptes reliés', tag: 'Comptes reliés' },
-  door: { label: 'La porte du garage : rouler avec d’autres', tag: 'Amis' },
-  envelope: { label: 'Nouveautés', tag: 'Nouveautés' },
-  shoes: { label: 'Les chaussures de course', tag: 'Tapis' },
-  bike: { label: 'Le vélo', tag: 'Home trainer' },
-  rider: { label: 'Ta fiche de coureur', tag: 'Moi' },
+  wardrobe: { label: tr('La penderie : ta tenue'), tag: tr('Tenue') },
+  board: { label: tr('Le tableau : ta séance'), tag: tr('Séance') },
+  showcase: { label: tr('La vitrine : tes défis'), tag: tr('Défis') },
+  records: { label: tr('La vitrine : le Hall of fame'), tag: tr('Records') },
+  poster: { label: tr('L’affiche : les parcours'), tag: tr('Parcours') },
+  posterPrev: { label: tr('Parcours précédent'), tag: tr('Précédent') },
+  posterNext: { label: tr('Parcours suivant'), tag: tr('Suivant') },
+  rides: { label: tr('Les affiches : les sorties'), tag: tr('Sorties') },
+  computer: { label: tr('L’ordinateur : tes comptes reliés'), tag: tr('Comptes reliés') },
+  door: { label: tr('La porte du garage : rouler avec d’autres'), tag: tr('Amis') },
+  envelope: { label: tr('Nouveautés'), tag: tr('Nouveautés') },
+  shoes: { label: tr('Les chaussures de course'), tag: tr('Tapis') },
+  bike: { label: tr('Le vélo'), tag: tr('Home trainer') },
+  rider: { label: tr('Ta fiche de coureur'), tag: tr('Moi') },
 };
 
 /** Taille minimale d'une cible tactile, en px. */

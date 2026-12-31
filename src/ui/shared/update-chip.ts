@@ -1,3 +1,4 @@
+import { tr } from '../../shared/i18n/tr';
 import './update-chip.css';
 import type { UpdateState } from '../../app/app-updater';
 
@@ -13,8 +14,8 @@ export function setupUpdateChip(button: HTMLButtonElement, onApply: () => void) 
     set(state: UpdateState): void {
       button.hidden = state === 'none';
       button.disabled = state === 'applying';
-      if (label) label.textContent = state === 'applying' ? 'Mise à jour…' : 'Mettre à jour';
-      button.setAttribute('aria-label', state === 'applying' ? 'Mise à jour en cours' : 'Nouvelle version disponible, mettre à jour');
+      if (label) label.textContent = state === 'applying' ? tr('Mise à jour…') : tr('Mettre à jour');
+      button.setAttribute('aria-label', state === 'applying' ? tr('Mise à jour en cours') : tr('Nouvelle version disponible, mettre à jour'));
     },
   };
 }
