@@ -41,6 +41,8 @@ export function createSegments(accounts: Accounts, store: SegmentStore, clock: (
   async function rider(req: Request): Promise<User | Response> {
     const user = await accounts.userOf(req);
     if (!user) return json({ error: 'not_signed_in' }, 401);
+    // Le compte de démonstration n'entre pas dans les classements.
+    if (user.demo) return json({ error: 'demo_account' }, 403);
     return user.nameConfirmed ? user : json({ error: 'name_pending' }, 403);
   }
 

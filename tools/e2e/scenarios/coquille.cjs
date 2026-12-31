@@ -39,7 +39,26 @@ module.exports = async function coquille({ browser, url }) {
   page.setDefaultTimeout(5000);
   const errors = [];
   watchErrors(page, errors);
-  await page.route('**/api/**', (r) => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ user: null, methods: { strava: true, dev: false } }) }));
+  // Le serveur de comptes : la démonstration est ouverte, son code ouvre le compte.
+  let account = null;
+  await page.route('**/api/**', (r) => {
+    const name = new URL(r.request().url()).pathname.split('/').pop();
+    let status = 200;
+    let body = { user: account, methods: { strava: true, dev: false, demo: true } };
+    if (name === 'demo-login') {
+      const ok = r.request().postDataJSON().code === 'code-e2e';
+      if (ok) account = { id: 'demo', displayName: 'Coureur démo', nameConfirmed: true, demo: true };
+      status = ok ? 200 : 403;
+      body = ok ? { user: account } : { error: 'invalid_code' };
+    }
+    return r.fulfill({ status, contentType: 'application/json', body: JSON.stringify(body) });
+  });
+  const dialogs = [];
+  const answers = ['mauvais', 'code-e2e'];
+  page.on('dialog', (d) => {
+    dialogs.push(d.message());
+    return d.accept(d.type() === 'prompt' ? answers.shift() : undefined);
+  });
   await page.goto(url, { waitUntil: 'load', timeout: 30_000 });
   await sleep(1500);
   await page.evaluate(() => (location.hash = '#appareils'));
@@ -70,7 +89,23 @@ module.exports = async function coquille({ browser, url }) {
   await page.waitForFunction(() => document.getElementById('state').textContent.trim() === 'Connecté');
   await steps.mark('mode démo', { state: 'Connecté', demo: '' });
 
+  // Compte de démonstration (vérification App Store) : un code refusé le dit, le bon ouvre le compte.
+  await page.evaluate(() => (location.hash = '#accueil'));
+  await page.waitForSelector('.account-demo', { state: 'attached' });
+  await page.evaluate(() => document.querySelector('.account-demo').click());
+  await page.waitForFunction(() => !!document.querySelector('.account-demo'));
+  await sleep(500);
+  await page.evaluate(() => document.querySelector('.account-demo').click());
+  await page.waitForSelector('.account-chip', { state: 'attached' });
+  const who = await page.evaluate(() => document.querySelector('.account-who').textContent);
+
   const failures = [...steps.failures];
+  if (!dialogs.includes('Code refusé.')) failures.push(`code refusé non signalé : ${dialogs.join(' | ')}`);
+  if (!who.includes('Coureur démo') || !who.includes('Compte de démonstration')) failures.push(`compte de démonstration : ${who}`);
+  // Le refus du mauvais code est attendu : la page journalise le 403.
+  const unexpected = errors.filter((e) => !e.includes('403'));
+  errors.length = 0;
+  errors.push(...unexpected);
   if (errors.length) failures.push(`erreurs de la page : ${errors.join(' | ')}`);
   await context.close();
   return { trace: { errors, steps: steps.list }, failures };

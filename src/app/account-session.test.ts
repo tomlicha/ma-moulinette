@@ -27,6 +27,10 @@ function setup(over: { state?: AccountState; env?: typeof ANDROID; native?: bool
       server = { kind: 'signed-in', user: user({ displayName: n, nameConfirmed: false }), methods: METHODS };
       return user({ displayName: n, nameConfirmed: false });
     },
+    demoLogin: async () => {
+      server = { kind: 'signed-in', user: user({ demo: true }), methods: METHODS };
+      return user({ demo: true });
+    },
     nativeStravaLogin: async () => true,
     ...over.api,
   };
@@ -143,6 +147,7 @@ describe('AccountSession : connexion Strava par le navigateur', () => {
       saveDisplayName: async () => user(),
       logout: async () => {},
       devLogin: async () => user(),
+      demoLogin: async () => user(),
       nativeStravaLogin: async () => false,
     };
     const session = new AccountSession({ api, store: blocked, env: () => ANDROID, native: false, log: () => {} });
@@ -206,6 +211,22 @@ describe('AccountSession : développement, nom, déconnexion', () => {
     await session.devLogin('x');
     expect(log).toEqual(['compte : connexion de développement refusée (HTTP 403)']);
     expect(session.state.kind).toBe('unavailable');
+  });
+
+  it('code de démonstration : accepté, l’état est relu ; refusé, l’écran le sait', async () => {
+    const { session, log } = setup();
+    expect(await session.demoLogin('bon')).toBe(true);
+    expect(session.state).toMatchObject({ kind: 'signed-in', user: { demo: true } });
+    expect(log).toContain('compte : connecté au compte de démonstration');
+    const refused = setup({
+      api: {
+        demoLogin: async () => {
+          throw new Error('invalid_code');
+        },
+      },
+    });
+    expect(await refused.session.demoLogin('mauvais')).toBe(false);
+    expect(refused.log).toEqual(['compte : code de démonstration refusé (invalid_code)']);
   });
 
   it('saveName() met l’utilisateur à jour sans redemander le nom', async () => {

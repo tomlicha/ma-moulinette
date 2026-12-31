@@ -58,6 +58,20 @@ Aucun contenu sensible. Répondre oui à l'échange entre utilisateurs : les nom
 Ma Moulinette is an indoor cycling training app. It connects over Bluetooth to smart trainers, heart rate monitors and power/cadence sensors (native CoreBluetooth). No account is required; signing in with Strava is optional and only used to upload rides. To try it without a trainer: open the "Appareils" screen (button "Brancher" on the home screen), tap "Mode démo (sans home trainer)", go back home and start the ride. Account deletion: account menu > "Mes données".
 ```
 
+## Compte de démonstration
+
+Apple demande un accès sans compte Strava. Secret du Worker de production, 16 caractères au moins (sans lui, la démonstration est fermée) :
+
+```bash
+npx wrangler secret put DEMO_LOGIN_CODE -c wrangler.app.toml
+```
+
+Dans l'appli : panneau du compte (ordinateur du garage) > « Code de démonstration ». Le compte « Coureur démo » est privé (ni salle en ligne, ni classements, ni amis, ni rendez-vous) ; « Mes données » le supprime, le code le recrée. À ajouter aux notes de vérification :
+
+```
+Demo account (no Strava needed): on the home screen open the computer in the garage, tap "Code de démonstration" and enter: <code>. Account deletion: account menu > "Mes données".
+```
+
 ## Risques connus avant de soumettre
 
 1. **Connexion Strava sans « Se connecter avec Apple »** (règle 4.8).
