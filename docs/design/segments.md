@@ -6,7 +6,7 @@ dit ce qui est en place.
 
 ## En place (lots 1 à 4, 2026-12-30)
 
-- **Catalogue** (`src/domain/segments/catalog.ts`) : 50 segments, des routes et des portions fixes, dont deux tours complets, les 21 virages de l'Alpe et, à Tremblant, des secteurs et des descentes. Placés sur le trajet à
+- **Catalogue** (`src/domain/segments/catalog.ts`) : 51 segments, des routes et des portions fixes, dont deux tours complets, les 21 virages de l'Alpe et, à Tremblant, des secteurs et des descentes. Placés sur le trajet à
   mesure qu'on avance : changer de route au carrefour change ce qui s'annonce.
 - **Arches** (`src/render/world/segment-arches.ts`) : départ et arrivée, avec une ligne au sol (blanche au départ, à damier
   à l'arrivée), visibles à 600 m, et des **barrières** des deux côtés sur les 50 m avant la ligne (`barrier.ts`). Près du
@@ -65,9 +65,12 @@ Demande de Tom : le segment du chemin Duplessis n'était pas le bon, et le reste
 | Montée Ryan vers le village | secteur | `ryan` 9340 → 100 (retour) | 9,2 km | l'aller, retourné |
 | Chemin Duplessis | montée | `duplessis` 1870 → 5350 | 3,5 km, 2,5 % | Strava 7405578 |
 | Chemin Duplessis jusqu'au demi-tour | secteur | `duplessis` 30 → 8780 | 8,8 km, +106 m | demande de Tom |
+| Chemin Duplessis aller-retour | aller-retour | `duplessis` 30 → bout → 30 | 17,6 km | demande de Tom |
 | Raidillon Duplessis | montée | `duplessis` 5700 → 5520 (retour) | 180 m, 8,3 % | Strava 10067711 (13,7 % sur Strava : notre profil est lissé) |
 | Descente Duplessis | descente | `duplessis` 5350 → 2630 (retour) | 2,7 km, −3,1 % | profil mesuré |
 
+- **Aller-retour** : en fond lui aussi, avec son propre chrono, car il part de la même ligne que la montée jusqu'au
+  demi-tour. Il est posé au fur et à mesure, comme un tour complet.
 - L'ancien « Chemin Duplessis » (380 m, `duplessis`) est remplacé : il n'avait aucun temps.
 - **Secteurs et descentes** : comme un tour complet, un chrono en fond (un par sorte), rien à l'écran en route, ni arche ni
   maillot, pas d'aspiration coupée. Les montées ont leur arche et leur maillot à pois, comme ailleurs.

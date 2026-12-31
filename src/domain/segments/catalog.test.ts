@@ -11,11 +11,11 @@ describe('le catalogue des segments', () => {
       mur: [1300, 94], polytechnique: [650, 39], pagnuelo: [490, 40], 'tour-velodrome': [503, 0],
       'duplessis-montee': [3480, 87], 'duplessis-raidillon': [180, 15], 'cote-117': [2040, 96], 'cote-ryan': [700, 33],
       'secteur-117-labelle': [21_610, 6], 'secteur-117-tremblant': [21_610, -6], 'secteur-ryan-117': [9240, -11], 'secteur-ryan-village': [9240, 11],
-      'duplessis-demi-tour': [8750, 106],
+      'duplessis-demi-tour': [8750, 106], 'duplessis-aller-retour': [17_593, 0],
       'descente-117': [2040, -96], 'descente-ryan': [700, -33], 'descente-duplessis': [2720, -84],
     });
-    expect(SEGMENTS).toHaveLength(50);
-    expect(new Set(SEGMENTS.map((s) => s.id)).size).toBe(50);
+    expect(SEGMENTS).toHaveLength(51);
+    expect(new Set(SEGMENTS.map((s) => s.id)).size).toBe(51);
   });
 
   it('la montée de l’Alpe est celle des courses : 13,8 km de la vraie D 211, sous un nouvel identifiant', () => {
@@ -60,9 +60,18 @@ describe('le catalogue des segments', () => {
     expect(segmentById('duplessis-raidillon')!.legs).toEqual([{ edgeId: 'tremblant-duplessis', forward: false, from: 5520, to: 5700 }]);
   });
 
+  it('Tremblant : l’aller-retour du Duplessis va au bout du chemin et revient à la ligne de départ', () => {
+    const { legs } = segmentById('duplessis-aller-retour')!;
+    const end = WORLDS.edges.get('tremblant-duplessis')!.lengthM;
+    expect(legs).toEqual([
+      { edgeId: 'tremblant-duplessis', forward: true, from: 30, to: end },
+      { edgeId: 'tremblant-duplessis', forward: false, from: 30, to: end },
+    ]);
+  });
+
   it('les sprints et les secteurs sont plats, les montées et les virages montent, les descentes descendent', () => {
     const slope = (pct: number) => (pct > 1.5 ? 'up' : pct < -1.5 ? 'down' : 'flat');
-    const expected = { climb: 'up', bend: 'up', sprint: 'flat', sector: 'flat', descent: 'down' } as const;
+    const expected = { climb: 'up', bend: 'up', sprint: 'flat', sector: 'flat', descent: 'down', 'round-trip': 'flat' } as const;
     for (const s of SEGMENTS) if (s.kind !== 'lap') expect([s.id, slope(segmentGradePct(s))]).toEqual([s.id, expected[s.kind]]);
   });
 
@@ -89,6 +98,7 @@ describe('le catalogue des segments', () => {
     ['les virages entre eux', ['bend']],
     ['les secteurs entre eux', ['sector']],
     ['les descentes entre elles', ['descent']],
+    ['les allers-retours entre eux', ['round-trip']],
   ])('%s ne se chevauchent jamais : un seul chrono les suit', (_, kinds) => {
     const legs = SEGMENTS.filter((s) => kinds.includes(s.kind)).flatMap((s) => s.legs.map((l) => ({ id: s.id, ...l })));
     for (const a of legs)

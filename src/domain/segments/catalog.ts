@@ -8,10 +8,10 @@ import { guideSteps } from '../course/network';
  */
 /**
  * `lap` : le tour complet d'un circuit ; `bend` : un virage de l'Alpe d'Huez au suivant ; `sector` : une longue portion
- * roulante ; `descent` : une descente. Tous se chronomètrent en fond, par-dessus les montées et les sprints, et ne donnent
- * pas de maillot.
+ * roulante ; `descent` : une descente ; `round-trip` : une route à l'aller puis au retour. Tous se chronomètrent en fond,
+ * par-dessus les montées et les sprints, et ne donnent pas de maillot.
  */
-export type SegmentKind = 'climb' | 'sprint' | 'lap' | 'bend' | 'sector' | 'descent';
+export type SegmentKind = 'climb' | 'sprint' | 'lap' | 'bend' | 'sector' | 'descent' | 'round-trip';
 /** Une montée ou un sprint : annoncé, suivi à l'écran, avec son arche et son maillot. */
 export type SectionKind = 'climb' | 'sprint';
 export const isSection = (kind: SegmentKind): kind is SectionKind => kind === 'climb' || kind === 'sprint';
@@ -41,6 +41,12 @@ const sprint = (id: string, name: string, area: SegmentArea, ...legs: SegmentLeg
 const back = (edgeId: string, from: number, to: number): SegmentLeg => ({ edgeId, forward: false, from, to });
 const sector = (id: string, name: string, area: SegmentArea, leg: SegmentLeg): Segment => ({ id, name, kind: 'sector', area, legs: [leg] });
 const descent = (id: string, name: string, area: SegmentArea, leg: SegmentLeg): Segment => ({ id, name, kind: 'descent', area, legs: [leg] });
+
+/** Une route de la ligne `lineM` jusqu'à son bout, puis retour à la même ligne. */
+const roundTrip = (id: string, name: string, area: SegmentArea, edgeId: string, lineM: number): Segment => {
+  const end = WORLDS.edges.get(edgeId)!.lengthM;
+  return { id, name, kind: 'round-trip', area, legs: [on(edgeId, lineM, end), back(edgeId, lineM, end)] };
+};
 
 /** La ligne d'un tour complet, sur sa première route, en m : sous l'arche d'arrivée du parcours, juste après son départ. */
 export const LAP_LINE_M = 22;
@@ -89,6 +95,7 @@ export const SEGMENTS: readonly Segment[] = [
   climb('duplessis-montee', 'Chemin Duplessis', 'tremblant', on('tremblant-duplessis', 1870, 5350)),
   // Tout l'aller, du début du chemin au demi-tour de Lac-Supérieur (à 50 m près) : en fond, la côte ci-dessus à l'écran.
   sector('duplessis-demi-tour', 'Chemin Duplessis jusqu’au demi-tour', 'tremblant', on('tremblant-duplessis', 30, 8780)),
+  roundTrip('duplessis-aller-retour', 'Chemin Duplessis aller-retour', 'tremblant', 'tremblant-duplessis', 30),
   // Au retour, le mur le plus raide du chemin (Strava 10067711).
   climb('duplessis-raidillon', 'Raidillon Duplessis', 'tremblant', back('tremblant-duplessis', 5520, 5700)),
   descent('descente-duplessis', 'Descente Duplessis', 'tremblant', back('tremblant-duplessis', 2630, 5350)),
