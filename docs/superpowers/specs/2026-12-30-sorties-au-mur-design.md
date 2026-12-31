@@ -81,6 +81,13 @@ Précisé à la construction du lot 2 :
 
 Sur mes sorties seulement. Une image de 1080 × 1440, dessinée par la page, sans serveur : le paysage, le titre, le jour, l'heure, le parcours, la durée, « Organisée par » mon nom, « ma moulinette ». Sur téléphone, la feuille de partage ; sinon, un fichier téléchargé.
 
+Précisé à la construction du lot 3 :
+
+- L'image dit la date entière (« Samedi 2 janvier »), jamais « Demain », et ne porte pas de pastille.
+- Salle ouverte, « Entrer » ou « Brancher » garde l'orange ; l'affiche passe en icône à côté de l'agenda.
+- La feuille de partage refusée par le navigateur : le fichier est téléchargé à la place.
+- Dans l'application iPhone et iPad, sans feuille de partage de fichier, la barre le dit : un lien n'y télécharge rien.
+
 ## Partir tout de suite (lot 4)
 
 « Quand » offre aussi « Dans 5 min » et « Dans 10 min ». **Proposition à confirmer** : ces sorties sont des rendez-vous comme les autres (affiche, invitations, enseigne), en abaissant côté serveur le délai minimum de 30 minutes. Les séances créées dans « Rouler avec d'autres » continuent d'exister ; elles ne sont pas au mur.
