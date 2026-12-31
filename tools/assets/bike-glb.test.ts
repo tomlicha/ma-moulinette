@@ -56,3 +56,14 @@ describe('bike-classic.glb', () => {
     }
   });
 });
+
+describe('wheels-deep.glb', () => {
+  it('deux roues maillées, chacune à la place de celle du vélo de route', async () => {
+    const all = await nodes('wheels-deep');
+    const road = await nodes();
+    for (const name of [BIKE_NODE.frontWheel, BIKE_NODE.rearWheel]) {
+      expect(all.get(name)!.getMesh(), name).toBeTruthy();
+      all.get(name)!.getTranslation().forEach((v, i) => expect(v, name).toBeCloseTo(road.get(name)!.getTranslation()[i]!, 3));
+    }
+  });
+});

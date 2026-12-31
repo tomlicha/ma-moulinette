@@ -1,6 +1,6 @@
 /**
  * Génère les modèles 3D du projet dans `src/assets/` (fichiers versionnés ; Vite les publie sous un nom à empreinte).
- * Lancer : `npm run assets` (tous), ou `npm run assets -- runner` (seulement ceux nommés : bike, bike-tri, bike-classic, avatar, runner, garage, shoes, helmet-climb, helmet-chrono, helmet-screen, helmet-leather, helmet-retro, helmet-tt89).
+ * Lancer : `npm run assets` (tous), ou `npm run assets -- runner` (seulement ceux nommés : bike, bike-tri, bike-classic, wheels-deep, avatar, runner, garage, shoes, helmet-climb, helmet-chrono, helmet-screen, helmet-leather, helmet-retro, helmet-tt89).
  */
 import { mkdir } from 'node:fs/promises';
 import { buildAvatar } from './avatar.ts';
@@ -12,6 +12,7 @@ import { LEATHER } from './helmet-cage.ts';
 import { CHRONO, CLIMB, PURSUIT, RETRO, SCREEN, helmetShell } from './helmet.ts';
 import { shoePair } from './running-shoe.ts';
 import { buildTriBike } from './tri-bike.ts';
+import { buildDeepWheels } from './wheels-deep.ts';
 
 const OUT = new URL('../../src/assets/', import.meta.url);
 await mkdir(OUT, { recursive: true });
@@ -39,6 +40,13 @@ if (wanted('bike-classic')) {
   const classic = await buildClassicBike(path('bike-classic.glb'));
   const classicTris = Object.values(classic.parts).reduce((a, b) => a + b, 0);
   console.log(`bike-classic.glb ${kb(classic.bytes)}  ${classicTris} triangles`, classic.parts);
+}
+
+// Les roues « Carbone profondes », en vente à la boutique : chargées seulement quand on les porte.
+if (wanted('wheels-deep')) {
+  const deep = await buildDeepWheels(path('wheels-deep.glb'));
+  const deepTris = Object.values(deep.parts).reduce((a, b) => a + b, 0);
+  console.log(`wheels-deep.glb ${kb(deep.bytes)}  ${deepTris} triangles`, deep.parts);
 }
 
 if (wanted('avatar')) {
