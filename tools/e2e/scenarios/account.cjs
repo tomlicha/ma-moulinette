@@ -272,6 +272,9 @@ module.exports = async function account({ playwright, browser, url }) {
     const goToSeances = async () => {
       await page.evaluate(() => (location.hash = '#seances'));
       await waitFor(() => !document.querySelector('[data-view="seances"]').hidden);
+      // La feuille de style de l'écran vient avec l'éditeur, chargé à la demande (ui/editor/lazy-editor.ts) : on mesure
+      // l'écran habillé. Safari n'a pas `requestIdleCallback`, l'éditeur n'y arrive qu'1,5 s après le lancement.
+      await waitFor(() => getComputedStyle(document.querySelector('[data-view="seances"] .sea')).display === 'grid');
       await sleep(300);
     };
     const whole = async (label) => {
