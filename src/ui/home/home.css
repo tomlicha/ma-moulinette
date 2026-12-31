@@ -721,11 +721,16 @@ button.home-ride[data-act=wait] { cursor: progress; opacity: .7; }
 .seo-faq details[open] summary::after { content: '−'; }
 .seo-faq details p { max-width: 76ch; margin: -4px 32px 18px 4px; color: #4F5865; line-height: 1.6; }
 .seo-content a { color: #9A3108; }
+.seo-guides { max-width: 860px; margin: 48px auto 0; }
+.seo-guides h2 { margin: 0 0 14px; text-align: center; color: #14171A; font: 700 2rem/1.1 'Barlow Condensed', 'Arial Narrow', system-ui, sans-serif; }
+.seo-guides ul { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin: 0; padding: 0; list-style: none; }
+.seo-guides a { display: flex; align-items: center; min-height: 48px; padding: 8px 16px; border: 1px solid rgb(90 60 30 / .14); border-radius: 14px; background: #fff; font-weight: 600; }
 @media (max-width: 700px) {
   .seo-content { padding: 38px 16px 76px; }
   .seo-features { grid-template-columns: 1fr; }
   .seo-features article { padding: 18px 20px; }
   .seo-faq { margin-top: 36px; }
+  .seo-guides ul { grid-template-columns: 1fr; }
 }
 
 /* Le départ vers la route : ligne d'attente, « Annuler » et lumière du dehors. */

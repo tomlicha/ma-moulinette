@@ -24,7 +24,7 @@ const PREFIX = 'ma-moulinette-app-';
 const CACHE = PREFIX + VERSION;
 const SHELL = '/';
 /** Pages à part, hors de l'application (public/) : elles viennent du réseau, jamais remplacées par index.html. */
-const OWN_PAGES = /^\/(confidentialite|conditions)(\.html)?\/?$/;
+const OWN_PAGES = /^\/(confidentialite|conditions|application-home-trainer-gratuite|home-trainer-ipad-iphone|home-trainers-compatibles|seances-zwo-erg-mrc)(\.html)?\/?$/;
 
 /**
  * Une réponse est bonne si elle est en 200 et si c'est bien le fichier demandé. Le serveur répond index.html en 200 à

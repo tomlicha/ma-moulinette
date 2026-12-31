@@ -24,7 +24,7 @@ const BUNDLE = {
 };
 
 describe('precacheManifest', () => {
-  const pub = publicDir({ 'favicon.svg': '<svg/>', 'strava/logo.svg': '<svg/>', _headers: 'x', 'robots.txt': 'x', 'og-image.jpg': 'x', 'confidentialite.html': 'x', 'conditions.html': 'x' });
+  const pub = publicDir({ 'favicon.svg': '<svg/>', 'strava/logo.svg': '<svg/>', _headers: 'x', 'robots.txt': 'x', 'og-image.jpg': 'x', 'confidentialite.html': 'x', 'conditions.html': 'x', 'home-trainers-compatibles.html': 'x', 'seances-zwo-erg-mrc.html': 'x', 'home-trainer-ipad-iphone.html': 'x', 'application-home-trainer-gratuite.html': 'x', 'pages.css': 'x' });
 
   it('liste la page, les fichiers du paquet et ceux de public/, sans cartes de sources, polices .woff ni sons des lieux', () => {
     const { urls } = precacheManifest(BUNDLE, pub);
@@ -117,10 +117,11 @@ describe('sw.js', () => {
     expect(w.network).toEqual([]);
   });
 
-  it('laisse les pages légales au réseau, sous leurs deux adresses', async () => {
+  it('laisse les pages légales et de contenu au réseau, sous leurs deux adresses', async () => {
     const w = runWorker(['/']);
     await w.lifecycle('install');
-    for (const path of ['confidentialite', 'confidentialite.html', 'conditions', 'conditions.html']) {
+    const pages = ['confidentialite', 'conditions', 'application-home-trainer-gratuite', 'home-trainer-ipad-iphone', 'home-trainers-compatibles', 'seances-zwo-erg-mrc'];
+    for (const path of pages.flatMap((p) => [p, `${p}.html`])) {
       expect(await w.request(`https://app.test/${path}`, { mode: 'navigate' })).toBeUndefined();
     }
   });
