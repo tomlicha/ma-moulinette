@@ -889,9 +889,10 @@ module.exports = async function calendar({ browser, url }) {
     await act('send');
     await hasActs('plug,invite,cancel,poster,ics');
     await mark('partie : sa salle est ouverte, au mur', (s) => {
-      const inMin = (posts.at(-1)?.create?.startAt - Date.now()) / 60_000;
+      const create = posts.at(-1)?.create;
+      const inMin = (create?.startAt - Date.now()) / 60_000;
       if (!(inMin > 3 && inMin <= 6)) return `départ dans ${inMin} min`;
-      if (s.title !== 'Balade libre' || s.main !== 'Brancher' || !/Départ/.test(s.chosen ?? '')) return `barre = ${s.title}, bouton = ${s.main}, affiche = ${s.chosen}`;
+      if (s.title !== create.workout.name || s.main !== 'Brancher' || !/Départ/.test(s.chosen ?? '')) return `barre = ${s.title}, bouton = ${s.main}, affiche = ${s.chosen}`;
     });
     events.splice(events.findIndex((e) => e.id === 'e-soon'), 1);
     newId = 'e-new';
