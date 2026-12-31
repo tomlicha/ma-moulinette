@@ -176,5 +176,6 @@ export function panelScreen(at: { friends: boolean; listing: boolean; planning: 
 }
 
 /** L'aide du formulaire : comment on roulera, d'après la « séance » choisie. */
-export const planHint = (workoutValue: string): string =>
-  `La salle ouvre 10 minutes avant. ${baladeFromValue(workoutValue) ? 'Chacun roule avec ses watts ; ceux de derrière sont aidés.' : 'Le groupe roule à ton allure (ta FTP et ton poids d’aujourd’hui).'}`;
+/** `soon` : la sortie part dans quelques minutes, sa salle n'attend pas. */
+export const planHint = (workoutValue: string, soon = false): string =>
+  `La salle ouvre ${soon ? 'tout de suite' : '10 minutes avant'}. ${baladeFromValue(workoutValue) ? 'Chacun roule avec ses watts ; ceux de derrière sont aidés.' : 'Le groupe roule à ton allure (ta FTP et ton poids d’aujourd’hui).'}`;

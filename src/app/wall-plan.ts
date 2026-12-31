@@ -2,7 +2,7 @@ import type { EventVisibility } from '../shared/protocol/events';
 
 /** Les choix de « Proposer une sortie », tels qu'on les saisit. */
 export interface PlanDraft {
-  /** « AAAA-MM-JJ ». */
+  /** « AAAA-MM-JJ », ou un raccourci (« in:5 ») : l'heure ne compte alors pas. */
   date: string;
   /** « HH:MM ». */
   time: string;

@@ -14,3 +14,12 @@ export function planDays(now: number): string[] {
   }
   return days;
 }
+
+/** « Dans 5 min », « Dans 10 min » : à la place d'un jour, dans le brouillon de « Proposer ». */
+export const SOON_VALUES = ['in:5', 'in:10'];
+
+/** Le départ d'un de ces raccourcis, à la minute qui suit ; `undefined` si `value` est un jour. */
+export function soonStart(value: string, now: number): number | undefined {
+  if (!SOON_VALUES.includes(value)) return undefined;
+  return Math.ceil((now + Number(value.slice(3)) * 60_000) / 60_000) * 60_000;
+}

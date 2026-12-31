@@ -4,7 +4,7 @@ import { inviteState, type Guest, type InviteFlow } from '../app/invite-flow';
 import { WallInvite } from '../app/wall-invite';
 import { WallPlan, type PlanDraft } from '../app/wall-plan';
 import { invitable } from '../domain/group/calendar';
-import { planDays } from '../domain/group/plan-days';
+import { planDays, SOON_VALUES } from '../domain/group/plan-days';
 import type { Workout } from '../domain/workout/model';
 import type { GroupEvent } from '../infra/net/events-protocol';
 import type { FriendsResult } from '../infra/net/friends';
@@ -132,7 +132,8 @@ export function composeWallForms(root: HTMLElement, host: WallFormsHost, on: Wal
               days: dayOptions(planDays(now), now),
               workouts: form.workouts,
               courses: form.courses,
-              hint: planHint(p.draft.workoutValue),
+              hint: planHint(p.draft.workoutValue, SOON_VALUES.includes(p.draft.date)),
+              soon: SOON_VALUES.includes(p.draft.date),
               error: p.error,
               sending: p.sending,
             }

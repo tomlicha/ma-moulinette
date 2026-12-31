@@ -8,6 +8,8 @@ export interface PlanBarState {
   days: readonly { value: string; label: string }[];
   workouts: readonly { value: string; label: string }[];
   courses: readonly { id: string; name: string }[];
+  /** « Dans 5 min » : il n'y a pas d'heure à donner. */
+  soon: boolean;
   /** Au-dessus du mur : comment on roulera, ou pourquoi la sortie n'est pas prise. */
   hint: string;
   error?: string | undefined;
@@ -107,6 +109,7 @@ export class PlanBarView {
       this.written.set(control, value);
       if (control.value !== value) control.value = value;
     }
+    this.time.hidden = s.soon;
     const hint = s.error ?? s.hint;
     if (this.hint.textContent !== hint) this.hint.textContent = hint;
     this.hint.classList.toggle('wall-hint-error', s.error !== undefined);

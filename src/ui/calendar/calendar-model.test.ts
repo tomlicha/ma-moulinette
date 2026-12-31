@@ -144,5 +144,6 @@ describe('planHint', () => {
   it('dit comment on roulera : à l’allure du créateur, ou en balade', () => {
     expect(planHint('lib:1')).toBe('La salle ouvre 10 minutes avant. Le groupe roule à ton allure (ta FTP et ton poids d’aujourd’hui).');
     expect(planHint('balade:3600')).toBe('La salle ouvre 10 minutes avant. Chacun roule avec ses watts ; ceux de derrière sont aidés.');
+    expect(planHint('lib:1', true)).toBe('La salle ouvre tout de suite. Le groupe roule à ton allure (ta FTP et ton poids d’aujourd’hui).');
   });
 });

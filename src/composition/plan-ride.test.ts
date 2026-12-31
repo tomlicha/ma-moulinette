@@ -29,6 +29,12 @@ describe('programmer une sortie', () => {
     expect([sent.workout.name.length, sent.workout.description!.length]).toEqual([80, 400]);
   });
 
+  it('« Dans 10 min » : l’heure se compte à l’envoi, quoi que dise la case cachée', async () => {
+    const { create, deps } = setup();
+    expect(await planRide(deps, { ...DRAFT, date: 'in:10', time: '' })).toMatchObject({ ok: true });
+    expect(create.mock.calls[0]![0].startAt).toBe(deps.now() + 10 * 60_000);
+  });
+
   it('un départ trop proche ou trop loin ne part pas, et on dit pourquoi', async () => {
     const { create, deps } = setup();
     expect(await planRide(deps, { ...DRAFT, date: '2027-01-09', time: '12:04' })).toEqual({ ok: false, error: 'Choisis une heure au moins 5 minutes à l’avance.' });
