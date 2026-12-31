@@ -92,7 +92,7 @@ export function parseStart(date: string, time: string): number | undefined {
 
 export function startError(startAt: number | undefined, now: number): string | undefined {
   if (startAt === undefined) return 'Choisis une date et une heure.';
-  if (startAt < now + MIN_AHEAD_MS) return 'Choisis une heure au moins 30 minutes à l’avance.';
+  if (startAt < now + MIN_AHEAD_MS) return `Choisis une heure au moins ${MIN_AHEAD_MS / 60_000} minutes à l’avance.`;
   if (startAt > now + MAX_AHEAD_MS) return 'Pas plus de 60 jours à l’avance.';
   return undefined;
 }
@@ -175,6 +175,6 @@ export function panelScreen(at: { friends: boolean; listing: boolean; planning: 
   return { screen: 'friends', title: 'Avec les amis', back: false };
 }
 
-/** L'aide du formulaire : comment on roulera, d'après la « séance » choisie. */
-export const planHint = (workoutValue: string): string =>
-  `La salle ouvre 10 minutes avant. ${baladeFromValue(workoutValue) ? 'Chacun roule avec ses watts ; ceux de derrière sont aidés.' : 'Le groupe roule à ton allure (ta FTP et ton poids d’aujourd’hui).'}`;
+/** L'aide du formulaire : comment on roulera, d'après la « séance » choisie. `soon` : sa salle n'attend pas. */
+export const planHint = (workoutValue: string, soon = false): string =>
+  `La salle ouvre ${soon ? 'tout de suite' : '10 minutes avant'}. ${baladeFromValue(workoutValue) ? 'Chacun roule avec ses watts ; ceux de derrière sont aidés.' : 'Le groupe roule à ton allure (ta FTP et ton poids d’aujourd’hui).'}`;

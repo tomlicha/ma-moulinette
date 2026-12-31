@@ -29,9 +29,21 @@ describe('programmer une sortie', () => {
     expect([sent.workout.name.length, sent.workout.description!.length]).toEqual([80, 400]);
   });
 
+  it('« Dans 10 min » : l’heure se compte à l’envoi, quoi que dise la case cachée', async () => {
+    const { create, deps } = setup();
+    expect(await planRide(deps, { ...DRAFT, date: 'in:10', time: '' })).toMatchObject({ ok: true });
+    expect(create.mock.calls[0]![0].startAt).toBe(deps.now() + 10 * 60_000);
+  });
+
+  it('« Dans 5 min » envoyé pile à la minute passe, même si l’horloge avance pendant l’envoi', async () => {
+    const { deps } = setup();
+    let now = deps.now();
+    expect(await planRide({ ...deps, now: () => now++ }, { ...DRAFT, date: 'in:5' })).toMatchObject({ ok: true });
+  });
+
   it('un départ trop proche ou trop loin ne part pas, et on dit pourquoi', async () => {
     const { create, deps } = setup();
-    expect(await planRide(deps, { ...DRAFT, date: '2027-01-09', time: '12:20' })).toEqual({ ok: false, error: 'Choisis une heure au moins 30 minutes à l’avance.' });
+    expect(await planRide(deps, { ...DRAFT, date: '2027-01-09', time: '12:04' })).toEqual({ ok: false, error: 'Choisis une heure au moins 5 minutes à l’avance.' });
     expect(await planRide(deps, { ...DRAFT, date: '2027-04-09' })).toEqual({ ok: false, error: 'Pas plus de 60 jours à l’avance.' });
     expect(await planRide(deps, { ...DRAFT, time: '' })).toEqual({ ok: false, error: 'Choisis une date et une heure.' });
     expect(create).not.toHaveBeenCalled();

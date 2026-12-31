@@ -28,6 +28,8 @@ Tom veut une meilleure façon de gérer les sorties de groupe : **des affiches, 
 
 - Jusqu'à trois affiches sont accrochées au mur de droite, les prochaines sorties d'abord. On les voit en biais : on reconnaît le paysage, pas le texte.
 - Les toucher mène au mur, comme « Amis ».
+- Sans aucune sortie (compte connecté), l'affiche « + Proposer une sortie » prend la première place et se voit dès le repos ; la toucher mène au mur. Demande de Tom, 31 décembre : avant, le mur restait nu.
+- Les affiches laissent un espace avec le coin du fond. Seule, « + » glisse au milieu du mur quand on se tourne vers lui ; au repos elle reste près du coin, où le bouton du son ne la cache pas (demande de Tom, 31 décembre).
 - La porte garde son enseigne et les noms des amis. Le menu peut couvrir le haut des affiches.
 
 ## Face au mur
@@ -81,9 +83,22 @@ Précisé à la construction du lot 2 :
 
 Sur mes sorties seulement. Une image de 1080 × 1440, dessinée par la page, sans serveur : le paysage, le titre, le jour, l'heure, le parcours, la durée, « Organisée par » mon nom, « ma moulinette ». Sur téléphone, la feuille de partage ; sinon, un fichier téléchargé.
 
+Précisé à la construction du lot 3 :
+
+- L'image dit la date entière (« Samedi 2 janvier »), jamais « Demain », et ne porte pas de pastille.
+- Salle ouverte, « Entrer » ou « Brancher » garde l'orange ; l'affiche passe en icône à côté de l'agenda.
+- La feuille de partage refusée par le navigateur : le fichier est téléchargé à la place.
+- Dans l'application iPhone et iPad, sans feuille de partage de fichier, la barre le dit : un lien n'y télécharge rien.
+
 ## Partir tout de suite (lot 4)
 
-« Quand » offre aussi « Dans 5 min » et « Dans 10 min ». **Proposition à confirmer** : ces sorties sont des rendez-vous comme les autres (affiche, invitations, enseigne), en abaissant côté serveur le délai minimum de 30 minutes. Les séances créées dans « Rouler avec d'autres » continuent d'exister ; elles ne sont pas au mur.
+« Quand » offre aussi « Dans 5 min » et « Dans 10 min ». Confirmé par Tom le 31 décembre : ces sorties sont des rendez-vous comme les autres (affiche, invitations, enseigne), en abaissant côté serveur le délai minimum de 30 minutes. Les séances créées dans « Rouler avec d'autres » continuent d'exister ; elles ne sont pas au mur.
+
+Précisé à la construction du lot 4 :
+
+- Un seul délai minimum, 5 minutes, pour tous les rendez-vous : une heure tapée à la main aussi, au mur comme au panneau.
+- L'heure de « Dans 5 min » se compte à l'envoi, à la minute ronde : celle qui suit, ou celle d'avant si la salle n'ouvrait alors pas tout de suite. Le serveur tolère 2 minutes d'écart.
+- La salle d'une telle sortie est ouverte aussitôt : la barre offre « Entrer » (ou « Brancher »).
 
 ## Ce qui ne change pas
 

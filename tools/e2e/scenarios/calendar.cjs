@@ -32,8 +32,10 @@ module.exports = async function calendar({ browser, url }) {
   const posts = [];
   let online = []; // mes amis en ligne : la liste du compte et la réponse de la salle
   let away = []; // mes amis hors ligne : dans la liste du compte seulement
+  /** L'identifiant de la prochaine sortie prise : un autre pour une seconde, la page garde la première jusqu'à sa relecture. */
+  let newId = 'e-new';
   const apply = (body) => {
-    if (body.create) events.push({ ...base, ...body.create, id: 'e-new', name: USER.displayName, mine: true, joined: true, riders: [USER.displayName] });
+    if (body.create) events.push({ ...base, ...body.create, id: newId, name: USER.displayName, mine: true, joined: true, riders: [USER.displayName] });
     const invited = body.invite && events.find((x) => x.id === body.invite.id);
     if (invited) invited.asked = [...(invited.asked ?? []), body.invite.userId];
     const declined = body.decline && events.find((x) => x.id === body.decline);
@@ -81,6 +83,10 @@ module.exports = async function calendar({ browser, url }) {
       };
       // La carte des nouveautés, fenêtre par-dessus l'accueil, prendrait le focus et le premier Échap.
       for (const mark of ['announced', 'read']) localStorage.setItem(`mamoulinette.whatsnew.${mark}`, '9999-12-31');
+      // La feuille de partage du téléphone, qu'aucun navigateur de test n'ouvre : elle garde les fichiers qu'on lui tend.
+      window.__shared = [];
+      Object.defineProperty(navigator, 'canShare', { configurable: true, value: (data) => !!data.files?.length });
+      Object.defineProperty(navigator, 'share', { configurable: true, value: async (data) => void window.__shared.push(data.files[0]) });
       const planned = (id, name, n, power) => ({ id, name, blocks: [{ type: 'steady', durationS: 3600, power }], source: { provider: 'nolio', externalId: id, scheduledAt: dayIn(n) }, updatedAt: Date.now() });
       if (!localStorage.getItem('mamoulinette.workouts')) localStorage.setItem('mamoulinette.workouts', JSON.stringify([planned('w1', 'Endurance 1 h', 0, 0.65), planned('w2', 'Seuil', 3, 0.98)]));
     });
@@ -301,7 +307,7 @@ module.exports = async function calendar({ browser, url }) {
   await page.fill('#calendar-panel [data-c="time"]', past.time);
   await tap('#calendar-panel [data-c="submit"]');
   await steps.mark('programmer : une heure passée est refusée, rien n’est envoyé', (s) => {
-    if (!/30 minutes/.test(s.formError ?? '')) return `erreur = ${s.formError}`;
+    if (!/5 minutes/.test(s.formError ?? '')) return `erreur = ${s.formError}`;
     if (posts.length !== sent) return `envoi = ${JSON.stringify(posts.at(-1))}`;
     return fits(s);
   });
@@ -669,6 +675,37 @@ module.exports = async function calendar({ browser, url }) {
     };
     const poster = (i) => page.evaluate((n) => document.querySelectorAll('#garage-wall .wall-poster')[n].click(), i);
     const act = (name) => tap(`#garage-wall .wall-btn[data-act="${name}"]`);
+    /**
+     * L'image de ma sortie, telle qu'on la reçoit : partagée sur un écran tactile, téléchargée à la souris. Le bouton est
+     * touché deux fois de suite : une seule image doit partir (`count`).
+     */
+    const takePoster = async () => {
+      const touch = await page.evaluate(() => matchMedia('(pointer: coarse)').matches);
+      const downloads = [];
+      const keep = (download) => downloads.push(download);
+      page.on('download', keep);
+      const first = touch ? undefined : page.waitForEvent('download', { timeout: 15_000 });
+      await page.evaluate(() => {
+        const button = document.querySelector('#garage-wall .wall-btn[data-act="poster"]');
+        button.click();
+        button.click();
+      });
+      if (touch) await waitFor(page, () => window.__shared.length > 0);
+      else await first;
+      await sleep(1500);
+      page.off('download', keep);
+      if (touch) {
+        return page.evaluate(async () => {
+          const files = window.__shared.splice(0);
+          const image = await createImageBitmap(files[0]);
+          return { name: files[0].name, type: files[0].type, w: image.width, h: image.height, shared: true, count: files.length };
+        });
+      }
+      const png = fs.readFileSync(await downloads[0].path());
+      return { name: downloads[0].suggestedFilename(), type: 'image/png', w: png.readUInt32BE(16), h: png.readUInt32BE(20), shared: false, count: downloads.length };
+    };
+    /** L'affiche d'une sortie, par son nom : leur ordre suit l'heure de départ. */
+    const posterNamed = (name) => page.evaluate((n) => [...document.querySelectorAll('#garage-wall .wall-poster')].find((p) => p.getAttribute('aria-label')?.startsWith(n))?.click(), name);
     const sent = () => JSON.stringify(posts.at(-1));
     /** Une case de « Proposer », par son nom : une valeur, ou le rang d'une option. */
     const pick = (name, value) =>
@@ -699,6 +736,13 @@ module.exports = async function calendar({ browser, url }) {
 
     // L'enseigne dit qui invite, sans rien toucher : la liste se relit d'elle-même chaque minute.
     await sleep(1000); // la première lecture : sans invitation
+    // Aucune sortie : l'affiche « + » est au mur dès le repos, avec son bouton.
+    await waitFor(page, () => { const b = document.querySelector('[data-spot="rides"]'); return !!b?.getBoundingClientRect().width; });
+    await mark('aucune sortie : l’affiche « + » au repos, à toucher', (s) => (!s.wall && s.rides && s.ridesClear ? undefined : `mur = ${s.wall}, affiches : ${s.rides}, dégagées : ${s.ridesClear}`));
+    await shot(page, '8-aucune-sortie');
+    await openWall('[data-spot="rides"]');
+    await mark('aucune sortie, au mur : « Proposer » à la première place', (s) => (s.wall && s.posters.join() === 'Proposer une sortie' && s.title === 'Aucune sortie prévue' ? undefined : `affiches = ${s.posters}, barre = ${s.title}`));
+    await closeWall();
     events.push(INVITEE);
     await waitFor(page, () => !!document.querySelector('.garage-sign:not([hidden])'), 120_000);
     await sleep(800);
@@ -758,8 +802,31 @@ module.exports = async function calendar({ browser, url }) {
     });
     await shot(page, '9-mur');
     await poster(2);
-    await mark('la mienne : « Inviter » en orange', (s) => (s.title === 'Seuil' && s.acts === 'invite,cancel,ics' && s.main === 'Inviter' && s.sub?.startsWith('Par toi · ') ? undefined : `barre = ${s.title} ${s.acts}, ${s.sub}`));
+    await mark('la mienne : « Télécharger l’affiche » en orange', (s) => (s.title === 'Seuil' && s.acts === 'poster,invite,cancel,ics' && s.main === 'Télécharger l’affiche' && s.sub?.startsWith('Par toi · ') ? undefined : `barre = ${s.title} ${s.acts}, ${s.sub}`));
     await shot(page, '9-mienne');
+    try {
+      const got = await takePoster();
+      if (got.count !== 1 || got.type !== 'image/png' || got.w !== 1080 || got.h !== 1440 || !/^ma-moulinette-\d{4}-\d{2}-\d{2}\.png$/.test(got.name)) steps.fail(`affiche = ${JSON.stringify(got)}`);
+      await mark('l’affiche : une seule image de 1080 × 1440', (s) => (s.wall && s.note === (got.shared ? null : 'Affiche téléchargée.') ? undefined : `mur = ${s.wall}, note = ${s.note}`));
+    } catch (e) {
+      steps.fail(`affiche : aucune image (${String(e.message).split('\n')[0]})`);
+    }
+    // La mienne, salle ouverte : « Brancher » prend l'orange, l'affiche reste en icône et tout tient dans la barre.
+    const mine = events.find((e) => e.id === 'e-mine');
+    const later = mine.startAt;
+    mine.startAt = Date.now() + 9 * 60_000;
+    await closeWall();
+    await openWall('[data-spot="door"]');
+    await posterNamed('Seuil');
+    await hasActs('plug,invite,cancel,poster,ics');
+    await settled();
+    await mark('la mienne, salle ouverte : l’affiche en icône, sans chevauchement', (s) => (s.title === 'Seuil' && s.main === 'Brancher' ? undefined : `barre = ${s.title}, bouton orange = ${s.main}`));
+    await shot(page, '9-mienne-ouverte');
+    mine.startAt = later;
+    await closeWall();
+    await openWall('[data-spot="door"]');
+    await posterNamed('Seuil');
+    await hasActs('poster,invite,cancel,ics');
     await act('invite');
     await waitFor(page, () => document.querySelectorAll('#garage-wall .wall-mate').length === 2);
     await mark('« Inviter » : tous mes amis, en ligne ou non', (s) => (s.wall && !s.panel && s.title === 'Inviter' && s.sub?.startsWith('Seuil · ') && s.mates === 'Zoé:Inviter,Marc:Inviter' && s.acts === 'back' ? undefined : `barre = ${s.title} · ${s.sub} ${s.acts}, amis = ${s.mates}, panneau = ${s.panel}`));
@@ -768,7 +835,7 @@ module.exports = async function calendar({ browser, url }) {
     await shot(page, '9-amis');
     await mark('un ami invité : « Invitation envoyée »', (s) => (sent() === JSON.stringify({ invite: { id: 'e-mine', userId: 'u-marc' } }) && s.mates === 'Zoé:Inviter,Marc:Invitation envoyée' ? undefined : `envoi = ${sent()}, amis = ${s.mates}`));
     await page.keyboard.press('Escape');
-    await hasActs('invite,cancel,ics');
+    await hasActs('poster,invite,cancel,ics');
     await mark('Échap : retour à la sortie, le mur reste', (s) => (s.wall && s.title === 'Seuil' && !s.mates ? undefined : `mur = ${s.wall}, barre = ${s.title}, amis = ${s.mates}`));
     const before = posts.length;
     await act('cancel');
@@ -790,21 +857,52 @@ module.exports = async function calendar({ browser, url }) {
     await pick('Quoi', 'balade:3600');
     await mark('une balade choisie : l’aide et l’affiche suivent', (s) => (/Chacun roule avec ses watts/.test(s.hint ?? '') && /Balade libre/.test(s.posters.at(-1)) ? undefined : `aide = ${s.hint}, affiche = ${s.posters.at(-1)}`));
     await shot(page, '9-proposer');
-    await pick('Jour', 0); // le premier jour possible, à minuit : toujours trop tôt
+    await pick('Jour', 2); // le premier jour possible (après les deux raccourcis), à minuit : toujours trop tôt
     await pick('Heure', '00:00');
     await act('send');
-    await mark('un départ trop proche : on dit pourquoi, les choix restent', (s) => (/au moins 30 minutes/.test(s.hint ?? '') && /Balade libre/.test(s.posters.at(-1)) && s.main === 'Afficher' ? undefined : `aide = ${s.hint}`));
-    await pick('Jour', 2);
+    await mark('un départ trop proche : on dit pourquoi, les choix restent', (s) => (/au moins 5 minutes/.test(s.hint ?? '') && /Balade libre/.test(s.posters.at(-1)) && s.main === 'Afficher' ? undefined : `aide = ${s.hint}`));
+    await pick('Jour', 4);
     await pick('Heure', '19:00');
     await pick('Avec', 'friends');
     await act('send');
-    await hasActs('invite,cancel,ics');
+    await hasActs('poster,invite,cancel,ics');
     await mark('« Afficher » : la sortie est au mur, choisie', (s) => {
       const create = posts.at(-1)?.create;
       if (!create?.workout.freeRide || create.visibility !== 'friends' || new Date(create.startAt).getHours() !== 19) return `envoi = ${sent()}`;
       if (s.title !== 'Balade libre' || !s.chosen?.includes('Balade libre') || s.hint) return `barre = ${s.title}, choisie = ${s.chosen}, aide = ${s.hint}`;
     });
     events.splice(events.findIndex((e) => e.id === 'e-new'), 1); // la suite compte ses sorties
+
+    // Partir tout de suite : pas d'heure à donner, et la salle est déjà ouverte.
+    newId = 'e-soon';
+    await poster(3);
+    await hasActs('back,send');
+    await pick('Jour', 'in:5');
+    await settled();
+    const timeShown = await page.evaluate(() => !!document.querySelector('#garage-wall .wall-plan [aria-label="Heure"]').getBoundingClientRect().width);
+    await mark('« Dans 5 min » : plus d’heure à saisir, l’affiche et l’aide le disent', (s) => {
+      if (timeShown) return 'la case « Heure » est restée';
+      if (!/^La salle ouvre tout de suite/.test(s.hint ?? '') || !/Dans 5 min/.test(s.posters.at(-1))) return `aide = ${s.hint}, affiche = ${s.posters.at(-1)}`;
+    });
+    await shot(page, '9-tout-de-suite');
+    // Un jour repris : la case « Heure » revient, avec ce qu'on y avait.
+    await pick('Jour', 4);
+    await pick('Heure', '19:00');
+    await pick('Jour', 'in:5');
+    await pick('Jour', 4);
+    const back = await page.evaluate(() => { const c = document.querySelector('#garage-wall .wall-plan [aria-label="Heure"]'); return c.getBoundingClientRect().width ? c.value : null; });
+    if (back !== '19:00') steps.fail(`heure après « Dans 5 min » = ${back}`);
+    await pick('Jour', 'in:5');
+    await act('send');
+    await hasActs('plug,invite,cancel,poster,ics');
+    await mark('partie : sa salle est ouverte, au mur', (s) => {
+      const create = posts.at(-1)?.create;
+      const inMin = (create?.startAt - Date.now()) / 60_000;
+      if (!(inMin > 3 && inMin <= 6)) return `départ dans ${inMin} min`;
+      if (s.title !== create.workout.name || s.main !== 'Brancher' || !/Départ/.test(s.chosen ?? '')) return `barre = ${s.title}, bouton = ${s.main}, affiche = ${s.chosen}`;
+    });
+    events.splice(events.findIndex((e) => e.id === 'e-soon'), 1);
+    newId = 'e-new';
     await page.keyboard.press('Escape');
     await atRest();
     await waitFor(page, () => document.activeElement?.dataset?.spot === 'door', 10_000);
@@ -837,11 +935,11 @@ module.exports = async function calendar({ browser, url }) {
     // Ou à une sortie qu'on propose pour elle : invitée dans la foulée.
     await poster(3);
     await hasActs('back,send');
-    await pick('Jour', 2);
+    await pick('Jour', 4);
     await pick('Heure', '19:00');
     await act('send');
     await waitFor(page, () => /Invitation envoyée à Zoé/.test(document.querySelector('#garage-wall .wall-bar-note:not([hidden])')?.textContent ?? ''));
-    await mark('proposée pour Zoé : prise, et Zoé invitée', (s) => (sent() === JSON.stringify({ invite: { id: 'e-new', userId: 'u-zoe' } }) && s.acts === 'invite,cancel,ics' ? undefined : `envoi = ${sent()}, gestes = ${s.acts}, note = ${s.note}`));
+    await mark('proposée pour Zoé : prise, et Zoé invitée', (s) => (sent() === JSON.stringify({ invite: { id: 'e-new', userId: 'u-zoe' } }) && s.acts === 'poster,invite,cancel,ics' ? undefined : `envoi = ${sent()}, gestes = ${s.acts}, note = ${s.note}`));
     events.splice(events.findIndex((e) => e.id === 'e-new'), 1);
     await tap('#garage-wall .wall-title');
     await waitFor(page, () => !!document.getElementById('online-panel')?.open);
@@ -850,6 +948,8 @@ module.exports = async function calendar({ browser, url }) {
     await sleep(500);
 
     // Cinq sorties : deux pages, par les flèches et au doigt.
+    // La salle ouverte de Léa garde sa marge jusqu'au dernier pas : partie, on n'y entrerait plus par la salle d'attente.
+    events.find((e) => e.id === 'e-open').startAt = Date.now() + 8 * 60_000;
     events.push(
       { ...base, id: 'e-4', name: 'Léa', friend: true, workout: session('Bosses'), startAt: inDays(4, 9, 0), riders: ['Léa'] },
       { ...base, id: 'e-5', name: 'Léa', friend: true, workout: session('Récup'), startAt: inDays(5, 9, 0), riders: ['Léa'] },

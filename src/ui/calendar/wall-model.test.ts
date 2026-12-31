@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { Visitor } from '../../domain/garage/visitors';
 import type { GroupEvent } from '../../infra/net/events-protocol';
 import { failureText } from './calendar-model';
-import { emptyBar, friendBar, guestBar, posterLabel, posterTexts, rideBar, wallSubtitle } from './wall-model';
+import { emptyBar, friendBar, guestBar, posterLabel, posterTexts, rideBar, wallSubtitle, wallSlots } from './wall-model';
 
 const START = new Date(2027, 0, 10, 18, 30).getTime();
 const NOW = new Date(2027, 0, 9, 12).getTime();
@@ -44,6 +44,19 @@ describe('la barre d’une sortie', () => {
     expect(b.note).toBe('Termine d’abord ta sortie.');
     expect(acts(b)).not.toContain('enter');
     expect(acts(b)).not.toContain('plug');
+  });
+
+  it('la mienne : « Télécharger l’affiche » en orange ; quand « Entrer » ou « Brancher » l’est, elle passe en icône', () => {
+    const mine = ride({ mine: true });
+    expect(rideBar(mine, ctx()).buttons[0]).toEqual({ act: 'poster', label: 'Télécharger l’affiche', main: true });
+    const open = ctx(START - 342_000);
+    const icon = { act: 'poster', label: 'Télécharger l’affiche', main: false, icon: true };
+    expect(rideBar(mine, open).buttons.find((x) => x.act === 'poster')).toEqual(icon);
+    const blocked = rideBar(mine, { ...open, block: { text: 'Branche.', plug: true } });
+    expect(blocked.buttons.find((x) => x.act === 'poster')).toEqual(icon);
+    // Toute autre raison laisse la barre sans bouton orange : l'affiche n'a pas à le prendre.
+    expect(rideBar(mine, { ...open, block: { text: 'Termine d’abord.', plug: false } }).buttons.find((x) => x.act === 'poster')).toEqual(icon);
+    expect(rideBar(ride(), ctx()).buttons.map((x) => x.act)).not.toContain('poster');
   });
 
   it('une invitation : « J’y serai » en orange, et « Non merci »', () => {
@@ -143,5 +156,17 @@ describe('la barre quand on invite un ami vu à la porte', () => {
     const b = guestBar('Zoé', undefined, undefined, ctx2);
     expect(b.sub).toBe('Aucune sortie prévue');
     expect(acts(b)).toEqual(['back', 'propose']);
+  });
+});
+
+describe('les places au mur', () => {
+  it('les trois sorties de la page, puis « Proposer »', () => {
+    expect(wallSlots(['a', 'b', 'c'], '+')).toEqual(['a', 'b', 'c', '+']);
+    expect(wallSlots(['a'], '+')).toEqual(['a', undefined, undefined, '+']);
+  });
+
+  it('sans sortie, « Proposer » prend la première place : la seule qu’on voit partout au repos', () => {
+    expect(wallSlots([], '+')).toEqual(['+']);
+    expect(wallSlots([], undefined)).toEqual([undefined]);
   });
 });

@@ -94,7 +94,8 @@ const SCENARIOS = {
     'src/domain/garage/**', 'src/render/garage/{garage-room,garage-view,garage-textures}.ts', 'src/ui/home/garage-spots.ts',
     'src/app/today-choice.ts', 'src/domain/workout/today-choice.ts', 'src/composition/{workout,today-kit,recap}.ts',
     'src/app/garage-door.ts', 'src/ui/home/{garage-visitors-view.ts,garage-door.css}', 'src/composition/online.ts',
-    'src/app/{ride-wall,wall-plan,wall-invite}.ts', 'src/composition/{ride-wall,wall-forms,plan-ride}.ts', 'src/domain/group/{ride-wall,ride-actions,plan-days}.ts', 'src/render/garage/{ride-poster,session-mounts,garage-camera}.ts',
+    'src/app/{ride-wall,wall-plan,wall-invite,poster-share}.ts', 'src/composition/{ride-wall,wall-forms,plan-ride,poster-share}.ts', 'src/domain/group/{ride-wall,ride-actions,plan-days}.ts', 'src/render/garage/{ride-poster,session-mounts,garage-camera}.ts',
+    'src/infra/share/**',
   ],
   online: [
     'src/app/{group-session,group-departure,warm-up,friends-list,ride-session}.ts', 'src/domain/group/**', 'src/ui/online/**',

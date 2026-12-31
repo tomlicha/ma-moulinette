@@ -1,5 +1,6 @@
 import type { InviteState } from '../../app/invite-flow';
 import type { PlanDraft } from '../../app/wall-plan';
+import { SOON_VALUES } from '../../domain/group/plan-days';
 import type { EventsFailure } from '../../infra/net/events';
 import { failureText, parseStart, shortDay, timeText } from './calendar-model';
 
@@ -7,14 +8,17 @@ import { failureText, parseStart, shortDay, timeText } from './calendar-model';
 
 const noon = (day: string) => parseStart(day, '12:00')!;
 
+const soonLabel = (value: string): string | undefined => (SOON_VALUES.includes(value) ? `Dans ${value.slice(3)} min` : undefined);
+
+/** « Quand » : les raccourcis d'abord, puis les jours. */
 export function dayOptions(days: readonly string[], now: number): { value: string; label: string }[] {
-  return days.map((value) => ({ value, label: shortDay(noon(value), now) }));
+  return [...SOON_VALUES, ...days].map((value) => ({ value, label: soonLabel(value) ?? shortDay(noon(value), now) }));
 }
 
 /** Ce que l'affiche en cours de dessin écrit sous la montagne. */
 export function previewTexts(draft: Pick<PlanDraft, 'date' | 'time'>, name: string, now: number): { title: string; when: string; badge: string; cancelled: false } {
-  const startAt = parseStart(draft.date, draft.time);
-  const when = startAt === undefined ? shortDay(noon(draft.date), now) : `${shortDay(startAt, now)} · ${timeText(startAt)}`;
+  const startAt = soonLabel(draft.date) === undefined ? parseStart(draft.date, draft.time) : undefined;
+  const when = soonLabel(draft.date) ?? (startAt === undefined ? shortDay(noon(draft.date), now) : `${shortDay(startAt, now)} · ${timeText(startAt)}`);
   return { title: name, when, badge: 'Ta sortie', cancelled: false };
 }
 

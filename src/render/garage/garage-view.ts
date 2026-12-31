@@ -1,7 +1,7 @@
 import * as THREE from 'three/webgpu';
 import type { GarageFrame } from '../../domain/garage/director';
 import type { WardrobeSport } from '../../domain/progress/wardrobe/pieces';
-import { cornersOf, OBJECTS, SPOTS, VISITOR_PLACES, WALL_POSTERS, type Box, type GarageItem, type GarageObject, SCREEN_FACE } from '../../domain/garage/layout';
+import { centerOf, cornersOf, OBJECTS, SPOTS, VISITOR_PLACES, WALL_POSTERS, wallPlaces, type Box, type GarageItem, type GarageObject, SCREEN_FACE } from '../../domain/garage/layout';
 import type { BikeModel } from '../../domain/progress/wardrobe/bike-model';
 import { loadGarageAssets, loadGarageAvatar, loadGarageBike, loadGarageFriendAvatar, loadGarageRunnerAvatar } from '../core/assets';
 import { showBikeOptions } from '../core/bike-options';
@@ -68,6 +68,9 @@ export class GarageView {
   /** Les affiches du mur de droite : leur canevas, ce qui y est peint, et la place qui leur est laissée à l'écran. */
   private readonly wallCanvases = WALL_POSTERS.map(() => makeCanvas(WALL_POSTER_SIZE.w, WALL_POSTER_SIZE.h));
   private readonly wall: (Hanging | undefined)[] = [];
+  private wallAlone = false;
+  /** Tourné vers le mur des sorties : 0 au garage, 1 face à lui. */
+  private facing = 0;
   private band: Band = WALL_BAND;
   private readonly recordsCanvas = makeCanvas(RECORDS_PLAQUE.w, RECORDS_PLAQUE.h);
   private readonly room: GarageRoom;
@@ -386,6 +389,9 @@ export class GarageView {
 
   /** Les affiches du mur de droite, une par emplacement (`undefined` : vide). Ne repeint que ce qui change. */
   async setWall(posters: readonly (WallPoster | undefined)[]): Promise<void> {
+    // Une liste d'une seule place : aucune sortie (ui/calendar/wall-model.ts), « Proposer » est au milieu.
+    this.wallAlone = posters.length === 1;
+    this.slideWall();
     await Promise.all(
       this.room.wall.map(async (slot, i) => {
         const p = posters[i];
@@ -412,15 +418,18 @@ export class GarageView {
 
   /** Où sont les quatre emplacements du mur à l'écran. */
   wallRects(): (ScreenRect | null)[] {
-    return WALL_POSTERS.map((b) => this.project(b));
+    return wallPlaces(this.wallAlone, this.facing).map((b) => this.project(b));
   }
 
-  /** « Proposer une sortie » ne se montre que face au mur ; le bureau et le montant de la porte s'y effacent. */
+  /**
+   * « Proposer une sortie » ne se montre au repos que seule : sans sortie, rien d'autre n'invite au mur. Face au mur, le bureau
+   * et le montant de la porte s'effacent.
+   */
   private showWall(): void {
     const facing = this.focus.to === 'wall';
     this.room.wall.forEach((slot, i) => {
       const hung = this.wall[i];
-      slot.group.visible = !!hung?.painted && (facing || !hung.propose);
+      slot.group.visible = !!hung?.painted && (facing || this.wallAlone || !hung.propose);
     });
     this.room.desk.visible = this.room.jamb.visible = !facing;
   }
@@ -612,7 +621,7 @@ export class GarageView {
   private chase: ChaseStart | undefined;
 
   /** Où regarde la caméra (le garage, le personnage au vestiaire, le vélo) et le glissement en cours vers ce cadrage. */
-  private focus: { to: GarageFocus; freeShare: number; from: CameraFrame | undefined; t: number } = { to: 'room', freeShare: 1, from: undefined, t: 1 };
+  private focus: { to: GarageFocus; freeShare: number; from: CameraFrame | undefined; t: number; fromWall?: boolean } = { to: 'room', freeShare: 1, from: undefined, t: 1 };
   /** Le personnage tourné à la main au vestiaire, en radians. */
   private spin = 0;
 
@@ -623,7 +632,7 @@ export class GarageView {
   setFocus(focus: GarageFocus, freeShare: number, instant: boolean): void {
     if (focus === this.focus.to && freeShare === this.focus.freeShare) return;
     const facedWall = this.focus.to === 'wall';
-    this.focus = { to: focus, freeShare, from: instant ? undefined : this.lastCamera, t: instant ? 1 : 0 };
+    this.focus = { to: focus, freeShare, from: instant ? undefined : this.lastCamera, t: instant ? 1 : 0, fromWall: facedWall && !instant };
     this.showWall();
     if (facedWall) this.showFigure(); // face au mur, on ne le voyait pas
     this.placeCamera(this.lastFrame);
@@ -653,7 +662,16 @@ export class GarageView {
   }
 
   /** Le cadrage du garage ; en partant (`chase` de l'image), mêlé à la poursuite de la route. */
+  /** Seule au mur, « Proposer » suit le regard : du coin vers le milieu. */
+  private slideWall(): void {
+    this.room.wall[0]!.group.position.set(...centerOf(wallPlaces(this.wallAlone, this.facing)[0]!));
+  }
+
   private placeCamera(f: GarageFrame | undefined): void {
+    // Où en est le regard vers le mur, pendant le glissé aussi.
+    const t = this.focus.from ? this.focus.t * this.focus.t * (3 - 2 * this.focus.t) : 1;
+    this.facing = this.focus.to === 'wall' ? t : this.focus.fromWall ? 1 - t : 0;
+    this.slideWall();
     const aspect = this.size.w / this.size.h;
     // Sa fiche le cadre là où il est ; le vestiaire cadre la place devant la penderie, où il se rend.
     const at = this.focus.to === 'sheet' && f ? f : SPOTS.dressing;

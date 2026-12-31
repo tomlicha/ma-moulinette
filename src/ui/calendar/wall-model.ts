@@ -21,6 +21,8 @@ export interface BarButton {
   main: boolean;
   /** Il dit où l'on en est, sans répondre. */
   disabled?: boolean;
+  /** Un dessin à la place du mot, qui reste son nom accessible. */
+  icon?: boolean;
 }
 
 export interface BarContent {
@@ -37,7 +39,7 @@ export interface Block {
   plug: boolean;
 }
 
-const LABEL: Record<RideGesture, string> = { enter: 'Entrer', join: 'J’y serai', leave: 'Je n’y serai plus', cancel: 'Annuler la sortie', decline: 'Non merci', invite: 'Inviter' };
+const LABEL: Record<RideGesture, string> = { enter: 'Entrer', join: 'J’y serai', leave: 'Je n’y serai plus', cancel: 'Annuler la sortie', decline: 'Non merci', invite: 'Inviter', poster: 'Télécharger l’affiche' };
 
 export function rideBar(e: GroupEvent, ctx: { now: number; courseName: string; block?: Block | undefined; confirming: boolean }): BarContent {
   const content: BarContent = {
@@ -52,7 +54,8 @@ export function rideBar(e: GroupEvent, ctx: { now: number; courseName: string; b
   const button = (act: RideGesture, first: boolean): BarButton => {
     const detail = act === 'enter' ? (ctx.now < e.startAt ? `départ dans ${countdownText(e.startAt - ctx.now)}` : 'en cours') : undefined;
     const label = act === 'cancel' && ctx.confirming ? 'Confirmer l’annulation' : LABEL[act];
-    return { act, label, ...(detail !== undefined && { detail }), main: first };
+    // Quand un autre geste prend le bouton orange, l'affiche se réduit à son dessin : la barre du téléphone est courte.
+    return { act, label, ...(detail !== undefined && { detail }), main: first, ...(act === 'poster' && !first && { icon: true }) };
   };
   const blocked = main === 'enter' ? ctx.block : undefined;
   if (blocked) content.note = blocked.text;
@@ -99,6 +102,14 @@ function badge(e: GroupEvent, now: number): string | undefined {
   if (roomWindow(e, now) === 'open') return now < e.startAt ? `Départ ${countdownText(e.startAt - now)}` : 'En cours';
   if (e.invitedBy !== undefined && !e.joined && !e.declined) return `${e.invitedBy} t’invite`;
   return e.mine ? 'Ta sortie' : undefined;
+}
+
+/**
+ * Les quatre places du mur : les trois sorties de la page, puis `extra` (« Proposer », ou l'affiche qui se dessine). Sans
+ * sortie, il prend la première place : la quatrième sort de l'écran au repos sur téléphone.
+ */
+export function wallSlots<R, X>(rides: readonly R[], extra: X): (R | X | undefined)[] {
+  return rides.length ? [rides[0], rides[1], rides[2], extra] : [extra];
 }
 
 export function posterTexts(e: GroupEvent, now: number): { title: string; when: string; badge?: string | undefined; cancelled: boolean } {

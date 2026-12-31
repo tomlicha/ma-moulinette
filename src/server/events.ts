@@ -80,8 +80,8 @@ interface Accounts {
   mutating(req: Request): boolean;
 }
 
-/** Une heure choisie à la minute peut arriver un peu après la limite : on ne la refuse pas pour cela. */
-const SLACK_MS = 60_000;
+/** La page compte « Dans 5 min » avec son horloge : on tolère son écart et le temps de l'envoi. */
+const SLACK_MS = 2 * 60_000;
 
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json', 'cache-control': 'no-store' } });

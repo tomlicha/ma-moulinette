@@ -4,10 +4,12 @@ import type { GroupEvent } from '../infra/net/events-protocol';
 import type { WallPoster } from '../render/garage/ride-poster';
 import { failureText } from '../ui/calendar/calendar-model';
 import { FocusReturn } from '../ui/calendar/focus-return';
+import { sharePoster } from '../ui/calendar/poster-model';
 import { RideBarView } from '../ui/calendar/ride-bar-view';
-import { emptyBar, friendBar, posterLabel, posterTexts, rideBar, wallSubtitle, type BarAct, type BarContent } from '../ui/calendar/wall-model';
+import { emptyBar, friendBar, posterLabel, posterTexts, rideBar, wallSubtitle, type BarAct, type BarContent, wallSlots } from '../ui/calendar/wall-model';
 import { WallView, type WallViewState } from '../ui/calendar/wall-view';
 import { byId as $ } from '../ui/shared/dom';
+import { composePosterShare, type ShareImage } from './poster-share';
 import { composeWallForms, type WallFormsHost } from './wall-forms';
 import type { FriendsAtDoor, WallScene, Wiring } from './wiring';
 
@@ -51,6 +53,7 @@ export function composeRideWall(w: Wiring, host: RideWallHost): RideWallKit {
   let unwatch: (() => void) | undefined;
   let counting: ReturnType<typeof setInterval> | undefined;
   const back = new FocusReturn(document, root);
+  const posters = composePosterShare();
 
   const wall = new RideWall({
     book: host.book,
@@ -94,25 +97,33 @@ export function composeRideWall(w: Wiring, host: RideWallHost): RideWallKit {
 
   const poster = (e: GroupEvent, now: number, scene: WallScene): WallPoster => ({ kind: 'ride', courseId: e.courseId, art: scene.art(e.courseId, e.workout), ...posterTexts(e, now) });
 
+  const image = (e: GroupEvent, on: WallScene): ShareImage => ({ courseId: e.courseId, art: on.art(e.courseId, e.workout), ...sharePoster(e, host.courseName(e.courseId)) });
+
+  async function send(e: GroupEvent): Promise<void> {
+    const on = scene();
+    if (!on) return;
+    const said = await posters.send(image(e, on));
+    if (wall.state.selected?.id !== e.id) return; // on regarde une autre sortie
+    if (said === 'saved') wall.say('Affiche téléchargée.');
+    if (said === 'failed') wall.say('Impossible de partager l’affiche ici.');
+  }
+
   /** Les trois sorties de la page, puis « Proposer une sortie » (ou l'affiche qui se dessine). */
   function hang(s: WallState): void {
     const on = scene();
     if (!on) return;
     const now = Date.now();
-    const rides = [0, 1, 2].map((i) => s.rides[i] && poster(s.rides[i], now, on));
+    const rides = s.rides.map((e) => poster(e, now, on));
     const drawing = forms.preview((courseId, workout) => on.art(courseId, workout))?.poster;
-    on.hang([...rides, drawing ?? (host.book.canPlan ? { kind: 'propose' } : undefined)]);
+    on.hang(wallSlots(rides, drawing ?? (host.book.canPlan ? ({ kind: 'propose' } as const) : undefined)));
   }
 
   function slots(s: WallState, now: number): WallViewState['posters'] {
     // En proposant, aucune n'est « la choisie » : on dessine la suivante.
     const chosen = forms.mode() === 'plan' ? undefined : s.selected?.id;
-    const rides = [0, 1, 2].map((i) => {
-      const e = s.rides[i];
-      return e && { id: e.id, label: posterLabel(e, now), selected: chosen === e.id };
-    });
+    const rides = s.rides.map((e) => ({ id: e.id, label: posterLabel(e, now), selected: chosen === e.id }));
     const drawing = scene() && forms.preview((courseId, workout) => scene()!.art(courseId, workout));
-    return [...rides, drawing ? { preview: drawing.label } : host.book.canPlan ? { propose: true as const } : undefined];
+    return wallSlots(rides, drawing ? { preview: drawing.label } : host.book.canPlan ? { propose: true as const } : undefined);
   }
 
   function content(s: WallState, now: number): BarContent {
@@ -140,7 +151,11 @@ export function composeRideWall(w: Wiring, host: RideWallHost): RideWallKit {
     const d = door.state();
     view.render({ subtitle: wallSubtitle(d.connected, d.friends.length), posters: slots(s, now), hasPrev: s.hasPrev, hasNext: s.hasNext });
     const mode = forms.mode();
-    bar.render(mode === 'rides' || mode === 'guest' ? content(s, now) : undefined);
+    const shown = mode === 'rides' || mode === 'guest' ? content(s, now) : undefined;
+    bar.render(shown);
+    // L'image est prête avant qu'on la demande.
+    const on = scene();
+    if (on && s.selected && shown?.buttons.some((b) => b.act === 'poster')) posters.prepare(image(s.selected, on));
     place();
   }
   wall.onChange(render);
@@ -166,6 +181,8 @@ export function composeRideWall(w: Wiring, host: RideWallHost): RideWallKit {
         return s.selected && host.enter(s.selected.id);
       case 'ics':
         return s.selected && host.ics(s.selected.id);
+      case 'poster':
+        return s.selected && void send(s.selected);
       case 'invite':
         return s.selected && forms.inviteTo(s.selected.id);
       case 'invite-friend':

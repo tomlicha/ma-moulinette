@@ -4,8 +4,10 @@ import { dayOptions, friendRows, inviteNote, previewTexts } from './plan-model';
 const NOW = new Date(2027, 0, 9, 12).getTime();
 
 describe('les mots de « Proposer »', () => {
-  it('les jours : aujourd’hui, demain, puis la date courte', () => {
+  it('les jours : tout de suite, puis aujourd’hui, demain, et la date courte', () => {
     expect(dayOptions(['2027-01-09', '2027-01-10', '2027-01-16'], NOW)).toEqual([
+      { value: 'in:5', label: 'Dans 5 min' },
+      { value: 'in:10', label: 'Dans 10 min' },
       { value: '2027-01-09', label: 'Aujourd’hui' },
       { value: '2027-01-10', label: 'Demain' },
       { value: '2027-01-16', label: 'Sam. 16' },
@@ -15,6 +17,7 @@ describe('les mots de « Proposer »', () => {
   it('l’aperçu de l’affiche suit les choix', () => {
     expect(previewTexts({ date: '2027-01-10', time: '18:30' }, 'Sweet spot', NOW)).toEqual({ title: 'Sweet spot', when: 'Demain · 18:30', badge: 'Ta sortie', cancelled: false });
     expect(previewTexts({ date: '2027-01-10', time: '' }, 'Sweet spot', NOW).when).toBe('Demain');
+    expect(previewTexts({ date: 'in:5', time: '18:30' }, 'Sweet spot', NOW).when).toBe('Dans 5 min');
   });
 });
 

@@ -107,7 +107,7 @@ export function composeGarageKit(w: Wiring, style: HomeStyle): OpenSlot {
   let posters: readonly (WallPoster | undefined)[] = [];
   let hungPosters = '';
   /** Les affiches au repos ont leur bouton, quand il y en a : jamais sans la scène. */
-  const showRides = () => spots.setShown('rides', !!view && posters.some((p) => p?.kind === 'ride'));
+  const showRides = () => spots.setShown('rides', !!view && posters.some(Boolean));
   const hangPosters = () => {
     showRides();
     if (view) void view.setWall(posters).then(() => stage.redraw());

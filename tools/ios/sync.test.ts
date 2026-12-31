@@ -36,3 +36,11 @@ describe('accord de la coquille iOS au serveur', () => {
     expect(config).toContain("?? 'https://mamoulinette.com'");
   });
 });
+
+describe('ce que la coquille demande à iOS', () => {
+  // La feuille de partage propose « Enregistrer l’image » pour l’affiche : sans cette phrase, iOS ferme l’application.
+  it('dit pourquoi elle ajoute une image aux photos', () => {
+    const plist = fs.readFileSync(new URL('../../ios/App/App/Info.plist', import.meta.url), 'utf8');
+    expect(plist).toMatch(/<key>NSPhotoLibraryAddUsageDescription<\/key>\s*<string>[^<]*affiche[^<]*<\/string>/);
+  });
+});

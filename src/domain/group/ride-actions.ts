@@ -28,7 +28,8 @@ export function eventActions(e: RideLike, now: number): EventAction[] {
   return actions;
 }
 
-export type RideGesture = EventAction | 'invite';
+/** `poster` : télécharger l'affiche de la mienne. */
+export type RideGesture = EventAction | 'invite' | 'poster';
 
 /** Les gestes de la barre du mur : `main`, le bouton orange, et les autres. */
 export interface RideGestures {
@@ -41,8 +42,9 @@ export function rideGestures(e: RideLike, now: number): RideGestures {
   const actions = eventActions(e, now);
   // Comme `invitable` (calendar.ts) : la mienne, ou une sortie ouverte à tous où je suis inscrit.
   const invite = e.mine || (e.joined && e.visibility === 'all');
-  const main: RideGesture | undefined = actions[0] === 'enter' || actions[0] === 'join' ? actions[0] : e.mine ? 'invite' : undefined;
+  const main: RideGesture | undefined = actions[0] === 'enter' || actions[0] === 'join' ? actions[0] : e.mine ? 'poster' : undefined;
   const others: RideGesture[] = actions.filter((a) => a !== main);
-  if (invite && main !== 'invite') others.unshift('invite');
+  if (invite) others.unshift('invite');
+  if (e.mine && main !== 'poster') others.push('poster');
   return main ? { main, others } : { others };
 }

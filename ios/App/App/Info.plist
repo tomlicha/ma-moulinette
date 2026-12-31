@@ -47,6 +47,8 @@
 	<false/>
 	<key>NSBluetoothAlwaysUsageDescription</key>
 	<string>Ma Moulinette se connecte en Bluetooth à ton home trainer, à ta ceinture cardio et à tes capteurs de puissance et de cadence.</string>
+	<key>NSPhotoLibraryAddUsageDescription</key>
+	<string>Pour enregistrer dans tes photos l’affiche d’une sortie que tu organises.</string>
 	<key>UIBackgroundModes</key>
 	<array>
 		<string>bluetooth-central</string>

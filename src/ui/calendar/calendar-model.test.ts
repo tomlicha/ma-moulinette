@@ -47,7 +47,8 @@ describe('la saisie d’un rendez-vous', () => {
   it('refuse trop tôt ou trop loin', () => {
     const now = at(12);
     expect(startError(undefined, now)).toBe('Choisis une date et une heure.');
-    expect(startError(now + 20 * 60_000, now)).toBe('Choisis une heure au moins 30 minutes à l’avance.');
+    expect(startError(now + 4 * 60_000, now)).toBe('Choisis une heure au moins 5 minutes à l’avance.');
+    expect(startError(now + 5 * 60_000, now)).toBeUndefined();
     expect(startError(now + 61 * 24 * 3600_000, now)).toBe('Pas plus de 60 jours à l’avance.');
     expect(startError(now + 3600_000, now)).toBeUndefined();
   });
@@ -143,5 +144,6 @@ describe('planHint', () => {
   it('dit comment on roulera : à l’allure du créateur, ou en balade', () => {
     expect(planHint('lib:1')).toBe('La salle ouvre 10 minutes avant. Le groupe roule à ton allure (ta FTP et ton poids d’aujourd’hui).');
     expect(planHint('balade:3600')).toBe('La salle ouvre 10 minutes avant. Chacun roule avec ses watts ; ceux de derrière sont aidés.');
+    expect(planHint('lib:1', true)).toBe('La salle ouvre tout de suite. Le groupe roule à ton allure (ta FTP et ton poids d’aujourd’hui).');
   });
 });
