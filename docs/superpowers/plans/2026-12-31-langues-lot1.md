@@ -28,3 +28,20 @@ lot : aucune langue n'est publiée, le français ne change pas.
    `MM_LANGUES=en` pour un essai). Vérification : build d'essai, page `/en/` ouverte au navigateur.
 
 À chaque tâche : test d'abord, puis `typecheck`, `lint`, suite complète avant la PR, budgets.
+
+## Constaté en faisant le lot 1, à traiter ensuite
+
+**Lot 2 (écran par écran)**
+
+- Sur `/en/`, les textes fixes de la page sont déjà traduisibles ; ceux posés par le code restent français tant qu'ils ne
+  passent pas par `tr`.
+- Une phrase coupée par une image (« Touche **Partager** ⬆ dans la barre… ») fait deux clés : à réécrire si la traduction
+  l'exige.
+- Comptage de la page d'accueil : 342 textes, environ 1 960 mots.
+
+**Lot 3 (sortie de l'anglais), avant de publier une langue**
+
+- Le service worker répond `index.html` (français) à **toute** navigation : `/en/` doit avoir sa propre coquille,
+  précachée avec son dictionnaire.
+- Le JSON-LD, le manifeste, les balises `hreflang`, le sitemap et les liens vers les guides restent français.
+- La proposition « Use in English? », le réglage, la langue fixée des tests e2e et le scénario `langues`.
