@@ -63,9 +63,24 @@ module.exports = async function devices({ browser, url }) {
         .map((e) => e.id || e.textContent.trim().slice(0, 24));
       const help = el('garage-help');
       const card = help?.open ? help.querySelector('.rider-card').getBoundingClientRect() : null;
+      // Le jambage du « g » reste au-dessus de l'interrupteur : ligne de base du titre, plus la descente du glyphe dessinée.
+      const titleClear = () => {
+        const h1 = el('dev-title');
+        if (!h1.checkVisibility() || !shown('garage-sport')) return null;
+        const probe = document.createElement('span');
+        probe.style.cssText = 'display:inline-block;width:0;height:0';
+        h1.append(probe);
+        const baseline = probe.getBoundingClientRect().bottom;
+        probe.remove();
+        const style = getComputedStyle(h1);
+        const ctx = document.createElement('canvas').getContext('2d');
+        ctx.font = `${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
+        return Math.floor(el('garage-sport').getBoundingClientRect().top - baseline - ctx.measureText('g').actualBoundingBoxDescent);
+      };
       return {
         label,
         phone,
+        titleClear: titleClear(),
         kicker: t('garage-kicker'),
         title: t('dev-title'),
         trainerLook: el('card-trainer')?.dataset.look ?? null,
@@ -124,7 +139,7 @@ module.exports = async function devices({ browser, url }) {
       };
     }, label),
   );
-  const layout = { fits: true, small: '', edgeToEdge: (v) => v === null || v === true, oldGone: true, icons: true };
+  const layout = { titleClear: (v) => v === null || v >= 2, fits: true, small: '', edgeToEdge: (v) => v === null || v === true, oldGone: true, icons: true };
   // En course, trois affiches : chaque intitulé doit tenir sur une ligne (le cardio y devient « Cardio »).
   const runLayout = { ...layout, kickersOneLine: true };
 
