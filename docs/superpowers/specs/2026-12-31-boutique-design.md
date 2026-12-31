@@ -1,6 +1,6 @@
 # Boutique : une monnaie gagnée en roulant, un vélo et des roues à acheter
 
-Design du 31 décembre 2026. **À relire avant le plan.** Il revient sur « Ce qu'on ne fait pas : monnaie et boutique » de
+Design du 31 décembre 2026, approuvé par Tom. [Plan](../plans/2026-12-31-boutique.md). Il revient sur « Ce qu'on ne fait pas : monnaie et boutique » de
 [motivation.md](../../design/motivation.md), à la demande de Tom.
 
 ## Intention
@@ -28,8 +28,7 @@ parcours bouclés, les records sur segment et le temps roulé. Le but (lecture d
 
 ## La monnaie
 
-Nom à choisir ; « gouttes » (de sueur) est la proposition par défaut. Le code la nomme `credits`, pour que le nom à
-l'écran se change sans rien casser.
+Des « gouttes » (de sueur). Le code la nomme `credits`, pour que le nom à l'écran se change sans rien casser.
 
 **Solde = gains tirés du carnet − prix payés**, affiché à zéro s'il est négatif.
 
