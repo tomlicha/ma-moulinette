@@ -11,10 +11,11 @@ describe('le catalogue des segments', () => {
       mur: [1300, 94], polytechnique: [650, 39], pagnuelo: [490, 40], 'tour-velodrome': [503, 0],
       'duplessis-montee': [3480, 87], 'duplessis-raidillon': [180, 15], 'cote-117': [2040, 96], 'cote-ryan': [700, 33],
       'secteur-117-labelle': [21_610, 6], 'secteur-117-tremblant': [21_610, -6], 'secteur-ryan-117': [9240, -11], 'secteur-ryan-village': [9240, 11],
+      'duplessis-demi-tour': [8750, 106],
       'descente-117': [2040, -96], 'descente-ryan': [700, -33], 'descente-duplessis': [2720, -84],
     });
-    expect(SEGMENTS).toHaveLength(49);
-    expect(new Set(SEGMENTS.map((s) => s.id)).size).toBe(49);
+    expect(SEGMENTS).toHaveLength(50);
+    expect(new Set(SEGMENTS.map((s) => s.id)).size).toBe(50);
   });
 
   it('la montée de l’Alpe est celle des courses : 13,8 km de la vraie D 211, sous un nouvel identifiant', () => {

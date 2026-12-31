@@ -140,9 +140,9 @@ describe('les secteurs et les descentes de Tremblant, chronométrés en fond', (
   it('un tour les rend tous, chacun à son sens de passage, sans les annoncer', () => {
     const { ride, seen } = setup('tremblant');
     ride(0, tour(), 20);
-    const finished = seen().filter((s) => s.startsWith('finish:secteur-') || s.startsWith('finish:descente-')).map((s) => s.slice(7));
+    const finished = seen().filter((s) => /^finish:(secteur-|descente-|duplessis-demi-tour)/.test(s)).map((s) => s.slice(7));
     expect(finished).toEqual([
-      'descente-ryan', 'secteur-ryan-117', 'descente-117', 'secteur-117-labelle', 'secteur-117-tremblant', 'secteur-ryan-village', 'descente-duplessis',
+      'descente-ryan', 'secteur-ryan-117', 'descente-117', 'secteur-117-labelle', 'secteur-117-tremblant', 'secteur-ryan-village', 'duplessis-demi-tour', 'descente-duplessis',
     ]);
     expect(seen().filter((s) => (s.includes('secteur-') || s.includes('descente-')) && !s.startsWith('finish:'))).toEqual([]);
   });
@@ -152,5 +152,12 @@ describe('les secteurs et les descentes de Tremblant, chronométrés en fond', (
     ride(0, 35_000, 20);
     const order = seen().filter((s) => /finish:(descente-117|secteur-117-labelle)/.test(s));
     expect(order).toEqual(['finish:descente-117', 'finish:secteur-117-labelle']);
+  });
+
+  it('la montée jusqu’au demi-tour se chronomètre en plus de la côte, qui garde l’écran', () => {
+    const { ride, seen, progress } = setup('tremblant');
+    ride(72_300, 81_300, 20);
+    expect(seen().filter((s) => s.startsWith('finish:duplessis'))).toEqual(['finish:duplessis-montee', 'finish:duplessis-demi-tour']);
+    expect(progress.some((p) => p?.placed.segment.id === 'duplessis-demi-tour')).toBe(false);
   });
 });

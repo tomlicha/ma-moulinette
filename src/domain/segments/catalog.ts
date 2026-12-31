@@ -87,6 +87,8 @@ export const SEGMENTS: readonly Segment[] = [
   climb('cote-ryan', 'Côte Ryan', 'tremblant', back('tremblant-ryan', 4780, 5480)),
   sector('secteur-ryan-village', 'Montée Ryan vers le village', 'tremblant', back('tremblant-ryan', 100, 9340)),
   climb('duplessis-montee', 'Chemin Duplessis', 'tremblant', on('tremblant-duplessis', 1870, 5350)),
+  // Tout l'aller, du début du chemin au demi-tour de Lac-Supérieur (à 50 m près) : en fond, la côte ci-dessus à l'écran.
+  sector('duplessis-demi-tour', 'Chemin Duplessis jusqu’au demi-tour', 'tremblant', on('tremblant-duplessis', 30, 8780)),
   // Au retour, le mur le plus raide du chemin (Strava 10067711).
   climb('duplessis-raidillon', 'Raidillon Duplessis', 'tremblant', back('tremblant-duplessis', 5520, 5700)),
   descent('descente-duplessis', 'Descente Duplessis', 'tremblant', back('tremblant-duplessis', 2630, 5350)),

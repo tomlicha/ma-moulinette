@@ -36,10 +36,11 @@ describe('le hall of fame', () => {
   it('tous les segments, rangés par parcours', () => {
     const { areas } = hallModel(response, undefined, NOW);
     expect(areas.map((a) => a.name)).toEqual(['Les Érables', 'Montréal', 'Alpe d’Huez', 'Virages de l’Alpe', 'Mont-Tremblant', 'Arc-en-ciel']);
-    expect(areas.flatMap((a) => a.segments)).toHaveLength(49);
+    expect(areas.flatMap((a) => a.segments)).toHaveLength(50);
     expect(areas.find((a) => a.name === 'Mont-Tremblant')!.segments.map((s) => s.name)).toEqual([
       'Tour de Mont-Tremblant', 'Montée Ryan vers la 117', 'Descente Ryan', '117 vers Labelle', 'Descente de la 117', 'Côte de la 117',
       '117 vers Tremblant', 'Sprint de Saint-Jovite', 'Côte Ryan', 'Montée Ryan vers le village', 'Chemin Duplessis',
+      'Chemin Duplessis jusqu’au demi-tour',
       'Raidillon Duplessis', 'Descente Duplessis',
     ]);
   });
