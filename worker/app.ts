@@ -85,6 +85,8 @@ interface Env {
   PUBLIC_ORIGIN?: string;
   /** « 1 » : connexion par simple nom, sans Strava. Seulement dans `.dev.vars`, jamais en ligne. */
   DEV_LOGIN?: string;
+  /** Code (16 caractères au moins) du compte de démonstration pour la vérification App Store. Absent : fermé. */
+  DEMO_LOGIN_CODE?: string;
 }
 
 const SIGNATURE = networkSignature(WORLDS);
@@ -107,7 +109,7 @@ function refuse(code: number, reason: string): Response {
 function accountServices(env: Env, devLogin: boolean) {
   const store = createD1AccountStore(env.DB);
   const strava = { clientId: env.STRAVA_CLIENT_ID, clientSecret: env.STRAVA_CLIENT_SECRET };
-  const accounts = createAccounts({ store, ...strava, publicOrigin: env.PUBLIC_ORIGIN || undefined, devLogin });
+  const accounts = createAccounts({ store, ...strava, publicOrigin: env.PUBLIC_ORIGIN || undefined, devLogin, demoCode: env.DEMO_LOGIN_CODE });
   const intervals = createIntervals(accounts, createD1IntervalsStore(env.DB), { clientId: env.INTERVALS_CLIENT_ID, clientSecret: env.INTERVALS_CLIENT_SECRET, secret: env.INTERVALS_ENCRYPTION_KEY });
   const garmin = createGarmin(accounts, createD1GarminStore(env.DB), { clientId: env.GARMIN_CLIENT_ID, clientSecret: env.GARMIN_CLIENT_SECRET, secret: env.GARMIN_ENCRYPTION_KEY });
   const nolio = createNolio(accounts, createD1NolioStore(env.DB), {
@@ -145,6 +147,8 @@ export default {
       const user = await accounts.resolveUser(req);
       if (!user) return refuse(CLOSE_SIGNED_OUT, 'connexion requise');
       if (!user.nameConfirmed) return refuse(CLOSE_NAME_PENDING, 'nom à valider');
+      // Le compte de démonstration n'entre pas dans la salle : personne ne le voit.
+      if (user.demo) return refuse(CLOSE_SIGNED_OUT, 'compte de démonstration');
       const headers = new Headers(req.headers);
       headers.set('x-mm-user-id', user.id);
       headers.set('x-mm-user-name', encodeURIComponent(user.displayName));

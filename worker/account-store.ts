@@ -8,6 +8,7 @@ interface UserRow {
   name_confirmed: number;
   dev: number;
   pieces: string;
+  demo?: number;
 }
 
 interface GiftRow {
@@ -15,7 +16,9 @@ interface GiftRow {
   meet_pieces: string;
 }
 
-const toUser = (r: UserRow): User => ({ id: r.id, displayName: r.display_name, nameConfirmed: !!r.name_confirmed, ...(r.dev ? { dev: true } : {}), ...(r.pieces ? { pieces: r.pieces.split(',') } : {}) });
+const toUser = (r: UserRow): User => ({ id: r.id, displayName: r.display_name, nameConfirmed: !!r.name_confirmed, ...(r.dev ? { dev: true } : {}), ...(r.demo ? { demo: true } : {}), ...(r.pieces ? { pieces: r.pieces.split(',') } : {}) });
+
+const USER_COLUMNS = "u.id, u.display_name, u.name_confirmed, u.dev, u.pieces, EXISTS (SELECT 1 FROM identities d WHERE d.user_id = u.id AND d.provider = 'demo') AS demo";
 
 /** Comptes dans D1 (migration 0003). */
 export function createD1AccountStore(db: D1Database): AccountStore & { purgeSessions(now: number): Promise<void> } {
@@ -31,7 +34,7 @@ export function createD1AccountStore(db: D1Database): AccountStore & { purgeSess
   return {
     async userByIdentity(provider: Provider, subject: string) {
       return userWithGifts(
-        'SELECT u.id, u.display_name, u.name_confirmed, u.dev, u.pieces FROM identities i JOIN users u ON u.id = i.user_id WHERE i.provider = ? AND i.subject = ?',
+        `SELECT ${USER_COLUMNS} FROM identities i JOIN users u ON u.id = i.user_id WHERE i.provider = ? AND i.subject = ?`,
         provider,
         subject,
       );
@@ -53,7 +56,7 @@ export function createD1AccountStore(db: D1Database): AccountStore & { purgeSess
     },
     async userBySession(tokenHash, now) {
       return userWithGifts(
-        'SELECT u.id, u.display_name, u.name_confirmed, u.dev, u.pieces FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token_hash = ? AND s.expires_at > ?',
+        `SELECT ${USER_COLUMNS} FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token_hash = ? AND s.expires_at > ?`,
         tokenHash,
         now,
       );

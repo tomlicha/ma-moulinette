@@ -237,7 +237,7 @@ const SCENARIOS = {
     'src/domain/course/athletics-track.ts', 'src/render/world/{athletics-infield,velodrome}.ts', 'src/render/ride-view.ts',
     'src/ui/home/{course-picker,course-selection,home-view,home-course-art,home-scenes}.ts',
   ],
-  coquille: ['src/infra/sensors/ble/{install-native-bluetooth,native-bluetooth,uuid}.ts', 'src/infra/native/**', 'src/ui/devices/device-chooser.*', 'src/ui/devices/devices-view.ts'],
+  coquille: ['src/infra/sensors/ble/{install-native-bluetooth,native-bluetooth,uuid}.ts', 'src/infra/native/**', 'src/ui/devices/device-chooser.*', 'src/ui/devices/devices-view.ts', 'src/ui/account/account-chip.ts', 'src/app/account-session.ts'],
 };
 
 // Chaque scénario est aussi réveillé par son propre fichier.

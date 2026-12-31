@@ -126,6 +126,7 @@ export function setupAccount(o: {
       <p class="account-pitch"><b>Rouler avec les autres</b><span>Sans compte : seul, export FIT</span></p>
       ${s.methods.strava ? `<a class="strava-connect" href="${loginUrl()}"><img src="/strava/connect-with-strava-orange.svg" alt="Connect with Strava" width="237" height="48" /></a>` : ''}
       ${s.methods.dev ? `<button type="button" class="secondary account-dev">Connexion de développement</button>` : ''}
+      ${s.methods.demo && session.nativeLogin ? `<button type="button" class="secondary account-demo">Code de démonstration</button>` : ''}
       <p class="account-legal">En te connectant, tu acceptes <span class="account-legal-links"><a href="${LEGAL.terms}" target="_blank" rel="noopener">les conditions</a> · <a href="${LEGAL.privacy}" target="_blank" rel="noopener">la confidentialité</a></span></p>`;
     // Le chemin se décide au toucher (app/account-session.ts) : session système en coquille native, sinon app Strava ou page web.
     el.querySelector<HTMLAnchorElement>('.strava-connect')?.addEventListener('click', (e) => {
@@ -136,6 +137,10 @@ export function setupAccount(o: {
       }
       (e.currentTarget as HTMLAnchorElement).href = session.webLoginHref();
     });
+    el.querySelector('.account-demo')?.addEventListener('click', async () => {
+      const code = window.prompt('Code de démonstration');
+      if (code && !(await session.demoLogin(code))) window.alert('Code refusé.');
+    });
     el.querySelector('.account-dev')?.addEventListener('click', () => {
       const name = window.prompt('Nom du coureur (connexion de développement)', 'Tom L.');
       if (name) void session.devLogin(name);
@@ -143,7 +148,9 @@ export function setupAccount(o: {
   }
 
   function renderIn(el: HTMLElement, user: User) {
-    const line = user.nameConfirmed ? worldLine(world.status, world.population) : worldLine('name-pending', 0);
+    const online = user.nameConfirmed ? worldLine(world.status, world.population) : worldLine('name-pending', 0);
+    // Le compte de démonstration reste hors de la salle : la ligne le dit plutôt que d'annoncer une connexion.
+    const line = user.demo ? { text: 'Compte de démonstration', tone: 'off' as const } : online;
     el.className = 'account account-in';
     el.innerHTML = `
       <button type="button" class="account-chip" data-tone="${line.tone}" aria-haspopup="menu" aria-expanded="false" aria-label="Compte de ${html(user.displayName)}">
