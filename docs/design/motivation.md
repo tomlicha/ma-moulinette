@@ -188,7 +188,7 @@ En secours si la réponse tarde : un second moyen de connexion (e-mail, Google o
 
 ## Ce qu'on ne fait pas
 
-Série quotidienne, monnaie et boutique, avantage physique à débloquer, notifications insistantes.
+Série quotidienne, argent réel, avantage physique à débloquer, notifications insistantes. La [boutique du vestiaire](../superpowers/specs/2026-12-31-boutique-design.md) ne vend que des objets décoratifs, payés avec des gouttes gagnées en roulant.
 
 ## Lots proposés
 

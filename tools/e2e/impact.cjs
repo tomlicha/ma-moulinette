@@ -170,6 +170,11 @@ const SCENARIOS = {
     'src/render/garage/{garage-view,garage-bike,garage-rider}.ts', 'src/render/ride-view.ts', 'src/composition/{garage-kit,wardrobe}.ts', 'src/assets/bike-tri.glb',
     'tools/assets/{tri-bike,bike}.ts',
   ],
+  boutique: [
+    'src/domain/progress/credits/**', 'src/domain/progress/wardrobe/**', 'src/ui/home/garage-wardrobe-*.ts', 'src/app/garage-dressing.ts',
+    'src/ui/progress/{closet-model,closet-screen,piece-art,piece-tile-art,progress-text,recap-progress}.ts', 'src/composition/{garage-kit,progress-kit}.ts',
+    'src/render/core/{assets,wheel-swap}.ts', 'src/assets/{bike-classic,wheels-deep}.glb', 'tools/assets/{bike-classic,wheels-deep,bike}.ts',
+  ],
   balance: [
     'src/domain/balance/**', 'src/app/power-meter-link.ts', 'src/infra/sensors/{power-meter,simulated-power-meter}.ts', 'src/infra/sensors/protocols/decoders.ts',
     'src/ui/devices/power-meter*', 'src/ui/ride/{meter-card*,hud*}', 'src/composition/power-meter.ts',
