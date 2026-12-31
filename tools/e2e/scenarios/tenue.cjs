@@ -4,7 +4,7 @@
 // que Marc. Derrière la porte du garage : la forme et l'activité des amis ; sur la route : leur tenue à leur nom, Marc à
 // pied, sa combinaison vraiment à l'écran, Nina au modèle allégé (au-delà des trois plus proches), l'activité sous les
 // noms, Zoé rangée sans place dans l'encart ; la page, elle, reste visible à l'arrêt et annonce son sport et son activité.
-// La salle donne puis reprend les maillots des records. Entre les deux, Marc quitte la salle (il n'est plus dehors, ni
+// La salle donne puis reprend les maillots des records : Léa et Paul, qui ont choisi de le porter, l'enfilent ; Zoé garde sa tenue. Entre les deux, Marc quitte la salle (il n'est plus dehors, ni
 // redessiné à vélo) puis revient, liste de la porte fermée. Captures dans `.e2e/tenue-<profil>-*.png`.
 const fs = require('node:fs');
 const path = require('node:path');
@@ -14,10 +14,10 @@ const USER = { id: 'u1', displayName: 'Tom L.', nameConfirmed: true };
 const METHODS = { strava: true, dev: false };
 const CORAIL = 0xff6b5a;
 const LOOKS = {
-  2: { sport: 'bike', outfit: { jersey: 'jersey-corail' }, activity: 'free' },
+  2: { sport: 'bike', outfit: { jersey: 'jersey-corail', 'record-choice': 'on' }, activity: 'free' },
   3: { sport: 'run', outfit: { jersey: 'combinaison-france' }, activity: 'run' },
   4: { sport: 'bike', outfit: {}, activity: 'idle' },
-  5: { sport: 'bike', outfit: {}, activity: 'free' },
+  5: { sport: 'bike', outfit: { 'record-choice': 'on' }, activity: 'free' },
   6: { sport: 'run', outfit: {}, activity: 'run' },
 };
 const NAMES = { 2: 'Léa', 3: 'Marc', 4: 'Zoé', 5: 'Paul', 6: 'Nina' };
@@ -221,18 +221,18 @@ module.exports = async function tenue({ playwright, browser, url }) {
   });
   await shot('route');
 
-  // La salle dit qui porte un maillot de record : à pois rouges (blanc) pour Léa, vert pour Paul ; puis plus personne.
-  const worn = (lea, paul) => async () => {
-    const [a, b] = await page.evaluate(() => [2, 5].map((slot) => (globalThis.__moulinetteOthers?.() ?? []).find((o) => o.slot === slot)?.jersey));
-    return a === lea && b === paul;
-  };
+  // La salle dit qui détient un maillot de record : à pois rouges (blanc) pour Léa, vert pour Paul et pour Zoé, qui n'a pas
+  // choisi de le porter et garde sa tenue ; puis plus personne.
+  const jerseyOf = (slot) => page.evaluate((slot) => (globalThis.__moulinetteOthers?.() ?? []).find((o) => o.slot === slot)?.jersey, slot);
+  const worn = (lea, paul, zoe) => async () => (await jerseyOf(2)) === lea && (await jerseyOf(5)) === paul && (await jerseyOf(4)) === zoe;
   if (!heard.some((m) => m.type === 'jerseysChanged')) steps.fail('la page ne demande pas les maillots');
-  const usual = await page.evaluate(() => (globalThis.__moulinetteOthers?.() ?? []).find((o) => o.slot === 5)?.jersey);
-  say({ type: 'jerseys', slots: { 2: 'polka', 5: 'green' } });
-  if (!(await waitFor(worn(0xffffff, 0x15a04a)))) steps.fail(`maillots des records absents : ${await page.evaluate(() => JSON.stringify(globalThis.__moulinetteOthers?.() ?? []))}`);
+  const usual = await jerseyOf(5);
+  const zoes = await jerseyOf(4);
+  say({ type: 'jerseys', slots: { 2: 'polka', 4: 'green', 5: 'green' } });
+  if (!(await waitFor(worn(0xffffff, 0x15a04a, zoes)))) steps.fail(`maillots des records absents : ${await page.evaluate(() => JSON.stringify(globalThis.__moulinetteOthers?.() ?? []))}`);
   await shot('maillots');
   say({ type: 'jerseys', slots: {} });
-  if (!(await waitFor(worn(CORAIL, usual)))) steps.fail('les maillots perdus restent portés');
+  if (!(await waitFor(worn(CORAIL, usual, zoes)))) steps.fail('les maillots perdus restent portés');
 
   // Moi : je passe en course à pied au garage, les autres l'apprennent.
   await page.evaluate(() => (location.hash = '#accueil'));

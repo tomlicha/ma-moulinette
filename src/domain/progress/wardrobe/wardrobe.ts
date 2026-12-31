@@ -1,8 +1,8 @@
-import { PIECES, pieceById, RECORD_PAINTS, RECORD_PIECE, RECORD_SLOT, SLOTS, sportFor, type Paints, type Piece, type Slot, type WardrobeSport } from './pieces';
+import { PIECES, pieceById, RECORD_CHOICE, RECORD_PAINTS, RECORD_PIECE, RECORD_SLOT, SLOTS, sportFor, type Paints, type Piece, type Slot, type WardrobeSport } from './pieces';
 import type { JerseyKind } from '../../segments/jerseys';
-import type { Wardrobe } from './saved';
+import { wearingOnSegment, type Wardrobe } from './saved';
 
-export { EMPTY_WARDROBE, type Wardrobe } from './saved';
+export { EMPTY_WARDROBE, wearingOnSegment, type Wardrobe } from './saved';
 
 /**
  * Le vestiaire (docs/design/defis.md) : à chaque niveau une pièce au choix parmi trois, plus rare tous les cinq
@@ -39,15 +39,21 @@ function withOutfit(wardrobe: Wardrobe, sport: WardrobeSport, outfit: Wardrobe['
   return Object.keys(outfit).length ? { ...rest, runOutfit: outfit } : rest;
 }
 
+/** Changer de maillot range celui du record. */
+function withoutRecordChoice(outfit: Wardrobe['outfit']): Wardrobe['outfit'] {
+  const { [RECORD_CHOICE]: _, ...rest } = outfit;
+  return rest;
+}
+
 /** La tenue avec la pièce à son emplacement, et celle qu'elle demande (`needs`). */
 function putOn(outfit: Wardrobe['outfit'], piece: Piece): Wardrobe['outfit'] {
   const needed = piece.needs === undefined ? undefined : pieceById(piece.needs);
-  return { ...outfit, ...(needed ? { [needed.slot]: needed.id } : {}), [piece.slot]: piece.id };
+  return { ...(piece.slot === 'jersey' ? withoutRecordChoice(outfit) : outfit), ...(needed ? { [needed.slot]: needed.id } : {}), [piece.slot]: piece.id };
 }
 
 /** La tenue sans la pièce de l'emplacement, ni celles qui ne vont pas sans elle. */
 function takeOff(outfit: Wardrobe['outfit'], slot: Slot): Wardrobe['outfit'] {
-  const rest = { ...outfit };
+  const rest = { ...(slot === 'jersey' ? withoutRecordChoice(outfit) : outfit) };
   delete rest[slot];
   const worn = new Set(Object.values(rest));
   for (const [other, id] of Object.entries(rest)) {
@@ -77,6 +83,8 @@ export function ownedPieces(wardrobe: Wardrobe, rewards: readonly string[]): Pie
 export function wear(wardrobe: Wardrobe, rewards: readonly string[], slot: Slot, pieceId: string | undefined, sport: WardrobeSport): Wardrobe {
   const where = sportFor(slot, sport);
   if (pieceId === undefined) return withOutfit(wardrobe, where, takeOff(outfitOf(wardrobe, where), slot));
+  // Le maillot d'un record : retenu comme un choix, à vélo seulement ; qui le détient, seule la salle le dit.
+  if (slot === 'jersey' && Object.values(RECORD_PIECE).includes(pieceId)) return where === 'bike' ? { ...wardrobe, outfit: { ...wardrobe.outfit, [RECORD_CHOICE]: 'on' } } : wardrobe;
   const piece = ownedPieces(wardrobe, rewards).find((p) => p.id === pieceId && p.slot === slot);
   return piece ? withOutfit(wardrobe, where, putOn(outfitOf(wardrobe, where), piece)) : wardrobe;
 }
@@ -121,15 +129,18 @@ export function paintsOf(outfit: Wardrobe['outfit']): Paints {
   return { ...rest, ...record };
 }
 
-/** La tenue avec le maillot du record qu'on détient ; sans record, sans celui qu'on aurait gardé. */
+/** La tenue avec le maillot du record qu'on détient et qu'on a choisi de porter ; sinon sans celui qu'on aurait gardé. */
 export function withRecordJersey(outfit: Wardrobe['outfit'], kind: JerseyKind | undefined): Wardrobe['outfit'] {
-  if (kind) return { ...outfit, [RECORD_SLOT]: RECORD_PIECE[kind] };
+  // `on` : au vestiaire, partout ; `polka` ou `green` : le temps d'un segment, celui-là (`wearingOnSegment`).
+  const choice = outfit[RECORD_CHOICE];
+  const chosen = choice === 'polka' || choice === 'green' ? choice : choice === 'on' ? kind : undefined;
+  if (kind && chosen) return { ...outfit, [RECORD_SLOT]: RECORD_PIECE[chosen] };
   if (!(RECORD_SLOT in outfit)) return outfit;
   const { [RECORD_SLOT]: _, ...rest } = outfit as Record<string, string | undefined>;
   return rest;
 }
 
 /** Les couleurs des deux personnages : le cycliste avec la tenue du vélo, le coureur à pied avec celle de la course. */
-export function kitsOf(wardrobe: Wardrobe, record?: JerseyKind): { bike: Paints; run: Paints } {
-  return { bike: paintsOf(withRecordJersey(outfitOf(wardrobe, 'bike'), record)), run: paintsOf(outfitOf(wardrobe, 'run')) };
+export function kitsOf(wardrobe: Wardrobe, record?: JerseyKind, segment?: JerseyKind): { bike: Paints; run: Paints } {
+  return { bike: paintsOf(withRecordJersey(outfitOf(wearingOnSegment(wardrobe, segment), 'bike'), segment ?? record)), run: paintsOf(outfitOf(wardrobe, 'run')) };
 }

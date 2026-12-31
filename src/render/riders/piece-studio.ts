@@ -116,6 +116,8 @@ export class PieceStudio {
     const posed = await this.figureFor(framing.figure, kit.bike);
     if (kit.logo) await preloadLogo(kit.logo);
     if (kit.helmetModel && kit.helmetModel !== 'aero') await loadHelmet(kit.helmetModel);
+    // Les dessins de la tenue se posent d'après le maillage entier, pas sur la découpe de la photo d'avant.
+    uncut(posed);
     posed.material.paint(kit, framing.regions);
     showBikeOptions(posed.group, kit);
     this.solo(posed.group);
@@ -234,6 +236,15 @@ function cutOut(posed: PosedFigure, shown: readonly number[], framing: Framing):
   });
   const { center, radius } = sphereOf(points);
   return { parts, sphere: new THREE.Sphere(new THREE.Vector3(...center), radius) };
+}
+
+/** Rend aux maillages du personnage leurs géométries entières, après les découpes d'une photo. */
+export function uncut(posed: PosedFigure): void {
+  posed.group.traverse((o) => {
+    const mesh = o as THREE.Mesh;
+    const source = mesh.isMesh ? whole.get(mesh) : undefined;
+    if (source) mesh.geometry = source;
+  });
 }
 
 /** Ni le nœud ni un de ses parents n'est caché. */

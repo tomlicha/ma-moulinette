@@ -124,3 +124,9 @@ describe('le vélo et ses options', () => {
   });
 });
 
+
+describe('photo du maillot à pois', () => {
+  it('garde les pois, sans quoi la case le montre tout blanc', () => {
+    expect(pieceKit({ jersey: { color: 0xffffff }, dots: 0xff0019 }, framingOf('jersey', 'bike')).dots).toBe(0xff0019);
+  });
+});

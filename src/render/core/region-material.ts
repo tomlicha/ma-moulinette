@@ -38,14 +38,21 @@ export function dottedOf(kit: Kit): number[] {
 
 const JERSEY_ZONES = new Set<RegionName>(['jersey', 'jerseyAlt', 'jerseyAccent']);
 /** Les pois : hauteur d'une rangée (deux pois par case, en quinconce) et rayon, en m ; combien font le tour du buste. */
-const DOT_SPACING_M = 0.1;
-const DOT_RADIUS_M = 0.022;
-const DOTS_AROUND = 8;
-const DOT_WIDTH_M = 0.11;
+const DOT_SPACING_M = 0.11;
+const DOT_RADIUS_M = 0.03;
+const DOTS_AROUND = 6;
+const DOT_WIDTH_M = 0.13;
 /** Au-delà de cette part de la normale vers la tête ou les pieds, c'est le dessus des épaules : les pois s'y posent à plat. */
 const DOTS_TOP = 0.88;
 /** Plus loin que cela du milieu, en m, ce sont les manches : les pois s'y posent de côté. */
 const DOTS_SLEEVE_X_M = 0.18;
+/**
+ * La taille d'un pixel, en rayons de pois, entre laquelle les pois se fondent en une teinte. Plus tôt, un téléphone, qui
+ * voit le dos de loin et de biais, montrait un maillot presque blanc.
+ */
+const DOT_FADE = { from: 1.2, to: 2.6 };
+/** Ce que le rouge des pois brille de lui-même : il reste vif à contre-jour et à l'ombre. */
+const DOT_GLOW = 0.3;
 /** La part du tissu couverte par les pois : la teinte qu'on voit quand ils sont plus petits qu'un pixel. */
 const DOT_COVER = (2 * Math.PI * DOT_RADIUS_M ** 2) / (DOT_WIDTH_M * DOT_SPACING_M);
 /** La profondeur de l'axe du buste, en m : au buste, et ce qui s'y ajoute en descendant vers le ventre. */
@@ -133,8 +140,9 @@ function dotsNode() {
   const near = (shift: number) => length(fract(cell.add(shift)).sub(0.5).mul(vec2(DOT_WIDTH_M, DOT_SPACING_M)));
   const distance = near(0).min(near(0.5));
   const pixel = length(fwidth(at));
-  const sharp = float(1).sub(smoothstep(float(DOT_RADIUS_M).sub(pixel), float(DOT_RADIUS_M).add(pixel), distance));
-  return mix(sharp, float(DOT_COVER), pixel.div(DOT_RADIUS_M).saturate()).mul(at.y.greaterThan(DOTS_FLOOR_M).and(at.z.lessThan(DOTS_FRONT_M)).toFloat());
+  const edge = pixel.mul(0.5);
+  const sharp = float(1).sub(smoothstep(float(DOT_RADIUS_M).sub(edge), float(DOT_RADIUS_M).add(edge), distance));
+  return mix(sharp, float(DOT_COVER), smoothstep(DOT_FADE.from, DOT_FADE.to, pixel.div(DOT_RADIUS_M))).mul(at.y.greaterThan(DOTS_FLOOR_M).and(at.z.lessThan(DOTS_FRONT_M)).toFloat());
 }
 
 /**
@@ -219,7 +227,8 @@ export class RegionMaterial extends THREE.MeshStandardNodeMaterial {
     const colors = uniformArray(this.regionColors, 'color');
     const plain = colors.element(region) as unknown as ReturnType<typeof vec3>;
     const onDots = uniformArray(this.regionDotted, 'float').element(region) as unknown as ReturnType<typeof float>;
-    const base = mix(plain, this.dotColor as unknown as ReturnType<typeof vec3>, dotsNode().mul(onDots));
+    const dotted = dotsNode().mul(onDots);
+    const base = mix(plain, this.dotColor as unknown as ReturnType<typeof vec3>, dotted);
     const ao = attribute('_ao', 'float');
     // Peinture (tools/assets/mesh.ts, `paint`) : lèvres, sourcils, joues, iris, mèches. Un écart relatif à la couleur de
     // la zone : à zéro, la zone garde la sienne.
@@ -250,6 +259,7 @@ export class RegionMaterial extends THREE.MeshStandardNodeMaterial {
     const sheen = mix(base, this.rimColor, 0.75).mul(fresnel.mul(LENS_SHEEN.edge).add(LENS_SHEEN.face).mul(sky).mul(glassy));
     const hairs = uniformArray(REGION_NAMES.map((n) => (n === 'hair' ? 1 : 0)), 'float').element(region) as unknown as ReturnType<typeof float>;
     const fill = toned.mul(onSkin.mul(SOFT.fill).add(eyes.mul(SOFT.eyeFill)).add(hairs.mul(SOFT.hairFill)).mul((this.rimColor as unknown as ReturnType<typeof vec3>).dot(vec3(...LUMA))));
-    this.emissiveNode = rim.add(sheen).add(fill) as unknown as ColorNode;
+    const glow = (this.dotColor as unknown as ReturnType<typeof vec3>).mul(dotted.mul(DOT_GLOW));
+    this.emissiveNode = rim.add(sheen).add(fill).add(glow) as unknown as ColorNode;
   }
 }

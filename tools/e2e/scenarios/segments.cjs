@@ -38,7 +38,8 @@ module.exports = async function segments({ browser, url }) {
       if (at === '/api/auth/me') return json({ user, methods: { strava: true, dev: false } });
       if (at === '/api/sync') return json({ rev: 0, more: false, items: [], rejected: [] });
       if (at === '/api/rides') return json({ rev: body().since, more: false, rides: [], rejected: [] });
-      if (at === '/api/segments') return json({ me: 'u1', boards: [BOARD] });
+      // Le maillot vert est détenu : au vestiaire, à enfiler ou non.
+      if (at === '/api/segments') return json({ me: 'u1', boards: [BOARD], jersey: 'green' });
       if (at === '/api/segments/efforts') {
         const sent = body().efforts;
         efforts.push(...sent);
@@ -164,6 +165,30 @@ module.exports = async function segments({ browser, url }) {
   await capture('hall');
   await page.locator('#hall .hall-cross').click();
   await expectHall('Hall of fame, la croix', page, { open: false });
+  // Le maillot détenu : une case parmi les maillots, portée seulement si on la touche ; l'origine la range.
+  if ((await page.evaluate(() => document.querySelector('.home').dataset.garage)) === 'ready') {
+    const tile = (id) => `#garage-wardrobe .gw-piece[data-piece="${id}"]`;
+    const state = () =>
+      page.evaluate(() => ({
+        pressed: document.querySelector('#garage-wardrobe .gw-piece[data-piece="maillot-sprint"]')?.getAttribute('aria-pressed'),
+        choice: JSON.parse(localStorage.getItem('mamoulinette.wardrobe') ?? '{"outfit":{}}').outfit['record-choice'] ?? null,
+      }));
+    const expectJersey = async (label, pressed, choice) => {
+      let got;
+      if (!(await until(async () => ((got = await state()), got.pressed === pressed && got.choice === choice), 30_000))) steps.fail(`${label} : ${JSON.stringify(got)}`);
+    };
+    // Des clics posés par la page : sans GPU, la penderie s'ouvre sur une image de plusieurs secondes, plus que le délai d'un
+    // geste, et la carte des nouveautés peut couvrir l'accueil à tout moment.
+    await click('[data-spot="wardrobe"]');
+    await expectJersey('maillot détenu, pas porté d’office', 'false', null);
+    await click(tile('maillot-sprint'));
+    await expectJersey('maillot enfilé', 'true', 'on');
+    await capture('vestiaire');
+    await click(tile('origine'));
+    await expectJersey('maillot rangé', 'false', null);
+    await click('#garage-wardrobe .garage-panel-close');
+    await until(() => page.evaluate(() => !document.getElementById('garage-wardrobe').hasAttribute('data-open')), 10_000);
+  }
   await click('#connect-sim');
   await until(() => page.evaluate(() => document.getElementById('state')?.textContent?.trim() === 'Connecté'), 10_000);
   // Ouvert au moment du départ : il se ferme avec le changement d'écran.

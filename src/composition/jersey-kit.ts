@@ -49,7 +49,7 @@ export function startJerseys(w: Wiring): RecordJersey {
     }
     later = true;
     void import('../domain/progress/wardrobe/wardrobe').then((m) => {
-      const { bike, run } = m.kitsOf(w.wardrobe.current(), own.current);
+      const { bike, run } = m.kitsOf(w.wardrobe.current(), own.current, w.segmentJersey?.());
       void w.rideViews.view?.dress(bike, run);
     });
   };
@@ -61,6 +61,7 @@ export function startJerseys(w: Wiring): RecordJersey {
       redress();
     },
   });
+  w.segmentJerseyChanged = redress; // enfilé ou quitté au fil d'un segment
   w.recordsChanged = () => {
     void own.refresh();
     w.world.sendGroup({ type: 'jerseysChanged' });

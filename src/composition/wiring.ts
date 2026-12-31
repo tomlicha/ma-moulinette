@@ -249,6 +249,9 @@ export interface Wiring {
   ownJersey?: () => import('../domain/segments/jerseys').JerseyKind | undefined;
   /** Rhabille le personnage du garage (composition/garage-kit.ts) ; absent tant que sa scène n'est pas là. */
   garageRedress?: () => void;
+  /** Le maillot enfilé le temps du segment en cours (composition/segments-kit.ts) ; la route et la salle suivent. */
+  segmentJersey?: () => import('../domain/segments/jerseys').JerseyKind | undefined;
+  segmentJerseyChanged?: () => void;
   /** Un temps vient de partir : les maillots ont pu changer (composition/jersey-kit.ts). */
   recordsChanged?: () => void;
   /** La séance de groupe qui roule, pour le peloton de la vue ; `undefined` hors groupe. */

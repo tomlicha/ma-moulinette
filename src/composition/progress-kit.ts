@@ -51,6 +51,7 @@ export function createProgressKit(w: Wiring) {
       figure: figureOf(wardrobe),
       pending: pending.length ? { count: pending.length, level: pending[0]!, offer: offerAt(wardrobe, pending[0]!) } : undefined,
       challenges: p.challenges,
+      ...(sport() === 'bike' && w.ownJersey?.() ? { record: w.ownJersey() } : {}),
     };
   }
 

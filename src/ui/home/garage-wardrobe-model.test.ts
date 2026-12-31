@@ -19,6 +19,16 @@ const content = (over: Partial<ClosetContent> = {}): ClosetContent => ({
 const state = (over: Partial<DressState> = {}): DressState => ({ mode: 'outfit', slot: 'jersey', page: 0, trying: undefined, content: content(), ...over });
 
 describe('wardrobePanel : ce que montre le panneau du vestiaire', () => {
+  it('un maillot de record détenu est une case parmi les maillots, portée seulement si on l’a choisie', () => {
+    const off = wardrobePanel(state({ content: content({ record: 'green' }) }));
+    expect(off.pieces[1]).toMatchObject({ id: 'maillot-sprint', name: 'Maillot vert', worn: false });
+    expect(off.pieces[1]!.paints.jersey?.color).toBe(0x15a04a);
+    expect(off.pieces.filter((x) => x.worn).map((x) => x.id)).toEqual([jerseys[1]!.id]);
+    const on = wardrobePanel(state({ content: content({ record: 'green', outfit: { jersey: jerseys[1]!.id, 'record-choice': 'on' } }) }));
+    expect(on.pieces.filter((x) => x.worn).map((x) => x.id)).toEqual(['maillot-sprint']);
+    expect(on.slots[0]!.paints.jersey?.color).toBe(0x15a04a);
+  });
+
   it('casque à boudins porté : le volet Couleur du casque montre ses cuirs', () => {
     const owned = PIECES.filter((p) => p.id === 'casque-boudins' || p.id === 'cuir-marron');
     const p = wardrobePanel(state({ slot: 'helmet', content: content({ owned, outfit: { helmetmodel: 'casque-boudins' } }) }));

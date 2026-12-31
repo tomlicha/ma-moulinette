@@ -15,6 +15,14 @@ export interface Wardrobe {
   figure?: Figure;
 }
 
+/** Porter son maillot de record : la clé de la tenue du vélo qui le dit, lue aussi chez les autres. */
+export const RECORD_CHOICE = 'record-choice';
+
+/** Le vestiaire le temps d'un segment dont on détient le record : son maillot est sur la tenue du vélo, sans être retenu. */
+export function wearingOnSegment(wardrobe: Wardrobe, segment: 'polka' | 'green' | undefined): Wardrobe {
+  return segment ? { ...wardrobe, outfit: { ...wardrobe.outfit, [RECORD_CHOICE]: segment } } : wardrobe;
+}
+
 export const EMPTY_WARDROBE: Wardrobe = { choices: {}, outfit: {} };
 
 const ID = /^[a-z0-9-]{1,48}$/;

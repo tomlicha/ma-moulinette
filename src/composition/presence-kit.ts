@@ -2,6 +2,7 @@ import { LookAnnouncer } from '../app/look-announcer';
 import { StayVisible } from '../infra/net/stay-visible';
 import { WORLDS } from '../domain/course/courses/worlds';
 import type { NetPosition } from '../domain/course/track';
+import { wearingOnSegment } from '../domain/progress/wardrobe/saved';
 import { Journey } from '../domain/sim/journey';
 import { startJerseys } from './jersey-kit';
 import type { Wiring } from './wiring';
@@ -12,7 +13,7 @@ const EVERY_MS = 1000;
 /** La présence, chargée à part (budget du lancement) : voir presence.ts. */
 export function startPresence(w: Wiring): void {
   const announcer = new LookAnnouncer({
-    wardrobe: () => w.wardrobe.current(),
+    wardrobe: () => wearingOnSegment(w.wardrobe.current(), w.segmentJersey?.()),
     garageSport: () => w.devicesView.sport,
     riding: () => w.rideSession.active,
     running: () => w.runActive(),

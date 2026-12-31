@@ -1,11 +1,11 @@
 import type { DressState } from '../../app/dressing-state';
 import { CLOSET_PER_PAGE, pageCount, slotPieces } from '../../domain/progress/wardrobe/closet-content';
-import { BIKE_PARTS, pieceById, slotsOf, type Paints, type Slot, type WardrobeSport } from '../../domain/progress/wardrobe/pieces';
+import { BIKE_PARTS, pieceById, RECORD_CHOICE, recordCard, slotsOf, type Paints, type Slot, type WardrobeSport } from '../../domain/progress/wardrobe/pieces';
 import type { Figure } from '../../shared/figure';
 import { figureChoices } from '../shared/figure-choices';
 import { choicesLabel, menuSlotOf, menuSlots, originLabel, shownSlot, slotLabel, subSlots } from '../progress/closet-model';
 import { tileArt } from '../progress/piece-tile-art';
-import { outfitWith, paintsOf } from '../../domain/progress/wardrobe/wardrobe';
+import { outfitWith, paintsOf, withRecordJersey } from '../../domain/progress/wardrobe/wardrobe';
 
 export interface WardrobePanel {
   title: string;
@@ -46,11 +46,15 @@ const SPORTS: readonly [WardrobeSport, string][] = [
 export function wardrobePanel(s: DressState): WardrobePanel {
   const c = s.content;
   const slot = shownSlot(slotsOf(c.sport).includes(s.slot) ? s.slot : 'jersey', c.outfit);
-  const pages = pageCount(c.owned, slot);
+  const pages = pageCount(c.owned, slot, c.record);
   const page = Math.max(0, Math.min(s.page, pages - 1));
-  const worn = c.outfit[slot] && pieceById(c.outfit[slot])?.slot === slot ? c.outfit[slot] : undefined;
+  // Le maillot d'un record choisi et détenu : c'est lui qu'on porte.
+  const chosen = withRecordJersey(c.outfit, c.record);
+  const record = c.record && c.outfit[RECORD_CHOICE] === 'on' ? recordCard(c.record) : undefined;
+  const own = c.outfit[slot] && pieceById(c.outfit[slot])?.slot === slot ? c.outfit[slot] : undefined;
+  const worn = slot === 'jersey' && record ? record.id : own;
   const choosing = s.mode === 'choice' && c.pending;
-  const around = paintsOf(c.outfit);
+  const around = paintsOf(chosen);
   const part = (x: Slot) => BIKE_PARTS.includes(x);
   const all = menuSlots(c.owned, c.sport);
   const menu = menuSlotOf(slot);
@@ -58,10 +62,14 @@ export function wardrobePanel(s: DressState): WardrobePanel {
   const grouped = all.some((x) => part(x.slot)) && all.some((x) => !part(x.slot));
   const onBike = part(slot);
   const wornIn = (x: Slot) => {
+    if (x === 'jersey' && record) return record;
     const p = c.outfit[x] === undefined ? undefined : pieceById(c.outfit[x]);
     return p?.slot === x ? p : undefined;
   };
-  const dressed = (x: Slot, id: string | undefined): Paints => paintsOf(outfitWith(c.outfit, x, id === undefined ? undefined : pieceById(id)));
+  const dressed = (x: Slot, id: string | undefined): Paints => {
+    if (c.record && id === recordCard(c.record).id) return paintsOf(withRecordJersey({ ...c.outfit, [RECORD_CHOICE]: 'on' }, c.record));
+    return paintsOf(outfitWith(c.outfit, x, id === undefined ? undefined : pieceById(id)));
+  };
   return {
     title: choosing ? `Niveau ${c.pending!.level}` : 'Ta tenue',
     level: `Niveau ${c.level.level}`,
@@ -77,10 +85,10 @@ export function wardrobePanel(s: DressState): WardrobePanel {
       : {}),
     slots: all.filter((x) => !grouped || part(x.slot) === onBike).map((x) => ({ ...x, pressed: x.slot === menu, art: tileArt(x.slot, wornIn(x.slot), around), paints: around })),
     slot,
-    count: c.owned.filter((p) => p.slot === slot).length,
+    count: slotPieces(c.owned, slot, c.record).length - 1,
     ...(parts.length ? { parts } : {}),
     slotTitle: slotLabel(menu, c.sport),
-    pieces: slotPieces(c.owned, slot)
+    pieces: slotPieces(c.owned, slot, c.record)
       .slice(page * CLOSET_PER_PAGE, (page + 1) * CLOSET_PER_PAGE)
       .map((p) => {
         const on = worn === p?.id;
