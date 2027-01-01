@@ -11,9 +11,9 @@ import { buildTorsoCage, type TorsoRow } from './torso.ts';
 /** Colonnes : avant, 22,5°, 45°, 67,5°, côté, 112,5°, 135°, 157,5°, dos. */
 const ROWS: TorsoRow[] = [
   // Sous la taille, le dos reste en retrait : les fesses viennent du bassin (`pelvisMass`), pas de la cage.
-  { s: 0.03, w: 0.1097, front: 0.0798, back: 0.0494 }, // dans le bassin
-  { s: 0.08, w: 0.1399, front: 0.0954, back: 0.061 },
-  { s: 0.14, w: 0.1498, front: 0.1017, back: 0.0749 }, // crêtes iliaques
+  { s: 0.03, w: 0.1045, front: 0.076, back: 0.047 }, // dans le bassin
+  { s: 0.08, w: 0.132, front: 0.09, back: 0.0575 },
+  { s: 0.14, w: 0.14, front: 0.095, back: 0.07 }, // crêtes iliaques
   { s: 0.22, w: 0.1412, front: 0.1037, back: 0.094 }, // taille
   { s: 0.3, w: 0.1466, front: 0.1118, back: 0.1026, dr: [0, 0, 0, 0, 0, 0, 0, 0, -0.003] }, // creux des reins
   { s: 0.38, w: 0.1616, front: 0.1134, back: 0.1118, dr: [0, -0.001, -0.001, 0, 0, 0, 0.002, 0, -0.004] }, // côtes basses, sous le bord des pectoraux
@@ -26,7 +26,7 @@ const ROWS: TorsoRow[] = [
   // Trapèzes : en pente douce vers l'épaule (environ 25°), en creux jusqu'au flanc du cou, où ils remontent vers la nuque.
   { s: 0.63, w: 0.0987, front: 0.063, back: 0.0819, n: 2.3, ds: [-0.026, -0.022, -0.012, 0.002, 0.009, 0.011, 0.012, 0.013, 0.015] },
   // Base du cou : basse sous la gorge, haute vers la nuque où les trapèzes montent le long du cou.
-  { s: 0.66, w: 0.0672, front: 0.0536, back: 0.0624, n: 2, ds: [-0.046, -0.04, -0.028, -0.014, -0.006, -0.002, 0.002, 0.006, 0.008] },
+  { s: 0.66, w: 0.064, front: 0.0515, back: 0.06, n: 2, ds: [-0.046, -0.04, -0.028, -0.014, -0.006, -0.002, 0.002, 0.006, 0.008] },
 ];
 
 export const TORSO_M: V3[][] = buildTorsoCage(ROWS);

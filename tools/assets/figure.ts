@@ -39,8 +39,8 @@ export interface TorsoShape {
    */
   neckBack: number;
   adamsApple: boolean;
-  /** Corpulence des jambes et du bassin (facteur sur leurs sections), 1 par défaut. */
-  bulk?: number;
+  /** Genou affiné : part retirée à son rayon (plus devant que sur les côtés), 0 par défaut. */
+  kneeSlim?: number;
   /** Relief des muscles du cou (sterno-cléido-mastoïdiens), 1 par défaut. */
   neckRelief?: number;
   /**
@@ -99,12 +99,12 @@ const MALE: FigureShape = {
     deltoid: [0.031, 0.07, 0.047],
     rearShoulder: { side: 0.136, back: 0.028, radii: [0.046, 0.07, 0.044] },
     trapezius: [0.82, 0.052, 0.062],
-    neck: 1.02,
-    bulk: 1.15,
+    neck: 0.93,
+    kneeSlim: 0.12,
     neckBack: 0.018,
     adamsApple: true,
     cage: TORSO_M,
-    // Bras d'un cycliste bien bâti (tour de bras d'environ 34 cm) : Tom le veut nettement épais.
+    // Bras d'un cycliste bien bâti (tour de bras d'environ 33 cm) : Tom le veut nettement épais.
     arm: { inset: 0.015, upper: 1.16, forearm: 1.28, wrist: 1 },
   },
   face: { head: 'm', eye: { x: 0.0323, radius: 0.01364, iris: 0.539, colour: 0x407a86 }, mouth: { y: -0.0616, half: 0.0262, smile: 0.004 }, hairColour: 0x62361e, ponytail: false, nape: [-0.03, 0.02] },
