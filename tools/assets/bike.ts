@@ -123,23 +123,37 @@ export async function frame(): Promise<MeshBuilder> {
   return b;
 }
 
-/** Étrier à plat sur son disque : un corps arqué qui enserre le bord, et sa patte vers le cadre. */
+/**
+ * Étrier hydraulique posé à plat, comme sur les vélos de course : deux demi-coques qui enjambent le disque, réunies par un
+ * pont au-dessus de sa piste, avec le bouchon du piston, les vis de fixation et sa patte vers le cadre.
+ */
 export function calipers(b: MeshBuilder) {
   const caliper = (axle: Vector3, x: number, toward: Vector3, mount: Vector3) => {
     const a0 = Math.atan2(toward.z, toward.y);
-    const at = (a: number, r: number) => axle.clone().add(V(x, r * Math.cos(a), r * Math.sin(a)));
-    const path = curve((t) => at(a0 + (t - 0.5) * 0.7, 0.074), 12);
-    b.sweep({
-      path,
-      ds: 0.008,
-      radial: 12,
-      front: toward.clone().normalize(),
-      section: (s, th) => oval(th, 0.013, 0.011, 0.012, 0.012, 3.5).map((v) => v * roundEnds(s, 0, path.length, 0.012)) as SectionPoint,
-      region: REGION.carbon,
-      capStart: 'pole',
-      capEnd: 'pole',
-    });
-    tube(b, [at(a0, 0.074), mount], { front: X, region: REGION.carbon, section: (_t, th) => oval(th, 0.008, 0.008, 0.008, 0.008), ds: 0.02, radial: 8 });
+    const at = (a: number, r: number, dx = 0) => axle.clone().add(V(x + dx, r * Math.cos(a), r * Math.sin(a)));
+    const shell = (dx: number, r: number, span: number, out: number, inn: number, half: number) => {
+      const path = curve((t) => at(a0 + (t - 0.5) * span, r, dx), 12);
+      b.sweep({
+        path,
+        ds: 0.01,
+        radial: 12,
+        front: toward.clone().normalize(),
+        section: (s, th) => oval(th, out, inn, half, half, 3.5).map((v) => v * roundEnds(s, 0, path.length, 0.01)) as SectionPoint,
+        region: REGION.carbon,
+        capStart: 'pole',
+        capEnd: 'pole',
+      });
+    };
+    for (const side of [1, -1]) shell(side * 0.0085, 0.0755, 0.82, 0.012, 0.011, 0.0055);
+    shell(0, 0.087, 0.5, 0.005, 0.0045, 0.009);
+    // Une pièce ronde posée sur la face visible (côté `x` positif).
+    const stud = (a: number, r: number, size: number, proud: number, region: number) =>
+      tube(b, [at(a, r, 0.012), at(a, r, 0.014 + proud)], { front: Y, region, section: (_t, th) => oval(th, size, size, size, size), ds: 1, radial: 10 });
+    stud(a0, 0.0755, 0.009, 0.0008, REGION.alloy);
+    stud(a0, 0.0755, 0.0065, 0.0018, REGION.carbon);
+    stud(a0, 0.0755, 0.0028, 0.0028, REGION.chrome);
+    for (const end of [-1, 1]) stud(a0 + end * 0.27, 0.071, 0.0042, 0.003, REGION.chrome);
+    tube(b, [at(a0, 0.07, 0.0105), mount], { front: X, region: REGION.carbon, section: (_t, th) => oval(th, 0.007, 0.007, 0.007, 0.007), ds: 0.02, radial: 8 });
   };
   // Devant : derrière le fourreau gauche. Derrière : sur la base gauche.
   const behindFork = STEER_UP.clone().multiplyScalar(0.85).addScaledVector(STEER_FWD, -0.52);
@@ -569,43 +583,78 @@ export function hubShell(b: MeshBuilder, rear: boolean, region: number = REGION.
   });
 }
 
-/** Disque de frein de 160 mm côté gauche, et son araignée. */
+/**
+ * Disque de frein de 160 mm, côté gauche, en deux pièces comme sur les vélos de course : une piste d'acier clair, percée de
+ * lumières et au bord intérieur découpé, rivetée sur une araignée noire à six branches que serre un écrou central.
+ */
 export function rotor(b: MeshBuilder, rear: boolean) {
-  const rotorX = rear ? REAR_ROTOR_X : FRONT_ROTOR_X;
-  const rotorC = 0.072;
-  const RL = 2 * Math.PI * rotorC;
-  const holes: number[] = [];
-  for (let k = 0; k < 12; k++) holes.push(((k + 0.25) / 12) * RL, ((k + 0.62) / 12) * RL);
-  b.sweep({
-    path: circle(V(rotorX, 0, 0), X, Y, rotorC),
-    ds: RL / 48,
-    sCuts: holes,
-    radial: 8,
-    thetaCuts: [Math.PI / 2 - 0.5, Math.PI / 2 + 0.5, -Math.PI / 2 - 0.5, -Math.PI / 2 + 0.5],
-    front: Y,
-    section: (_s, th) => oval(th, 0.008, 0.008, 0.001, 0.001, 8),
-    region: (s, th) => {
-      const k = ((s / RL) * 12) % 1;
-      return k > 0.25 && k < 0.62 && Math.abs(Math.cos(th)) < Math.cos(0.5 + 0.0001) ? REGION.carbon : REGION.steel;
-    },
+  const x = rear ? REAR_ROTOR_X : FRONT_ROTOR_X;
+  const axis = V(0, 0, 0);
+  const at = (dx: number, a: number, r: number) => V(x + dx, r * Math.cos(a), r * Math.sin(a));
+  const turn = Math.PI * 2;
+  /** Angle du premier rivet, au bout de la première branche. */
+  const first = 0.14;
+  // La piste : son bord intérieur descend en languette au droit de chaque rivet.
+  const track = Array.from({ length: 48 }, (_, i): [number, number, number] => {
+    const a = (i / 48) * turn;
+    return [a, 0.08, lerp(0.0665, 0.059, Math.max(0, Math.cos(6 * (a - first))) ** 4)];
   });
-  for (let k = 0; k < 6; k++) {
-    const a = (k / 6) * Math.PI * 2;
-    const d = V(0, Math.cos(a), Math.sin(a));
-    tube(b, [d.clone().multiplyScalar(0.016).add(V(rotorX - 0.002, 0, 0)), d.clone().multiplyScalar(0.066).add(V(rotorX, 0, 0))], {
-      front: X,
-      region: REGION.alloy,
-      section: (t, th) => oval(th, 0.0016, 0.0016, lerp(0.006, 0.004, t), lerp(0.006, 0.004, t), 3),
-      ds: 1,
-      radial: 8,
-      caps: 'open',
-    });
+  plate(b, axis, x - 0.0009, x + 0.0009, track, 0, REGION.chrome);
+  // Les lumières, en biais : peintes sur les deux faces.
+  for (let k = 0; k < 18; k++) {
+    const a = (k / 18) * turn;
+    const corners: [number, number][] = [[a, 0.0705], [a + 0.12, 0.0705], [a + 0.17, 0.0755], [a + 0.05, 0.0755]];
+    for (const side of [1, -1]) {
+      const quad = corners.map(([ca, r]) => at(side * 0.0011, ca, r));
+      if (side > 0) quad.reverse();
+      const n = V(side, 0, 0);
+      b.addMesh(quad.map((p) => ({ p, n, region: REGION.carbon, skin: { joints: [0], weights: [1] } })), [0, 1, 2, 0, 2, 3]);
+    }
   }
+  const spider = Array.from({ length: 6 }, (_, k) =>
+    ([[-0.26, 0.027], [0.06, 0.0625], [0.22, 0.0625], [0.26, 0.027], [0.52, 0.024]] as const).map(([a, r]): [number, number] => [(k / 6) * turn + a, r]),
+  ).flat();
+  plate(b, axis, x - 0.0006, x + 0.0006, spider, 0.0165, REGION.carbon, { bore: false });
+  for (let k = 0; k < 6; k++) {
+    const a = (k / 6) * turn + first;
+    // Le rivet : une rondelle noire et sa tête claire.
+    plate(b, at(-x, a, 0.0625), x - 0.0013, x + 0.0013, round(0.0042, 6), 0, REGION.carbon);
+    plate(b, at(-x, a, 0.0625), x - 0.0019, x + 0.0019, round(0.0024, 6), 0, REGION.chrome);
+  }
+  plate(b, axis, x - 0.0036, x + 0.0036, round(0.019, 12), 0.011, REGION.chrome, { bore: false });
 }
 
-/** Cassette de douze pignons, côté droit, solidaire de la roue arrière. */
-export function cassette(b: MeshBuilder, teeth: readonly number[] = SPROCKET_TEETH, x0 = CASSETTE_X, region: number = REGION.steel) {
+/** Facettes d'un pignon : serrées dans la cassette, elles ne se voient pas une à une. */
+const COG_SIDES = 18;
+
+/**
+ * Cassette de douze pignons, côté droit, solidaire de la roue arrière. Vue de la roue, comme une vraie : le grand pignon
+ * est une couronne dentée sur une araignée à cinq branches, et ses fenêtres montrent les deux suivants en gradins.
+ */
+export function cassette(b: MeshBuilder, teeth: readonly number[] = SPROCKET_TEETH, x0 = CASSETTE_X, region: number = REGION.chrome) {
   const radii = teeth.map(sprocketRadius);
+  const axis = V(0, 0, 0);
+  const inner = radii[0]! - 0.012;
+  plate(b, axis, x0 - SPROCKET_THICK, x0, toothed(teeth[0]!, radii[0]! - 0.0032, radii[0]!, [[0, 0], [0.5, 1]]), inner, region, { bore: false });
+  const boss = Math.max(0.022, radii[0]! * 0.4);
+  const spider = Array.from({ length: 5 }, (_, k) =>
+    ([[-0.38, boss], [-0.14, inner], [0.14, inner], [0.38, boss], [0.63, boss]] as const).map(([a, r]): [number, number] => [(k / 5) * Math.PI * 2 + 0.4 + a, r]),
+  ).flat();
+  // En retrait d'un cheveu des deux faces de la couronne : à fleur, elles scintilleraient.
+  plate(b, axis, x0 - SPROCKET_THICK + 0.0002, x0 - 0.0002, spider, 0.012, region, { bore: false });
+  // Les deux pignons suivants, évidés eux aussi, chacun avec l'entretoise qui le sépare du précédent.
+  [0.01, 0.011].forEach((width, i) => {
+    const k = i + 1;
+    const x = x0 - k * SPROCKET_STEP;
+    plate(b, axis, x - SPROCKET_THICK, x, round(radii[k]!, COG_SIDES), radii[k]! - width, region, { bore: false });
+    const neck = radii[k]! - 0.006;
+    tube(b, [V(x + SPROCKET_STEP - SPROCKET_THICK, 0, 0), V(x, 0, 0)], { front: Y, region, section: (_t, th) => oval(th, neck, neck, neck, neck), ds: 1, radial: COG_SIDES, caps: 'open' });
+  });
+  cogBlock(b, radii.slice(3), x0 - 3 * SPROCKET_STEP, region);
+}
+
+/** Les petits pignons, d'un seul bloc : un tube dont le rayon rentre entre deux dentures. */
+function cogBlock(b: MeshBuilder, radii: number[], x0: number, region: number) {
   const len = radii.length * SPROCKET_STEP;
   const cuts: number[] = [];
   radii.forEach((_, k) => {
@@ -614,7 +663,8 @@ export function cassette(b: MeshBuilder, teeth: readonly number[] = SPROCKET_TEE
   });
   tube(b, [V(x0, 0, 0), V(x0 - len, 0, 0)], {
     front: Y,
-    region,
+    // Son fond, vu par les fenêtres, reste dans l'ombre : les branches et la couronne se détachent dessus.
+    region: (t) => (t <= 0 ? REGION.carbon : region),
     sCuts: cuts.map((c) => c / len),
     section: (t, th) => {
       const s = t * len;
@@ -624,32 +674,36 @@ export function cassette(b: MeshBuilder, teeth: readonly number[] = SPROCKET_TEE
       return oval(th, r, r, r, r);
     },
     ds: 0.01,
-    radial: 22,
+    radial: COG_SIDES,
   });
+  // Le raccord avec le pignon évidé qui précède.
+  const neck = radii[0]! - 0.006;
+  tube(b, [V(x0 + SPROCKET_STEP - SPROCKET_THICK, 0, 0), V(x0, 0, 0)], { front: Y, region, section: (_t, th) => oval(th, neck, neck, neck, neck), ds: 1, radial: COG_SIDES, caps: 'open' });
 }
 
 /* ---------- Pédalier (repère local : axe du pédalier, manivelle gauche vers le haut) ---------- */
 
 /**
  * Plaque découpée, d'axe X, entre `x0` et `x1` : contour en coordonnées polaires (angle, rayon), percée d'un rond de rayon
- * `hole`. Chaque face a ses propres sommets : les arêtes restent vives, dents et bras nets. `rim` et `bore` disent si le
+ * `hole` (ou d'un
+ * trou découpé : le troisième nombre d'un point du contour donne le rayon du trou à cet angle). Chaque face a ses propres sommets : les arêtes restent vives, dents et bras nets. `rim` et `bore` disent si le
  * tour extérieur et celui du trou se voient : une paroi cachée par la pièce voisine n'est pas dessinée.
  */
-export function plate(b: MeshBuilder, center: Vector3, x0: number, x1: number, outline: [number, number][], hole: number, region: number, { rim = true, bore = true, inward = true } = {}) {
+export function plate(b: MeshBuilder, center: Vector3, x0: number, x1: number, outline: [number, number, number?][], hole: number, region: number, { rim = true, bore = true, inward = true } = {}) {
   const at = (x: number, a: number, r: number) => V(x, center.y + r * Math.cos(a), center.z + r * Math.sin(a));
   const face = (p: Vector3[]) => {
     const n = p[1]!.clone().sub(p[0]!).cross(p[2]!.clone().sub(p[0]!));
     if (p.length === 4) n.copy(p[2]!.clone().sub(p[0]!).cross(p[3]!.clone().sub(p[1]!)));
     b.addMesh(p.map((v) => ({ p: v, n: n.normalize(), region, skin: { joints: [0], weights: [1] } })), p.length === 4 ? [0, 1, 2, 0, 2, 3] : [0, 1, 2]);
   };
-  outline.forEach(([a0, r0], i) => {
-    const [next, r1] = outline[(i + 1) % outline.length]!;
+  outline.forEach(([a0, r0, h0 = hole], i) => {
+    const [next, r1, h1 = hole] = outline[(i + 1) % outline.length]!;
     const a1 = next <= a0 ? next + Math.PI * 2 : next;
-    if (hole > 0) {
+    if (h0 > 0) {
       // La face tournée vers le cadre (x1) : inutile quand la pièce est posée contre une autre.
-      if (inward) face([at(x1, a0, hole), at(x1, a0, r0), at(x1, a1, r1), at(x1, a1, hole)]);
-      face([at(x0, a0, hole), at(x0, a1, hole), at(x0, a1, r1), at(x0, a0, r0)]);
-      if (bore) face([at(x0, a0, hole), at(x1, a0, hole), at(x1, a1, hole), at(x0, a1, hole)]);
+      if (inward) face([at(x1, a0, h0), at(x1, a0, r0), at(x1, a1, r1), at(x1, a1, h1)]);
+      face([at(x0, a0, h0), at(x0, a1, h1), at(x0, a1, r1), at(x0, a0, r0)]);
+      if (bore) face([at(x0, a0, h0), at(x1, a0, h0), at(x1, a1, h1), at(x0, a1, h1)]);
     } else {
       face([at(x1, a0, 0), at(x1, a0, r0), at(x1, a1, r1)]);
       face([at(x0, a0, 0), at(x0, a1, r1), at(x0, a0, r0)]);
