@@ -96,16 +96,16 @@ const MALE: FigureShape = {
       { s: 0.5, theta: 0.5, h: 0.003, ws: 0.06, wt: 0.45 }, // pectoraux
       { s: 0.5, theta: -0.5, h: 0.003, ws: 0.06, wt: 0.45 },
     ],
-    deltoid: [0.027, 0.067, 0.041],
-    rearShoulder: { side: 0.128, back: 0.028, radii: [0.042, 0.066, 0.04] },
+    deltoid: [0.031, 0.07, 0.047],
+    rearShoulder: { side: 0.136, back: 0.028, radii: [0.046, 0.07, 0.044] },
     trapezius: [0.82, 0.052, 0.062],
-    neck: 0.96,
-    bulk: 1.06,
+    neck: 1.02,
+    bulk: 1.15,
     neckBack: 0.018,
     adamsApple: true,
     cage: TORSO_M,
-    // Bras de cycliste : secs mais pas frêles, sans la masse d'un haltérophile (tour de bras d'environ 31 cm).
-    arm: { inset: 0.015, upper: 1.04, forearm: 1.17, wrist: 1 },
+    // Bras d'un cycliste bien bâti (tour de bras d'environ 34 cm) : Tom le veut nettement épais.
+    arm: { inset: 0.015, upper: 1.16, forearm: 1.28, wrist: 1 },
   },
   face: { head: 'm', eye: { x: 0.0323, radius: 0.01364, iris: 0.539, colour: 0x407a86 }, mouth: { y: -0.0616, half: 0.0262, smile: 0.004 }, hairColour: 0x62361e, ponytail: false, nape: [-0.03, 0.02] },
 };

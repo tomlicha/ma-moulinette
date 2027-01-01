@@ -149,7 +149,7 @@ export function solveRestPose(k: number, body: Body = DEFAULT_BODY): Pose {
       across: mix(v3(1, 0, 0), v3(-0.92, 0, 0.4), e),
     },
     r: {
-      wrist: path(j.wrist_r, v3(-0.08, 1.12, 0.29), v3(0.095, 1.222, 0.172)),
+      wrist: path(j.wrist_r, v3(-0.08, 1.12, 0.29), v3(0.1, 1.224, 0.186)),
       pole: mix(sub(j.elbow_r, j.shoulder_r), v3(-0.045, -0.25, 0.1), e),
       dir: mix(sub(j.knuckle_r, j.wrist_r), v3(0.94, 0.14, -0.3), e),
       across: mix(v3(1, 0, 0), v3(-0.3, 0, -0.95), e),
