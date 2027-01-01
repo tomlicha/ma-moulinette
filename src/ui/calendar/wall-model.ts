@@ -1,3 +1,4 @@
+import { tr, trn } from '../../shared/i18n/tr';
 import type { EventsStatus } from '../../app/events-book';
 import type { InviteState } from '../../app/invite-flow';
 import type { Visitor } from '../../domain/garage/visitors';
@@ -39,47 +40,47 @@ export interface Block {
   plug: boolean;
 }
 
-const LABEL: Record<RideGesture, string> = { enter: 'Entrer', join: 'J’y serai', leave: 'Je n’y serai plus', cancel: 'Annuler la sortie', decline: 'Non merci', invite: 'Inviter', poster: 'Télécharger l’affiche' };
+const LABEL: Record<RideGesture, string> = { enter: tr('Entrer'), join: tr('J’y serai'), leave: tr('Je n’y serai plus'), cancel: tr('Annuler la sortie'), decline: tr('Non merci'), invite: tr('Inviter'), poster: tr('Télécharger l’affiche') };
 
 export function rideBar(e: GroupEvent, ctx: { now: number; courseName: string; block?: Block | undefined; confirming: boolean }): BarContent {
   const content: BarContent = {
     title: e.workout.name,
     // L'organisateur en tête : sur téléphone, la ligne se coupe par la fin.
-    sub: `Par ${e.mine ? 'toi' : e.name} · ${ctx.courseName} · ${durationText(e.durationS)} · ${ridersText(e.riders)}`,
+    sub: [tr('Par {name}', { name: e.mine ? tr('toi') : e.name }), ctx.courseName, durationText(e.durationS), ridersText(e.riders)].join(' · '),
     riders: riderInitials(e.riders),
     buttons: [],
   };
   if (e.cancelled) return { ...content, note: failureText('cancelled') };
   const { main, others } = rideGestures(e, ctx.now);
   const button = (act: RideGesture, first: boolean): BarButton => {
-    const detail = act === 'enter' ? (ctx.now < e.startAt ? `départ dans ${countdownText(e.startAt - ctx.now)}` : 'en cours') : undefined;
-    const label = act === 'cancel' && ctx.confirming ? 'Confirmer l’annulation' : LABEL[act];
+    const detail = act === 'enter' ? (ctx.now < e.startAt ? tr('départ dans {now}', { now: countdownText(e.startAt - ctx.now) }) : tr('en cours')) : undefined;
+    const label = act === 'cancel' && ctx.confirming ? tr('Confirmer l’annulation') : LABEL[act];
     // Quand un autre geste prend le bouton orange, l'affiche se réduit à son dessin : la barre du téléphone est courte.
     return { act, label, ...(detail !== undefined && { detail }), main: first, ...(act === 'poster' && !first && { icon: true }) };
   };
   const blocked = main === 'enter' ? ctx.block : undefined;
   if (blocked) content.note = blocked.text;
-  if (blocked?.plug) content.buttons.push({ act: 'plug', label: 'Brancher', main: true });
+  if (blocked?.plug) content.buttons.push({ act: 'plug', label: tr('Brancher'), main: true });
   else if (main && !blocked) content.buttons.push(button(main, true));
-  content.buttons.push(...others.map((a) => button(a, false)), { act: 'ics', label: 'Ajouter à mon agenda', main: false });
+  content.buttons.push(...others.map((a) => button(a, false)), { act: 'ics', label: tr('Ajouter à mon agenda'), main: false });
   return content;
 }
 
 export function friendBar(v: Visitor, canInvite: boolean): BarContent {
   const buttons: BarButton[] = v.riding
-    ? [{ act: 'join-friend', label: 'Rejoindre', main: true }]
+    ? [{ act: 'join-friend', label: tr('Rejoindre'), main: true }]
     : v.uid !== undefined && canInvite
-      ? [{ act: 'invite-friend', label: 'Inviter', main: true }]
+      ? [{ act: 'invite-friend', label: tr('Inviter'), main: true }]
       : [];
-  return { title: v.name, sub: v.riding ? 'en sortie' : 'en ligne', riders: [initials(v.name)], buttons };
+  return { title: v.name, sub: v.riding ? tr('en sortie') : tr('en ligne'), riders: [initials(v.name)], buttons };
 }
 
 /** On invite un ami vu à la porte : la sortie choisie, et ce qu'on peut y faire pour lui (`state` absent : on ne peut pas). */
 export function guestBar(guest: string, e: GroupEvent | undefined, state: InviteState | undefined, ctx: { now: number; sending: boolean }): BarContent {
-  const back: BarButton = { act: 'back', label: 'Retour', main: false };
-  const title = `Inviter ${guest}`;
-  const propose: BarButton = { act: 'propose', label: 'Proposer une sortie', main: true };
-  if (!e) return { title, sub: 'Aucune sortie prévue', riders: [], buttons: [back, propose] };
+  const back: BarButton = { act: 'back', label: tr('Retour'), main: false };
+  const title = tr('Inviter {guest}', { guest });
+  const propose: BarButton = { act: 'propose', label: tr('Proposer une sortie'), main: true };
+  if (!e) return { title, sub: tr('Aucune sortie prévue'), riders: [], buttons: [back, propose] };
   const content: BarContent = { title, sub: `${e.workout.name} · ${shortDay(e.startAt, ctx.now)} · ${timeText(e.startAt)}`, riders: riderInitials(e.riders), buttons: [back] };
   if (!state) return { ...content, note: failureText('not_allowed'), buttons: [back, propose] };
   const now = ctx.sending ? 'sending' : state;
@@ -91,17 +92,17 @@ export function guestBar(guest: string, e: GroupEvent | undefined, state: Invite
 export function emptyBar(status: EventsStatus, canPlan: boolean): BarContent {
   const only = (title: string): BarContent => ({ title, riders: [], buttons: [] });
   if (status === 'signed-out' || status === 'name') return only(failureText(status));
-  if (status === 'unknown') return only('On cherche les sorties…');
-  if (status === 'unavailable' && !canPlan) return only('Impossible de joindre le serveur.');
-  return { ...only('Aucune sortie prévue'), buttons: [{ act: 'propose', label: 'Proposer une sortie', main: true }] };
+  if (status === 'unknown') return only(tr('On cherche les sorties…'));
+  if (status === 'unavailable' && !canPlan) return only(tr('Impossible de joindre le serveur.'));
+  return { ...only(tr('Aucune sortie prévue')), buttons: [{ act: 'propose', label: tr('Proposer une sortie'), main: true }] };
 }
 
 /** La pastille d'une affiche : le départ proche, l'invitation, ou la mienne. */
 function badge(e: GroupEvent, now: number): string | undefined {
   if (e.cancelled) return undefined;
-  if (roomWindow(e, now) === 'open') return now < e.startAt ? `Départ ${countdownText(e.startAt - now)}` : 'En cours';
-  if (e.invitedBy !== undefined && !e.joined && !e.declined) return `${e.invitedBy} t’invite`;
-  return e.mine ? 'Ta sortie' : undefined;
+  if (roomWindow(e, now) === 'open') return now < e.startAt ? tr('Départ {now}', { now: countdownText(e.startAt - now) }) : tr('En cours');
+  if (e.invitedBy !== undefined && !e.joined && !e.declined) return tr('{invitedBy} t’invite', { invitedBy: e.invitedBy });
+  return e.mine ? tr('Ta sortie') : undefined;
 }
 
 /**
@@ -118,12 +119,12 @@ export function posterTexts(e: GroupEvent, now: number): { title: string; when: 
 
 /** Le nom accessible d'une affiche. */
 export function posterLabel(e: GroupEvent, now: number): string {
-  const said = e.cancelled ? 'annulée' : badge(e, now);
+  const said = e.cancelled ? tr('annulée') : badge(e, now);
   return [e.workout.name, `${shortDay(e.startAt, now)} ${timeText(e.startAt)}`, ...(said === undefined ? [] : [said])].join(', ');
 }
 
 export function wallSubtitle(connected: boolean, online: number): string {
   if (!connected) return '';
-  if (online === 0) return 'aucun ami en ligne';
-  return `${online} ami${online > 1 ? 's' : ''} en ligne`;
+  if (online === 0) return tr('aucun ami en ligne');
+  return trn(online, '{n} ami en ligne', '{n} amis en ligne');
 }

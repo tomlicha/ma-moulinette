@@ -7,6 +7,7 @@
  * parcourue vers l'est. On tourne à gauche, comme sur toute piste. `s` est la distance sur la ligne de mesure depuis le
  * milieu de la ligne droite d'arrivée ; `u` la distance en travers depuis le bord intérieur de la bande bleue.
  */
+import { tr } from '../../shared/i18n/tr';
 import type { EdgeDef, NodeDef } from './network';
 
 export const VELODROME = {
@@ -305,11 +306,11 @@ export class VelodromeSite {
     const [gx, gz] = at(GATE_S);
     const [fx, fz] = at(FINISH_S);
     const alt = this.def.altitude;
-    const name = `Piste du ${this.def.name.charAt(0).toLowerCase()}${this.def.name.slice(1)}`;
+    const name = tr('Piste du {name}', { name: `${this.def.name.charAt(0).toLowerCase()}${this.def.name.slice(1)}` });
     return {
       nodes: [
-        { id: this.gateNodeId, name: `${this.def.name} · porte`, x: gx, z: gz, altitude: alt },
-        { id: this.finishNodeId, name: `${this.def.name} · arrivée`, x: fx, z: fz, altitude: alt },
+        { id: this.gateNodeId, name: tr('{name} · porte', { name: this.def.name }), x: gx, z: gz, altitude: alt },
+        { id: this.finishNodeId, name: tr('{name} · arrivée', { name: this.def.name }), x: fx, z: fz, altitude: alt },
       ],
       edges: [
         { id: `${this.def.id}-piste-1`, name, from: this.gateNodeId, to: this.finishNodeId, plan: [], profile: [], path: path(GATE_S, FINISH_S + L), oneWay: true, surface: 'track' },

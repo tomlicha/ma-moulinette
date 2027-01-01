@@ -1,3 +1,4 @@
+import { tr } from '../../../shared/i18n/tr';
 import { regionToWorld, type CourseDef, type EdgeDef, type Landmark, type NodeDef, type RealRegion, type WaterDef } from '../network';
 import { smoothAltitudes } from './alpe-dhuez';
 import { undelta } from './alpe-dhuez-data';
@@ -81,7 +82,7 @@ const end = (r: Road) => r.plan[r.plan.length - 1]!;
 export const TREMBLANT_NODES: NodeDef[] = [
   node('tremblant-station', 'Station Mont-Tremblant', start(R.station), first(R.station), ID.station),
   node('tremblant-voyageurs', 'Chemin des Voyageurs', start(R.ryan), mean(last(R.station), first(R.ryan), first(R.duplessis))),
-  node('tremblant-echangeur', 'Échangeur de la 117', start(R.route117), mean(last(R.ryan), first(R.route117), first(R.jovite))),
+  node('tremblant-echangeur', tr('Échangeur de la 117'), start(R.route117), mean(last(R.ryan), first(R.route117), first(R.jovite))),
   node('tremblant-labelle', 'Labelle', end(R.route117), last(R.route117), ID.route117),
   node('tremblant-saint-jovite', 'Saint-Jovite', end(R.jovite), last(R.jovite), ID.jovite),
   node('tremblant-lac-superieur', 'Lac-Supérieur', end(R.duplessis), last(R.duplessis), ID.duplessis),
@@ -126,10 +127,10 @@ export const TREMBLANT_COURSE: CourseDef = {
   name: 'Mont-Tremblant 70.3',
   emoji: '🌲',
   description:
-    'Le parcours vélo de l’IRONMAN 70.3 Mont-Tremblant : la 117 jusqu’à Labelle, Saint-Jovite, puis les bosses du chemin Duplessis. 91 km, trois demi-tours.',
-  tagline: 'Laurentides · Automne',
-  winterTagline: 'Laurentides · Hiver',
-  credit: 'Tracé © les contributeurs d’OpenStreetMap (ODbL) · relief Ressources naturelles Canada (Licence du gouvernement ouvert – Canada).',
+    tr('Le parcours vélo de l’IRONMAN 70.3 Mont-Tremblant : la 117 jusqu’à Labelle, Saint-Jovite, puis les bosses du chemin Duplessis. 91 km, trois demi-tours.'),
+  tagline: tr('Laurentides · Automne'),
+  winterTagline: tr('Laurentides · Hiver'),
+  credit: tr('Tracé © les contributeurs d’OpenStreetMap (ODbL) · relief Ressources naturelles Canada (Licence du gouvernement ouvert – Canada).'),
   guide: [
     ID.station,
     ID.ryan,

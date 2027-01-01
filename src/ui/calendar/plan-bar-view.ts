@@ -1,3 +1,4 @@
+import { tr } from '../../shared/i18n/tr';
 import type { PlanDraft } from '../../app/wall-plan';
 import type { EventVisibility } from '../../shared/protocol/events';
 
@@ -29,8 +30,8 @@ const make = <K extends keyof HTMLElementTagNameMap>(tag: K, cls: string) => {
 };
 
 const WITH = [
-  { value: 'all', label: 'Tout le monde' },
-  { value: 'friends', label: 'Mes amis' },
+  { value: 'all', label: tr('Tout le monde') },
+  { value: 'friends', label: tr('Mes amis') },
 ];
 
 export class PlanBarView {
@@ -56,23 +57,23 @@ export class PlanBarView {
     this.back.type = 'button';
     this.back.dataset.act = 'back';
     this.back.textContent = '‹';
-    this.back.setAttribute('aria-label', 'Retour aux sorties');
+    this.back.setAttribute('aria-label', tr('Retour aux sorties'));
     this.back.addEventListener('click', () => actions.back());
     this.send.type = 'submit';
     this.send.dataset.act = 'send';
     this.bar.noValidate = true;
-    this.bar.setAttribute('aria-label', 'Proposer une sortie');
+    this.bar.setAttribute('aria-label', tr('Proposer une sortie'));
     this.bar.addEventListener('submit', (e) => {
       e.preventDefault();
       actions.send();
     });
     this.time.type = 'time';
     this.hint.setAttribute('role', 'status');
-    this.day.setAttribute('aria-label', 'Jour');
-    this.time.setAttribute('aria-label', 'Heure');
-    this.workout.setAttribute('aria-label', 'Quoi');
-    this.course.setAttribute('aria-label', 'Où');
-    this.visibility.setAttribute('aria-label', 'Avec');
+    this.day.setAttribute('aria-label', tr('Jour'));
+    this.time.setAttribute('aria-label', tr('Heure'));
+    this.workout.setAttribute('aria-label', tr('Quoi'));
+    this.course.setAttribute('aria-label', tr('Où'));
+    this.visibility.setAttribute('aria-label', tr('Avec'));
     this.fill(this.visibility, WITH);
     const controls: [HTMLSelectElement | HTMLInputElement, keyof PlanDraft][] = [
       [this.day, 'date'],
@@ -82,9 +83,9 @@ export class PlanBarView {
       [this.visibility, 'visibility'],
     ];
     for (const [control, key] of controls) control.addEventListener('change', () => actions.set({ [key]: control.value as EventVisibility }));
-    const withWhom = this.field('Avec', this.visibility);
+    const withWhom = this.field(tr('Avec'), this.visibility);
     withWhom.classList.add('wall-with');
-    this.bar.append(this.back, this.field('Quand', this.day, this.time), this.field('Quoi', this.workout), this.field('Où', this.course), withWhom, this.send);
+    this.bar.append(this.back, this.field(tr('Quand'), this.day, this.time), this.field(tr('Quoi'), this.workout), this.field(tr('Où'), this.course), withWhom, this.send);
     host.replaceChildren(this.hint, this.bar);
   }
 
@@ -113,7 +114,7 @@ export class PlanBarView {
     const hint = s.error ?? s.hint;
     if (this.hint.textContent !== hint) this.hint.textContent = hint;
     this.hint.classList.toggle('wall-hint-error', s.error !== undefined);
-    const label = s.sending ? 'Envoi…' : 'Afficher';
+    const label = s.sending ? tr('Envoi…') : tr('Afficher');
     if (this.send.textContent !== label) this.send.textContent = label;
     this.send.setAttribute('aria-disabled', String(s.sending));
   }

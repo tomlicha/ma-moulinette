@@ -1,4 +1,5 @@
 /** Programmer une sortie : la même règle pour le formulaire du panneau et pour « Proposer » au mur. */
+import { tr } from '../shared/i18n/tr';
 import type { InviteFlow } from '../app/invite-flow';
 import type { PlanDraft } from '../app/wall-plan';
 import { baladeFromValue } from '../domain/group/balade';
@@ -27,7 +28,7 @@ export async function planRide(deps: PlanRideDeps, form: PlanDraft): Promise<Pla
   const error = startError(startAt, now);
   if (error) return { ok: false, error };
   const workout = baladeFromValue(form.workoutValue) ?? deps.workout(form.workoutValue);
-  if (!workout) return { ok: false, error: 'Choisis une séance.' };
+  if (!workout) return { ok: false, error: tr('Choisis une séance.') };
   const before = new Set(deps.book.events.map((e) => e.id));
   // Programmé depuis « Inviter » : la personne y est invitée dans la foulée.
   const result = await deps.invites.create({

@@ -1,3 +1,4 @@
+import { tr } from '../shared/i18n/tr';
 import { FollowSession } from '../app/follow-session';
 import type { JoinableBy } from '../infra/net/group-protocol';
 import { FollowView, followEndText } from '../ui/ride/follow-view';
@@ -28,7 +29,7 @@ export function composeGroup(w: Wiring): void {
   /** « Suivre » sur un coureur proche : on le rattrape si on roule déjà, sinon la sortie repart derrière lui. */
   const request = (slot: number, name: string) => {
     if (!w.rideSession.active && !w.trainerCtl.connected) {
-      view.notice('Connecte ton home trainer pour rejoindre quelqu’un.');
+      view.notice(tr('Connecte ton home trainer pour rejoindre quelqu’un.'));
       return;
     }
     follow.request(slot, name, w.rideSession.active ? 'chase' : 'place');

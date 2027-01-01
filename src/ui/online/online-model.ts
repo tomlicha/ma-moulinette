@@ -1,3 +1,4 @@
+import { BALADE_NAME } from '../../domain/group/balade';
 import { formatGap } from '../../render/riders/others-model';
 import { ACTIVITY_LABEL } from '../../domain/progress/wardrobe/look';
 import type { GroupSummary, OnlineRider } from '../../infra/net/group-protocol';
@@ -42,7 +43,7 @@ export function lobbyRule(freeRide: boolean, leading: boolean, leader: string | 
 export function groupLine(g: GroupSummary, serverNowMs: number, courseName: string): string {
   const wait = g.t0 - serverNowMs;
   const when = wait > 0 ? `départ dans ${countdownText(wait)}` : `en cours depuis ${durationText(-wait / 1000)}`;
-  return `${g.workoutName} · ${courseName} · ${durationText(g.durationS)} · ${when} · ${people(g.count)}`;
+  return `${g.freeRide ? BALADE_NAME : g.workoutName} · ${courseName} · ${durationText(g.durationS)} · ${when} · ${people(g.count)}`;
 }
 
 /** La pastille d'attente : « Départ 3:05 · 3 coureurs ». Toujours en minutes et secondes, pour que sa largeur ne saute pas. */

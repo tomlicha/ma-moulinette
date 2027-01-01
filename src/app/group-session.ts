@@ -1,3 +1,4 @@
+import { BALADE_NAME } from '../domain/group/balade';
 import { IDLE_POWER_W } from '../domain/group/follow';
 import type { GroupRef } from '../domain/group/group-pace';
 import type { Workout } from '../domain/workout/model';
@@ -276,7 +277,7 @@ export class GroupSession extends TypedEmitter<{
       case 'groupInvite':
         if (this.current || this.invited.has(msg.id)) return;
         this.invited.add(msg.id);
-        this.emit('invite', { id: msg.id, name: msg.name, workoutName: msg.workoutName, t0: msg.t0, ...(msg.freeRide && { freeRide: true }) });
+        this.emit('invite', { id: msg.id, name: msg.name, workoutName: msg.freeRide ? BALADE_NAME : msg.workoutName, t0: msg.t0, ...(msg.freeRide && { freeRide: true }) });
         return;
       case 'groupClosed':
         if (this.current?.id === msg.id) this.leave(msg.reason);

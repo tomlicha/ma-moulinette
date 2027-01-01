@@ -1,3 +1,4 @@
+import { tr } from '../../shared/i18n/tr';
 import './calendar.css';
 import type { Guest, InviteChoice } from '../../app/invite-flow';
 import type { Visitor } from '../../domain/garage/visitors';
@@ -68,46 +69,46 @@ export interface PlanForm {
   max: string;
 }
 
-const ACTION_LABEL: Record<EventAction, string> = { enter: 'Rejoindre la salle', join: 'J’y serai', leave: 'Je n’y serai plus', cancel: 'Annuler', decline: 'Non merci' };
+const ACTION_LABEL: Record<EventAction, string> = { enter: tr('Rejoindre la salle'), join: tr('J’y serai'), leave: tr('Je n’y serai plus'), cancel: tr('Annuler'), decline: tr('Non merci') };
 
 // Gabarit statique : aucune donnée n'y est écrite, le contenu passe par textContent.
 const TEMPLATE = `
 <aside class="cal-panel">
   <header class="cal-head">
-    <button class="cal-back" type="button" data-c="back" aria-label="Retour" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg></button>
-    <h2 id="cal-title" class="cal-title" data-c="title">À venir</h2>
-    <button class="cal-close" type="button" data-c="close" aria-label="Fermer">${ICON_CLOSE}</button>
+    <button class="cal-back" type="button" data-c="back" aria-label="${tr('Retour')}" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg></button>
+    <h2 id="cal-title" class="cal-title" data-c="title">${tr('À venir')}</h2>
+    <button class="cal-close" type="button" data-c="close" aria-label="${tr('Fermer')}">${ICON_CLOSE}</button>
   </header>
   <div class="cal-scroll" data-c="scroll">
     <p class="cal-notice" data-c="notice" role="status" hidden></p>
     <section class="cal-mates" data-c="mates" hidden>
       <p class="cal-empty" data-c="mates-empty" hidden></p>
-      <ul class="cal-friends" data-c="friends" aria-label="Mes amis en ligne"></ul>
+      <ul class="cal-friends" data-c="friends" aria-label="${tr('Mes amis en ligne')}"></ul>
       <p class="cal-notice" data-c="refusal" role="status" hidden></p>
     </section>
     <section data-c="invite" hidden></section>
     <p class="cal-note" data-c="note" hidden></p>
     <div data-c="days"></div>
-    <p class="cal-empty" data-c="empty">Rien de prévu pour l’instant.</p>
-    <button class="cal-btn cal-btn-quiet cal-plan" type="button" data-c="plan">+ Programmer une séance de groupe</button>
+    <p class="cal-empty" data-c="empty">${tr('Rien de prévu pour l’instant.')}</p>
+    <button class="cal-btn cal-btn-quiet cal-plan" type="button" data-c="plan">${tr('+ Programmer une séance de groupe')}</button>
     <form class="cal-form" data-c="form" aria-labelledby="cal-title" hidden novalidate>
       <div class="cal-row">
-        <label class="cal-field"><span>Jour</span><input type="date" data-c="date" required /></label>
-        <label class="cal-field"><span>Heure</span><input type="time" data-c="time" required /></label>
+        <label class="cal-field"><span>${tr('Jour')}</span><input type="date" data-c="date" required /></label>
+        <label class="cal-field"><span>${tr('Heure')}</span><input type="time" data-c="time" required /></label>
       </div>
       <div class="cal-row">
-        <label class="cal-field"><span>Séance</span><select data-c="workout"></select></label>
-        <label class="cal-field"><span>Parcours</span><select data-c="course"></select></label>
+        <label class="cal-field"><span>${tr('Séance')}</span><select data-c="workout"></select></label>
+        <label class="cal-field"><span>${tr('Parcours')}</span><select data-c="course"></select></label>
       </div>
-      <label class="cal-field"><span>Visible par</span><select data-c="visibility"><option value="all">Tout le monde</option><option value="friends">Mes amis</option></select></label>
+      <label class="cal-field"><span>${tr('Visible par')}</span><select data-c="visibility"><option value="all">${tr('Tout le monde')}</option><option value="friends">${tr('Mes amis')}</option></select></label>
       <p class="cal-hint" data-c="hint"></p>
       <p class="cal-error" data-c="error" role="alert" hidden></p>
-      <button class="cal-btn" type="submit" data-c="submit">Programmer</button>
+      <button class="cal-btn" type="submit" data-c="submit">${tr('Programmer')}</button>
     </form>
   </div>
   <footer class="cal-foot" data-c="foot" hidden>
-    <button class="cal-btn" type="button" data-c="rendezvous">Rendez-vous</button>
-    <button class="cal-btn cal-btn-quiet" type="button" data-c="everyone">Tous les coureurs</button>
+    <button class="cal-btn" type="button" data-c="rendezvous">${tr('Rendez-vous')}</button>
+    <button class="cal-btn cal-btn-quiet" type="button" data-c="everyone">${tr('Tous les coureurs')}</button>
   </footer>
 </aside>`;
 
@@ -161,19 +162,19 @@ export function setupCalendarPanel(dialog: HTMLDialogElement, actions: CalendarA
     const txt = el('div', 'cal-txt');
     const head = el('p', 'cal-what');
     head.append(el('b', 'cal-time', timeText(e.startAt)), el('span', undefined, e.workout.name));
-    const sub = [e.mine ? 'Ta séance de groupe' : e.name, view.courseName(e.courseId), ridersText(e.riders), ...(e.visibility === 'friends' ? ['entre amis'] : [])];
+    const sub = [e.mine ? tr('Ta séance de groupe') : e.name, view.courseName(e.courseId), ridersText(e.riders), ...(e.visibility === 'friends' ? [tr('entre amis')] : [])];
     txt.append(head, el('p', 'cal-sub', sub.join(' · ')));
     if (e.riders.length > 1) txt.append(el('p', 'cal-sub cal-riders', e.riders.join(', ')));
-    if (e.cancelled) txt.append(el('p', 'cal-tag cal-cancelled', 'Annulé'));
-    else if (e.joined) txt.append(el('p', 'cal-tag', '✓ Tu y es'));
-    else if (e.invitedBy !== undefined) txt.append(el('p', 'cal-tag cal-invited', `${e.invitedBy} t’invite`));
+    if (e.cancelled) txt.append(el('p', 'cal-tag cal-cancelled', tr('Annulé')));
+    else if (e.joined) txt.append(el('p', 'cal-tag', tr('✓ Tu y es')));
+    else if (e.invitedBy !== undefined) txt.append(el('p', 'cal-tag cal-invited', tr('{invitedBy} t’invite', { invitedBy: e.invitedBy })));
     row.append(txt);
 
     const buttons = el('div', 'cal-actions');
     for (const action of eventActions(e, view.now)) {
       const asking = action === 'cancel' && confirming === e.id;
       const primary = action === 'enter' || action === 'join';
-      const b = button(`cal-btn${primary ? '' : ' cal-btn-quiet'}`, asking ? 'Confirmer l’annulation' : ACTION_LABEL[action], () => {
+      const b = button(`cal-btn${primary ? '' : ' cal-btn-quiet'}`, asking ? tr('Confirmer l’annulation') : ACTION_LABEL[action], () => {
         // Annuler prévient les inscrits : on le demande deux fois.
         if (action === 'cancel' && confirming !== e.id) {
           confirming = e.id;
@@ -185,7 +186,7 @@ export function setupCalendarPanel(dialog: HTMLDialogElement, actions: CalendarA
       b.dataset.action = action;
       buttons.append(b);
     }
-    if (!e.cancelled) buttons.append(button('cal-link', 'Ajouter à mon agenda', () => actions.ics(e.id)));
+    if (!e.cancelled) buttons.append(button('cal-link', tr('Ajouter à mon agenda'), () => actions.ics(e.id)));
     row.append(buttons);
     return row;
   }
@@ -194,13 +195,13 @@ export function setupCalendarPanel(dialog: HTMLDialogElement, actions: CalendarA
     const row = el('li', 'cal-item cal-mine');
     const txt = el('div', 'cal-txt');
     const head = el('p', 'cal-what');
-    head.append(el('span', 'cal-badge', s.sport === 'run' ? 'Course' : 'Vélo'), el('span', undefined, s.name));
-    txt.append(head, el('p', 'cal-sub', s.done ? 'Ta séance · faite' : 'Ta séance'));
+    head.append(el('span', 'cal-badge', s.sport === 'run' ? tr('Course') : tr('Vélo')), el('span', undefined, s.name));
+    txt.append(head, el('p', 'cal-sub', s.done ? tr('Ta séance · faite') : tr('Ta séance')));
     row.append(txt);
     if (!s.done) {
       const buttons = el('div', 'cal-actions');
-      buttons.append(button('cal-btn', 'Rouler', () => actions.ride(s)));
-      if (s.sport === 'run') buttons.querySelector('button')!.textContent = 'Courir';
+      buttons.append(button('cal-btn', tr('Rouler'), () => actions.ride(s)));
+      if (s.sport === 'run') buttons.querySelector('button')!.textContent = tr('Courir');
       row.append(buttons);
     }
     return row;
@@ -210,21 +211,21 @@ export function setupCalendarPanel(dialog: HTMLDialogElement, actions: CalendarA
     const tile = el('li', 'cal-friend');
     tile.dataset.slot = String(v.slot);
     tile.dataset.riding = String(v.riding);
-    tile.append(el('b', 'cal-friend-name', v.name), el('span', 'cal-friend-state', v.riding ? 'en sortie' : 'en ligne'));
+    tile.append(el('b', 'cal-friend-name', v.name), el('span', 'cal-friend-state', v.riding ? tr('en sortie') : tr('en ligne')));
     if (v.riding) {
-      const join = button('cal-btn', 'Rejoindre', () => actions.join(v.slot));
-      join.setAttribute('aria-label', `Rejoindre ${v.name}`);
+      const join = button('cal-btn', tr('Rejoindre'), () => actions.join(v.slot));
+      join.setAttribute('aria-label', tr('Rejoindre {name}', { name: v.name }));
       tile.append(join);
     } else if (canInvite && v.uid) {
       const uid = v.uid;
-      const invite = button('cal-btn cal-btn-quiet', 'Inviter', () => {
+      const invite = button('cal-btn cal-btn-quiet', tr('Inviter'), () => {
         invitingFrom = v.slot;
         c('notice').hidden = true;
         actions.invite({ uid, name: v.name });
         c('scroll').scrollTop = 0;
         c('back').focus();
       });
-      invite.setAttribute('aria-label', `Inviter ${v.name}`);
+      invite.setAttribute('aria-label', tr('Inviter {name}', { name: v.name }));
       tile.append(invite);
     }
     return tile;
@@ -234,7 +235,7 @@ export function setupCalendarPanel(dialog: HTMLDialogElement, actions: CalendarA
   function refreshMates(with_: CalendarView['friends']): void {
     if (!with_) return;
     const empty = c('mates-empty');
-    empty.textContent = !with_.connected ? 'Relie ton compte à l’ordinateur pour voir tes amis' : with_.list.length ? '' : 'Aucun ami en ligne';
+    empty.textContent = !with_.connected ? tr('Relie ton compte à l’ordinateur pour voir tes amis') : with_.list.length ? '' : tr('Aucun ami en ligne');
     empty.hidden = !empty.textContent;
     const refusal = c('refusal');
     refusal.textContent = with_.notice ?? '';
@@ -281,10 +282,10 @@ export function setupCalendarPanel(dialog: HTMLDialogElement, actions: CalendarA
     foot.hidden = !withFriends || on === 'form' || (plans && !view.canPlan);
     const count = view.days.reduce((n, d) => n + d.events.length, 0);
     const meet = c('rendezvous');
-    meet.textContent = count ? `Rendez-vous · ${count}` : 'Rendez-vous';
+    meet.textContent = count ? tr('Rendez-vous · {count}', { count }) : 'Rendez-vous';
     meet.hidden = on !== 'friends';
     c('everyone').hidden = on !== 'friends';
-    planBtn.textContent = withFriends ? '+ Programmer une séance à plusieurs' : '+ Programmer une séance de groupe';
+    planBtn.textContent = withFriends ? tr('+ Programmer une séance à plusieurs') : tr('+ Programmer une séance de groupe');
     if (withFriends && planBtn.parentElement !== foot) foot.prepend(planBtn);
     if (!withFriends && planBtn.parentElement === foot) form.before(planBtn);
     planBtn.hidden = !plans || !view.canPlan;

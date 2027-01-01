@@ -1,4 +1,5 @@
 /** « Proposer » et « Inviter » au mur : leurs états, leurs deux barres et l'affiche qui se dessine (ride-wall.ts s'en sert). */
+import { tr } from '../shared/i18n/tr';
 import type { EventsBook } from '../app/events-book';
 import { inviteState, type Guest, type InviteFlow } from '../app/invite-flow';
 import { WallInvite } from '../app/wall-invite';
@@ -48,7 +49,7 @@ export function composeWallForms(root: HTMLElement, host: WallFormsHost, on: Wal
     const guest = host.invites.guest;
     const result = await host.plan(draft);
     if (!result.ok) return result.error;
-    const invited = guest && `Invitation envoyée à ${guest.name}.`;
+    const invited = guest && tr('Invitation envoyée à {name}.', { name: guest.name });
     taken = { id: result.id, said: result.missed ? inviteMissedText(result.missed) : invited };
     return undefined;
   });
@@ -159,7 +160,7 @@ export function composeWallForms(root: HTMLElement, host: WallFormsHost, on: Wal
       const workout = draft && host.workout(draft.workoutValue);
       if (!draft || !workout) return undefined;
       const texts = previewTexts(draft, workoutName(draft.workoutValue), Date.now());
-      return { label: `Aperçu de ton affiche : ${texts.title}, ${texts.when}`, poster: { kind: 'ride', courseId: draft.courseId, art: art(draft.courseId, workout), ...texts } };
+      return { label: tr('Aperçu de ton affiche : {title}, {when}', { title: texts.title, when: texts.when }), poster: { kind: 'ride', courseId: draft.courseId, art: art(draft.courseId, workout), ...texts } };
     },
 
     /** « Retour » ou Échap : vrai s'il y avait une barre à quitter. */

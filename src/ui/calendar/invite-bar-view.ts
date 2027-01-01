@@ -1,3 +1,4 @@
+import { tr } from '../../shared/i18n/tr';
 import type { FriendRow } from './plan-model';
 
 /** La barre d'« Inviter » une sortie : tous mes amis, et où en est chacun. Elle affiche et signale. */
@@ -39,10 +40,10 @@ export class InviteBarView {
     this.back.type = 'button';
     this.back.dataset.act = 'back';
     this.back.textContent = '‹';
-    this.back.setAttribute('aria-label', 'Retour aux sorties');
+    this.back.setAttribute('aria-label', tr('Retour aux sorties'));
     this.back.addEventListener('click', () => actions.back());
     this.note.setAttribute('role', 'status');
-    this.list.setAttribute('aria-label', 'Mes amis');
+    this.list.setAttribute('aria-label', tr('Mes amis'));
     // La molette d'une souris fait défiler la rangée, qui n'a pas d'autre prise sans doigt ni pavé.
     this.list.addEventListener('wheel', (e) => {
       if (Math.abs(e.deltaY) > Math.abs(e.deltaX)) this.list.scrollLeft += e.deltaY;

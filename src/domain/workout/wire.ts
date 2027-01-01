@@ -1,3 +1,4 @@
+import { BALADE_NAME } from '../group/balade';
 import type { StepKind, Target, Workout, WorkoutMessage, WorkoutStep } from './model';
 
 /**
@@ -77,5 +78,6 @@ export function readWireWorkout(v: unknown): Workout | undefined {
   if (v.description !== undefined && !text(v.description, 400)) return undefined;
   // La marque « balade » ne vaut que pour un bloc libre seul (domain/group/balade.ts).
   const freeRide = v.freeRide === true && steps.length === 1 && steps[0]!.target.kind === 'free';
-  return { name: v.name, ...(freeRide && { freeRide }), ...(typeof v.description === 'string' ? { description: v.description } : {}), steps, messages, warnings: [] };
+  // Le nom d'une balade est celui de l'application, pas d'un cycliste : chacun le lit dans sa langue.
+  return { name: freeRide ? BALADE_NAME : v.name, ...(freeRide && { freeRide }), ...(typeof v.description === 'string' ? { description: v.description } : {}), steps, messages, warnings: [] };
 }

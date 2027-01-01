@@ -1,3 +1,4 @@
+import { tr } from '../../../shared/i18n/tr';
 import { RoadNetwork, type NetworkDef } from '../network';
 import { ALPE_COURSE, ALPE_EDGES, ALPE_LANDMARKS, ALPE_NODES, ALPE_REGION } from './alpe-dhuez';
 import { athleticsRoads } from '../athletics-track';
@@ -11,7 +12,7 @@ import { MONTREAL_COURSE, MONTREAL_EDGES, MONTREAL_LANDMARKS, MONTREAL_NODES, MO
  * (carrefour des deux parcours), entre par la porte des coureurs, et l'on tourne sur la piste tant qu'on veut. À la
  * porte, on choisit à chaque tour : encore un tour (tout droit, par défaut) ou la sortie (à droite).
  */
-const VELODROME_DEF: VelodromeDef = { id: 'velodrome', name: 'Vélodrome', x: 2950, z: 60, yaw: 0, altitude: 15 };
+const VELODROME_DEF: VelodromeDef = { id: 'velodrome', name: tr('Vélodrome'), x: 2950, z: 60, yaw: 0, altitude: 15 };
 const velodrome = new VelodromeSite(VELODROME_DEF);
 const velodromeRoads = velodrome.roads();
 const stadeRoads = athleticsRoads(velodrome);
@@ -38,7 +39,7 @@ const stadeRoads = athleticsRoads(velodrome);
 export const COL_DES_ERABLES_DEF: NetworkDef = {
   id: 'erables',
   name: 'Les Érables',
-  tagline: 'Automne',
+  tagline: tr('Automne'),
   start: { edge: 'vallee', forward: true },
   regions: [ALPE_REGION, TREMBLANT_REGION, MONTREAL_REGION],
   courses: [
@@ -46,23 +47,23 @@ export const COL_DES_ERABLES_DEF: NetworkDef = {
       id: 'col',
       name: 'Col des Érables',
       emoji: '🍁',
-      description: 'Automne · la montée du col sous les érables roux, puis la descente vers le lac.',
+      description: tr('Automne · la montée du col sous les érables roux, puis la descente vers le lac.'),
       guide: ['vallee', 'col', 'descente', 'route-du-lac'],
     },
     {
       id: 'rive',
       name: 'Rive du lac',
       emoji: '🌊',
-      description: 'Un parcours régulier le long de l’eau, fait pour tenir une puissance.',
+      description: tr('Un parcours régulier le long de l’eau, fait pour tenir une puissance.'),
       ambiance: 'sunset',
       guide: ['vallee', 'pres', 'canal'],
     },
     {
       // Départ sur la ligne d'arrivée, devant la tribune ; à la porte, on peut toujours sortir par l'allée.
       id: 'velodrome',
-      name: 'Vélodrome',
+      name: tr('Vélodrome'),
       emoji: '🏟️',
-      description: 'La piste de Roubaix : 500 m de béton relevé, tribune comble, des tours tant qu’on veut.',
+      description: tr('La piste de Roubaix : 500 m de béton relevé, tribune comble, des tours tant qu’on veut.'),
       guide: [`${VELODROME_DEF.id}-piste-2`, `${VELODROME_DEF.id}-piste-1`],
     },
     // La Route arc-en-ciel, de nuit : du Lac, l'ascenseur, puis la route du ciel ; retour par la Descente.
@@ -76,32 +77,32 @@ export const COL_DES_ERABLES_DEF: NetworkDef = {
     {
       // La piste d'athlétisme au centre du vélodrome (`athletics-track.ts`), à courir.
       id: 'stade',
-      name: 'Stade',
+      name: tr('Stade'),
       emoji: '🏃',
       sport: 'run',
-      description: 'La piste d’athlétisme au cœur du vélodrome de Roubaix : 400 m le tour.',
+      description: tr('La piste d’athlétisme au cœur du vélodrome de Roubaix : 400 m le tour.'),
       guide: stadeRoads.edges.map((e) => e.id),
     },
   ],
   landmarks: [
     { kind: 'arch', edge: 'vallee', s: 12, text: 'LES ÉRABLES' },
-    { kind: 'arch', edge: 'pres', s: 8, text: 'RIVE DU LAC · À PLAT' },
+    { kind: 'arch', edge: 'pres', s: 8, text: tr('RIVE DU LAC · À PLAT') },
     { kind: 'fence', edge: 'canal', from: 300, to: 1500 },
     { kind: 'arch', edge: 'col', s: 8, text: 'LE COL' },
-    { kind: 'arch', edge: 'col', s: 6360, text: 'SOMMET · 372 m' },
-    { kind: 'arch', edge: 'mur', s: 8, text: 'LE MUR · jusqu’à 10 %' },
+    { kind: 'arch', edge: 'col', s: 6360, text: tr('SOMMET · 372 m') },
+    { kind: 'arch', edge: 'mur', s: 8, text: tr('LE MUR · jusqu’à 10 %') },
     { kind: 'arch', edge: 'collines-est', s: 8, text: 'LES COLLINES' },
-    { kind: 'arch', edge: 'allee-velodrome', s: 8, text: 'VÉLODROME · PISTE DE 500 m' },
-    { kind: 'arch', edge: 'jetee', s: 8, text: 'ROUTE ARC-EN-CIEL · ASCENSEUR' },
+    { kind: 'arch', edge: 'allee-velodrome', s: 8, text: tr('VÉLODROME · PISTE DE 500 m') },
+    { kind: 'arch', edge: 'jetee', s: 8, text: tr('ROUTE ARC-EN-CIEL · ASCENSEUR') },
     { kind: 'fence', edge: 'vallee', from: 150, to: 1100 },
-    { kind: 'arch', edge: 'vallee-romanche', s: 8, text: 'ALPE D’HUEZ · 21 VIRAGES' },
+    { kind: 'arch', edge: 'vallee-romanche', s: 8, text: tr('ALPE D’HUEZ · 21 VIRAGES') },
     { kind: 'arch', edge: 'tremblant-liaison', s: 8, text: 'MONT-TREMBLANT · 70.3' },
     { kind: 'arch', edge: 'montreal-liaison', s: 8, text: 'MONTRÉAL · MONT ROYAL' },
     // La ligne d'arrivée du Grand Prix, avenue du Parc, juste après le départ de chaque tour : assez loin du coude du
     // nœud pour qu'on la lise en arrivant (`race-day-layout.ts`).
-    { kind: 'arch', edge: 'montreal-parc', s: 22, text: 'ARRIVÉE · GRAND PRIX' },
+    { kind: 'arch', edge: 'montreal-parc', s: 22, text: tr('ARRIVÉE · GRAND PRIX') },
     // La ligne du tour complet de Mont-Tremblant, à la station (segments/catalog.ts).
-    { kind: 'arch', edge: 'tremblant-station', s: 22, text: 'DÉPART · ARRIVÉE · 70.3' },
+    { kind: 'arch', edge: 'tremblant-station', s: 22, text: tr('DÉPART · ARRIVÉE · 70.3') },
     { kind: 'fence', edge: 'descente', from: 300, to: 1500 },
     // Les érables roux qui donnent son nom au col : du pied de la montée à la limite des arbres.
     { kind: 'grove', edge: 'col', from: 120, to: 3700, species: 'maple' },

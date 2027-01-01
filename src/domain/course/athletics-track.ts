@@ -6,6 +6,7 @@
  * courue depuis la ligne d'arrivée, face à celle du vélodrome, sur la ligne droite du sud ; on tourne à gauche. Ses
  * deux carrefours sont en pleine ligne droite : ailleurs, le trajet arrondirait le virage à leur passage (`CORNER_M`).
  */
+import { tr } from '../../shared/i18n/tr';
 import type { EdgeDef, NodeDef } from './network';
 import { FINISH_S, type VelodromeSite } from './velodrome-track';
 
@@ -56,7 +57,7 @@ export function athleticsRoads(site: VelodromeSite): { nodes: NodeDef[]; edges: 
   };
   const edge = (id: string, from: string, to: string, s: number): EdgeDef => ({
     id,
-    name: 'Piste d’athlétisme',
+    name: tr('Piste d’athlétisme'),
     from,
     to,
     plan: [],
@@ -68,7 +69,7 @@ export function athleticsRoads(site: VelodromeSite): { nodes: NodeDef[]; edges: 
     minSeparationM: 1, // au ras de la piste du vélodrome
   });
   return {
-    nodes: [node('stade-arrivee', 'Stade · arrivée', 0), node('stade-oppose', 'Stade · ligne opposée', half)],
+    nodes: [node('stade-arrivee', tr('Stade · arrivée'), 0), node('stade-oppose', tr('Stade · ligne opposée'), half)],
     edges: [edge('stade-1', 'stade-arrivee', 'stade-oppose', 0), edge('stade-2', 'stade-oppose', 'stade-arrivee', half)],
   };
 }

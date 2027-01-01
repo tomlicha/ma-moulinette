@@ -1,3 +1,4 @@
+import { tr } from '../../shared/i18n/tr';
 import type { InviteRow } from './calendar-model';
 
 /** L'écran « Inviter » du panneau (calendar-panel.ts) : une ligne par rendez-vous. Une Vue : elle écrit et signale. */
@@ -10,7 +11,7 @@ const el = <K extends keyof HTMLElementTagNameMap>(tag: K, cls: string, text?: s
 };
 
 export function renderInvites(host: HTMLElement, rows: readonly InviteRow[], send: (eventId: string) => void): void {
-  if (!rows.length) return host.replaceChildren(el('p', 'cal-empty', 'Aucun rendez-vous à proposer.'));
+  if (!rows.length) return host.replaceChildren(el('p', 'cal-empty', tr('Aucun rendez-vous à proposer.')));
   const focused = (document.activeElement as HTMLElement | null)?.closest<HTMLElement>('[data-invite]')?.dataset.invite;
   const list = el('ul', 'cal-list');
   list.append(

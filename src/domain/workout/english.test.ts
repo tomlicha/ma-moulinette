@@ -24,4 +24,13 @@ describe('séances en anglais', () => {
     expect(text('rampe')).toContain('DESCRIPTION = Ramp 100 to 250 W');
     expect(text('course-footing')).toContain('<name>Progressive easy run</name>');
   });
+
+  it('une balade reçue du réseau porte le nom de la langue de qui la lit', async () => {
+    vi.resetModules();
+    globalThis.__mmLang = { lang: 'en', dict };
+    const { readWireWorkout } = await import('./wire');
+    const steps = [{ kind: 'free', durationS: 1800, target: { kind: 'free' } }];
+    expect(readWireWorkout({ name: 'Balade libre', freeRide: true, steps })?.name).toBe('Free group ride');
+    expect(readWireWorkout({ name: 'Balade libre', steps })?.name).toBe('Balade libre');
+  });
 });
