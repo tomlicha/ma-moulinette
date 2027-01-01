@@ -311,7 +311,10 @@
   "Comptes reliés": "Linked accounts",
   "Confirmer l’achat": "Confirm purchase",
   "Confirmer l’annulation": "Confirm cancellation",
+<<<<<<< HEAD
   "Connais-tu vraiment tout chez toi ?": "Do you really know your own place?",
+=======
+>>>>>>> claude/langues-lot2-calendrier
   "Connecte d’abord ton home trainer pour lui imposer une pente.": "Connect your trainer first to set a gradient.",
   "Connecte d’abord ton home trainer pour lui imposer une puissance.": "Connect your trainer first to set a power.",
   "Connecte tes capteurs en Bluetooth": "Connect your sensors over Bluetooth",
@@ -608,6 +611,7 @@
   "Jour": "Day",
   "Jour de course · la piste en béton, ses virages relevés et la tribune en fête.": "Race day · the concrete track, its banked turns and a festive grandstand.",
   "J’y serai": "I’m in",
+<<<<<<< HEAD
   "Kilimandjaro": "Kilimanjaro",
   "LE COL": "THE PASS",
   "LE MUR · jusqu’à 10 %": "THE WALL · up to 10%",
@@ -617,6 +621,10 @@
   "La Classique": "La Classique",
   "La Crête des vagues": "Wave Crest",
   "La Descente": "The Descent",
+=======
+  "LE MUR · jusqu’à 10 %": "LE MUR · up to 10 %",
+  "La Classique": "La Classique",
+>>>>>>> claude/langues-lot2-calendrier
   "La FTP du cycliste est nécessaire pour envoyer cette séance.": "The rider’s FTP is needed to send this workout.",
   "La Grande Plongée": "The Big Dive",
   "La Jetée": "The Pier",
