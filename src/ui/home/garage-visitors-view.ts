@@ -56,7 +56,7 @@ export class GarageVisitorsView {
     this.online.type = 'button';
     this.online.id = 'garage-online';
     this.online.className = 'garage-online';
-    this.online.setAttribute('aria-label', 'Qui est en ligne');
+    this.online.setAttribute('aria-label', tr('Qui est en ligne'));
     this.online.setAttribute('aria-haspopup', 'dialog');
     this.online.append(
       Object.assign(document.createElement('span'), { textContent: tr('Qui est') }),

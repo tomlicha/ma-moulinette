@@ -131,7 +131,7 @@ export class NearRiders {
       follow.type = 'button';
       follow.className = 'rn-follow';
       follow.title = tr('Rejoindre et suivre');
-      follow.setAttribute('aria-label', `Rejoindre et suivre ${l.name}`);
+      follow.setAttribute('aria-label', tr('Rejoindre et suivre {name}', { name: l.name }));
       follow.innerHTML = CATCH_UP_ICON; // gabarit statique, aucune donnée du joueur
       follow.dataset.off = l.followable === false ? '1' : '';
       follow.addEventListener('click', (e) => {

@@ -1,3 +1,4 @@
+import { tr } from '../../shared/i18n/tr';
 import type { EditorSession } from '../../app/editor-session';
 import { BLOCK_LABEL } from '../../domain/workout/blocks';
 import { blockIndexAt, blockRanges } from '../../domain/workout/block-ops';
@@ -102,7 +103,7 @@ export class ProfileChart {
         }),
       );
     }
-    root.setAttribute('aria-label', `Profil de la séance, ${session.draft!.blocks.length} blocs, ${fmtLong(total)}`);
+    root.setAttribute('aria-label', tr('Profil de la séance, {blocks} blocs, {total}', { blocks: session.draft!.blocks.length, total: fmtLong(total) }));
 
     byId('ed-xaxis').replaceChildren(...[0, 0.25, 0.5, 0.75, 1].map((k) => el('span', { textContent: fmtLong(Math.round(k * total)) })));
   }
@@ -141,17 +142,17 @@ export class ProfileChart {
     if (b.type === 'intervals') {
       const inRep = t - range.start;
       const rep = Math.floor(inRep / (b.onS + b.offS)) + 1;
-      what = `${inRep % (b.onS + b.offS) < b.onS ? 'effort' : 'récupération'} ${rep} sur ${b.repeat}`;
+      what = inRep % (b.onS + b.offS) < b.onS ? tr('effort {rep} sur {repeat}', { rep, repeat: b.repeat }) : tr('récupération {rep} sur {repeat}', { rep, repeat: b.repeat });
     }
     tip.replaceChildren(
       el('strong', { textContent: formatDuration(Math.floor(t)) }),
       ` · ${what}`,
       el('br'),
-      watts === undefined ? 'sans consigne' : `${sc.value(watts / f)} · ${Math.round((watts / f) * 100)} % · ${sc.zoneName(sc.zoneOf(watts / f))}`,
+      watts === undefined ? tr('sans consigne') : `${sc.value(watts / f)} · ${Math.round((watts / f) * 100)} % · ${sc.zoneName(sc.zoneOf(watts / f))}`,
       el('br'),
       el('span', {
         className: 'muted',
-        textContent: stepM === undefined ? `encore ${formatDuration(Math.ceil(stepLeft))} dans ce palier` : `palier de ${formatDistance(stepM)}, environ ${formatDuration(Math.ceil(stepLeft))} pour le finir`,
+        textContent: stepM === undefined ? tr('encore {stepLeft} dans ce palier', { stepLeft: formatDuration(Math.ceil(stepLeft)) }) : tr('palier de {stepM}, environ {stepLeft} pour le finir', { stepM: formatDistance(stepM), stepLeft: formatDuration(Math.ceil(stepLeft)) }),
       }),
     );
     tip.hidden = false;

@@ -1,3 +1,4 @@
+import { tr } from '../../shared/i18n/tr';
 import { BLOCK_LABEL, defaultBlock, toZwo, type EditorBlock, type WorkoutStats } from '../../domain/workout/blocks';
 import { runDefaultBlock } from '../../domain/workout/run-presets';
 import { estimatedDistanceM, formatKm } from '../../domain/workout/scale';
@@ -98,7 +99,7 @@ export function setupWorkoutEditor(o: EditorOptions) {
     thresholdPace: o.thresholdPace,
     sport: o.sport,
     log: o.log,
-    confirmDiscard: () => confirm('Abandonner les modifications en cours ?'),
+    confirmDiscard: () => confirm(tr('Abandonner les modifications en cours ?')),
   });
   const workout = (): Workout => session.workout();
   const isDirty = () => session.isDirty();
@@ -147,7 +148,7 @@ export function setupWorkoutEditor(o: EditorOptions) {
   }
 
   function remove(w: SavedWorkout) {
-    if (!confirm(`Supprimer la séance « ${w.name} » ?`)) return;
+    if (!confirm(tr('Supprimer la séance « {name} » ?', { name: w.name }))) return;
     const wasOpen = session.removeSaved(w);
     o.log(`séance supprimée : ${w.name}`);
     renderLibrary();
@@ -157,7 +158,7 @@ export function setupWorkoutEditor(o: EditorOptions) {
 
   function openFromWorkoutFile(fileName: string, text: string) {
     const r = session.importFile(fileName, text);
-    if (r.kind === 'error') say(`import impossible (${fileName}) : ${r.message}`);
+    if (r.kind === 'error') say(tr('import impossible ({fileName}) : {message}', { fileName, message: r.message }));
     else if (r.kind === 'opened') for (const m of r.warnings) o.log(`import : ${m}`);
   }
 
@@ -173,7 +174,7 @@ export function setupWorkoutEditor(o: EditorOptions) {
     const r = session.save();
     if (!r) return undefined;
     if (r.kind === 'failed') {
-      say(`enregistrement impossible (stockage du navigateur plein ou bloqué) : ${r.message}`);
+      say(tr('enregistrement impossible (stockage du navigateur plein ou bloqué) : {message}', { message: r.message }));
       return undefined;
     }
     const saved = r.workout;
@@ -201,20 +202,20 @@ export function setupWorkoutEditor(o: EditorOptions) {
     const badge = source ? planBadge(source, today()) : undefined;
     const archived = !!session.draft.archived;
     renderPlanBadge($('ed-plan'), badge);
-    $('ed-sub').textContent = `${badge ? `${badge.short} · ` : ''}${run ? 'Course · ' : ''}${fmtLong(stats.durationS)}${km} · charge ${stats.load}${ro && !archived ? ' · lecture seule' : isDirty() ? ' · modifiée' : ''}`;
+    $('ed-sub').textContent = `${badge ? `${badge.short} · ` : ''}${run ? tr('Course · ') : ''}${fmtLong(stats.durationS)}${km} · ${tr('charge {load}', { load: stats.load })}${ro && !archived ? tr(' · lecture seule') : isDirty() ? tr(' · modifiée') : ''}`;
     sea.classList.toggle('run', run);
-    $('ed-ride-label').textContent = archived ? 'Refaire' : run ? 'Courir' : 'Rouler';
-    $('ed-ride').title = run ? 'Enregistre la séance puis la lance sur la course' : 'Enregistre la séance puis la lance sur la sortie';
+    $('ed-ride-label').textContent = archived ? tr('Refaire') : run ? tr('Courir') : tr('Rouler');
+    $('ed-ride').title = run ? tr('Enregistre la séance puis la lance sur la course') : tr('Enregistre la séance puis la lance sur la sortie');
     // Les calendriers Garmin et intervals.icu reçoivent des séances de vélo en watts : pas encore celles de course.
     $('ed-garmin').hidden = run;
     $('ed-intervals').hidden = run;
     $('ed-dirty').hidden = !isDirty();
     $('ed-readonly').hidden = !ro;
     const from = source ? providerOf(source) : '';
-    $('ed-kicker').textContent = archived ? `Archive · ${from}` : ro ? 'Modèle' : badge ? `Séance planifiée · ${from}` : session.draft.id ? 'Mes séances' : 'Nouvelle séance';
-    $('ed-readonly').textContent = archived ? 'Archivée · lecture seule' : 'Modèle · lecture seule';
+    $('ed-kicker').textContent = archived ? tr('Archive · {from}', { from }) : ro ? tr('Modèle') : badge ? tr('Séance planifiée · {from}', { from }) : session.draft.id ? tr('Mes séances') : tr('Nouvelle séance');
+    $('ed-readonly').textContent = archived ? tr('Archivée · lecture seule') : tr('Modèle · lecture seule');
     $('ed-restore').hidden = !archived;
-    $('ed-copy').textContent = archived ? 'Dupliquer' : 'Dupliquer pour modifier';
+    $('ed-copy').textContent = archived ? tr('Dupliquer') : tr('Dupliquer pour modifier');
     $('ed-bbar').classList.toggle('locked', ro);
     nameIn.readOnly = ro;
     descIn.readOnly = ro;
@@ -223,10 +224,10 @@ export function setupWorkoutEditor(o: EditorOptions) {
     $('ed-copy').hidden = !ro;
     inspector.inert = ro;
     inspector.classList.toggle('ro', ro);
-    const roReason = archived ? 'Une séance archivée est en lecture seule : remets-la à faire ou duplique-la.' : 'Un modèle est en lecture seule : duplique-le pour le modifier.';
-    for (const id of ['ed-undo', 'ed-undo2']) setBlocked($<HTMLButtonElement>(id), session.history.canUndo ? undefined : ro ? roReason : 'Rien à annuler pour l’instant.');
-    for (const id of ['ed-redo', 'ed-redo2']) setBlocked($<HTMLButtonElement>(id), session.history.canRedo ? undefined : ro ? roReason : 'Rien à rétablir : tu n’as rien annulé.');
-    setBlocked($<HTMLButtonElement>('ed-del'), ro ? roReason : session.draft.blocks.length ? undefined : 'Aucun bloc à supprimer.');
+    const roReason = archived ? tr('Une séance archivée est en lecture seule : remets-la à faire ou duplique-la.') : tr('Un modèle est en lecture seule : duplique-le pour le modifier.');
+    for (const id of ['ed-undo', 'ed-undo2']) setBlocked($<HTMLButtonElement>(id), session.history.canUndo ? undefined : ro ? roReason : tr('Rien à annuler pour l’instant.'));
+    for (const id of ['ed-redo', 'ed-redo2']) setBlocked($<HTMLButtonElement>(id), session.history.canRedo ? undefined : ro ? roReason : tr('Rien à rétablir : tu n’as rien annulé.'));
+    setBlocked($<HTMLButtonElement>('ed-del'), ro ? roReason : session.draft.blocks.length ? undefined : tr('Aucun bloc à supprimer.'));
     renderSummary(stats, zones);
     renderChart(w);
     renderBlockBar();
@@ -235,14 +236,14 @@ export function setupWorkoutEditor(o: EditorOptions) {
     renderZones(zones);
     const errors = session.errors();
     $('ed-errors').replaceChildren(...errors.map((e) => el('li', { textContent: e })));
-    for (const id of ['ed-save', 'ed-export', 'ed-garmin', 'ed-intervals', 'ed-nolio']) setBlocked($<HTMLButtonElement>(id), errors.length ? `À corriger d’abord : ${errors[0]}` : undefined);
+    for (const id of ['ed-save', 'ed-export', 'ed-garmin', 'ed-intervals', 'ed-nolio']) setBlocked($<HTMLButtonElement>(id), errors.length ? tr('À corriger d’abord : {n}', { n: errors[0]! }) : undefined);
     renderRide(errors);
     renderOverlay();
   }
 
   /** « Rouler » attend une séance valide, puis un trainer connecté ; l'application rappelle quand la connexion change. */
   function renderRide(errors = session.errors()) {
-    setBlocked($<HTMLButtonElement>('ed-ride'), errors.length ? `À corriger d’abord : ${errors[0]}` : o.rideBlock());
+    setBlocked($<HTMLButtonElement>('ed-ride'), errors.length ? tr('À corriger d’abord : {n}', { n: errors[0]! }) : o.rideBlock());
   }
 
   // Le résumé et le temps par zone (workout-summary.ts), le profil, son info-bulle et sa sélection (profile-chart.ts).
@@ -365,7 +366,7 @@ export function setupWorkoutEditor(o: EditorOptions) {
     $('ed-dirty').hidden = !isDirty();
     // Un brouillon est montré dans la bibliothèque sous son nom : on le tient à jour sans reconstruire la liste.
     const row = document.querySelector('.sea-lib [data-key="draft"] strong');
-    if (row) row.textContent = session.draft.name || 'Séance sans nom';
+    if (row) row.textContent = session.draft.name || tr('Séance sans nom');
   });
   descIn.addEventListener('input', () => {
     if (!session.draft || session.draft.readOnly) return;
@@ -388,7 +389,7 @@ export function setupWorkoutEditor(o: EditorOptions) {
   $('lib-new').addEventListener('click', () => {
     const run = o.sport() === 'run';
     const block = run ? runDefaultBlock : defaultBlock;
-    open({ name: run ? 'Nouvelle course' : 'Nouvelle séance', description: '', blocks: [block('warmup'), block('intervals'), block('cooldown')], ...(run ? { sport: 'run' as const } : {}) }, true);
+    open({ name: run ? tr('Nouvelle course') : tr('Nouvelle séance'), description: '', blocks: [block('warmup'), block('intervals'), block('cooldown')], ...(run ? { sport: 'run' as const } : {}) }, true);
   });
   $('lib-search').addEventListener('input', renderLibrary);
   const importIn = $<HTMLInputElement>('lib-import');

@@ -1,4 +1,4 @@
-import { decimalMark } from '../../shared/i18n/tr';
+import { decimalMark, tr } from '../../shared/i18n/tr';
 import { formatPace, parsePace, speedFromPace } from '../run/pace';
 import { PACE_ZONES } from '../run/pace-zones';
 import type { Sport, WorkoutStep } from './model';
@@ -55,7 +55,7 @@ export function rideScale(ftpW: number): IntensityScale {
     ref: ftpW,
     zones: ZONES,
     zoneOf: powerZoneOf,
-    zoneName: (z) => (z === 'free' ? 'Libre' : ZONES.find((x) => x.id === z)!.name),
+    zoneName: (z) => (z === 'free' ? tr('Libre') : ZONES.find((x) => x.id === z)!.name),
     value: (f) => `${w(f)} W`,
     short: (f) => String(w(f)),
     unit: 'W',
@@ -65,7 +65,7 @@ export function rideScale(ftpW: number): IntensityScale {
       return text.trim() !== '' && v > 0 && ftpW > 0 ? v / ftpW : undefined;
     },
     refLabel: `FTP · ${ftpW} W`,
-    ofRef: 'de la FTP',
+    ofRef: tr('de la FTP'),
   };
 }
 
@@ -88,7 +88,7 @@ export function runScale(thresholdPaceSPerKm: number): IntensityScale {
     ref: RUN_REF,
     zones: PACE_ZONES,
     zoneOf: runZoneOf,
-    zoneName: (z) => (z === 'free' ? 'Libre' : PACE_ZONES.find((x) => x.id === z)!.name),
+    zoneName: (z) => (z === 'free' ? tr('Libre') : PACE_ZONES.find((x) => x.id === z)!.name),
     value: (f) => `${pace(f)} /km`,
     short: pace,
     unit: '/km',
@@ -97,8 +97,8 @@ export function runScale(thresholdPaceSPerKm: number): IntensityScale {
       const p = parsePace(text);
       return p ? thresholdPaceSPerKm / p : undefined;
     },
-    refLabel: `Seuil · ${formatPace(thresholdPaceSPerKm)} /km`,
-    ofRef: 'de l’allure au seuil',
+    refLabel: tr('Seuil · {thresholdPaceSPerKm} /km', { thresholdPaceSPerKm: formatPace(thresholdPaceSPerKm) }),
+    ofRef: tr('de l’allure au seuil'),
     thresholdPaceSPerKm,
   };
 }

@@ -1,3 +1,4 @@
+import { tr } from '../../shared/i18n/tr';
 import { WorkoutParseError, type Workout, type WorkoutMessage, type WorkoutStep } from './model';
 
 /**
@@ -30,7 +31,7 @@ export function parseErgMrc(text: string, fileName = ''): Workout {
       if (kv) header[kv[1]!.trim().toUpperCase()] = kv[2]!.trim();
     } else if (section === 'COURSE DATA') {
       const [t, v] = line.split(/\s+/).map(Number);
-      if (!Number.isFinite(t) || !Number.isFinite(v)) throw new WorkoutParseError(`Ligne de données illisible : « ${line} »`);
+      if (!Number.isFinite(t) || !Number.isFinite(v)) throw new WorkoutParseError(tr('Ligne de données illisible : « {line} »', { line }));
       points.push([t!, v!]);
     } else if (section === 'COURSE TEXT') {
       // secondes <tab> message <tab> durée en secondes
@@ -41,14 +42,14 @@ export function parseErgMrc(text: string, fileName = ''): Workout {
     }
   }
 
-  if (!unit) throw new WorkoutParseError('En-tête sans « MINUTES WATTS » ni « MINUTES PERCENT »');
-  if (points.length < 2) throw new WorkoutParseError('Il faut au moins deux points dans [COURSE DATA]');
+  if (!unit) throw new WorkoutParseError(tr('En-tête sans « MINUTES WATTS » ni « MINUTES PERCENT »'));
+  if (points.length < 2) throw new WorkoutParseError(tr('Il faut au moins deux points dans [COURSE DATA]'));
 
   const steps: WorkoutStep[] = [];
   for (let i = 0; i + 1 < points.length; i++) {
     const [t0, v0] = points[i]!;
     const [t1, v1] = points[i + 1]!;
-    if (t1 < t0) throw new WorkoutParseError(`Temps décroissant à la ligne de données ${i + 2}`);
+    if (t1 < t0) throw new WorkoutParseError(tr('Temps décroissant à la ligne de données {n}', { n: i + 2 }));
     const durationS = Math.round((t1 - t0) * 60);
     if (durationS === 0) continue; // marche : la valeur change sans durée
     const [from, to] = unit === 'percent' ? [v0 / 100, v1 / 100] : [v0, v1];
@@ -58,11 +59,11 @@ export function parseErgMrc(text: string, fileName = ''): Workout {
       target: { kind: unit === 'percent' ? 'ftp' : 'watts', from, to },
     });
   }
-  if (!steps.length) throw new WorkoutParseError('Séance vide : aucun segment de durée non nulle');
+  if (!steps.length) throw new WorkoutParseError(tr('Séance vide : aucun segment de durée non nulle'));
 
   const baseName = fileName.replace(/^.*[\\/]/, '').replace(/\.(erg|mrc)$/i, '');
   return {
-    name: header['DESCRIPTION'] || header['FILE NAME'] || baseName || 'Séance sans nom',
+    name: header['DESCRIPTION'] || header['FILE NAME'] || baseName || tr('Séance sans nom'),
     description: header['DESCRIPTION'] && header['FILE NAME'] ? header['FILE NAME'] : undefined,
     steps,
     messages,

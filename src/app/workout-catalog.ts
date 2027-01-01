@@ -1,3 +1,4 @@
+import { tr } from '../shared/i18n/tr';
 import { blocksToWorkout } from '../domain/workout/blocks';
 import type { SavedWorkout, WorkoutLibrary } from '../domain/workout/library';
 import { localDay } from '../domain/workout/plan-return';
@@ -26,9 +27,9 @@ export interface WorkoutCatalogDeps {
 
 function whenOf(w: SavedWorkout, today: string): string | undefined {
   const s = scheduleOf(w, today);
-  if (s.kind === 'today') return 'Aujourd’hui';
+  if (s.kind === 'today') return tr('Aujourd’hui');
   if (s.kind === 'upcoming') return capital(shortDay(s.day));
-  if (s.kind === 'late') return `En retard · ${shortDay(s.day)}`;
+  if (s.kind === 'late') return tr('En retard · {day}', { day: shortDay(s.day) });
   return undefined;
 }
 

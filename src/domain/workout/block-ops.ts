@@ -1,3 +1,4 @@
+import { tr } from '../../shared/i18n/tr';
 import { BLOCK_LABEL, blockDurationS, DISTANCE_LIMITS_M, type EditorBlock } from './blocks';
 import { DISTANCE_STEP_M, formatDistance, rideScale, type IntensityScale } from './scale';
 
@@ -76,9 +77,9 @@ export function blockShort(b: EditorBlock): string {
     case 'steady':
       return `${amount(b.durationS, b.distanceM)} · ${b.powerTo === undefined || b.powerTo === b.power ? pct(b.power) : `${pct(b.power)}–${pct(b.powerTo)}`}`;
     case 'intervals':
-      return `${b.repeat} × (${amount(b.onS, b.onM)} à ${pct(b.onPower)} + ${amount(b.offS, b.offM)} à ${pct(b.offPower)})`;
+      return tr('{repeat} × ({on} à {onPower} + {off} à {offPower})', { repeat: b.repeat, on: amount(b.onS, b.onM), onPower: pct(b.onPower), off: amount(b.offS, b.offM), offPower: pct(b.offPower) });
     case 'free':
-      return `${mmss(b.durationS)} · libre`;
+      return tr('{durationS} · libre', { durationS: mmss(b.durationS) });
   }
 }
 
@@ -94,15 +95,15 @@ export function describeBlock(b: EditorBlock, scale: number | IntensityScale): s
     case 'warmup':
     case 'cooldown':
     case 'ramp':
-      return `${BLOCK_LABEL[b.type]} · ${mmss(b.durationS)} de ${pct(b.from)} à ${pct(b.to)} (${v(b.from)} → ${v(b.to)})`;
+      return tr('{label} · {duration} de {from} à {to} ({fromValue} → {toValue})', { label: BLOCK_LABEL[b.type], duration: mmss(b.durationS), from: pct(b.from), to: pct(b.to), fromValue: v(b.from), toValue: v(b.to) });
     case 'steady':
       return b.powerTo === undefined || b.powerTo === b.power
-        ? `Palier · ${amount(b.durationS, b.distanceM)} à ${pct(b.power)} (${v(b.power)}, ${zone(b.power)})`
-        : `Palier · ${amount(b.durationS, b.distanceM)} entre ${pct(b.power)} et ${pct(b.powerTo)} (${v(b.power)}–${v(b.powerTo)})`;
+        ? tr('Palier · {amount} à {power} ({value}, {zone})', { amount: amount(b.durationS, b.distanceM), power: pct(b.power), value: v(b.power), zone: zone(b.power) })
+        : tr('Palier · {amount} entre {power} et {powerTo} ({value}–{valueTo})', { amount: amount(b.durationS, b.distanceM), power: pct(b.power), powerTo: pct(b.powerTo), value: v(b.power), valueTo: v(b.powerTo) });
     case 'intervals':
-      return `Intervalles · ${b.repeat} × ${amount(b.onS, b.onM)} à ${pct(b.onPower)} (${v(b.onPower)}, ${zone(b.onPower)}), récupération ${amount(b.offS, b.offM)} à ${pct(b.offPower)} (${v(b.offPower)})`;
+      return tr('Intervalles · {repeat} × {on} à {onPower} ({onValue}, {zone}), récupération {off} à {offPower} ({offValue})', { repeat: b.repeat, on: amount(b.onS, b.onM), onPower: pct(b.onPower), onValue: v(b.onPower), zone: zone(b.onPower), off: amount(b.offS, b.offM), offPower: pct(b.offPower), offValue: v(b.offPower) });
     case 'free':
-      return `Libre · ${mmss(b.durationS)} sans consigne ${sc.sport === 'run' ? 'd’allure' : 'de puissance'}`;
+      return sc.sport === 'run' ? tr('Libre · {duration} sans consigne d’allure', { duration: mmss(b.durationS) }) : tr('Libre · {duration} sans consigne de puissance', { duration: mmss(b.durationS) });
   }
 }
 

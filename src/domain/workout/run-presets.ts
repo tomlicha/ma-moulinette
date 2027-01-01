@@ -1,3 +1,4 @@
+import { tr } from '../../shared/i18n/tr';
 import { DEFAULT_RUNNER } from '../run/runner-params';
 import { BLOCK_LABEL, syncRunDurations, type BlockType, type EditorBlock } from './blocks';
 import type { BlockPreset, PresetCategoryInfo } from './presets';
@@ -11,13 +12,13 @@ import type { BlockPreset, PresetCategoryInfo } from './presets';
  * Les blocs à la distance gardent une durée estimée à l'allure au seuil par défaut ; l'éditeur la recalcule pour le coureur.
  */
 export const RUN_PRESET_CATEGORIES: PresetCategoryInfo[] = [
-  { id: 'warm', name: 'Échauffement', zone: 'z2' },
-  { id: 'endu', name: 'Footing', zone: 'z2' },
-  { id: 'sweet', name: 'Tempo', zone: 'z3' },
-  { id: 'thr', name: 'Seuil', zone: 'z4' },
+  { id: 'warm', name: tr('Échauffement'), zone: 'z2' },
+  { id: 'endu', name: tr('Footing'), zone: 'z2' },
+  { id: 'sweet', name: tr('Tempo'), zone: 'z3' },
+  { id: 'thr', name: tr('Seuil'), zone: 'z4' },
   { id: 'vo2', name: 'VMA', zone: 'z5' },
-  { id: 'spr', name: 'Vitesse', zone: 'z6' },
-  { id: 'cool', name: 'Retour au calme', zone: 'z1' },
+  { id: 'spr', name: tr('Vitesse'), zone: 'z6' },
+  { id: 'cool', name: tr('Retour au calme'), zone: 'z1' },
 ];
 
 type Interval = Extract<EditorBlock, { type: 'intervals' }>;
@@ -36,20 +37,20 @@ const intervals = (repeat: number, onS: number, onPower: number, offS: number, o
 const est = (blocks: EditorBlock[]) => syncRunDurations(blocks, DEFAULT_RUNNER.thresholdPaceSPerKm);
 
 export const RUN_BLOCK_PRESETS: BlockPreset[] = [
-  { id: 'run-warm-progressive', category: 'warm', name: 'Progressif', blocks: [{ type: 'warmup', durationS: 600, from: 0.7, to: 0.85 }] },
-  { id: 'run-warm-lines', category: 'warm', name: 'Avec 4 lignes droites', blocks: [{ type: 'warmup', durationS: 480, from: 0.7, to: 0.82 }, intervals(4, 20, 1.12, 40, 0.7)] },
-  { id: 'run-endu-30', category: 'endu', name: 'Footing 30 min', blocks: [{ type: 'steady', durationS: 1800, power: 0.82 }] },
-  { id: 'run-endu-6k', category: 'endu', name: 'Footing 6 km', blocks: est([{ type: 'steady', durationS: 0, power: 0.82, distanceM: 6000 }]) },
-  { id: 'run-tempo-3x8', category: 'sweet', name: 'Tempo 3 × 8 min', blocks: [intervals(3, 480, 0.92, 120, 0.75)] },
-  { id: 'run-tempo-5k', category: 'sweet', name: 'Tempo 5 km', blocks: est([{ type: 'steady', durationS: 0, power: 0.92, distanceM: 5000 }]) },
-  { id: 'run-thr-2x10', category: 'thr', name: 'Seuil 2 × 10 min', blocks: [intervals(2, 600, 1, 180, 0.75)] },
-  { id: 'run-thr-3x2k', category: 'thr', name: 'Seuil 3 × 2 km', blocks: est([intervals(3, 0, 1, 120, 0.75, { onM: 2000 })]) },
+  { id: 'run-warm-progressive', category: 'warm', name: tr('Progressif'), blocks: [{ type: 'warmup', durationS: 600, from: 0.7, to: 0.85 }] },
+  { id: 'run-warm-lines', category: 'warm', name: tr('Avec 4 lignes droites'), blocks: [{ type: 'warmup', durationS: 480, from: 0.7, to: 0.82 }, intervals(4, 20, 1.12, 40, 0.7)] },
+  { id: 'run-endu-30', category: 'endu', name: tr('Footing 30 min'), blocks: [{ type: 'steady', durationS: 1800, power: 0.82 }] },
+  { id: 'run-endu-6k', category: 'endu', name: tr('Footing 6 km'), blocks: est([{ type: 'steady', durationS: 0, power: 0.82, distanceM: 6000 }]) },
+  { id: 'run-tempo-3x8', category: 'sweet', name: tr('Tempo 3 × 8 min'), blocks: [intervals(3, 480, 0.92, 120, 0.75)] },
+  { id: 'run-tempo-5k', category: 'sweet', name: tr('Tempo 5 km'), blocks: est([{ type: 'steady', durationS: 0, power: 0.92, distanceM: 5000 }]) },
+  { id: 'run-thr-2x10', category: 'thr', name: tr('Seuil 2 × 10 min'), blocks: [intervals(2, 600, 1, 180, 0.75)] },
+  { id: 'run-thr-3x2k', category: 'thr', name: tr('Seuil 3 × 2 km'), blocks: est([intervals(3, 0, 1, 120, 0.75, { onM: 2000 })]) },
   { id: 'run-vma-5x1k', category: 'vo2', name: '5 × 1 000 m', blocks: est([intervals(5, 0, 1.05, 120, 0.65, { onM: 1000 })]) },
-  { id: 'run-vma-10x1', category: 'vo2', name: 'VMA 10 × 1 min', blocks: [intervals(10, 60, 1.08, 60, 0.7)] },
+  { id: 'run-vma-10x1', category: 'vo2', name: tr('VMA 10 × 1 min'), blocks: [intervals(10, 60, 1.08, 60, 0.7)] },
   { id: 'run-spd-10x400', category: 'spr', name: '10 × 400 m', blocks: est([intervals(10, 0, 1.12, 0, 0.65, { onM: 400, offM: 200 })]) },
   { id: 'run-spd-30-30', category: 'spr', name: '30/30 × 12', blocks: [intervals(12, 30, 1.15, 30, 0.65)] },
-  { id: 'run-cool-8', category: 'cool', name: 'Retour au calme', blocks: [{ type: 'cooldown', durationS: 480, from: 0.75, to: 0.65 }] },
-  { id: 'run-cool-down', category: 'cool', name: 'Descente progressive', blocks: [{ type: 'cooldown', durationS: 600, from: 0.8, to: 0.6 }] },
+  { id: 'run-cool-8', category: 'cool', name: tr('Retour au calme'), blocks: [{ type: 'cooldown', durationS: 480, from: 0.75, to: 0.65 }] },
+  { id: 'run-cool-down', category: 'cool', name: tr('Descente progressive'), blocks: [{ type: 'cooldown', durationS: 600, from: 0.8, to: 0.6 }] },
 ];
 
 /**
@@ -58,12 +59,12 @@ export const RUN_BLOCK_PRESETS: BlockPreset[] = [
  * récupération en s, fraction).
  */
 const ZONE_BLOCKS: [PresetCategoryInfo['zone'], string, [number, number], [number, number, number, number, number]][] = [
-  ['z1', 'Récupération', [0.7, 10], [6, 120, 0.74, 60, 0.6]],
-  ['z2', 'Endurance', [0.83, 20], [4, 300, 0.84, 60, 0.7]],
-  ['z3', 'Tempo', [0.92, 10], [3, 480, 0.92, 120, 0.75]],
-  ['z4', 'Seuil', [0.98, 10], [3, 480, 0.98, 180, 0.75]],
+  ['z1', tr('Récupération'), [0.7, 10], [6, 120, 0.74, 60, 0.6]],
+  ['z2', tr('Endurance'), [0.83, 20], [4, 300, 0.84, 60, 0.7]],
+  ['z3', tr('Tempo'), [0.92, 10], [3, 480, 0.92, 120, 0.75]],
+  ['z4', tr('Seuil'), [0.98, 10], [3, 480, 0.98, 180, 0.75]],
   ['z5', 'VO2max', [1.05, 5], [5, 180, 1.05, 120, 0.7]],
-  ['z6', 'Vitesse', [1.15, 1], [8, 30, 1.15, 60, 0.65]],
+  ['z6', tr('Vitesse'), [1.15, 1], [8, 30, 1.15, 60, 0.65]],
 ];
 const effortText = (s: number) => (s % 60 === 0 ? `${s / 60} min` : `${s} s`);
 export const RUN_ZONE_PRESETS: { id: string; name: string; blocks: EditorBlock[] }[] = ZONE_BLOCKS.flatMap(([z, name, [power, min], [repeat, onS, onPower, offS, offPower]]) => [

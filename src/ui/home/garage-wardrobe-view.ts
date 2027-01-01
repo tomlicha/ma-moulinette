@@ -57,7 +57,7 @@ export class GarageWardrobeView {
       ? this.switch(tr('Partie'), p.groups.map((g) => ({ label: g.label, pressed: g.pressed, key: g.group, act: () => this.signals.slot(g.first) })))
       : undefined;
     const slots = el('nav', 'gw-slots');
-    slots.setAttribute('aria-label', 'Emplacements');
+    slots.setAttribute('aria-label', tr('Emplacements'));
     for (const x of p.slots) {
       const b = button('gw-slot', () => this.signals.slot(x.slot));
       b.dataset.slot = x.slot;
@@ -85,11 +85,11 @@ export class GarageWardrobeView {
     if (p.pager.pages > 1) {
       const prev = button('gw-round', () => this.signals.page(-1));
       prev.textContent = '‹';
-      prev.setAttribute('aria-label', 'Pièces précédentes');
+      prev.setAttribute('aria-label', tr('Pièces précédentes'));
       prev.disabled = p.pager.page === 0;
       const next = button('gw-round', () => this.signals.page(1));
       next.textContent = '›';
-      next.setAttribute('aria-label', 'Pièces suivantes');
+      next.setAttribute('aria-label', tr('Pièces suivantes'));
       next.disabled = p.pager.page >= p.pager.pages - 1;
       foot.append(prev, el('span', 'gw-page', `${p.pager.page + 1} / ${p.pager.pages}`), next);
     }

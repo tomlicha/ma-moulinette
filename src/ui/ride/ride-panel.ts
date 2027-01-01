@@ -73,7 +73,7 @@ export class RidePanel {
     this.ctl = new TabController(pref);
 
     this.tabBar.setAttribute('role', 'tablist');
-    this.tabBar.setAttribute('aria-label', 'Contenu de l’encart');
+    this.tabBar.setAttribute('aria-label', tr('Contenu de l’encart'));
     for (const tab of ['list', 'map'] as const) {
       const b = el('button', 'rn-tab', LABELS[tab]);
       b.type = 'button';
