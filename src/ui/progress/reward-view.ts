@@ -1,3 +1,4 @@
+import { tr } from '../../shared/i18n/tr';
 import type { Piece } from '../../domain/progress/wardrobe/pieces';
 import { rewardWords } from './climb-text';
 import { swatchOf } from './closet-model';
@@ -46,7 +47,7 @@ export function setupRewardView(root: HTMLElement, deps: { take: (level: number,
         const name = document.createElement('b');
         name.textContent = piece.name;
         const tag = document.createElement('span');
-        tag.textContent = choosing ? (piece.id === picked ? 'Choisie' : 'Choisir') : 'À venir';
+        tag.textContent = choosing ? (piece.id === picked ? tr('Choisie') : tr('Choisir')) : tr('À venir');
         card.append(art, name, tag);
         card.addEventListener('click', () => {
           picked = piece.id;

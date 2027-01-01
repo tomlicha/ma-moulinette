@@ -1,4 +1,4 @@
-import { locale, tr, trn } from '../../shared/i18n/tr';
+import { language, locale, ordinal, tr, trn } from '../../shared/i18n/tr';
 import type { Highlight } from '../../domain/progress/highlights';
 import type { Level } from '../../domain/progress/level';
 import type { BestPower } from '../../domain/progress/ride-entry';
@@ -11,24 +11,26 @@ export type CourseName = (id: string) => string | undefined;
 
 export const number = (x: number, digits = 0) => x.toLocaleString(locale(), { minimumFractionDigits: digits, maximumFractionDigits: digits });
 const km = (m: number) => `${number(m / 1000, m < 100_000 ? 1 : 0)} km`;
-export const plural = (n: number, one: string, many = `${one}s`) => `${number(n)} ${n > 1 ? many : one}`;
+
+/** Le rang d'une sortie : « 3ᵉ » en français (l'exposant des écrans), la forme de la langue ailleurs. */
+export const nth = (n: number) => (language() === 'fr' ? `${n}ᵉ` : ordinal(n));
 
 export function duration(seconds: number): string {
   const min = Math.round(seconds / 60);
   return min < 60 ? `${min} min` : `${Math.floor(min / 60)} h ${String(min % 60).padStart(2, '0')}`;
 }
 
-export const WINDOW_LABEL: Record<keyof BestPower, string> = { s5: '5 secondes', s60: '1 minute', s300: '5 minutes', s1200: '20 minutes' };
-const BEST_TITLE: Record<keyof BestPower, string> = { s5: 'Meilleur 5 secondes', s60: 'Meilleure minute', s300: 'Meilleur 5 minutes', s1200: 'Meilleur 20 minutes' };
+export const WINDOW_LABEL: Record<keyof BestPower, string> = { s5: tr('5 secondes'), s60: tr('1 minute'), s300: tr('5 minutes'), s1200: tr('20 minutes') };
+const BEST_TITLE: Record<keyof BestPower, string> = { s5: tr('Meilleur 5 secondes'), s60: tr('Meilleure minute'), s300: tr('Meilleur 5 minutes'), s1200: tr('Meilleur 20 minutes') };
 
 const GAIN_LABEL: Record<Gain['kind'], string> = {
-  effort: 'Effort',
-  planned: 'Séance faite le jour prévu',
-  blocks: 'Tous les blocs tenus',
-  record: 'Record personnel',
-  loop: 'Parcours bouclé la première fois',
-  together: 'Dix minutes à plusieurs',
-  challenge: 'Défi découvert',
+  effort: tr('Effort'),
+  planned: tr('Séance faite le jour prévu'),
+  blocks: tr('Tous les blocs tenus'),
+  record: tr('Record personnel'),
+  loop: tr('Parcours bouclé la première fois'),
+  together: tr('Dix minutes à plusieurs'),
+  challenge: tr('Défi découvert'),
 };
 const GAIN_ORDER = Object.keys(GAIN_LABEL) as Gain['kind'][];
 
@@ -45,21 +47,21 @@ export function gainLines(gains: readonly Gain[]): { label: string; points: numb
 export function highlightText(h: Highlight, courseName: CourseName): { title: string; detail: string } {
   switch (h.kind) {
     case 'record':
-      return { title: `${BEST_TITLE[h.window]} : ${number(h.watts)} W`, detail: `Ton record, ${number(h.gainW)} W de mieux` };
+      return { title: tr('{label} : {value}', { label: BEST_TITLE[h.window], value: `${number(h.watts)} W` }), detail: tr('Ton record, {watts} W de mieux', { watts: number(h.gainW) }) };
     case 'recent':
-      return { title: `${BEST_TITLE[h.window]} : ${number(h.watts)} W`, detail: 'Ton meilleur depuis 90 jours' };
+      return { title: tr('{label} : {value}', { label: BEST_TITLE[h.window], value: `${number(h.watts)} W` }), detail: tr('Ton meilleur depuis 90 jours') };
     case 'loop':
-      return { title: `${courseName(h.courseId) ?? 'Parcours'} bouclé`, detail: 'Pour la première fois' };
+      return { title: tr('{course} bouclé', { course: courseName(h.courseId) ?? tr('Parcours') }), detail: tr('Pour la première fois') };
     case 'blocks':
-      return { title: 'Tous les blocs tenus', detail: `${plural(h.total, 'effort')} sur ${number(h.total)}` };
+      return { title: tr('Tous les blocs tenus'), detail: trn(h.total, '{n} effort sur {total}', '{n} efforts sur {total}', { n: number(h.total), total: number(h.total) }) };
     case 'distanceMark':
-      return { title: `Plus de ${number(h.markKm)} km au carnet`, detail: `${km(h.totalM)} depuis ta première sortie` };
+      return { title: tr('Plus de {km} km au carnet', { km: number(h.markKm) }), detail: tr('{distance} depuis ta première sortie', { distance: km(h.totalM) }) };
     case 'longest':
-      return { title: 'Ta plus longue sortie', detail: km(h.distanceM) };
+      return { title: tr('Ta plus longue sortie'), detail: km(h.distanceM) };
     case 'week':
-      return { title: `${h.rides}ᵉ sortie de la semaine`, detail: `${duration(h.movingS)} en selle depuis lundi` };
+      return { title: tr('{nth} sortie de la semaine', { nth: nth(h.rides) }), detail: tr('{time} en selle depuis lundi', { time: duration(h.movingS) }) };
     case 'ridden':
-      return { title: `${km(h.distanceM)} de plus au carnet`, detail: `${km(h.totalM)} au total` };
+      return { title: tr('{distance} de plus au carnet', { distance: km(h.distanceM) }), detail: tr('{distance} au total', { distance: km(h.totalM) }) };
   }
 }
 
@@ -75,14 +77,14 @@ export function rideLine(s: ScoredRide, courseName: CourseName): { title: string
   const { ride } = s;
   const day = new Date(ride.startMs).toLocaleDateString(locale(), { weekday: 'short', day: 'numeric', month: 'short' });
   const feat = s.gains.some((g) => g.kind === 'record')
-    ? 'record'
+    ? tr('record')
     : s.gains.some((g) => g.kind === 'loop')
-      ? 'parcours bouclé'
+      ? tr('parcours bouclé')
       : s.gains.some((g) => g.kind === 'together')
-        ? 'à plusieurs'
+        ? tr('à plusieurs')
         : undefined;
   return {
-    title: ride.workouts[0]?.name ?? courseName(ride.courseId) ?? 'Sortie libre',
+    title: ride.workouts[0]?.name ?? courseName(ride.courseId) ?? tr('Sortie libre'),
     detail: [day.charAt(0).toUpperCase() + day.slice(1), duration(ride.movingS), km(ride.distanceM), feat].filter(Boolean).join(' · '),
   };
 }

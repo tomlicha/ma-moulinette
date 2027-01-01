@@ -4,6 +4,7 @@
  * change jamais : il est gardé avec la tenue.
  */
 
+import { tr } from '../../../shared/i18n/tr';
 import type { BikeModel } from './bike-model';
 import type { Glasses } from './glasses';
 import type { HelmetModel } from './helmet-model';
@@ -81,25 +82,40 @@ type ColourSlot = Exclude<Slot, 'helmetmodel' | 'leather' | 'bike' | 'frontwheel
 
 /** Zone peinte par les pièces de couleur d'un emplacement ; les lunettes n'ont que des pièces de forme (`glasses`). */
 const ZONE: Record<ColourSlot, PaintZone> = { jersey: 'jersey', shorts: 'shorts', helmet: 'helmet', glasses: 'lens', lens: 'lens', shoe: 'shoe', sock: 'sock', glove: 'glove', frame: 'frame', tape: 'tape', saddle: 'saddle', tyre: 'rubber' };
-const NAMES: Record<ColourSlot, string> = { jersey: 'Maillot', shorts: 'Cuissard', helmet: 'Casque', glasses: 'Lunettes', lens: 'Verres', shoe: 'Chaussures', sock: 'Chaussettes', glove: 'Gants', frame: 'Cadre', tape: 'Guidoline', saddle: 'Selle', tyre: 'Pneus' };
+/** Le nom d'une pièce de couleur : la place de la couleur dépend de la langue (« Maillot corail », « Coral jersey »). */
+const NAMED: Record<ColourSlot, (colour: string) => string> = {
+  jersey: (colour) => tr('Maillot {colour}', { colour }),
+  shorts: (colour) => tr('Cuissard {colour}', { colour }),
+  helmet: (colour) => tr('Casque {colour}', { colour }),
+  glasses: (colour) => tr('Lunettes {colour}', { colour }),
+  lens: (colour) => tr('Verres {colour}', { colour }),
+  shoe: (colour) => tr('Chaussures {colour}', { colour }),
+  sock: (colour) => tr('Chaussettes {colour}', { colour }),
+  glove: (colour) => tr('Gants {colour}', { colour }),
+  frame: (colour) => tr('Cadre {colour}', { colour }),
+  tape: (colour) => tr('Guidoline {colour}', { colour }),
+  saddle: (colour) => tr('Selle {colour}', { colour }),
+  tyre: (colour) => tr('Pneus {colour}', { colour }),
+};
+const capitalised = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 
 /** Noms de couleur tirés d'une chose : ils ne s'accordent pas (« Chaussures crème », « Gants framboise »). */
 const COLORS = {
-  corail: ['corail', 0xff6b5a],
-  soleil: ['soleil', 0xffc93c],
-  azur: ['azur', 0x2f9bff],
-  prairie: ['prairie', 0x4cc35a],
-  framboise: ['framboise', 0xe8427a],
-  lavande: ['lavande', 0x9b7bff],
-  creme: ['crème', 0xfff1d6],
-  ocre: ['ocre', 0xf0a830],
-  encre: ['encre', 0x1d2a4a],
-  brique: ['brique', 0xc4553a],
-  sable: ['sable', 0xd9b88a],
+  corail: [tr('corail'), 0xff6b5a],
+  soleil: [tr('soleil'), 0xffc93c],
+  azur: [tr('azur'), 0x2f9bff],
+  prairie: [tr('prairie'), 0x4cc35a],
+  framboise: [tr('framboise'), 0xe8427a],
+  lavande: [tr('lavande'), 0x9b7bff],
+  creme: [tr('crème'), 0xfff1d6],
+  ocre: [tr('ocre'), 0xf0a830],
+  encre: [tr('encre'), 0x1d2a4a],
+  brique: [tr('brique'), 0xc4553a],
+  sable: [tr('sable'), 0xd9b88a],
 } as const;
 type Color = keyof typeof COLORS;
 
-const piece = (slot: ColourSlot, color: Color): Piece => ({ id: `${slot}-${color}`, slot, name: `${NAMES[slot]} ${COLORS[color][0]}`, from: 'level', paint: { [ZONE[slot]]: { color: COLORS[color][1] } } });
+const piece = (slot: ColourSlot, color: Color): Piece => ({ id: `${slot}-${color}`, slot, name: capitalised(NAMED[slot](COLORS[color][0])), from: 'level', paint: { [ZONE[slot]]: { color: COLORS[color][1] } } });
 
 /** Dans l'ordre où elles sont proposées : trois voisines habillent trois endroits différents. */
 const LEVEL: [ColourSlot, Color][] = [
@@ -129,48 +145,48 @@ const glasses = (from: Piece['from'], id: string, name: string, model: Glasses):
 const triOption = (id: string, slot: Slot, name: string, shape: Shape): Piece => ({ id, slot, name, from: 'milestone', paint: {}, shape, needs: 'velo-triathlon' });
 
 const MILESTONE: Piece[] = [
-  special('milestone', 'frame-chrome', 'frame', 'Cadre chrome', { frame: metal(0xe8ecf2) }),
-  triOption('roue-batons', 'frontwheel', 'Roue à bâtons', { batons: true }),
-  triOption('roue-pleine', 'wheel', 'Roue pleine', { disc: true }),
-  triOption('bidon-avant', 'frontbottle', 'Bidon aéro', { frontBottle: true }),
-  triOption('bidon-selle', 'rearbottle', 'Bidon de selle', { rearBottle: true }),
-  special('milestone', 'helmet-cuivre', 'helmet', 'Casque cuivre', { helmet: metal(0xe0875a) }),
-  special('milestone', 'lens-miroir-bleu', 'lens', 'Verres bleu miroir', { lens: metal(0x4fa8ff) }),
-  glasses('milestone', 'lunettes-rondes', 'Lunettes rondes', 'round'),
-  special('milestone', 'shoe-argent', 'shoe', 'Chaussures argent', { shoe: metal(0xd5d9e0) }),
-  special('milestone', 'frame-noir-mat', 'frame', 'Cadre noir mat', { frame: mat(0x17181c) }),
-  special('milestone', 'jersey-tricolore', 'jersey', 'Maillot trois couleurs', { jersey: { color: 0x2f6bff }, jerseyAlt: { color: 0xffffff }, jerseyAccent: { color: 0xff4d4d } }),
-  special('milestone', 'helmet-rouge-metal', 'helmet', 'Casque rouge métal', { helmet: metal(0xd8283c) }),
-  special('milestone', 'frame-emeraude', 'frame', 'Cadre émeraude métal', { frame: metal(0x1fbf8a) }),
-  special('milestone', 'tape-or', 'tape', 'Guidoline dorée', { tape: metal(0xf2c14e) }),
-  special('milestone', 'frame-violet-metal', 'frame', 'Cadre violet métal', { frame: metal(0x8e5cff) }),
-  special('milestone', 'jersey-nuit-or', 'jersey', 'Maillot nuit et or', { jersey: { color: 0x14202e }, jerseyAccent: metal(0xf2c14e) }),
-  special('milestone', 'shoe-or', 'shoe', 'Chaussures dorées', { shoe: metal(0xf2c14e) }),
+  special('milestone', 'frame-chrome', 'frame', tr('Cadre chrome'), { frame: metal(0xe8ecf2) }),
+  triOption('roue-batons', 'frontwheel', tr('Roue à bâtons'), { batons: true }),
+  triOption('roue-pleine', 'wheel', tr('Roue pleine'), { disc: true }),
+  triOption('bidon-avant', 'frontbottle', tr('Bidon aéro'), { frontBottle: true }),
+  triOption('bidon-selle', 'rearbottle', tr('Bidon de selle'), { rearBottle: true }),
+  special('milestone', 'helmet-cuivre', 'helmet', tr('Casque cuivre'), { helmet: metal(0xe0875a) }),
+  special('milestone', 'lens-miroir-bleu', 'lens', tr('Verres bleu miroir'), { lens: metal(0x4fa8ff) }),
+  glasses('milestone', 'lunettes-rondes', tr('Lunettes rondes'), 'round'),
+  special('milestone', 'shoe-argent', 'shoe', tr('Chaussures argent'), { shoe: metal(0xd5d9e0) }),
+  special('milestone', 'frame-noir-mat', 'frame', tr('Cadre noir mat'), { frame: mat(0x17181c) }),
+  special('milestone', 'jersey-tricolore', 'jersey', tr('Maillot trois couleurs'), { jersey: { color: 0x2f6bff }, jerseyAlt: { color: 0xffffff }, jerseyAccent: { color: 0xff4d4d } }),
+  special('milestone', 'helmet-rouge-metal', 'helmet', tr('Casque rouge métal'), { helmet: metal(0xd8283c) }),
+  special('milestone', 'frame-emeraude', 'frame', tr('Cadre émeraude métal'), { frame: metal(0x1fbf8a) }),
+  special('milestone', 'tape-or', 'tape', tr('Guidoline dorée'), { tape: metal(0xf2c14e) }),
+  special('milestone', 'frame-violet-metal', 'frame', tr('Cadre violet métal'), { frame: metal(0x8e5cff) }),
+  special('milestone', 'jersey-nuit-or', 'jersey', tr('Maillot nuit et or'), { jersey: { color: 0x14202e }, jerseyAccent: metal(0xf2c14e) }),
+  special('milestone', 'shoe-or', 'shoe', tr('Chaussures dorées'), { shoe: metal(0xf2c14e) }),
 ];
 
 const CHALLENGE: Piece[] = [
-  special('challenge', 'chaussettes-erable', 'sock', 'Chaussettes érable', { sock: { color: 0xe8452c } }),
-  special('challenge', 'chaussures-neige', 'shoe', 'Chaussures blanc neige', { shoe: { color: 0xffffff, roughness: 0.2 } }),
-  special('challenge', 'verres-ambres', 'lens', 'Verres ambrés', { lens: metal(0xffb02e) }),
-  special('challenge', 'casque-blanc-or', 'helmet', 'Casque blanc et or', { helmet: { color: 0xfffaf0, roughness: 0.2 }, helmetAlt: metal(0xf2c14e) }),
-  special('challenge', 'cadre-mars', 'frame', 'Cadre rouge de Mars', { frame: { color: 0xb8402a, roughness: 0.7 }, frameAlt: { color: 0x5a1e14 } }),
-  special('challenge', 'tenue-brique', 'jersey', 'Tenue brique', { jersey: { color: 0xb5523b }, jerseyAccent: { color: 0xf1e4d0 }, shorts: { color: 0x6e2f22 } }),
-  special('challenge', 'chaussettes-edelweiss', 'sock', 'Chaussettes edelweiss', { sock: { color: 0xf3f6e8 } }),
-  special('challenge', 'casque-chrome', 'helmet', 'Casque chrome', { helmet: metal(0xeef1f6) }),
-  special('challenge', 'verres-arc-en-ciel', 'lens', 'Verres arc-en-ciel', { lens: { color: 0xff5fd2, roughness: 0.05, metalness: 1 } }),
-  special('challenge', 'cadre-bleu-nuit', 'frame', 'Cadre bleu nuit', { frame: metal(0x24366e), frameAlt: { color: 0x0e1630 } }),
-  special('challenge', 'cadre-sept-couleurs', 'frame', 'Cadre aux sept couleurs', { frame: metal(0xff4fa0), frameAlt: metal(0x28d0c0) }),
-  special('challenge', 'maillot-signature', 'jersey', 'Maillot signature', { jersey: { color: 0xfff1d6 }, jerseyAlt: { color: 0xf0a830 }, jerseyAccent: { color: 0x1d2a4a } }),
-  special('challenge', 'casque-profile', 'helmet', 'Casque profilé', { helmet: mat(0x2b2f38), helmetAlt: { color: 0xffe14d } }),
-  special('challenge', 'maillot-pi', 'jersey', 'Maillot π', { jersey: { color: 0x31416c }, jerseyAccent: { color: 0xffd15c } }),
-  special('challenge', 'selle-aurore', 'saddle', 'Selle aurore', { saddle: { color: 0xff9a76 } }),
-  special('challenge', 'casque-noel', 'helmet', 'Casque de Noël', { helmet: { color: 0xd8202c }, helmetAlt: { color: 0xffffff } }),
-  special('challenge', 'tenue-pailletee', 'jersey', 'Tenue pailletée', { jersey: { color: 0xc9a8ff, roughness: 0.2, metalness: 0.8 }, shorts: { color: 0x3a2a5e, roughness: 0.25, metalness: 0.6 } }),
-  special('challenge', 'cadre-automne', 'frame', 'Cadre automne', { frame: { color: 0xd9702a }, frameAlt: { color: 0x7a2e12 } }),
-  special('challenge', 'cadre-or', 'frame', 'Cadre or', { frame: metal(0xf6c453), frameAlt: metal(0xb88a2a) }),
-  special('challenge', 'gants-dores', 'glove', 'Gants dorés', { glove: metal(0xf2c14e) }),
-  special('challenge', 'maillot-revoila', 'jersey', 'Maillot « Revoilà »', { jersey: { color: 0x39d0b0 }, jerseyAccent: { color: 0xfff1d6 } }),
-  special('challenge', 'casque-noir-or', 'helmet', 'Casque noir et or', { helmet: { color: 0x131418, roughness: 0.2 }, helmetAlt: metal(0xf2c14e) }),
+  special('challenge', 'chaussettes-erable', 'sock', tr('Chaussettes érable'), { sock: { color: 0xe8452c } }),
+  special('challenge', 'chaussures-neige', 'shoe', tr('Chaussures blanc neige'), { shoe: { color: 0xffffff, roughness: 0.2 } }),
+  special('challenge', 'verres-ambres', 'lens', tr('Verres ambrés'), { lens: metal(0xffb02e) }),
+  special('challenge', 'casque-blanc-or', 'helmet', tr('Casque blanc et or'), { helmet: { color: 0xfffaf0, roughness: 0.2 }, helmetAlt: metal(0xf2c14e) }),
+  special('challenge', 'cadre-mars', 'frame', tr('Cadre rouge de Mars'), { frame: { color: 0xb8402a, roughness: 0.7 }, frameAlt: { color: 0x5a1e14 } }),
+  special('challenge', 'tenue-brique', 'jersey', tr('Tenue brique'), { jersey: { color: 0xb5523b }, jerseyAccent: { color: 0xf1e4d0 }, shorts: { color: 0x6e2f22 } }),
+  special('challenge', 'chaussettes-edelweiss', 'sock', tr('Chaussettes edelweiss'), { sock: { color: 0xf3f6e8 } }),
+  special('challenge', 'casque-chrome', 'helmet', tr('Casque chrome'), { helmet: metal(0xeef1f6) }),
+  special('challenge', 'verres-arc-en-ciel', 'lens', tr('Verres arc-en-ciel'), { lens: { color: 0xff5fd2, roughness: 0.05, metalness: 1 } }),
+  special('challenge', 'cadre-bleu-nuit', 'frame', tr('Cadre bleu nuit'), { frame: metal(0x24366e), frameAlt: { color: 0x0e1630 } }),
+  special('challenge', 'cadre-sept-couleurs', 'frame', tr('Cadre aux sept couleurs'), { frame: metal(0xff4fa0), frameAlt: metal(0x28d0c0) }),
+  special('challenge', 'maillot-signature', 'jersey', tr('Maillot signature'), { jersey: { color: 0xfff1d6 }, jerseyAlt: { color: 0xf0a830 }, jerseyAccent: { color: 0x1d2a4a } }),
+  special('challenge', 'casque-profile', 'helmet', tr('Casque profilé'), { helmet: mat(0x2b2f38), helmetAlt: { color: 0xffe14d } }),
+  special('challenge', 'maillot-pi', 'jersey', tr('Maillot π'), { jersey: { color: 0x31416c }, jerseyAccent: { color: 0xffd15c } }),
+  special('challenge', 'selle-aurore', 'saddle', tr('Selle aurore'), { saddle: { color: 0xff9a76 } }),
+  special('challenge', 'casque-noel', 'helmet', tr('Casque de Noël'), { helmet: { color: 0xd8202c }, helmetAlt: { color: 0xffffff } }),
+  special('challenge', 'tenue-pailletee', 'jersey', tr('Tenue pailletée'), { jersey: { color: 0xc9a8ff, roughness: 0.2, metalness: 0.8 }, shorts: { color: 0x3a2a5e, roughness: 0.25, metalness: 0.6 } }),
+  special('challenge', 'cadre-automne', 'frame', tr('Cadre automne'), { frame: { color: 0xd9702a }, frameAlt: { color: 0x7a2e12 } }),
+  special('challenge', 'cadre-or', 'frame', tr('Cadre or'), { frame: metal(0xf6c453), frameAlt: metal(0xb88a2a) }),
+  special('challenge', 'gants-dores', 'glove', tr('Gants dorés'), { glove: metal(0xf2c14e) }),
+  special('challenge', 'maillot-revoila', 'jersey', tr('Maillot « Revoilà »'), { jersey: { color: 0x39d0b0 }, jerseyAccent: { color: 0xfff1d6 } }),
+  special('challenge', 'casque-noir-or', 'helmet', tr('Casque noir et or'), { helmet: { color: 0x131418, roughness: 0.2 }, helmetAlt: metal(0xf2c14e) }),
 ];
 
 /** Le blanc du haut et le marine du cuissard de la combinaison de triathlon ; les manches et les hexagones sont imprimés par-dessus. */
@@ -184,38 +200,38 @@ const DYNAMOS_PAINT: ZonePaints = { jersey: { color: 0x7864b4 }, jerseyAlt: { co
 
 /** Données à tous : on roule mains nues au départ, et chacun peut mettre des gants sans attendre un niveau. */
 const BASE: Piece[] = [
-  special('base', 'gants-gris', 'glove', 'Gants gris', { glove: { color: 0xd4d7dc, roughness: 0.7 } }),
+  special('base', 'gants-gris', 'glove', tr('Gants gris'), { glove: { color: 0xd4d7dc, roughness: 0.7 } }),
   // Le cuissard et les chaussettes de la tenue vert et blanc ; son maillot se gagne en croisant Marie (`INVITED`).
-  special('base', 'cuissard-blanc', 'shorts', 'Cuissard blanc', { shorts: { color: 0xf4f6f2 } }),
-  special('base', 'chaussettes-vertes', 'sock', 'Chaussettes vertes', { sock: { color: 0x0a8a3c } }),
+  special('base', 'cuissard-blanc', 'shorts', tr('Cuissard blanc'), { shorts: { color: 0xf4f6f2 } }),
+  special('base', 'chaussettes-vertes', 'sock', tr('Chaussettes vertes'), { sock: { color: 0x0a8a3c } }),
   // La combinaison du club Dynamos : un dégradé violet qui s'embrase vers la ceinture, un cuissard noir.
-  { ...special('base', 'combinaison-dynamos', 'jersey', 'Combinaison Dynamos', DYNAMOS_PAINT), logo: 'tri-dynamos' },
+  { ...special('base', 'combinaison-dynamos', 'jersey', tr('Combinaison Dynamos'), DYNAMOS_PAINT), logo: 'tri-dynamos' },
   // Enlever ses lunettes n'est pas une récompense.
-  glasses('base', 'sans-lunettes', 'Sans lunettes', 'none'),
+  glasses('base', 'sans-lunettes', tr('Sans lunettes'), 'none'),
   // Le vélo de triathlon est un choix de monture, pas un avantage : ses options, elles, se gagnent (`MILESTONE`).
   // L'autre modèle de casque, à tout le monde : la couleur reste celle de l'emplacement « Casque ».
-  { id: 'casque-grimpeur', slot: 'helmetmodel', name: 'Casque grimpeur', from: 'base', paint: {}, shape: { helmetModel: 'climb' } },
+  { id: 'casque-grimpeur', slot: 'helmetmodel', name: tr('Casque grimpeur'), from: 'base', paint: {}, shape: { helmetModel: 'climb' } },
   // Le casque de contre-la-montre va avec le vélo de triathlon, comme la roue pleine.
-  { id: 'casque-chrono', slot: 'helmetmodel', name: 'Casque chrono', from: 'base', paint: {}, shape: { helmetModel: 'chrono' }, needs: 'velo-triathlon' },
-  { id: 'casque-ecran', slot: 'helmetmodel', name: 'Casque à écran', from: 'base', paint: {}, shape: { helmetModel: 'screen' }, needs: 'velo-triathlon' },
+  { id: 'casque-chrono', slot: 'helmetmodel', name: tr('Casque chrono'), from: 'base', paint: {}, shape: { helmetModel: 'chrono' }, needs: 'velo-triathlon' },
+  { id: 'casque-ecran', slot: 'helmetmodel', name: tr('Casque à écran'), from: 'base', paint: {}, shape: { helmetModel: 'screen' }, needs: 'velo-triathlon' },
   // Le casque rétro : un cuir noir d'origine, la couleur de casque ne le repeint pas. Ses autres cuirs ont leur emplacement.
-  { id: 'casque-boudins', slot: 'helmetmodel', name: 'Casque à boudins', from: 'base', paint: {}, shape: { helmetModel: 'leather' } },
-  { id: 'casque-80', slot: 'helmetmodel', name: 'Casque 80-90', from: 'base', paint: {}, shape: { helmetModel: 'retro' } },
-  { id: 'casque-1989', slot: 'helmetmodel', name: 'Casque 1989', from: 'base', paint: {}, shape: { helmetModel: 'tt89' }, needs: 'velo-triathlon' },
-  special('base', 'cuir-marron', 'leather', 'Marron', { leather: { color: 0x7a431f, roughness: 0.4 } }),
-  { id: 'velo-triathlon', slot: 'bike', name: 'Vélo de triathlon', from: 'base', paint: {}, shape: { bike: 'tri' } },
+  { id: 'casque-boudins', slot: 'helmetmodel', name: tr('Casque à boudins'), from: 'base', paint: {}, shape: { helmetModel: 'leather' } },
+  { id: 'casque-80', slot: 'helmetmodel', name: tr('Casque 80-90'), from: 'base', paint: {}, shape: { helmetModel: 'retro' } },
+  { id: 'casque-1989', slot: 'helmetmodel', name: tr('Casque 1989'), from: 'base', paint: {}, shape: { helmetModel: 'tt89' }, needs: 'velo-triathlon' },
+  special('base', 'cuir-marron', 'leather', tr('Marron'), { leather: { color: 0x7a431f, roughness: 0.4 } }),
+  { id: 'velo-triathlon', slot: 'bike', name: tr('Vélo de triathlon'), from: 'base', paint: {}, shape: { bike: 'tri' } },
 ];
 
 /** Les pièces de niveau, dans l'ordre où elles sont proposées : les demi-cerclées viennent après le maillot azur. */
 const LEVEL_PIECES: Piece[] = LEVEL.map(([slot, color]) => piece(slot, color));
-LEVEL_PIECES.splice(9, 0, glasses('level', 'lunettes-demi-cerclees', 'Lunettes demi-cerclées', 'half'));
+LEVEL_PIECES.splice(9, 0, glasses('level', 'lunettes-demi-cerclees', tr('Lunettes demi-cerclées'), 'half'));
 
 /** Réservées à certains comptes par la base (`users.pieces`), jamais proposées ni offertes à un niveau. */
 const INVITED: Piece[] = [
   // La combinaison de triathlon dessinée par un ami : un haut blanc et un cuissard marine, le reste est imprimé (render/riders/suit-art.ts).
   // Le maillot vert et blanc à l'écusson : on le gagne en croisant Marie (`encounters.ts`).
-  { ...special('invitation', 'tenue-vert-blanc', 'jersey', 'Maillot vert et blanc', { jersey: { color: 0x0a8a3c }, jerseyAlt: { color: 0xffffff }, jerseyAccent: { color: 0xffffff } }), logo: 'crest' },
-  { ...special('invitation', 'combinaison-france', 'jersey', 'Combinaison France', TRI_PAINT), logo: 'tri-france' },
+  { ...special('invitation', 'tenue-vert-blanc', 'jersey', tr('Maillot vert et blanc'), { jersey: { color: 0x0a8a3c }, jerseyAlt: { color: 0xffffff }, jerseyAccent: { color: 0xffffff } }), logo: 'crest' },
+  { ...special('invitation', 'combinaison-france', 'jersey', tr('Combinaison France'), TRI_PAINT), logo: 'tri-france' },
 ];
 
 export const PIECES: readonly Piece[] = [...BASE, ...LEVEL_PIECES, ...MILESTONE, ...CHALLENGE, ...INVITED];
@@ -240,5 +256,5 @@ export const RECORD_PAINTS: Readonly<Record<string, Paints>> = {
 /** La case du vestiaire d'un maillot de record qu'on détient : hors catalogue, elle ne se gagne ni ne se garde. */
 export function recordCard(kind: JerseyKind): Piece {
   const { dots: _, ...paint } = RECORD_PAINTS[RECORD_PIECE[kind]]!;
-  return { id: RECORD_PIECE[kind], slot: 'jersey', name: kind === 'polka' ? 'Maillot à pois' : 'Maillot vert', from: 'base', paint };
+  return { id: RECORD_PIECE[kind], slot: 'jersey', name: kind === 'polka' ? tr('Maillot à pois') : tr('Maillot vert'), from: 'base', paint };
 }

@@ -1,13 +1,14 @@
+import { tr } from '../../../../shared/i18n/tr';
 import { SCORE } from '../../score';
 import type { ChallengeDef } from '../model';
 
 export default {
-  title: 'Carré d’as',
+  title: tr('Carré d’as'),
   family: 'training',
   rarity: 'legendary',
   order: 3,
-  riddle: 'Quatre cartes, un seul mois.',
-  condition: 'Battre ses records de 5 s, 1, 5 et 20 minutes dans le même mois.',
+  riddle: tr('Quatre cartes, un seul mois.'),
+  condition: tr('Battre ses records de 5 s, 1, 5 et 20 minutes dans le même mois.'),
   target: 4,
   reward: 'casque-noir-or',
   counter: () => {

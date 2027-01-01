@@ -1,5 +1,5 @@
 /** Ce que montre le Hall of fame (docs/design/segments.md) : porteurs des maillots, segments par parcours, top d'un segment. */
-import { locale } from '../../shared/i18n/tr';
+import { locale, tr } from '../../shared/i18n/tr';
 import { segmentById, SEGMENTS, type SegmentArea, type SegmentKind } from '../../domain/segments/catalog';
 import { formatEffort, segmentFigures } from '../../domain/segments/format';
 import { jerseyHolders, type JerseyKind } from '../../domain/segments/jerseys';
@@ -32,12 +32,12 @@ export interface HallModel {
 }
 
 const AREAS: readonly [SegmentArea, string][] = [
-  ['erables', 'Les Érables'],
+  ['erables', tr('Les Érables')],
   ['montreal', 'Montréal'],
   ['alpe', 'Alpe d’Huez'],
-  ['virages-alpe', 'Virages de l’Alpe'],
+  ['virages-alpe', tr('Virages de l’Alpe')],
   ['tremblant', 'Mont-Tremblant'],
-  ['arc-en-ciel', 'Arc-en-ciel'],
+  ['arc-en-ciel', tr('Arc-en-ciel')],
 ];
 
 /** « 29 déc. », avec l'année quand ce n'est pas celle en cours. */
@@ -49,7 +49,7 @@ function formatDay(atMs: number, nowMs: number): string {
 
 export function hallModel({ me, boards }: SegmentsResponse, selectedId?: string, nowMs = Date.now()): HallModel {
   const byId = new Map(boards.map((b) => [b.segmentId, b]));
-  const who = (r: { userId: string; name: string }) => (r.userId === me ? 'Toi' : r.name);
+  const who = (r: { userId: string; name: string }) => (r.userId === me ? tr('Toi') : r.name);
 
   const bests = boards.flatMap((b) => b.day.slice(0, 1).map((r) => ({ ...r, segmentId: b.segmentId })));
   const names = new Map(bests.map((r) => [r.userId, who(r)]));
@@ -62,8 +62,8 @@ export function hallModel({ me, boards }: SegmentsResponse, selectedId?: string,
   const line = (id: string): string => {
     const board = byId.get(id);
     const first = board?.day[0];
-    if (first) return `Du jour : ${who(first)} · ${formatEffort(first.durationMs)}`;
-    return board?.all.length ? 'Pas de temps depuis 24 h' : 'Premier temps à poser';
+    if (first) return tr('Du jour : {name} · {time}', { name: who(first), time: formatEffort(first.durationMs) });
+    return board?.all.length ? tr('Pas de temps depuis 24 h') : tr('Premier temps à poser');
   };
   const areas = AREAS.map(([area, name]) => ({
     name,

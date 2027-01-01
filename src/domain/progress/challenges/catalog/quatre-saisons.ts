@@ -1,12 +1,13 @@
+import { tr } from '../../../../shared/i18n/tr';
 import type { ChallengeDef } from '../model';
 
 export default {
-  title: 'Quatre saisons',
+  title: tr('Quatre saisons'),
   family: 'calendar',
   rarity: 'rare',
   order: 4,
-  riddle: 'Vivaldi aurait roulé toute l’année.',
-  condition: 'Rouler à chaque saison d’une même année.',
+  riddle: tr('Vivaldi aurait roulé toute l’année.'),
+  condition: tr('Rouler à chaque saison d’une même année.'),
   target: 4,
   reward: 'cadre-automne',
   counter: () => {

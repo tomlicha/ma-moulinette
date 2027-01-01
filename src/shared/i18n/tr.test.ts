@@ -17,6 +17,12 @@ describe('tr', () => {
     expect(tr('Brancher')).toBe('Brancher');
   });
 
+  it('un contexte après « | » sépare deux sens d’un même mot : il ne s’affiche jamais', () => {
+    expect(tr('Modèle|vestiaire')).toBe('Modèle');
+    english({ Modèle: 'Template', 'Modèle|vestiaire': 'Model' });
+    expect([tr('Modèle'), tr('Modèle|vestiaire')]).toEqual(['Template', 'Model']);
+  });
+
   it('une valeur non donnée laisse son nom visible plutôt qu’« undefined »', () => {
     expect(tr('{n} km', {})).toBe('{n} km');
   });

@@ -45,5 +45,5 @@ export function menuSigns(f: MenuFacts): Record<MenuEntry, MenuSign> {
 
 export function menuLabel(entry: MenuEntry, sign: MenuSign): string {
   const says = entry === 'me' && sign.badge ? tr('niveau {badge}', { badge: sign.badge }) : sign.says;
-  return says ? `${NAMES[entry]} : ${says}` : NAMES[entry];
+  return says ? tr('{label} : {value}', { label: NAMES[entry], value: says }) : NAMES[entry];
 }

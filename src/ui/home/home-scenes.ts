@@ -15,7 +15,7 @@ export interface HomeScene {
 
 export const HOME_SCENES: HomeScene[] = [
   {
-    name: 'Rive du lac',
+    name: tr('Rive du lac'),
     description: tr('Couchant · un parcours régulier le long de l’eau, fait pour tenir une puissance.'),
     svg: `
 <defs>
@@ -43,7 +43,7 @@ export const HOME_SCENES: HomeScene[] = [
 `,
   },
   {
-    name: 'Quais de nuit',
+    name: tr('Quais de nuit'),
     description: tr('La ville illuminée, ses quais et ses barrières néon.'),
     svg: `
 <defs>
@@ -76,7 +76,7 @@ export const HOME_SCENES: HomeScene[] = [
 `,
   },
   {
-    name: 'Col des Érables',
+    name: tr('Col des Érables'),
     description: tr('Automne · la montée du col sous les érables roux.'),
     svg: `
 <defs>
@@ -204,7 +204,7 @@ export const HOME_SCENES: HomeScene[] = [
 `,
   },
   {
-    name: 'Route arc-en-ciel',
+    name: tr('Route arc-en-ciel'),
     description: tr('Nuit · l’ascenseur céleste, puis une route de lumière dans le ciel.'),
     svg: `
 <defs>
@@ -233,7 +233,7 @@ export const HOME_SCENES: HomeScene[] = [
 `,
   },
   {
-    name: 'Vélodrome de Roubaix',
+    name: tr('Vélodrome de Roubaix'),
     description: tr('Jour de course · la piste en béton, ses virages relevés et la tribune en fête.'),
     svg: `
 <defs>
@@ -264,7 +264,7 @@ export const HOME_SCENES: HomeScene[] = [
 <g fill="#F2C230"><path d="M580 162 l6 9 l6 -9Z"/><path d="M620 150 l6 9 l6 -9Z"/><path d="M660 138 l6 9 l6 -9Z"/><path d="M700 126 l6 9 l6 -9Z"/></g>
 <path d="M548 258 L800 306 V420 H700 C650 360 596 298 548 258Z" fill="#7F8D97"/>
 <path d="M548 258 L800 306" stroke="#1F4FB5" stroke-width="3" fill="none"/>
-<text transform="translate(574 296) rotate(13) skewX(-6)" font-family="Barlow Condensed, Arial Narrow, sans-serif" font-weight="700" font-size="34" letter-spacing="2" fill="#1E2B46">VÉLODROME</text>
+<text transform="translate(574 296) rotate(13) skewX(-6)" font-family="Barlow Condensed, Arial Narrow, sans-serif" font-weight="700" font-size="34" letter-spacing="2" fill="#1E2B46">${tr('VÉLODROME')}</text>
 <g><rect x="436" y="168" width="4" height="30" fill="#151515"/><rect x="488" y="168" width="4" height="30" fill="#151515"/><rect x="432" y="156" width="64" height="13" fill="#D8382F"/><rect x="436" y="159" width="56" height="3" fill="#fff" opacity=".85"/><rect x="432" y="169" width="64" height="5" fill="url(#chkV)"/></g>
 <g><rect x="402" y="176" width="3" height="22" fill="#4C555C"/><rect x="394" y="168" width="20" height="10" fill="#F4F1E8" stroke="#4C555C" stroke-width="1.5"/></g>
 <g><circle cx="404" cy="132" r="7" fill="#D8382F"/><circle cx="416" cy="138" r="6" fill="#fff"/><circle cx="392" cy="140" r="6" fill="#3F95DB"/><path d="M404 139 L440 176 M416 144 L440 176 M392 146 L440 176" stroke="#8A8F96" stroke-width="1" fill="none" opacity=".7"/></g>
@@ -277,7 +277,7 @@ export const HOME_SCENES: HomeScene[] = [
 `,
   },
   {
-    name: 'Stade',
+    name: tr('Stade'),
     description: tr('La piste d’athlétisme du vélodrome · 400 m le tour, à courir.'),
     svg: `<image href="${stadeScene}" width="800" height="420"/>`,
   },

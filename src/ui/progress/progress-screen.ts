@@ -1,3 +1,4 @@
+import { tr } from '../../shared/i18n/tr';
 import './progress.css';
 import './climb.css';
 import type { ChallengeState } from '../../domain/progress/challenges/challenges';
@@ -10,7 +11,7 @@ import { climbScene } from './climb-scene';
 import { dayHeights, pointsLeft, STAGE_NAME, STAGE_SHORT, WEEK_DAYS } from './climb-text';
 import { challengeCard, swatchOf } from './closet-model';
 import { pieceArt } from './piece-art';
-import { kilometres, number, rideLine, WINDOW_LABEL, type CourseName } from './progress-text';
+import { kilometres, nth, number, rideLine, type CourseName, WINDOW_LABEL } from './progress-text';
 import { setupRewardView } from './reward-view';
 
 /**
@@ -24,12 +25,12 @@ import { setupRewardView } from './reward-view';
 export const RIDES_SHOWN = 6;
 
 const RULES: [string, string][] = [
-  ['Effort : une heure à ta FTP', '100'],
-  ['Séance faite le jour prévu', `+${SCORE.planned}`],
-  ['Tous les blocs tenus', `+${SCORE.blocks}`],
-  [`Record de puissance, dès la ${SCORE.recordsFromRide}ᵉ sortie`, `+${SCORE.record}`],
-  ['Parcours bouclé la première fois', `+${SCORE.loop}`],
-  [`${SCORE.togetherS / 60} minutes à plusieurs, par jour`, `+${SCORE.together}`],
+  [tr('Effort : une heure à ta FTP'), '100'],
+  [tr('Séance faite le jour prévu'), `+${SCORE.planned}`],
+  [tr('Tous les blocs tenus'), `+${SCORE.blocks}`],
+  [tr('Record de puissance, dès la {nth} sortie', { nth: nth(SCORE.recordsFromRide) }), `+${SCORE.record}`],
+  [tr('Parcours bouclé la première fois'), `+${SCORE.loop}`],
+  [tr('{n} minutes à plusieurs, par jour', { n: SCORE.togetherS / 60 }), `+${SCORE.together}`],
 ];
 
 type Panel = 'week' | 'rides' | 'records' | 'rules' | 'summit' | 'riddle' | 'reward';
@@ -40,47 +41,47 @@ const TEMPLATE = `
   <div class="cb-scene" data-p="scene"></div>
   <div class="cb-safe" data-p="safe"></div>
   <div class="cb-front" data-p="front">
-    <h2 id="pg-title" class="pg-sr">Progression</h2>
-    <button type="button" class="cb-back" data-p="back" aria-label="Accueil"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5 L8 12 L15 19"/></svg></button>
+    <h2 id="pg-title" class="pg-sr">${tr('Progression')}</h2>
+    <button type="button" class="cb-back" data-p="back" aria-label="${tr('Accueil')}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5 L8 12 L15 19"/></svg></button>
     <div class="cb-nav" data-p="nav">
-      <button type="button" data-p="outfit">Vestiaire<i class="pg-count" data-p="count" hidden></i></button>
-      <button type="button" data-p="challenges">Défis</button>
-      <button type="button" data-p="rider">Ta fiche<span data-p="brief"></span></button>
+      <button type="button" data-p="outfit">${tr('Vestiaire')}<i class="pg-count" data-p="count" hidden></i></button>
+      <button type="button" data-p="challenges">${tr('Défis')}</button>
+      <button type="button" data-p="rider">${tr('Ta fiche')}<span data-p="brief"></span></button>
     </div>
     <section class="cb-level" data-p="level">
-      <div class="cb-name"><b data-p="number"></b><div><span>Niveau</span><i data-p="stage"></i><small data-p="total"></small></div></div>
+      <div class="cb-name"><b data-p="number"></b><div><span>${tr('Niveau')}</span><i data-p="stage"></i><small data-p="total"></small></div></div>
       <div class="cb-bar"><span data-p="bar"></span></div>
-      <p class="cb-left"><span>Encore <b data-p="left"></b></span><span data-p="into"></span></p>
+      <p class="cb-left"><span>${tr('Encore')} <b data-p="left"></b></span><span data-p="into"></span></p>
       <ol class="cb-stages" data-p="stages"></ol>
     </section>
     <button type="button" class="cb-next" data-p="next"><b data-p="nextTitle"></b><span class="cb-swatches" data-p="swatches"></span><span class="cb-foot"><span data-p="nextFoot"></span><em data-p="nextGo"></em></span></button>
-    <button type="button" class="cb-summit" data-p="summit"><span>Sommet</span><b data-p="summitLevel"></b><small>Pièce rare</small></button>
-    <button type="button" class="cb-balloon" data-p="balloon" aria-label="Défi caché : lire l’énigme">
+    <button type="button" class="cb-summit" data-p="summit"><span>${tr('Sommet')}</span><b data-p="summitLevel"></b><small>${tr('Pièce rare')}</small></button>
+    <button type="button" class="cb-balloon" data-p="balloon" aria-label="${tr('Défi caché : lire l’énigme')}">
       <svg viewBox="0 0 64 90" aria-hidden="true"><path class="cb-envelope" d="M32 2 C52 2 62 17 62 31 C62 46 46 58 39 66 L25 66 C18 58 2 46 2 31 C2 17 12 2 32 2 Z"/><path class="cb-seams" d="M32 3 C20 12 16 26 18 36 C20 50 26 60 28 65 M32 3 C44 12 48 26 46 36 C44 50 38 60 36 65"/><circle cx="32" cy="31" r="15"/><text x="32" y="40" text-anchor="middle">?</text><path class="cb-ropes" d="M26 66 L27 77 M38 66 L37 77"/><path class="cb-basket" d="M24 76 L40 76 L38 87 L26 87 Z"/></svg>
     </button>
     <div class="cb-dock" data-p="dock">
-      <button type="button" data-open="week"><span><small>Semaine</small><b data-p="weekPoints"></b><em>points</em></span><i class="cb-mini" data-p="mini" aria-hidden="true"></i></button>
-      <button type="button" data-open="rides"><span><small>Dernière sortie</small><b data-p="lastTitle"></b><em data-p="distance"></em></span><strong class="pg-points" data-p="lastPoints"></strong></button>
-      <button type="button" data-open="records"><span><small>Record 20 min</small><b data-p="best"></b><em>sur 90 jours</em></span></button>
-      <button type="button" class="cb-earn" data-open="rules">Gagner des points</button>
+      <button type="button" data-open="week"><span><small>${tr('Semaine')}</small><b data-p="weekPoints"></b><em>${tr('points')}</em></span><i class="cb-mini" data-p="mini" aria-hidden="true"></i></button>
+      <button type="button" data-open="rides"><span><small>${tr('Dernière sortie')}</small><b data-p="lastTitle"></b><em data-p="distance"></em></span><strong class="pg-points" data-p="lastPoints"></strong></button>
+      <button type="button" data-open="records"><span><small>${tr('Record 20 min')}</small><b data-p="best"></b><em>${tr('sur 90 jours')}</em></span></button>
+      <button type="button" class="cb-earn" data-open="rules">${tr('Gagner des points')}</button>
     </div>
   </div>
   <section class="cb-panel" data-p="panel" tabindex="-1" aria-labelledby="cb-panel-title" hidden>
-    <header><h3 id="cb-panel-title" data-p="panelTitle"></h3><button type="button" data-p="close">Fermer</button></header>
+    <header><h3 id="cb-panel-title" data-p="panelTitle"></h3><button type="button" data-p="close">${tr('Fermer')}</button></header>
     <div data-panel="week"><ol class="cb-week" data-p="week"></ol><p data-p="weekSum"></p></div>
-    <div data-panel="rides"><ul class="cb-rides" data-p="rides"></ul><p data-p="empty">Ta prochaine sortie à vélo apparaîtra ici avec ses points.</p></div>
+    <div data-panel="rides"><ul class="cb-rides" data-p="rides"></ul><p data-p="empty">${tr('Ta prochaine sortie à vélo apparaîtra ici avec ses points.')}</p></div>
     <div data-panel="records">
       <table class="cb-records">
-        <thead><tr><th scope="col"><span class="pg-sr">Durée</span></th><th scope="col">90 jours</th><th scope="col">Toujours</th></tr></thead>
+        <thead><tr><th scope="col"><span class="pg-sr">${tr('Durée')}</span></th><th scope="col">${tr('90 jours')}</th><th scope="col">${tr('Toujours')}</th></tr></thead>
         <tbody data-p="records"></tbody>
       </table>
     </div>
-    <div data-panel="rules"><ul class="cb-rules" data-p="rules"></ul><p>Au-delà de ${SCORE.effortPerDay} points d’effort par jour, le reste compte au quart.</p></div>
-    <div data-panel="summit" class="cb-card cb-rare"><b>Pièce rare</b><span data-p="rare"></span></div>
-    <div data-panel="riddle" class="cb-card cb-riddle"><b aria-hidden="true">?</b><p data-p="riddle"></p><strong data-p="riddleProgress"></strong><button type="button" data-p="wall">Tous les défis</button></div>
+    <div data-panel="rules"><ul class="cb-rules" data-p="rules"></ul><p>${tr('Au-delà de {points} points d’effort par jour, le reste compte au quart.', { points: SCORE.effortPerDay })}</p></div>
+    <div data-panel="summit" class="cb-card cb-rare"><b>${tr('Pièce rare')}</b><span data-p="rare"></span></div>
+    <div data-panel="riddle" class="cb-card cb-riddle"><b aria-hidden="true">?</b><p data-p="riddle"></p><strong data-p="riddleProgress"></strong><button type="button" data-p="wall">${tr('Tous les défis')}</button></div>
   </section>
   <section class="cb-reward" data-p="reward" tabindex="-1" aria-labelledby="cb-reward-title" hidden>
-    <button type="button" class="cb-reward-close" data-p="rewardClose">Fermer</button>
+    <button type="button" class="cb-reward-close" data-p="rewardClose">${tr('Fermer')}</button>
     <div><h3 id="cb-reward-title" data-w="title"></h3><p data-w="lead"></p></div>
     <div class="cb-offers" data-w="offers"></div>
     <button type="button" class="cb-cta" data-w="cta"></button>
@@ -173,9 +174,9 @@ export function setupProgressScreen(deps: ProgressScreenDeps) {
   function renderLevel(c: ProgressScreenContent, climb: Climb) {
     const { level, total } = c.overview;
     el('number').textContent = String(climb.level);
-    el('level').setAttribute('aria-label', `Niveau ${climb.level}, ${STAGE_NAME[climb.stage]}, encore ${pointsLeft(level.span - level.into)}`);
+    el('level').setAttribute('aria-label', tr('Niveau {level}, {stage}, encore {left}', { level: climb.level, stage: STAGE_NAME[climb.stage], left: pointsLeft(level.span - level.into) }));
     el('stage').textContent = STAGE_NAME[climb.stage];
-    el('total').textContent = `${number(total)} points au total`;
+    el('total').textContent = tr('{total} points au total', { total: number(total) });
     el('bar').style.width = `${Math.round(climb.share * 100)}%`;
     el('left').textContent = pointsLeft(level.span - level.into);
     el('into').textContent = `${number(level.into)} / ${number(level.span)}`;
@@ -196,9 +197,9 @@ export function setupProgressScreen(deps: ProgressScreenDeps) {
     const next = el('next') as HTMLButtonElement;
     next.disabled = !offer.length;
     next.classList.toggle('choosing', choosing);
-    next.setAttribute('aria-label', `Niveau ${level} : ${choosing ? 'choisir ta pièce' : 'voir les pièces'}`);
+    next.setAttribute('aria-label', choosing ? tr('Niveau {level} : choisir ta pièce', { level }) : tr('Niveau {level} : voir les pièces', { level }));
     // Un choix en retard peut porter sur un vieux niveau : la carte, posée devant la borne suivante, ne le met pas en titre.
-    el('nextTitle').textContent = choosing ? 'À toi de choisir' : `Niveau ${level}`;
+    el('nextTitle').textContent = choosing ? tr('À toi de choisir') : tr('Niveau {level}', { level });
     el('swatches').replaceChildren(
       ...offer.map((piece) => {
         const i = node('i');
@@ -208,8 +209,8 @@ export function setupProgressScreen(deps: ProgressScreenDeps) {
       }),
     );
     const count = c.pending?.count ?? 0;
-    el('nextFoot').textContent = !offer.length ? 'Toutes les pièces sont à toi' : choosing ? (count > 1 ? `${count} pièces à choisir` : '1 pièce à choisir') : '1 pièce au choix';
-    el('nextGo').textContent = !offer.length ? '' : choosing ? 'Choisir ›' : 'Voir de près ›';
+    el('nextFoot').textContent = !offer.length ? tr('Toutes les pièces sont à toi') : choosing ? (count > 1 ? tr('{n} pièces à choisir', { n: count }) : tr('1 pièce à choisir')) : tr('1 pièce au choix');
+    el('nextGo').textContent = !offer.length ? '' : choosing ? tr('Choisir ›') : tr('Voir de près ›');
   }
 
   function renderDock(c: ProgressScreenContent) {
@@ -223,10 +224,10 @@ export function setupProgressScreen(deps: ProgressScreenDeps) {
       }),
     );
     const last = o.recent[0];
-    el('lastTitle').textContent = last ? rideLine(last, c.courseName).title : 'Aucune pour l’instant';
+    el('lastTitle').textContent = last ? rideLine(last, c.courseName).title : tr('Aucune pour l’instant');
     el('lastPoints').hidden = !last;
     el('lastPoints').textContent = last ? `+${number(last.points)}` : '';
-    el('distance').textContent = `${kilometres(o.distanceM)} au carnet`;
+    el('distance').textContent = tr('{distance} au carnet', { distance: kilometres(o.distanceM) });
     const best = o.bestRecent.s1200;
     el('best').textContent = best === undefined ? '–' : `${number(best)} W`;
   }
@@ -245,7 +246,7 @@ export function setupProgressScreen(deps: ProgressScreenDeps) {
         return li;
       }),
     );
-    el('weekSum').textContent = `${number(o.total)} points au total · ${kilometres(o.distanceM)} au carnet`;
+    el('weekSum').textContent = tr('{total} points au total · {distance} au carnet', { total: number(o.total), distance: kilometres(o.distanceM) });
     el('rides').replaceChildren(
       ...o.recent.slice(0, RIDES_SHOWN).map((s) => {
         const { title, detail } = rideLine(s, c.courseName);
@@ -267,19 +268,19 @@ export function setupProgressScreen(deps: ProgressScreenDeps) {
         return tr;
       }),
     );
-    el('rare').textContent = `Au niveau ${climb.summit}, tu choisis une pièce plus rare parmi trois : un métal, un motif.`;
+    el('rare').textContent = tr('Au niveau {level}, tu choisis une pièce plus rare parmi trois : un métal, un motif.', { level: climb.summit });
     const teaser = c.teaser && challengeCard(c.teaser);
     el('riddle').textContent = teaser?.line ?? '';
     el('riddleProgress').textContent = teaser?.progress?.label ?? '';
   }
 
   const TITLE: Record<Exclude<Panel, 'reward'>, (c: ProgressScreenContent) => string> = {
-    week: (c) => `+${number(c.overview.weekPoints)} points cette semaine`,
-    rides: () => 'Mes sorties',
-    records: () => 'Records de puissance',
-    rules: () => 'Gagner des points',
-    summit: (c) => `Sommet · niveau ${climbOf(c.overview.level).summit}`,
-    riddle: () => 'Défi caché',
+    week: (c) => tr('+{points} points cette semaine', { points: number(c.overview.weekPoints) }),
+    rides: () => tr('Mes sorties'),
+    records: () => tr('Records de puissance'),
+    rules: () => tr('Gagner des points'),
+    summit: (c) => tr('Sommet · niveau {level}', { level: climbOf(c.overview.level).summit }),
+    riddle: () => tr('Défi caché'),
   };
 
   /** Montre le panneau demandé, ou la montée seule ; le reste de l'écran se tait derrière. */
@@ -358,9 +359,9 @@ export function setupProgressScreen(deps: ProgressScreenDeps) {
     const climb = climbOf(next.overview.level);
     el('count').hidden = !next.pending;
     el('count').textContent = String(next.pending?.count ?? 0);
-    el('outfit').setAttribute('aria-label', next.pending ? `Vestiaire, ${next.pending.count} à choisir` : 'Vestiaire');
+    el('outfit').setAttribute('aria-label', next.pending ? tr('Vestiaire, {n} à choisir', { n: next.pending.count }) : tr('Vestiaire'));
     el('brief').textContent = next.riderBrief;
-    el('summitLevel').textContent = `Niveau ${climb.summit}`;
+    el('summitLevel').textContent = tr('Niveau {level}', { level: climb.summit });
     el('balloon').hidden = !next.teaser;
     renderLevel(next, climb);
     renderNext(next, climb);

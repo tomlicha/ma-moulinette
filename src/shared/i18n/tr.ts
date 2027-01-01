@@ -16,9 +16,13 @@ export const language = (): Lang => globalThis.__mmLang?.lang ?? 'fr';
 /** Pour `Intl` et `toLocale…` : dates, heures, nombres. */
 export const locale = (): string => LOCALES[language()];
 
-/** `text` traduit, ses `{noms}` remplacés par `values`. Le premier argument est toujours écrit en toutes lettres : le test de complétude le lit dans le code. */
+/**
+ * `text` traduit, ses `{noms}` remplacés par `values`. Le premier argument est toujours écrit en toutes lettres : le test de
+ * complétude le lit dans le code. Un mot à deux sens porte son contexte après « | » (`tr('Modèle|vestiaire')`) : il distingue
+ * les deux entrées du dictionnaire et ne s'affiche jamais.
+ */
 export function tr(text: string, values?: Readonly<Record<string, string | number>>): string {
-  const out = globalThis.__mmLang?.dict[text] ?? text;
+  const out = globalThis.__mmLang?.dict[text] ?? text.split('|', 1)[0]!;
   return values ? out.replace(/\{(\w+)\}/g, (hole, name: string) => String(values[name] ?? hole)) : out;
 }
 

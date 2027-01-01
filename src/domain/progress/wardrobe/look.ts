@@ -2,6 +2,7 @@
  * L'allure : ce que les autres voient de moi en plus de mon nom et de mon personnage. Mon sport du moment, la tenue de
  * ce sport (des identifiants de pièces, sans le catalogue : il est chargé à part) et mon activité.
  */
+import { tr } from '../../../shared/i18n/tr';
 import type { Wardrobe } from './saved';
 
 export type LookSport = 'bike' | 'run';
@@ -9,7 +10,7 @@ export const ACTIVITIES = ['idle', 'free', 'workout', 'group', 'run'] as const;
 export type Activity = (typeof ACTIVITIES)[number];
 
 /** L'activité telle qu'on la lit chez les autres. */
-export const ACTIVITY_LABEL: Record<Activity, string> = { idle: 'À l’arrêt', free: 'Sortie libre', workout: 'En séance', group: 'En groupe', run: 'Course' };
+export const ACTIVITY_LABEL: Record<Activity, string> = { idle: tr('À l’arrêt'), free: tr('Sortie libre'), workout: tr('En séance'), group: tr('En groupe'), run: tr('Course') };
 
 export interface Look {
   sport: LookSport;

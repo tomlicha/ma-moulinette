@@ -1,4 +1,5 @@
 /** La fenêtre du Hall of fame : elle affiche un état et signale ce qu'on touche. Les noms sont posés en texte seul. */
+import { tr } from '../../shared/i18n/tr';
 import type { HallState } from '../../app/hall-of-fame';
 import type { SegmentKind } from '../../domain/segments/catalog';
 import type { SegmentsResponse } from '../../infra/net/segments';
@@ -6,9 +7,9 @@ import { hallModel, type HallModel } from './hall-model';
 import './hall.css';
 
 const MESSAGES = {
-  loading: 'Chargement des records…',
-  visitor: 'Connecte-toi avec Strava pour voir les records.',
-  error: 'Les records ne répondent pas.',
+  loading: tr('Chargement des records…'),
+  visitor: tr('Connecte-toi avec Strava pour voir les records.'),
+  error: tr('Les records ne répondent pas.'),
 } as const;
 
 function el<K extends keyof HTMLElementTagNameMap>(tag: K, className = '', text = ''): HTMLElementTagNameMap[K] {
@@ -18,7 +19,7 @@ function el<K extends keyof HTMLElementTagNameMap>(tag: K, className = '', text 
   return node;
 }
 
-const ICONS: Record<SegmentKind, [className: string, label: string]> = { climb: ['polka', 'Montée'], sprint: ['green', 'Sprint'], lap: ['lap', 'Tour complet'], bend: ['bend', 'Virage'], sector: ['sector', 'Secteur'], descent: ['descent', 'Descente'], 'round-trip': ['round-trip', 'Aller-retour'] };
+const ICONS: Record<SegmentKind, [className: string, label: string]> = { climb: ['polka', tr('Montée')], sprint: ['green', tr('Sprint')], lap: ['lap', tr('Tour complet')], bend: ['bend', tr('Virage')], sector: ['sector', tr('Secteur')], descent: ['descent', tr('Descente')], 'round-trip': ['round-trip', 'Aller-retour'] };
 
 /** Un petit maillot : à pois pour les montées, vert pour les sprints ; sans maillot, un damier pour un tour, un panneau pour un virage, un secteur ou une descente. */
 function jersey(kind: SegmentKind): HTMLElement {
@@ -45,7 +46,7 @@ export class HallScreen {
     title.id = 'hall-title';
     const cross = el('button', 'hall-cross', '×');
     cross.type = 'button';
-    cross.setAttribute('aria-label', 'Fermer');
+    cross.setAttribute('aria-label', tr('Fermer'));
     cross.addEventListener('click', () => this.dialog.close());
     head.append(title, cross);
     card.append(head, this.body);
@@ -71,7 +72,7 @@ export class HallScreen {
       message.setAttribute('role', 'status');
       this.body.replaceChildren(message);
       if (state.status === 'error') {
-        const again = el('button', 'hall-retry', 'Réessayer');
+        const again = el('button', 'hall-retry', tr('Réessayer'));
         again.type = 'button';
         again.addEventListener('click', () => this.on.retry());
         this.body.append(again);
@@ -96,10 +97,10 @@ export class HallScreen {
     for (const { kind, names } of wearers) {
       const item = el('li');
       const text = el('span');
-      text.append(el('small', '', kind === 'polka' ? 'Maillot à pois' : 'Maillot vert'), el('b', '', names.join(', ') || 'Personne pour l’instant'));
+      text.append(el('small', '', kind === 'polka' ? tr('Maillot à pois') : tr('Maillot vert')), el('b', '', names.join(', ') || tr('Personne pour l’instant')));
       const icon = jersey(kind === 'polka' ? 'climb' : 'sprint');
       // Sur téléphone, le libellé est masqué : le maillot le dit.
-      icon.setAttribute('aria-label', kind === 'polka' ? 'Maillot à pois' : 'Maillot vert');
+      icon.setAttribute('aria-label', kind === 'polka' ? tr('Maillot à pois') : tr('Maillot vert'));
       item.append(icon, text);
       row.append(item);
     }
@@ -126,13 +127,13 @@ export class HallScreen {
   private top(detail: HallModel['detail']): void {
     if (!detail) return this.detail.replaceChildren();
     const head = el('h3', '', detail.title);
-    const figures = el('p', 'hall-figures', `${detail.summary} · records de tous les temps`);
-    if (!detail.rows.length) return this.detail.replaceChildren(head, figures, el('p', 'hall-message', 'Premier temps à poser'));
+    const figures = el('p', 'hall-figures', tr('{summary} · records de tous les temps', { summary: detail.summary }));
+    if (!detail.rows.length) return this.detail.replaceChildren(head, figures, el('p', 'hall-message', tr('Premier temps à poser')));
     const rows = el('ol', 'hall-rows');
     for (const row of detail.rows) {
       const item = el('li', row.me ? 'me' : '');
       const name = el('span', 'hall-name', row.name);
-      if (row.me) name.append(el('em', '', 'toi'));
+      if (row.me) name.append(el('em', '', tr('toi')));
       item.append(el('span', 'hall-rank', String(row.rank)), name, el('span', 'hall-time', row.time), el('span', 'hall-date', row.date));
       rows.append(item);
     }

@@ -1,3 +1,4 @@
+import { tr } from '../../shared/i18n/tr';
 import './challenge-banner.css';
 import type { ChallengeState } from '../../domain/progress/challenges/challenges';
 import { CHALLENGE_POINTS } from '../../domain/progress/challenges/model';
@@ -11,7 +12,7 @@ export const BANNER_MS = 6000;
 // Gabarit statique : le nom et les points sont posés ensuite par textContent.
 const TEMPLATE = `
 <i class="hc-medal" aria-hidden="true"></i>
-<span class="hc-text"><small>Défi découvert</small><b data-hc="title"></b></span>
+<span class="hc-text"><small>${tr('Défi découvert')}</small><b data-hc="title"></b></span>
 <strong data-hc="points"></strong>`;
 
 export function setupChallengeBanner(hud: HTMLElement) {

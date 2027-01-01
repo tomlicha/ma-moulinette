@@ -1,13 +1,14 @@
+import { tr } from '../../../../shared/i18n/tr';
 import { once } from '../counters';
 import type { ChallengeDef } from '../model';
 
 export default {
-  title: 'Sans faute',
+  title: tr('Sans faute'),
   family: 'training',
   rarity: 'rare',
   order: 1,
-  riddle: 'Rien à redire, du premier au dernier.',
-  condition: 'Tenir tous les blocs d’une séance d’au moins cinq efforts.',
+  riddle: tr('Rien à redire, du premier au dernier.'),
+  condition: tr('Tenir tous les blocs d’une séance d’au moins cinq efforts.'),
   target: 1,
   reward: 'gants-dores',
   counter: () =>

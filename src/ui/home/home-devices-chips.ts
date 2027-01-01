@@ -1,3 +1,4 @@
+import { tr } from '../../shared/i18n/tr';
 import { radarTag, type RadarDevice, type RadarRole } from '../ride/radar-model';
 
 /**
@@ -13,7 +14,7 @@ export function createDeviceChips(root: ParentNode = document): { update(devices
         const role = pill.dataset.devRole as RadarRole;
         const tag = radarTag(role, devices[role]);
         pill.dataset.tone = tag.tone;
-        pill.title = `${tag.role} : ${tag.status}`;
+        pill.title = tr('{label} : {value}', { label: tag.role, value: tag.status });
       }
     },
   };

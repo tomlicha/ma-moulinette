@@ -68,17 +68,17 @@ function helix(): [number, number][] {
 export const LIFT_SITE = { x: -650, z: -3200, bottom: 100, top: 480 };
 
 export const ARC_EN_CIEL_NODES: NodeDef[] = [
-  { id: 'pied-ascenseur', name: 'Ascenseur céleste', x: LIFT_SITE.x, z: LIFT_SITE.z, altitude: LIFT_SITE.bottom },
-  { id: 'gare-celeste', name: 'Gare céleste', x: LIFT_SITE.x, z: LIFT_SITE.z, altitude: LIFT_SITE.top },
-  { id: 'porte-nuages', name: 'Porte des nuages', x: PORTE[0], z: PORTE[1], altitude: 455 },
-  { id: 'zenith', name: 'Le Zénith', x: ZENITH[0], z: ZENITH[1], altitude: 650 },
-  { id: 'bascule', name: 'La Bascule', x: 4100, z: -5180, altitude: 646 },
+  { id: 'pied-ascenseur', name: tr('Ascenseur céleste'), x: LIFT_SITE.x, z: LIFT_SITE.z, altitude: LIFT_SITE.bottom },
+  { id: 'gare-celeste', name: tr('Gare céleste'), x: LIFT_SITE.x, z: LIFT_SITE.z, altitude: LIFT_SITE.top },
+  { id: 'porte-nuages', name: tr('Porte des nuages'), x: PORTE[0], z: PORTE[1], altitude: 455 },
+  { id: 'zenith', name: tr('Le Zénith'), x: ZENITH[0], z: ZENITH[1], altitude: 650 },
+  { id: 'bascule', name: tr('La Bascule'), x: 4100, z: -5180, altitude: 646 },
 ];
 
 export const ARC_EN_CIEL_EDGES: EdgeDef[] = [
   {
     id: 'jetee',
-    name: 'La Jetée',
+    name: tr('La Jetée'),
     from: 'lac',
     to: 'pied-ascenseur',
     // Le long de la rive est du lac des Érables, à plus de 30 m de l'eau.
@@ -87,7 +87,7 @@ export const ARC_EN_CIEL_EDGES: EdgeDef[] = [
   },
   {
     id: 'ascenseur',
-    name: 'Ascenseur céleste',
+    name: tr('Ascenseur céleste'),
     from: 'pied-ascenseur',
     to: 'gare-celeste',
     plan: [],
@@ -97,7 +97,7 @@ export const ARC_EN_CIEL_EDGES: EdgeDef[] = [
   },
   {
     id: 'arche',
-    name: 'L’Arche',
+    name: tr('L’Arche'),
     from: 'gare-celeste',
     to: 'porte-nuages',
     surface: 'sky',
@@ -107,7 +107,7 @@ export const ARC_EN_CIEL_EDGES: EdgeDef[] = [
   },
   {
     id: 'envol',
-    name: 'L’Envol',
+    name: tr('L’Envol'),
     from: 'sommet',
     to: 'porte-nuages',
     surface: 'sky',
@@ -116,7 +116,7 @@ export const ARC_EN_CIEL_EDGES: EdgeDef[] = [
   },
   {
     id: 'spirale',
-    name: 'La Spirale',
+    name: tr('La Spirale'),
     from: 'porte-nuages',
     to: 'zenith',
     surface: 'sky',
@@ -126,7 +126,7 @@ export const ARC_EN_CIEL_EDGES: EdgeDef[] = [
   },
   {
     id: 'crete',
-    name: 'La Crête des vagues',
+    name: tr('La Crête des vagues'),
     from: 'zenith',
     to: 'bascule',
     surface: 'sky',
@@ -136,7 +136,7 @@ export const ARC_EN_CIEL_EDGES: EdgeDef[] = [
   },
   {
     id: 'plongee',
-    name: 'La Grande Plongée',
+    name: tr('La Grande Plongée'),
     from: 'bascule',
     to: 'sommet',
     surface: 'sky',
@@ -148,7 +148,7 @@ export const ARC_EN_CIEL_EDGES: EdgeDef[] = [
 
 export const ARC_EN_CIEL_COURSE = {
   id: 'arc-en-ciel',
-  name: 'Route arc-en-ciel',
+  name: tr('Route arc-en-ciel'),
   emoji: '🌈',
   description: tr('Nuit · l’ascenseur céleste, puis une route de lumière dans le ciel : la Spirale, la Crête, la Grande Plongée.'),
   ambiance: 'night' as const,

@@ -1,12 +1,13 @@
+import { tr } from '../../../../shared/i18n/tr';
 import type { ChallengeDef } from '../model';
 
 export default {
-  title: 'Le retour',
+  title: tr('Le retour'),
   family: 'training',
   rarity: 'common',
   order: 2,
-  riddle: 'On t’avait gardé la place.',
-  condition: 'Reprendre après trois semaines sans rouler.',
+  riddle: tr('On t’avait gardé la place.'),
+  condition: tr('Reprendre après trois semaines sans rouler.'),
   target: 1,
   reward: 'maillot-revoila',
   counter: () => {
