@@ -1,5 +1,6 @@
 import * as THREE from 'three/webgpu';
 import type { WardrobeSport } from '../../domain/progress/wardrobe/pieces';
+import { bikeBuildOf } from '../../domain/progress/wardrobe/bike-model';
 import type { Figure } from '../../shared/figure';
 import { REGION } from '../core/asset-contract';
 import { finishesOf, type Kit } from '../core/region-material';
@@ -66,11 +67,11 @@ export class PieceStudio {
     return shot;
   }
 
-  private figureFor(sport: WardrobeSport, bike: Kit['bike']): Promise<PosedFigure> {
-    const key = sport === 'run' ? sport : `${sport}:${bike ?? 'road'}`;
+  private figureFor(sport: WardrobeSport, { bike, wheels }: Kit): Promise<PosedFigure> {
+    const key = sport === 'run' ? sport : `${sport}:${bikeBuildOf({ bike, wheels })}`;
     let posed = this.posed.get(key);
     if (!posed) {
-      posed = loadPosedFigure(sport, { bike }, this.figure).then(async (p) => {
+      posed = loadPosedFigure(sport, { bike, wheels }, this.figure).then(async (p) => {
         // Vue de près et seule, une pièce montre son envers (l'intérieur du maillot par l'encolure).
         p.material.side = THREE.DoubleSide;
         this.scene.add(p.group);
@@ -113,7 +114,7 @@ export class PieceStudio {
 
   /** La pièce sur le vrai personnage, seules ses faces gardées. */
   private async onFigure(framing: Framing, kit: Kit): Promise<THREE.Sphere> {
-    const posed = await this.figureFor(framing.figure, kit.bike);
+    const posed = await this.figureFor(framing.figure, kit);
     if (kit.logo) await preloadLogo(kit.logo);
     if (kit.helmetModel && kit.helmetModel !== 'aero') await loadHelmet(kit.helmetModel);
     // Les dessins de la tenue se posent d'après le maillage entier, pas sur la découpe de la photo d'avant.

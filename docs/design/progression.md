@@ -71,6 +71,17 @@ Les points ne sont gardés nulle part : ils se **recalculent à partir du carnet
 
 Les [défis](defis.md) ajoutent leurs points à la sortie qui les réussit. Pas encore comptés : l'objectif de la semaine (lot 3), les records de route (lot 4).
 
+## Gouttes
+
+La monnaie de la [boutique du vestiaire](../superpowers/specs/2026-12-31-boutique-design.md), recalculée du carnet comme les points (`domain/progress/credits/`) ; seuls les achats sont gardés, avec le prix payé, dans le vestiaire. Trainer simulé et course à pied : rien.
+
+| Ce qui rapporte | Gouttes |
+|---|---|
+| Pédaler | 1 par minute, 180 au plus par jour (arrondi sur le cumul du jour) |
+| Parcours bouclé | 100 la première fois, puis 20, une fois par jour et par parcours |
+| Record sur un segment | 30, trois au plus par sortie ; le premier passage ne paie pas |
+| Défi réussi | 50, 150 ou 500, comme les points |
+
 ## Niveaux
 
 Passer du niveau *n* au suivant coûte `100 + 30 × (n − 1)` points. Le niveau 1 commence à zéro.

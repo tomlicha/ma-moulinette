@@ -10,7 +10,8 @@ import { kitOfRider } from './rider-kit';
 import { Runner, runnerSteps } from './runner';
 import { ACTIVITY_LABEL, isParked, type Activity, type LookSport } from '../../domain/progress/wardrobe/look';
 import type { Wardrobe } from '../../domain/progress/wardrobe/saved';
-import type { BikeModel } from '../../domain/progress/wardrobe/bike-model';
+import { bikeBuildOf, type BikeBuild } from '../../domain/progress/wardrobe/bike-model';
+import { paintsOf } from '../../domain/progress/wardrobe/wardrobe';
 import { nextGait } from '../../domain/run/stride';
 import { declutter, laneOf } from './others-model';
 import { forwardOf, ROAD_HALF, sideOf, type WorldLayout } from '../world/world-layout';
@@ -42,7 +43,6 @@ const TAG_HEIGHT_M = 2;
 const VERGE_OUT_M = 0.45;
 const VERGE_STEP_M = 1.4;
 /** La pièce du vestiaire qui est le vélo de triathlon : lue sans le catalogue, chargé à part. */
-const TRI_PIECE = 'velo-triathlon';
 /** Taille d'un coureur à pied, en m : elle décide de la vitesse où il passe de la marche à la course. */
 const HEIGHT_M = 1.75;
 
@@ -96,8 +96,8 @@ interface Shown extends Dressed {
   light: boolean;
   /** Parmi les plus proches : complet, et le reste tant qu'il ne recule pas au-delà de `KEEP_DETAIL`. */
   close: boolean;
-  /** Le vélo monté. */
-  bike: BikeModel;
+  /** La monture. */
+  bike: BikeBuild;
   gait: Parameters<Runner['animate']>[2];
 }
 
@@ -134,10 +134,11 @@ export class OthersLayer {
   private disposed = false;
   /** Compte les mises de côté : la plus petite valeur est la plus ancienne. */
   private parkings = 0;
-  private readonly triModels = new Map<string, RiderAssets>();
-  /** Le vélo de triathlon, chargé au premier coureur qui l'a choisi puis compilé ; `null` : indisponible. */
-  private triBike?: THREE.Group | null;
-  private loadingTri = false;
+  /** Les modèles de chaque personnage sur une autre monture que la route, par `personnage/monture`. */
+  private readonly buildModels = new Map<string, RiderAssets>();
+  /** Les montures autres que la route, chacune chargée au premier qui l'a choisie puis compilée ; `null` : indisponible. */
+  private readonly builds = new Map<BikeBuild, THREE.Group | null>();
+  private readonly loadingBuilds = new Set<BikeBuild>();
 
   /**
    * `loadAssets` : charge le modèle d'un autre personnage à la première coureuse ; sans lui, tous ont celui d'origine.
@@ -153,7 +154,7 @@ export class OthersLayer {
     private readonly lighten: (full: RiderAssets) => Promise<RiderAssets> = lightRiderAssets,
     private readonly loadRunner?: (figure: Figure) => Promise<THREE.Group>,
     private readonly prepare?: Prepare,
-    private readonly loadBike?: (model: BikeModel) => Promise<THREE.Group>,
+    private readonly loadBike?: (build: BikeBuild) => Promise<THREE.Group>,
     private readonly lightenRunner: (full: THREE.Group) => Promise<THREE.Group> = lightRunnerModel,
   ) {
     this.models.set('m', assets);
@@ -184,33 +185,33 @@ export class OthersLayer {
     this.lightening.add(key);
     void this.lighten(full)
       .then(async (light) => {
-        if (full.bike === this.triBike) await this.rehearseBike(light); // fondu d'un bloc, il a ses propres programmes
+        if ([...this.builds.values()].includes(full.bike)) await this.rehearseBike(light); // fondu d'un bloc, il a ses propres programmes
         this.lightModels.set(key, light);
       })
       .catch(() => {});
   }
 
-  /** Le vélo que monte ce coureur : celui de triathlon s'il l'a choisi et qu'il est là, la route en attendant. */
-  private bikeOf(outfit: Wardrobe['outfit']): BikeModel {
-    if (outfit.bike !== TRI_PIECE) return 'road';
-    if (this.triBike) return 'tri';
-    if (this.triBike === undefined && !this.loadingTri && this.loadBike) {
-      this.loadingTri = true;
-      this.loadBike('tri')
+  /** La monture de ce coureur : celle qu'il a choisie si elle est là, la route en attendant. */
+  private bikeOf(outfit: Wardrobe['outfit']): BikeBuild {
+    const build = bikeBuildOf(paintsOf(outfit));
+    if (build === 'road' || this.builds.get(build)) return build;
+    if (!this.builds.has(build) && !this.loadingBuilds.has(build) && this.loadBike) {
+      this.loadingBuilds.add(build);
+      this.loadBike(build)
         .then(async (bike) => {
           await this.rehearseBike({ bike, avatar: this.models.get('m')!.avatar });
-          this.triBike = bike;
+          this.builds.set(build, bike);
         })
         .catch((e: unknown) => {
-          console.warn('rendu 3D : vélo de triathlon indisponible', e);
-          this.triBike = null;
+          console.warn(`rendu 3D : monture ${build} indisponible`, e);
+          this.builds.set(build, null);
         });
     }
     return 'road';
   }
 
   /**
-   * Avant qu'un vélo de triathlon paraisse : monté sur un coureur jamais montré, toutes options dehors, ses poses se
+   * Avant qu'une autre monture que la route paraisse : montée sur un coureur jamais montré, toutes options dehors, ses poses se
    * calculent et ses programmes se compilent hors de la boucle d'images. Un modèle incomplet échoue ici.
    */
   private async rehearseBike(assets: RiderAssets): Promise<void> {
@@ -221,14 +222,14 @@ export class OthersLayer {
     await this.prepare(sample.group).catch((e: unknown) => console.warn('rendu 3D : préparation du vélo impossible', e)); // il compilera à sa première image
   }
 
-  /** Les modèles complets de ce personnage avec ce vélo ; `undefined` tant qu'il n'est pas là. */
-  private assetsOf(figure: Figure, bike: BikeModel): RiderAssets | undefined {
+  /** Les modèles complets de ce personnage sur cette monture ; `undefined` tant qu'il n'est pas là. */
+  private assetsOf(figure: Figure, build: BikeBuild): RiderAssets | undefined {
     const assets = this.models.get(figure);
-    if (bike === 'road' || !assets) return assets;
-    const key = `${figure}/tri` as const;
-    let tri = this.triModels.get(key);
-    if (!tri) this.triModels.set(key, (tri = { bike: this.triBike!, avatar: assets.avatar }));
-    return tri;
+    if (build === 'road' || !assets) return assets;
+    const key = `${figure}/${build}`;
+    let model = this.buildModels.get(key);
+    if (!model) this.buildModels.set(key, (model = { bike: this.builds.get(build)!, avatar: assets.avatar }));
+    return model;
   }
 
   /** Le modèle à pied de `figure` ; `undefined` le temps de le charger, `null` s'il est indisponible. */
@@ -325,7 +326,7 @@ export class OthersLayer {
       const onFoot = r.sport === 'run' ? this.runnerOf(r.figure) : null;
       const sport: LookSport | undefined = onFoot ? 'run' : onFoot === null ? 'bike' : s?.sport;
       if (!sport) continue;
-      const bike: BikeModel = sport === 'bike' ? this.bikeOf(r.outfit) : 'road';
+      const bike: BikeBuild = sport === 'bike' ? this.bikeOf(r.outfit) : 'road';
       const full = sport === 'bike' && this.modelOf(r.figure) ? this.assetsOf(r.figure, bike) : undefined;
       if (full) this.prepareLight(`${r.figure}/${bike}`, full);
       // Un nouveau personnage ne paraît qu'une fois son modèle chargé ; d'ici là, le coureur garde l'ancien, ou attend.
