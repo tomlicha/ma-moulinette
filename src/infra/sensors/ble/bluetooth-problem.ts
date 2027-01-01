@@ -1,3 +1,4 @@
+import { tr } from '../../../shared/i18n/tr';
 import { isAppleMobile, type UaEnv } from './bluetooth-support';
 
 /**
@@ -38,34 +39,34 @@ export interface BluetoothGuide {
 }
 
 const BROWSER_SETTINGS = 'chrome://settings/content/bluetoothDevices';
-const UNAVAILABLE = 'Le Bluetooth n’est pas disponible';
+const UNAVAILABLE = tr('Le Bluetooth n’est pas disponible');
 const step = (art: StepArt, text: string, photo?: StepPhoto): GuideStep => ({ art, text, ...(photo ? { photo } : {}) });
-const BACK = step('back', 'Reviens ici.');
+const BACK = step('back', tr('Reviens ici.'));
 
 /** Quoi dire et quoi proposer, selon le problème et l'appareil. Une page web ne peut pas allumer le Bluetooth elle-même. */
 export function bluetoothGuide(problem: BluetoothProblem, env: UaEnv): BluetoothGuide {
   if (problem === 'blocked') {
     return {
-      title: 'Ton navigateur bloque le Bluetooth',
+      title: tr('Ton navigateur bloque le Bluetooth'),
       steps: [
-        step('address', 'Copie l’adresse du réglage, colle-la dans la barre d’adresse et autorise les sites à demander un appareil Bluetooth.'),
-        step('restart', 'Quitte complètement le navigateur, puis rouvre-le.'),
-        step('managed', 'Ordinateur du travail ou de l’école : le blocage peut être imposé. Demande à qui le gère, ou utilise un autre appareil.'),
+        step('address', tr('Copie l’adresse du réglage, colle-la dans la barre d’adresse et autorise les sites à demander un appareil Bluetooth.')),
+        step('restart', tr('Quitte complètement le navigateur, puis rouvre-le.')),
+        step('managed', tr('Ordinateur du travail ou de l’école : le blocage peut être imposé. Demande à qui le gère, ou utilise un autre appareil.')),
       ],
       copyAddress: BROWSER_SETTINGS,
     };
   }
   const ua = env.userAgent;
   if (isAppleMobile(env)) {
-    return { title: UNAVAILABLE, steps: [step('switch', 'Ouvre Réglages, puis Bluetooth, et active-le.'), step('permission', 'Dans Réglages, autorise ce navigateur à utiliser le Bluetooth.'), step('restart', 'Ferme complètement le navigateur, mets-le à jour sur l’App Store, rouvre-le, puis reviens ici.')] };
+    return { title: UNAVAILABLE, steps: [step('switch', tr('Ouvre Réglages, puis Bluetooth, et active-le.')), step('permission', tr('Dans Réglages, autorise ce navigateur à utiliser le Bluetooth.')), step('restart', tr('Ferme complètement le navigateur, mets-le à jour sur l’App Store, rouvre-le, puis reviens ici.'))] };
   }
   if (/Macintosh/.test(ua)) {
     return {
       title: UNAVAILABLE,
       steps: [
-        step('switch', 'Active le Bluetooth : Réglages Système, puis Bluetooth.', 'mac-reglages'),
-        step('permission', 'Autorise ton navigateur : Réglages Système, Confidentialité et sécurité, Bluetooth.', 'mac-confidentialite'),
-        step('restart', 'Quitte complètement le navigateur (⌘ Q), puis rouvre-le.'),
+        step('switch', tr('Active le Bluetooth : Réglages Système, puis Bluetooth.'), 'mac-reglages'),
+        step('permission', tr('Autorise ton navigateur : Réglages Système, Confidentialité et sécurité, Bluetooth.'), 'mac-confidentialite'),
+        step('restart', tr('Quitte complètement le navigateur (⌘ Q), puis rouvre-le.')),
       ],
       settingsUrl: 'x-apple.systempreferences:com.apple.BluetoothSettings',
       permissionUrl: 'x-apple.systempreferences:com.apple.preference.security?Privacy_Bluetooth',
@@ -74,12 +75,12 @@ export function bluetoothGuide(problem: BluetoothProblem, env: UaEnv): Bluetooth
   if (/Windows/.test(ua)) {
     return {
       title: UNAVAILABLE,
-      steps: [step('switch', 'Active le Bluetooth : Paramètres, Bluetooth et appareils.'), step('adapter', 'Pas de Bluetooth dans cette liste ? L’ordinateur a besoin d’un adaptateur (clé USB).'), BACK],
+      steps: [step('switch', tr('Active le Bluetooth : Paramètres, Bluetooth et appareils.')), step('adapter', tr('Pas de Bluetooth dans cette liste ? L’ordinateur a besoin d’un adaptateur (clé USB).')), BACK],
       settingsUrl: 'ms-settings:bluetooth',
     };
   }
   if (/Android/.test(ua)) {
-    return { title: UNAVAILABLE, steps: [step('switch', 'Active le Bluetooth depuis le volet des réglages rapides.'), step('permission', 'Autorise ton navigateur à voir les appareils à proximité.'), BACK] };
+    return { title: UNAVAILABLE, steps: [step('switch', tr('Active le Bluetooth depuis le volet des réglages rapides.')), step('permission', tr('Autorise ton navigateur à voir les appareils à proximité.')), BACK] };
   }
-  return { title: UNAVAILABLE, steps: [step('switch', 'Active le Bluetooth de ton ordinateur.'), step('permission', 'Vérifie que le navigateur a le droit de s’en servir.'), BACK] };
+  return { title: UNAVAILABLE, steps: [step('switch', tr('Active le Bluetooth de ton ordinateur.')), step('permission', tr('Vérifie que le navigateur a le droit de s’en servir.')), BACK] };
 }

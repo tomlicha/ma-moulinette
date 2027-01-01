@@ -1,3 +1,4 @@
+import { tr } from '../../../shared/i18n/tr';
 import { bytes, GattDevice, writeChar } from './gatt-device';
 import { canonicalUUID } from './uuid';
 import { errMsg } from '../../../shared/util/errors';
@@ -247,7 +248,7 @@ export class WebBluetoothTrainer extends GattDevice implements TrainerAdapter {
     this.lastCrank = undefined;
     this.lastCrankEventAt = 0;
     // Sans réponse possible, la commande échoue : laissée en attente, elle bloquerait toutes les suivantes.
-    this.pending?.reject(new Error('liaison coupée avant la réponse'));
+    this.pending?.reject(new Error(tr('liaison coupée avant la réponse')));
     this.pending = undefined;
     this.wahooAcks = undefined;
     this.wahooPending?.resolve(undefined);
@@ -292,7 +293,7 @@ export class WebBluetoothTrainer extends GattDevice implements TrainerAdapter {
     }
 
     const source = await this.setupData(protocol, find);
-    if (!source) throw new Error('Ni FTMS, ni Cycling Power, ni FE-C exposés par cet appareil');
+    if (!source) throw new Error(tr('Ni FTMS, ni Cycling Power, ni FE-C exposés par cet appareil'));
 
     const advice = protocol ? undefined : firmwareAdvice(profile, info);
     this.identity = { profile, info, protocol, services: services.map((s) => s.uuid), advice };
@@ -567,7 +568,7 @@ export class WebBluetoothTrainer extends GattDevice implements TrainerAdapter {
       this.zwiftRideOn = undefined;
       if (answered) break;
     }
-    if (!answered) throw new Error('pas de réponse à « RideOn »');
+    if (!answered) throw new Error(tr('pas de réponse à « RideOn »'));
 
     for (const frame of zwiftInitFrames()) {
       await this.serial(() => this.writeWithRetry(cp, frame)).catch((e) => this.emit('log', `Zwift : demande ${hex(frame[0]!)} non écrite (${errMsg(e)})`, 'error'));
@@ -650,7 +651,7 @@ export class WebBluetoothTrainer extends GattDevice implements TrainerAdapter {
   private command(payload: Uint8Array<ArrayBuffer>): Promise<ControlResponse> {
     return this.serial(async () => {
       const cp = this.controlPoint;
-      if (!cp) throw new Error('Pas de Control Point : trainer non pilotable');
+      if (!cp) throw new Error(tr('Pas de Control Point : trainer non pilotable'));
       const op = payload[0]!;
       let timer: ReturnType<typeof setTimeout> | undefined;
       const response = new Promise<ControlResponse>((resolve, reject) => {
@@ -658,7 +659,7 @@ export class WebBluetoothTrainer extends GattDevice implements TrainerAdapter {
         timer = setTimeout(() => {
           if (this.pending?.op !== op) return;
           this.pending = undefined;
-          reject(new Error(`Pas de réponse à la commande 0x${op.toString(16)}`));
+          reject(new Error(tr('Pas de réponse à la commande 0x{n}', { n: op.toString(16) })));
         }, RESPONSE_TIMEOUT_MS);
       });
       response.catch(() => {}); // évite un rejet non géré si l'écriture échoue avant
@@ -690,7 +691,7 @@ export class WebBluetoothTrainer extends GattDevice implements TrainerAdapter {
       this.emit('log', `Prise de contrôle FTMS sans accord (${errMsg(e)}) : consignes tentées quand même`);
     }
     await this.command(encodeStart()).catch(() => {}); // facultatif selon les appareils
-    if (this.controlPoint !== session) throw new Error('liaison coupée pendant la prise de contrôle');
+    if (this.controlPoint !== session) throw new Error(tr('liaison coupée pendant la prise de contrôle'));
     this.hasControl = true;
   }
 
@@ -762,7 +763,7 @@ export class WebBluetoothTrainer extends GattDevice implements TrainerAdapter {
   /** Commande Wahoo ; refusée, elle est rejouée une fois après un nouveau déverrouillage (reprise de qdomyos-zwift). */
   private async wahooCommand(frame: Uint8Array<ArrayBuffer>) {
     const c = this.wahooCp;
-    if (!c) throw new Error('Pas de contrôle Wahoo');
+    if (!c) throw new Error(tr('Pas de contrôle Wahoo'));
     const status = await this.wahooSend(c, frame);
     if (status === undefined || status === WAHOO_STATUS_OK) return;
     this.emit('log', `Wahoo : commande ${hex(frame[0]!)} refusée (statut ${hex(status)}) : déverrouillage puis nouvel essai`);

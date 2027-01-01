@@ -1,3 +1,4 @@
+import { tr } from '../../shared/i18n/tr';
 import './cog.css';
 import './cadence.css';
 import './power-meter.css';
@@ -64,7 +65,7 @@ export class PowerMeterView {
     this.disconnect.addEventListener('click', () => actions.disconnect());
     this.forget.addEventListener('click', () => {
       const known = this.model?.known;
-      if (known && confirm(`Oublier « ${known.name} » ? Il ne sera plus reconnecté au lancement.`)) actions.forget();
+      if (known && confirm(tr('Oublier « {name} » ? Il ne sera plus reconnecté au lancement.', { name: known.name }))) actions.forget();
     });
   }
 
@@ -72,9 +73,9 @@ export class PowerMeterView {
     this.model = m;
     const live = m.state === 'connected';
     const busy = live || (m.state === 'connecting' && !m.waiting);
-    byId('power-name').textContent = (live ? m.name : (m.known?.name ?? m.name)) ?? 'Aucun capteur';
-    this.connect.textContent = m.known ? 'Reconnecter' : 'Chercher un capteur';
-    const blocked = !m.bluetooth.available ? m.bluetooth.hint : busy ? 'Connexion en cours…' : undefined;
+    byId('power-name').textContent = (live ? m.name : (m.known?.name ?? m.name)) ?? tr('Aucun capteur');
+    this.connect.textContent = m.known ? tr('Reconnecter') : tr('Chercher un capteur');
+    const blocked = !m.bluetooth.available ? m.bluetooth.hint : busy ? tr('Connexion en cours…') : undefined;
     this.connect.hidden = live;
     setBlocked(this.connect, blocked);
     this.other.hidden = !m.known || live;
@@ -84,8 +85,8 @@ export class PowerMeterView {
     this.disconnect.hidden = !live && !m.waiting;
     this.forget.hidden = !m.known || live;
     this.side.value = m.sideSetting;
-    this.side.options[0]!.textContent = m.needsSide ? 'À choisir…' : 'Automatique';
-    byId('power-side-label').textContent = m.needsSide ? 'Que mesure-t-il ?' : 'Ton capteur mesure';
+    this.side.options[0]!.textContent = m.needsSide ? tr('À choisir…') : tr('Automatique');
+    byId('power-side-label').textContent = m.needsSide ? tr('Que mesure-t-il ?') : tr('Ton capteur mesure');
     this.side.closest('label')!.toggleAttribute('data-ask', m.needsSide);
     byId('power-note').textContent = powerNote(m);
     this.showWatts(m.watts);
@@ -96,14 +97,14 @@ export class PowerMeterView {
     const m = this.model;
     if (!m) return;
     m.watts = watts;
-    const summary = m.needsSide ? 'Dis quelle jambe il mesure' : powerSummary(m);
-    setBlocked(this.zero, m.zeroing.step === 'running' ? 'Étalonnage en cours…' : (watts ?? 0) > 0 ? 'Arrête de pédaler pour étalonner.' : undefined);
+    const summary = m.needsSide ? tr('Dis quelle jambe il mesure') : powerSummary(m);
+    setBlocked(this.zero, m.zeroing.step === 'running' ? tr('Étalonnage en cours…') : (watts ?? 0) > 0 ? tr('Arrête de pédaler pour étalonner.') : undefined);
     const tone = m.state === 'connected' ? 'live' : m.waiting || m.state === 'connecting' ? 'wait' : '';
     byId('power-watts').textContent = m.state === 'connected' && watts !== undefined ? String(Math.round(watts)) : '–';
     const row = powerRow({ trainer: m.trainer, added: !!m.known || m.state === 'connected' || m.state === 'connecting', summary });
     this.row.hidden = !row;
     byId('power-row-title').textContent = row?.title ?? '';
-    for (const [id, text] of [['power-row-state', row?.detail ?? ''], ['power-pill', m.state === 'connected' ? 'Connecté' : summary]] as const) {
+    for (const [id, text] of [['power-row-state', row?.detail ?? ''], ['power-pill', m.state === 'connected' ? tr('Connecté') : summary]] as const) {
       const el = byId(id);
       el.textContent = text;
       el.dataset.tone = tone;

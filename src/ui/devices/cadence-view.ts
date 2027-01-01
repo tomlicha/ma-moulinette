@@ -1,3 +1,4 @@
+import { tr } from '../../shared/i18n/tr';
 import './cog.css';
 import './cadence.css';
 import type { KnownDevice } from '../../infra/sensors/device-registry';
@@ -51,7 +52,7 @@ export class CadenceView {
     this.disconnect.addEventListener('click', () => actions.disconnect());
     this.forget.addEventListener('click', () => {
       const known = this.model?.known;
-      if (known && confirm(`Oublier « ${known.name} » ? Il ne sera plus reconnecté au lancement.`)) actions.forget();
+      if (known && confirm(tr('Oublier « {name} » ? Il ne sera plus reconnecté au lancement.', { name: known.name }))) actions.forget();
     });
   }
 
@@ -62,9 +63,9 @@ export class CadenceView {
     const added = !!m.known || live || m.state === 'connecting';
     this.add.hidden = added;
     this.row.hidden = !added;
-    byId('cadence-name').textContent = (live ? m.name : (m.known?.name ?? m.name)) ?? 'Aucun capteur';
-    this.connect.textContent = m.known ? 'Reconnecter' : 'Chercher un capteur';
-    const blocked = !m.bluetooth.available ? m.bluetooth.hint : busy ? 'Connexion en cours…' : undefined;
+    byId('cadence-name').textContent = (live ? m.name : (m.known?.name ?? m.name)) ?? tr('Aucun capteur');
+    this.connect.textContent = m.known ? tr('Reconnecter') : tr('Chercher un capteur');
+    const blocked = !m.bluetooth.available ? m.bluetooth.hint : busy ? tr('Connexion en cours…') : undefined;
     this.connect.hidden = live;
     setBlocked(this.connect, blocked);
     this.other.hidden = !m.known || live;
@@ -83,13 +84,13 @@ export class CadenceView {
     const summary = cadenceSummary(m);
     // La consigne s'efface dès que la cadence arrive.
     byId('cadence-note').textContent = m.speedOnly
-      ? 'Ce capteur est réglé en mode vitesse : il ne donne pas la cadence.'
+      ? tr('Ce capteur est réglé en mode vitesse : il ne donne pas la cadence.')
       : m.state === 'connected' && rpm !== undefined
         ? ''
-        : 'Tourne les pédales pour réveiller le capteur.';
+        : tr('Tourne les pédales pour réveiller le capteur.');
     const tone = m.state === 'connected' ? 'live' : m.waiting || m.state === 'connecting' ? 'wait' : '';
     byId('cadence-rpm').textContent = m.state === 'connected' && rpm !== undefined ? String(Math.round(rpm)) : '–';
-    for (const [id, text] of [['cadence-row-state', summary], ['cadence-pill', m.state === 'connected' ? 'Connecté' : summary]] as const) {
+    for (const [id, text] of [['cadence-row-state', summary], ['cadence-pill', m.state === 'connected' ? tr('Connecté') : summary]] as const) {
       const el = byId(id);
       el.textContent = text;
       el.dataset.tone = tone;

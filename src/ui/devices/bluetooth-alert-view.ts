@@ -1,3 +1,4 @@
+import { tr } from '../../shared/i18n/tr';
 import macPrivacy from '../../assets/bluetooth/mac-confidentialite.png';
 import macSettings from '../../assets/bluetooth/mac-reglages.png';
 import type { BluetoothGuide, GuideStep, StepPhoto } from '../../infra/sensors/ble/bluetooth-problem';
@@ -42,7 +43,7 @@ export class BluetoothAlertView {
     this.dialog.addEventListener('cancel', () => (this.pending = false)); // touche Échap
     this.copy.addEventListener('click', () => {
       navigator.clipboard.writeText(this.address).then(
-        () => (this.copy.textContent = 'Adresse copiée'),
+        () => (this.copy.textContent = tr('Adresse copiée')),
         () => (this.copy.textContent = this.address), // presse-papiers refusé : l'adresse, à recopier
       );
     });
@@ -88,6 +89,6 @@ export class BluetoothAlertView {
     if (guide.permissionUrl) this.permission.href = guide.permissionUrl;
     this.address = guide.copyAddress ?? '';
     this.copy.hidden = !guide.copyAddress;
-    this.copy.textContent = 'Copier l’adresse du réglage';
+    this.copy.textContent = tr('Copier l’adresse du réglage');
   }
 }

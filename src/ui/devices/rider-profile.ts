@@ -1,3 +1,4 @@
+import { tr } from '../../shared/i18n/tr';
 import { FTP_LIMITS, MASS_LIMITS, clampValue, wattsPerKg } from '../../domain/sim/rider-limits';
 import { powerRangeText, zoneRangesW } from '../../domain/workout/zones';
 import type { setupWheel } from '../shared/wheel-picker';
@@ -36,7 +37,7 @@ export function setupRiderProfile(o: {
   const d = o.dialog;
   const q = <T extends HTMLElement>(sel: string) => d.querySelector<T>(sel)!;
   const fields: Record<'mass' | 'ftp', Field> = {
-    mass: { button: q<HTMLInputElement>('#rider-mass'), source: o.massSource, ...MASS_LIMITS, step: 1, label: 'Masse', unit: 'kg' },
+    mass: { button: q<HTMLInputElement>('#rider-mass'), source: o.massSource, ...MASS_LIMITS, step: 1, label: tr('Masse'), unit: 'kg' },
     ftp: { button: q<HTMLInputElement>('#rider-ftp'), source: o.ftpSource, ...FTP_LIMITS, step: 1, label: 'FTP', unit: 'W' },
   };
   /** Écran tactile (téléphone, iPad) : roulette ; sinon clavier. */

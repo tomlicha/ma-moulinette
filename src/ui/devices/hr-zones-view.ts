@@ -1,3 +1,4 @@
+import { tr } from '../../shared/i18n/tr';
 import { HR_SOURCE_NAME, hrZoneRanges, type HrOrigin, type HrSource, type HrZones } from '../../domain/hr/hr-zones';
 import './hr-zones.css';
 
@@ -16,7 +17,7 @@ export interface HrZonesDialog {
   busy(on: boolean): void;
 }
 
-const FROM: Record<HrOrigin, string> = { intervals: 'Importées d’intervals.icu', strava: 'Importées de Strava', manual: 'Saisies à la main' };
+const FROM: Record<HrOrigin, string> = { intervals: tr('Importées d’intervals.icu'), strava: tr('Importées de Strava'), manual: tr('Saisies à la main') };
 
 /** La fenêtre « Zones cardiaques » : celles qu'on a, sport par sport, et d'où les importer. */
 export function createHrZonesDialog(intents: HrZonesIntents): HrZonesDialog {
@@ -26,17 +27,17 @@ export function createHrZonesDialog(intents: HrZonesIntents): HrZonesDialog {
   dialog.setAttribute('aria-labelledby', 'hr-zones-title');
   dialog.innerHTML = `
     <form class="rider-card name-card hr-zones-card" method="dialog">
-      <div><span class="home-kicker" data-z="source"></span><h2 id="hr-zones-title">Zones cardiaques</h2></div>
+      <div><span class="home-kicker" data-z="source"></span><h2 id="hr-zones-title">${tr('Zones cardiaques')}</h2></div>
       <div data-z="table"></div>
       <div class="hr-zones-sources">
-        <button type="button" data-source="intervals">Importer d’intervals.icu</button>
-        <button type="button" data-source="strava">Importer de Strava</button>
+        <button type="button" data-source="intervals">${tr('Importer d’intervals.icu')}</button>
+        <button type="button" data-source="strava">${tr('Importer de Strava')}</button>
       </div>
       <p class="note" data-z="status" role="status" aria-live="polite"></p>
       <div class="row">
-        <button type="button" class="secondary" data-z="authorize" hidden>Autoriser</button>
-        <button type="button" class="secondary" data-z="clear">Effacer</button>
-        <button type="submit" class="secondary">Fermer</button>
+        <button type="button" class="secondary" data-z="authorize" hidden>${tr('Autoriser')}</button>
+        <button type="button" class="secondary" data-z="clear">${tr('Effacer')}</button>
+        <button type="submit" class="secondary">${tr('Fermer')}</button>
       </div>
     </form>`;
   document.body.append(dialog);
@@ -65,10 +66,10 @@ export function createHrZonesDialog(intents: HrZonesIntents): HrZonesDialog {
       dialog.showModal();
     },
     show(zones) {
-      q('source').textContent = zones ? FROM[zones.source] : 'Aucune pour l’instant';
+      q('source').textContent = zones ? FROM[zones.source] : tr('Aucune pour l’instant');
       q('clear').hidden = !zones;
       const table = document.createElement('table');
-      const sports = [['Course', zones?.run], ['Vélo', zones?.bike]] as const;
+      const sports = [[tr('Course'), zones?.run], [tr('Vélo'), zones?.bike]] as const;
       const count = Math.max(0, ...sports.map(([, s]) => (s ? s.length + 1 : 0)));
       if (count) table.append(row('bpm', Array.from({ length: count }, (_, i) => `Z${i + 1}`)));
       for (const [name, scale] of sports) if (scale) table.append(row(name, hrZoneRanges(scale)));
@@ -78,7 +79,7 @@ export function createHrZonesDialog(intents: HrZonesIntents): HrZonesDialog {
       pending = authorize;
       q('status').textContent = message;
       q('authorize').hidden = !authorize;
-      if (authorize) q('authorize').textContent = `Autoriser ${HR_SOURCE_NAME[authorize]}`;
+      if (authorize) q('authorize').textContent = tr('Autoriser {n}', { n: HR_SOURCE_NAME[authorize] });
     },
     busy(on) {
       sources.forEach((b) => (b.disabled = on));
