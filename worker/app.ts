@@ -91,10 +91,6 @@ interface Env {
 
 const SIGNATURE = networkSignature(WORLDS);
 
-// TEMPORAIRE : connexion de test activée uniquement sur le Preview de la PR Final Surge.
-// Ne jamais élargir cette condition au domaine de production ; retirer après validation de l'intégration.
-const FINAL_SURGE_PREVIEW_HOST = 'feat-final-surge-workout-reader-ma-moulinette-ride.moulinette-ride.workers.dev';
-
 declare const WebSocketPair: { new (): { 0: CfWebSocket; 1: CfWebSocket & { accept(): void } } };
 
 /** Accepte la connexion pour la refermer aussitôt avec un code lisible : un navigateur ne voit pas le statut HTTP d'un refus. */
@@ -133,10 +129,7 @@ export default {
     // Avant de construire les services de comptes : un fichier du site n'en a pas besoin.
     const front = frontDoor(req, env.ASSETS, (visit) => createAccounts({ store: createD1AccountStore(env.DB) }).moveSession(visit, NEW_ORIGIN));
     if (front) return front;
-    const { accounts, strava, intervals, nolio, garmin, erase, revocations } = accountServices(
-      env,
-      env.DEV_LOGIN === '1' || url.hostname === FINAL_SURGE_PREVIEW_HOST,
-    );
+    const { accounts, strava, intervals, nolio, garmin, erase, revocations } = accountServices(env, env.DEV_LOGIN === '1');
 
     if (url.pathname === WORLD_PATH) {
       if (req.headers.get('upgrade')?.toLowerCase() !== 'websocket') return new Response('websocket attendu', { status: 426 });

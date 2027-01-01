@@ -1,3 +1,4 @@
+import type { SegmentRecord } from '../src/domain/segments/boards.ts';
 import type { SegmentStore } from '../src/server/segments.ts';
 import type { D1Database } from './d1-store.ts';
 

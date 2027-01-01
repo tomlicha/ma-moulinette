@@ -1,0 +1,9 @@
+{
+  // Le Worker de production (worker/, et ce qu'il importe de src/) : types de Node, de Vite et du Bluetooth du Web.
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "lib": ["ES2023", "DOM", "DOM.Iterable"],
+    "types": ["node", "vite/client", "web-bluetooth"]
+  },
+  "include": ["worker/**/*.ts"]
+}

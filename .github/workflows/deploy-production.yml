@@ -39,7 +39,7 @@ permissions:
 jobs:
   deploy:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 25
     env:
       CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
       CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
@@ -70,7 +70,22 @@ jobs:
         with:
           node-version: 22
           cache: npm
+      # Les scripts d'installation des dépendances n'ont pas à voir le jeton Cloudflare.
       - run: npm ci
+        env:
+          CLOUDFLARE_API_TOKEN: ''
+          CLOUDFLARE_ACCOUNT_ID: ''
+
+      # Deux pull requests vertes séparément peuvent casser une fois réunies : les tests sont rejoués sur ce qu'on met en ligne,
+      # sans les secrets ni les réglages du build de production.
+      - name: Tests
+        run: npm test
+        env:
+          CLOUDFLARE_API_TOKEN: ''
+          CLOUDFLARE_ACCOUNT_ID: ''
+          SITE_URL: ''
+          VITE_LOG_ENDPOINT: ''
+          VITE_LOG_TOKEN: ''
 
       # Types, build de production, puis `wrangler deploy -c wrangler.app.toml` (package.json : deploy:app).
       - name: Build et déploiement

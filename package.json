@@ -6,7 +6,7 @@
     "dev": "vite",
     "build": "tsc --noEmit && node tools/bake/run.mjs && vite build && node tools/ci/wrangler-redirect.mjs",
     "bake": "node tools/bake/run.mjs",
-    "typecheck": "tsc --noEmit",
+    "typecheck": "tsc --noEmit && tsc -p tsconfig.worker.json",
     "lint": "eslint .",
     "deploy:app": "npm run build && npx wrangler deploy -c wrangler.app.toml",
     "test": "vitest run",
@@ -23,7 +23,7 @@
     "load": "node --experimental-transform-types --no-warnings --import ./tools/ts-resolve.mjs tools/net/load.ts"
   },
   "devDependencies": {
-    "@capacitor/cli": "^8.6.2",
+    "@capacitor/cli": "^8.7.2",
     "@capacitor/ios": "^8.6.2",
     "@eslint/js": "^10.0.1",
     "@gltf-transform/core": "^4.5.1",
@@ -35,7 +35,8 @@
     "typescript": "^5.9.0",
     "typescript-eslint": "^8.73.0",
     "vite": "^8.3.5",
-    "vitest": "^5.0.5"
+    "vitest": "^5.0.5",
+    "wrangler": "^4.177.0"
   },
   "dependencies": {
     "@capacitor-community/bluetooth-le": "^8.3.0",
@@ -45,5 +46,10 @@
     "@garmin/fitsdk": "^21.218.0",
     "meshoptimizer": "^1.3.0",
     "three": "^0.186.1"
+  },
+  "overrides": {
+    "miniflare": {
+      "ws": "^8.23.4"
+    }
   }
 }
