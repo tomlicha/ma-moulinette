@@ -1,4 +1,4 @@
-# Garde-fou de chaque poussée : types, build de production, tests, poids du JS chargé au lancement, migrations D1 sur
+# Garde-fou de chaque poussée : lint, types (application et Worker), build de production, tests, poids du JS chargé au lancement, migrations D1 sur
 # une base locale vierge. Les migrations sont appliquées aux bases distantes par migrations.yml.
 name: CI
 
@@ -22,8 +22,12 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
+      # Règles de couches (docs/architecture.md) et promesses oubliées.
+      - run: npm run lint
+      # `build` ne vérifie que src/ : ceci vérifie aussi le Worker (tsconfig.worker.json).
+      - run: npm run typecheck
       - run: npm run build
       - run: npm test
       - run: npm run budget
       # Le SQL de worker/migrations/ s'applique en entier sur une base vierge (une erreur de syntaxe est vue avant main).
-      - run: npx --yes wrangler@4 d1 migrations apply ma-moulinette-logs --local --persist-to "$RUNNER_TEMP/d1" -c wrangler.app.toml
+      - run: npx wrangler d1 migrations apply ma-moulinette-logs --local --persist-to "$RUNNER_TEMP/d1" -c wrangler.app.toml

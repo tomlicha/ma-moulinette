@@ -92,7 +92,8 @@ describe('ancienne adresse, cycliste connecté', () => {
   it('un fichier, un cadre ou un envoi ne créent pas de ticket', async () => {
     let asked = 0;
     const carry = async () => ((asked += 1), handed);
-    for (const init of [{ headers: { 'sec-fetch-mode': 'no-cors', 'sec-fetch-dest': 'image' } }, { headers: { 'sec-fetch-mode': 'navigate', 'sec-fetch-dest': 'iframe' } }, { headers: { accept: '*/*' } }, { method: 'HEAD', headers: { accept: 'text/html' } }]) {
+    const notPages: RequestInit[] = [{ headers: { 'sec-fetch-mode': 'no-cors', 'sec-fetch-dest': 'image' } }, { headers: { 'sec-fetch-mode': 'navigate', 'sec-fetch-dest': 'iframe' } }, { headers: { accept: '*/*' } }, { method: 'HEAD', headers: { accept: 'text/html' } }];
+    for (const init of notPages) {
       expect((await visit(`${OLD}/favicon.svg`, init, carry))!.headers.get('location')).toBe('https://mamoulinette.com/favicon.svg');
     }
     expect((await visit(`${OLD}/sw.js`, navigation, carry))!.status).toBe(200);
