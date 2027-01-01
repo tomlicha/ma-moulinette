@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Privacy policy · Ma Moulinette</title>
+<link rel="icon" href="/favicon.svg">
+<style>
+  :root { color-scheme: light; }
+  body { margin: 0; background: #F4EDE3; color: #14171A; font: 16px/1.55 system-ui, -apple-system, Segoe UI, Roboto, sans-serif; }
+  main { max-width: 720px; margin: 0 auto; padding: 24px max(20px, env(safe-area-inset-right)) 56px max(20px, env(safe-area-inset-left)); }
+  nav { display: flex; flex-wrap: wrap; gap: 4px 20px; }
+  nav a, footer a { display: inline-block; padding: 10px 0; }
+  a { color: #A63A0A; }
+  h1 { margin: 16px 0 0; font-size: 2rem; line-height: 1.15; }
+  h2 { margin: 32px 0 8px; font-size: 1.25rem; }
+  h3 { margin: 20px 0 4px; font-size: 1rem; }
+  p, ul { margin: 8px 0; }
+  li { margin: 4px 0; }
+  .date { color: #4F5865; margin-top: 4px; }
+  footer { margin-top: 40px; border-top: 1px solid rgb(90 60 30 / .2); display: flex; flex-wrap: wrap; gap: 4px 20px; }
+</style>
+</head>
+<body>
+<main>
+<nav><a href="/en/">← Ma Moulinette</a></nav>
+<h1>Privacy policy</h1>
+<p class="date">Last updated: 27 December 2026</p>
+<p>This is a translation: the <a href="/confidentialite" hreflang="fr">French version</a> prevails.</p>
+<p>Ma Moulinette is a free indoor training app for smart trainers. This page says what it knows about you, where it is kept, and how to erase it all.</p>
+<p>Data controller: the publisher of Ma Moulinette. Contact: <a href="mailto:tom.licha.pro@gmail.com">tom.licha.pro@gmail.com</a>.</p>
+
+<h2>In short</h2>
+<ul>
+  <li>Without an account, your settings, workouts and ride log stay in your browser.</li>
+  <li>The account is optional; it is opened with Strava.</li>
+  <li>No advertising, no sale of data, no advertising trackers or audience measurement tools. No data is used to train artificial intelligence.</li>
+  <li>You can delete your account from the app: account menu, “My data”.</li>
+</ul>
+
+<h2>Without an account</h2>
+<p>The following are kept in your device’s browser: your FTP and weight, your running threshold pace, your heart rate zones, your settings, your workouts and blocks, the Bluetooth devices you have paired, and the log of your bike rides (see “Ride log”). The detailed readings of a ride (power, cadence, speed, heart rate, second by second) stay in memory on the device; they only leave it if you export or upload the ride, or, with an account, through the backup of your last ride. The diagnostic reports described below also apply to visitors without an account.</p>
+
+<h2>Ride log</h2>
+<p>To track your progress, the app keeps a summary of each bike ride: start date and time, duration, distance, elevation gain, power (average, normalised, best efforts), work and training load, maximum speed, time spent pedalling at high cadence, time ridden in a group, FTP and weight at the time, route and roads taken, workout followed. Heart rate is not included.</p>
+
+<h2>With an account</h2>
+<h3>What Strava sends us</h3>
+<p>When you sign in with Strava, we receive your athlete ID, your first and last names, and access tokens. Your first and last names are used to suggest a display name (“Firstname L.”), which you can change; they are not stored as they are. Ma Moulinette reads the sex given on your Strava profile to suggest a character; it is neither kept nor shown to anyone: the server only remembers whether there is still a female character to suggest to you, until you answer. The other profile information Strava includes in its response (city, photo…) is neither read nor kept. The permission requested at sign-in is used to upload your rides. Ma Moulinette does not read your activities, segments, photos or followers. It only reads your zones if you ask it to (see “Heart rate zones”).</p>
+<h3>What we send to Strava</h3>
+<p>At the end of a ride, if your account is linked, the ride is sent to Strava after a countdown that you can cancel: the FIT file (time, power, cadence, speed, distance, track on the virtual route and heart rate if a sensor is paired), and the activity’s name and description.</p>
+<h3>Backup of your last ride</h3>
+<p>At the end of every ride of 2 minutes or more, our server keeps its FIT file (time, power, cadence, speed, distance, track on the virtual route and heart rate if a sensor is paired), so that you can retrieve it if an export failed. The next ride replaces it, and it is erased along with your account.</p>
+<h3>Heart rate zones</h3>
+<p>You can enter your running zones by hand, or import your zones from Strava or intervals.icu. For “Import from Strava”, Strava asks you for one more permission, reading your full profile (<code>profile:read_all</code>): Ma Moulinette only uses it to read your zones, and only keeps the heart rate zones. At intervals.icu, it reads your per-sport settings and likewise only keeps the heart rate zones. Our server passes them to your device without keeping them: they stay in your browser, not synced with your account, until you replace or erase them (“Devices” screen, heart rate, “Zones”, “Clear”). Those that came from Strava are not kept for more than 7 days: the app reads them again from Strava as long as your account is linked, and otherwise erases them (the next time it opens, if it has stayed closed).</p>
+<h3>What our server keeps</h3>
+<ul>
+  <li>your display name and your Strava athlete ID;</li>
+  <li>the Strava access tokens, never handed to the browser;</li>
+  <li>your sessions (only a hash of the cookie), for 400 days after you last opened the app;</li>
+  <li>what is synced between your devices: FTP, weight, running threshold pace, workouts (with their progress), blocks, kit and character chosen in the wardrobe, “What’s new” items already read;</li>
+  <li>whether there is still a character to suggest to you based on Strava, until you answer;</li>
+  <li>your ride log, including rides done on this device before you signed in;</li>
+  <li>your times on timed segments (segment, date, time and split times, average power, weight): <b>your name, your times, your split times and their date are shown to other signed-in riders</b> in the leaderboards; your power and weight are not;</li>
+  <li>the file of your last ride (see “Backup of your last ride”);</li>
+  <li>the list of riders you have added as friends;</li>
+  <li>the group rides you schedule (workout, route, date and time, who can see them, your FTP and weight) and those you sign up for;</li>
+  <li>the invitations to these rides: who invites whom, to which ride, and whether you answered “No thanks”;</li>
+  <li>if you link another service: for Final Surge and TrainingPeaks, your username and password, encrypted; for Garmin Connect, encrypted tokens, your Garmin ID and the permissions granted; for intervals.icu, a token or a legacy access key, encrypted; for Nolio, encrypted tokens, your Nolio ID and the references of the rides already sent.</li>
+</ul>
+
+<h2>Ride with others</h2>
+<p>Signed-in riders see your display name, your character (the one from the wardrobe), your position on the virtual route, your speed, your power and your cadence. They see neither your heart rate nor any data from your Strava account. If you create a group ride, your FTP and weight are sent to the other riders, to work out the shared pace. The online room keeps this information for as long as you are there or the group ride lasts.</p>
+<p>A group ride you schedule is shown, with your display name, to all riders signed in to an account or only to your friends, as you choose; those who see it also see the names of those signed up. Your FTP and weight do not appear in this list: they are used for the shared pace once the room is open. If you invite a friend, that person sees your display name and the ride. Answering “No thanks” to an invitation does not notify the person who invited you.</p>
+
+<h2>Diagnostic reports</h2>
+<p>To fix faults, the online version sends our server:</p>
+<ul>
+  <li>when an error occurs or a device has trouble connecting: the last lines of the technical log (sensor status, errors, display names, yours and those of riders you came across), the browser type, the language and a randomly drawn session number. These reports are erased after 30 days;</li>
+  <li>when a smart trainer connects: its make, model, firmware, Bluetooth services and the browser type, with a randomly drawn number for the device, not linked to your account. This record, used to find out which hardware to support, is not erased automatically.</li>
+  <li>while you ride: the smoothness of the 3D display, summarised every five minutes (frames per second, longest frame, chosen quality and resolution, route and the places where it stutters, to within 100 m), with the browser type, the number of processor cores, the name of the graphics card the browser uses, the screen size and the same randomly drawn number for the device, not linked to your account. These measurements are used to fix slowness and are erased after 90 days.</li>
+</ul>
+
+<h2>Cookies and storage</h2>
+<p>Only necessary cookies are set: your session cookie (400 days, extended each time you open the app) and, while signing in to Strava or another service, a cookie lasting a few minutes. At the old address only, a cookie records that your session has already been carried over to the new one (400 days). Your data without an account is in the browser’s storage, and the app’s files are in its cache so that it opens offline.</p>
+
+<h2>Who else receives data</h2>
+<ul>
+  <li><b>Cloudflare</b> hosts the app, the database and the online room; like any host, it sees your IP address. The database (accounts, synced data, diagnostic reports) is in North America (eastern region): if you are in Europe, this data leaves the European Economic Area.</li>
+  <li><b>Strava</b>, if you sign in. Strava applies <a href="https://www.strava.com/legal/privacy" target="_blank" rel="noopener">its own privacy policy</a>, which this page does not replace. Strava may monitor and collect data about Ma Moulinette’s use of its interface (API), and use it for its own purposes, in accordance with its terms.</li>
+  <li><b>Final Surge, TrainingPeaks, Garmin Connect, intervals.icu, Nolio</b>, only if you link them, to read your planned workouts (and, at intervals.icu, your heart rate zones if you import them) or to send them what you ask.</li>
+  <li>The account menu displays the Final Surge logo, loaded from its host (Microsoft Azure), which then sees your IP address.</li>
+</ul>
+<p>We neither sell nor rent any data.</p>
+
+<h2>Removing access, deleting your account</h2>
+<ul>
+  <li><b>Deleting your account</b> (account menu, “My data”): your name, synced settings and workouts, ride log, segment times, the backup of your last ride, friends, group rides, your sign-ups and the invitations sent or received, sessions and linked services are erased immediately, and Ma Moulinette revokes its access at Strava, Garmin, intervals.icu and Nolio. You can also erase what is on your device. Activities already uploaded to Strava, and whatever was sent to another service’s calendar, stay there: delete them there.</li>
+  <li><b>Removing access from Strava</b>, in <a href="https://www.strava.com/settings/apps" target="_blank" rel="noopener">Strava’s settings (“My Apps”)</a>: Ma Moulinette erases the tokens and closes your sessions as soon as Strava confirms it, then deletes the whole account 7 days later, unless you sign in again before then. What is saved on your devices stays there, except the zones that came from Strava, erased after 7 days at most (the next time the app opens, if it has stayed closed).</li>
+  <li><b>Nolio</b>: if you disconnect it, or if you remove access on their side, the tokens, your Nolio ID, the references of the rides sent and the workouts imported from Nolio are erased.</li>
+  <li>The host’s automatic backups may retain a trace of erased data for up to 30 days.</li>
+</ul>
+
+<h2>Your rights</h2>
+<p>You can ask to view, correct, receive or erase your data, or withdraw your consent, by writing to <a href="mailto:tom.licha.pro@gmail.com">tom.licha.pro@gmail.com</a>. The reply, with written confirmation of any erasure, arrives within 30 days. You can also lodge a complaint with the data protection authority where you live, for example the Commission d’accès à l’information (Québec) or the CNIL (France).</p>
+
+<footer><a href="/en/terms">Terms of use</a><a href="/en/">Back to the app</a></footer>
+</main>
+</body>
+</html>
