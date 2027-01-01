@@ -3,6 +3,7 @@
  * d'arrivée sur le profil du bas. Ne fait qu'afficher (segment-model.ts décide). Chargé avec le kit des segments, pas au
  * lancement.
  */
+import { tr } from '../../shared/i18n/tr';
 import type { ProfileMark } from './segment-marks';
 import type { BoardRow, GapEntry, RecordIcon } from './segment-board';
 import type { SegmentBanner } from './segment-model';
@@ -13,9 +14,9 @@ const SVG_NS = 'http://www.w3.org/2000/svg';
 /** Le petit maillot (blanc à pois rouges, ou vert) et la coupe, avec leur nom pour les lecteurs d'écran. */
 const JERSEY = 'M5 2 1 4.5l1.500 3L4 7v7h8V7l1.500.5 1.500-3L11 2c-.5 1.3-1.600 2-3 2S5.500 3.300 5 2Z';
 const ICONS: Record<RecordIcon, [label: string, shape: string]> = {
-  'jersey-polka': ['record du jour', `<path d="${JERSEY}" fill="#fff" stroke="#14171A"/><g fill="#D32F2F"><circle cx="6" cy="7" r="1.200"/><circle cx="10" cy="9" r="1.200"/><circle cx="6.500" cy="11.500" r="1.200"/></g>`],
-  'jersey-green': ['record du jour', `<path d="${JERSEY}" fill="#1E9E4A" stroke="#14171A"/>`],
-  cup: ['record général', '<path d="M4 2h8v4a4 4 0 0 1-8 0ZM7 10h2v2h2v2H5v-2h2Z" fill="#F2B01E" stroke="#14171A"/><path d="M4 3H1.500c0 2.500 1 3.500 2.800 3.700M12 3h2.500c0 2.500-1 3.500-2.800 3.700" fill="none" stroke="#14171A"/>'],
+  'jersey-polka': [tr('record du jour'), `<path d="${JERSEY}" fill="#fff" stroke="#14171A"/><g fill="#D32F2F"><circle cx="6" cy="7" r="1.200"/><circle cx="10" cy="9" r="1.200"/><circle cx="6.500" cy="11.500" r="1.200"/></g>`],
+  'jersey-green': [tr('record du jour'), `<path d="${JERSEY}" fill="#1E9E4A" stroke="#14171A"/>`],
+  cup: [tr('record général'), '<path d="M4 2h8v4a4 4 0 0 1-8 0ZM7 10h2v2h2v2H5v-2h2Z" fill="#F2B01E" stroke="#14171A"/><path d="M4 3H1.500c0 2.500 1 3.500 2.800 3.700M12 3h2.500c0 2.500-1 3.500-2.800 3.700" fill="none" stroke="#14171A"/>'],
 };
 
 const element = <K extends keyof HTMLElementTagNameMap>(tag: K, className: string, text = ''): HTMLElementTagNameMap[K] => {

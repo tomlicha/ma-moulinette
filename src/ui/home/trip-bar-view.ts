@@ -1,3 +1,4 @@
+import { tr } from '../../shared/i18n/tr';
 import type { NextStep } from '../../domain/garage/next-step';
 import { setBlocked } from '../shared/blocked';
 import { byId } from '../shared/dom';
@@ -16,8 +17,8 @@ interface SlotText {
 
 /** La case « Séance » : celle qu'on a choisie, ou la sortie libre. */
 export function workoutSlot(card: { name: string; line: string } | undefined, today: boolean, run: boolean): SlotText {
-  if (!card) return { label: 'Séance', value: run ? 'Course libre' : 'Sortie libre', detail: 'sans consigne' };
-  return { label: today ? 'Aujourd’hui' : 'Séance', value: card.name, detail: card.line };
+  if (!card) return { label: tr('Séance'), value: run ? tr('Course libre') : tr('Sortie libre'), detail: tr('sans consigne') };
+  return { label: today ? tr('Aujourd’hui') : tr('Séance'), value: card.name, detail: card.line };
 }
 
 /**

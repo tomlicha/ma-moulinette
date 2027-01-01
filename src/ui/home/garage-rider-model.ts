@@ -1,3 +1,4 @@
+import { tr } from '../../shared/i18n/tr';
 import type { RiderSheetState } from '../../app/garage-rider-sheet';
 import { HR_SCALE_ERROR } from '../../domain/hr/hr-zones';
 import { formatPace } from '../../domain/run/pace';
@@ -6,7 +7,7 @@ import { wattsPerKg } from '../../domain/sim/rider-limits';
 import { powerRangeText, zoneRangesW } from '../../domain/workout/zones';
 
 export interface RiderPanel {
-  kicker: 'Cycliste' | 'Coureur';
+  kicker: string;
   wkg: string;
   /** `share` : la part de la barre, de 0 à 1. */
   power: { id: string; label: string; range: string; share: number }[];
@@ -27,7 +28,7 @@ export function riderPanel(s: RiderSheetState): RiderPanel {
     return below ? String(below + 1) : '…';
   };
   return {
-    kicker: s.sport === 'run' ? 'Coureur' : 'Cycliste',
+    kicker: s.sport === 'run' ? tr('Coureur') : tr('Cycliste'),
     wkg: wattsPerKg(s.ftpW, s.massKg),
     power: zones.map((z) => ({ id: z.id, label: `${z.id.toUpperCase()} · ${z.name}`, range: powerRangeText(z), share: (z.toW ?? top) / top })),
     pace: { text: formatPace(s.paceSPerKm), zones: paceZoneRanges(s.paceSPerKm).map((z) => ({ id: z.id, label: `${z.id.toUpperCase()} ${z.name}`, range: paceRangeText(z) })) },

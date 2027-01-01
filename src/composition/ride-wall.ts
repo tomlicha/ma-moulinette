@@ -1,4 +1,5 @@
 /** Le mur des sorties du garage, branché : son état, ses deux vues et ses affiches (calendar-kit.ts le crée). */
+import { tr } from '../shared/i18n/tr';
 import { RideWall, type WallEntry, type WallState } from '../app/ride-wall';
 import type { GroupEvent } from '../infra/net/events-protocol';
 import type { WallPoster } from '../render/garage/ride-poster';
@@ -15,7 +16,7 @@ import type { FriendsAtDoor, WallScene, Wiring } from './wiring';
 
 /** Face au mur, le temps avant un départ se compte à la seconde. */
 const COUNT_MS = 1000;
-const NO_TRAINER = 'Connecte ton home trainer pour rouler avec d’autres.';
+const NO_TRAINER = tr('Connecte ton home trainer pour rouler avec d’autres.');
 
 export interface RideWallHost extends WallFormsHost {
   courseName: (id: string) => string;
@@ -104,8 +105,8 @@ export function composeRideWall(w: Wiring, host: RideWallHost): RideWallKit {
     if (!on) return;
     const said = await posters.send(image(e, on));
     if (wall.state.selected?.id !== e.id) return; // on regarde une autre sortie
-    if (said === 'saved') wall.say('Affiche téléchargée.');
-    if (said === 'failed') wall.say('Impossible de partager l’affiche ici.');
+    if (said === 'saved') wall.say(tr('Affiche téléchargée.'));
+    if (said === 'failed') wall.say(tr('Impossible de partager l’affiche ici.'));
   }
 
   /** Les trois sorties de la page, puis « Proposer une sortie » (ou l'affiche qui se dessine). */

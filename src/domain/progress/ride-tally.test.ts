@@ -137,4 +137,25 @@ describe('compte d’une sortie', () => {
     ride(t, 0, 5);
     expect(t.entry(START + 5000)).not.toHaveProperty('companions');
   });
+
+  it('garde les temps de segment menés au bout, à la milliseconde près', () => {
+    const t = tally();
+    ride(t, 0, 60);
+    expect(t.entry(START)).not.toHaveProperty('segments');
+    t.segmentDone('alpe-dhuez-21', 61_234.6);
+    const e = t.entry(START + 60_000);
+    expect(e.segments).toEqual([{ id: 'alpe-dhuez-21', ms: 61_235 }]);
+    expect(checkRideEntry(e)).toEqual(e);
+  });
+
+  it('écarte un temps que le carnet refuserait, et borne leur nombre : la sortie reste écrite', () => {
+    const t = tally();
+    ride(t, 0, 60);
+    t.segmentDone('a', 500);
+    t.segmentDone('x y', 5000);
+    for (let i = 0; i < 401; i++) t.segmentDone('a', 5000);
+    const e = t.entry(START + 60_000);
+    expect(e.segments).toHaveLength(400);
+    expect(checkRideEntry(e)).toEqual(e);
+  });
 });

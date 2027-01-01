@@ -6,9 +6,11 @@
 const { openAccount, openComputer, openService, openPage, sleep, Steps, activeProfile } = require('../lib.cjs');
 
 const PASSWORD = 'mot-de-passe-secret-e2e';
-const TODAY = new Date().toISOString().slice(0, 10);
+// Lu à chaque essai : le module reste chargé d'un essai à l'autre, et un jour pris au chargement serait celui d'hier après minuit.
+const today = () => new Date().toISOString().slice(0, 10);
 
 module.exports = async function integrations({ browser, url }) {
+  const TODAY = today();
   const { page, errors: pageErrors } = await openPage(browser, { viewport: { width: 1280, height: 800 } }, url);
 
   // Le serveur simulé : compte connecté, deux intégrations, et la liste de tout ce que la page lui a envoyé.

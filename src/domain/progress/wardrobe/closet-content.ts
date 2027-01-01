@@ -22,16 +22,21 @@ export interface ClosetContent {
   challenges: ChallengeState[];
   /** Le maillot de record qu'on détient, proposé parmi les maillots du vélo. */
   record?: JerseyKind;
+  /** Les gouttes qu'il reste à dépenser. */
+  balance: number;
+  /** Les pièces à vendre pas encore achetées. */
+  shop: Piece[];
 }
 
 /** Pièces montrées à la fois pour un emplacement : au-delà, des pages. */
 export const CLOSET_PER_PAGE = 6;
 
-/** Les pièces d'un emplacement dans l'ordre du vestiaire : l'origine (`undefined`), le maillot du record qu'on détient, puis celles qu'on possède. */
-export const slotPieces = (owned: readonly Piece[], slot: Slot, record?: JerseyKind): (Piece | undefined)[] => [
+/** Les pièces d'un emplacement dans l'ordre du vestiaire : l'origine (`undefined`), le maillot du record qu'on détient, celles qu'on possède, puis celles à vendre. */
+export const slotPieces = (owned: readonly Piece[], slot: Slot, record?: JerseyKind, shop: readonly Piece[] = []): (Piece | undefined)[] => [
   undefined,
   ...(record && slot === 'jersey' ? [recordCard(record)] : []),
   ...owned.filter((p) => p.slot === slot),
+  ...shop.filter((p) => p.slot === slot),
 ];
 
-export const pageCount = (owned: readonly Piece[], slot: Slot, record?: JerseyKind): number => Math.ceil(slotPieces(owned, slot, record).length / CLOSET_PER_PAGE);
+export const pageCount = (owned: readonly Piece[], slot: Slot, record?: JerseyKind, shop?: readonly Piece[]): number => Math.ceil(slotPieces(owned, slot, record, shop).length / CLOSET_PER_PAGE);

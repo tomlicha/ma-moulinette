@@ -1,3 +1,4 @@
+import { tr } from '../../shared/i18n/tr';
 import { groupRepeats } from './group-repeats';
 import type { Workout, WorkoutStep } from './model';
 
@@ -40,12 +41,12 @@ function stepLine(s: WorkoutStep): string {
 }
 
 export function toIntervalsText(workout: Workout): IntervalsText {
-  if (!workout.steps.length) throw new IntervalsConversionError('La séance n’a aucune étape.');
-  if (workout.steps.length > INTERVALS_MAX_STEPS) throw new IntervalsConversionError(`La séance a plus de ${INTERVALS_MAX_STEPS} étapes : intervals.icu ne la prendrait pas.`);
+  if (!workout.steps.length) throw new IntervalsConversionError(tr('La séance n’a aucune étape.'));
+  if (workout.steps.length > INTERVALS_MAX_STEPS) throw new IntervalsConversionError(tr('La séance a plus de {INTERVALS_MAX_STEPS} étapes : intervals.icu ne la prendrait pas.', { INTERVALS_MAX_STEPS }));
   const notes: string[] = [];
-  if (workout.steps.some((s) => s.target.kind === 'ftp')) notes.push('Les pourcentages de FTP suivent la FTP réglée dans intervals.icu.');
-  if (workout.steps.some((s) => s.kind === 'max')) notes.push('Les efforts maximaux partent sans consigne (libres).');
-  if (workout.messages.length) notes.push('Les messages texte de la séance ne sont pas envoyés.');
+  if (workout.steps.some((s) => s.target.kind === 'ftp')) notes.push(tr('Les pourcentages de FTP suivent la FTP réglée dans intervals.icu.'));
+  if (workout.steps.some((s) => s.kind === 'max')) notes.push(tr('Les efforts maximaux partent sans consigne (libres).'));
+  if (workout.messages.length) notes.push(tr('Les messages texte de la séance ne sont pas envoyés.'));
 
   const lines: string[] = [];
   for (const g of groupRepeats(workout.steps)) {

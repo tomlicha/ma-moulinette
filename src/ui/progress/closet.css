@@ -60,6 +60,9 @@
 .cl-piece .cl-dot { width: min(60px, 8vh); height: min(60px, 8vh); }
 .cl-piece span { font-size: 14px; font-weight: 600; line-height: 1.15; text-align: center; }
 .cl-piece small { font-size: 12px; font-weight: 700; color: var(--lv-label); }
+.cl-piece small.cl-price { padding: 1px 7px; border-radius: 999px; background: #F6E3B4; color: #14171A; white-space: nowrap; }
+.closet-screen .cl-piece.cl-trying { border: 2px dashed var(--lv-gold); }
+.closet-screen .cl-shine:disabled { opacity: .55; cursor: default; }
 .cl-pager { display: flex; align-items: center; justify-content: center; gap: 14px; }
 .closet-screen .cl-pager button { width: 46px; height: 46px; border: 1px solid var(--line); border-radius: 999px; background: var(--card); font-size: 22px; }
 
@@ -105,7 +108,7 @@
   .closet-screen .cl-pill { height: 44px; padding: 0 14px; }
   .closet-screen .cl-shine { height: 44px; padding: 0 18px; font-size: 14px; }
   .cl-outfit { grid-template-columns: 220px minmax(0, 1fr) 280px; gap: 10px; }
-  .cl-slots { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: repeat(6, minmax(0, 1fr)); gap: 4px; padding: 6px; border-radius: 16px; }
+  .cl-slots { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-rows: minmax(0, 1fr); gap: 4px; padding: 6px; border-radius: 16px; }
   .closet-screen .cl-slot { gap: 4px; padding: 0 8px; font-size: 12px; border-radius: 10px; }
   .cl-slot small { font-size: 12px; }
   .cl-mirror { gap: 4px; padding: 8px; border-radius: 16px; }

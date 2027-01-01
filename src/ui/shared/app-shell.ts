@@ -14,6 +14,7 @@
  * plus haute que large sur un appareil tenu en paysage (Split View, Slide Over, fenêtre réduite) ne se corrige pas en
  * tournant l'appareil : l'invite demande alors d'élargir la fenêtre.
  */
+import { tr } from '../../shared/i18n/tr';
 import { isNativeShell } from '../../infra/native/shell';
 import { browserUa, isBluetoothBrowserOnApple } from '../../infra/sensors/ble/bluetooth-support';
 
@@ -113,16 +114,16 @@ export function setupAppShell() {
     if (hint) hint.hidden = h.rotate === 'none';
     if (title && lede) {
       const widen = h.rotate === 'widen';
-      title.textContent = widen ? 'Élargis la fenêtre' : text.title;
+      title.textContent = widen ? tr('Élargis la fenêtre') : text.title;
       lede.textContent = widen
-        ? 'Ma Moulinette a besoin de toute la largeur de l’écran : quitte l’écran partagé, ou agrandis sa fenêtre.'
+        ? tr('Ma Moulinette a besoin de toute la largeur de l’écran : quitte l’écran partagé, ou agrandis sa fenêtre.')
         : text.lede;
       hint?.classList.toggle('rotate-widen', widen);
     }
     // Le bouton passe en plein écran là où c'est possible, et rouvre le guide d'installation ailleurs.
     if (btn) {
       btn.hidden = h.button === 'none';
-      btn.textContent = h.button === 'fullscreen' ? 'Passer en plein écran' : 'Comment passer en plein écran';
+      btn.textContent = h.button === 'fullscreen' ? tr('Passer en plein écran') : tr('Comment passer en plein écran');
     }
   };
   update();

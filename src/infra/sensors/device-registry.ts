@@ -1,3 +1,4 @@
+import { tr } from '../../shared/i18n/tr';
 import { webBluetoothAvailable } from './ble/gatt-device';
 import { browserStore } from '../storage/key-value-store';
 import type { KeyValueStore } from '../../shared/util/key-value-store';
@@ -34,7 +35,7 @@ export class DeviceRegistry {
 
   remember(role: DeviceRole, device: { id: string; name?: string }, now = Date.now()) {
     const others = this.list().filter((d) => d.role !== role);
-    this.write([...others, { role, id: device.id, name: device.name || 'Appareil sans nom', lastConnectedAt: now }]);
+    this.write([...others, { role, id: device.id, name: device.name || tr('Appareil sans nom'), lastConnectedAt: now }]);
   }
 
   forget(role: DeviceRole) {

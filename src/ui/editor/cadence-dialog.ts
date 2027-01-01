@@ -1,3 +1,4 @@
+import { tr } from '../../shared/i18n/tr';
 import type { EditorSession } from '../../app/editor-session';
 import type { EditorBlock } from '../../domain/workout/blocks';
 import { byId } from './dom';
@@ -40,7 +41,7 @@ export class CadenceDialog {
   open(): void {
     const b = this.session.draft?.blocks[this.session.selected];
     if (!b || b.type === 'free') return;
-    byId('ed-cad-on-label').textContent = b.type === 'intervals' ? 'Effort' : 'Cadence';
+    byId('ed-cad-on-label').textContent = b.type === 'intervals' ? tr('Effort') : tr('Cadence');
     byId<HTMLInputElement>('ed-cad-on').value = b.cadenceRpm ? String(b.cadenceRpm) : '';
     byId('ed-cad-off-row').hidden = b.type !== 'intervals';
     byId<HTMLInputElement>('ed-cad-off').value = b.type === 'intervals' && b.restCadenceRpm ? String(b.restCadenceRpm) : '';

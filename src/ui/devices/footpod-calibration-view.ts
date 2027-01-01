@@ -1,4 +1,4 @@
-import { decimalMark } from '../../shared/i18n/tr';
+import { decimalMark, tr } from '../../shared/i18n/tr';
 import { boundedFactor, calibrationFromPaces, NO_CALIBRATION } from '../../domain/run/calibration';
 import { formatPace, parsePace } from '../../domain/run/pace';
 import './footpod-calibration.css';
@@ -20,18 +20,18 @@ export function createFootpodCalibrationDialog(save: (name: string, factor: numb
   dialog.setAttribute('aria-labelledby', 'footpod-calibration-title');
   dialog.innerHTML = `
     <form class="rider-card name-card calibration-card" method="dialog">
-      <div><span class="home-kicker" data-c="name"></span><h2 id="footpod-calibration-title">Étalonner le capteur</h2></div>
-      <p class="note">Cours à allure stable, puis recopie les deux allures du même moment.</p>
+      <div><span class="home-kicker" data-c="name"></span><h2 id="footpod-calibration-title">${tr('Étalonner le capteur')}</h2></div>
+      <p class="note">${tr('Cours à allure stable, puis recopie les deux allures du même moment.')}</p>
       <div class="calibration-paces">
-        <label>Affichée ici<input data-c="shown" inputmode="decimal" placeholder="5:18" autocomplete="off"></label>
-        <label>Tapis ou référence<input data-c="reference" inputmode="decimal" placeholder="5:00" autocomplete="off"></label>
+        <label>${tr('Affichée ici')}<input data-c="shown" inputmode="decimal" placeholder="5:18" autocomplete="off"></label>
+        <label>${tr('Tapis ou référence')}<input data-c="reference" inputmode="decimal" placeholder="5:00" autocomplete="off"></label>
       </div>
-      <label>Coefficient<input data-c="factor" inputmode="decimal" autocomplete="off"></label>
+      <label>${tr('Coefficient')}<input data-c="factor" inputmode="decimal" autocomplete="off"></label>
       <p class="note" data-c="effect" role="status" aria-live="polite"></p>
       <div class="row">
-        <button type="button" class="secondary" data-c="close">Annuler</button>
-        <button type="button" class="secondary" data-c="none">Sans correction</button>
-        <button type="submit" data-c="save">Enregistrer</button>
+        <button type="button" class="secondary" data-c="close">${tr('Annuler')}</button>
+        <button type="button" class="secondary" data-c="none">${tr('Sans correction')}</button>
+        <button type="submit" data-c="save">${tr('Enregistrer')}</button>
       </div>
     </form>`;
   document.body.append(dialog);
@@ -51,8 +51,8 @@ export function createFootpodCalibrationDialog(save: (name: string, factor: numb
     saveBtn.disabled = f === undefined;
     // À quoi ressemblera 5:00 /km mesuré brut : la correction se juge en allure, pas en coefficient.
     effect.textContent = f === undefined
-      ? 'Coefficient attendu entre 0,800 et 1,200.'
-      : f === NO_CALIBRATION ? 'La vitesse du capteur est prise telle quelle.' : `Un 5:00 /km du capteur comptera ${formatPace(300 / f)} /km.`;
+      ? tr('Coefficient attendu entre 0,800 et 1,200.')
+      : f === NO_CALIBRATION ? tr('La vitesse du capteur est prise telle quelle.') : tr('Un 5:00 /km du capteur comptera {f} /km.', { f: formatPace(300 / f) });
   }
 
   function fromPaces() {

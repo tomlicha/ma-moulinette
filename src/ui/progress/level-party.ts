@@ -1,3 +1,4 @@
+import { tr } from '../../shared/i18n/tr';
 import './level-party.css';
 import type { Piece } from '../../domain/progress/wardrobe/pieces';
 import { swatchOf } from './closet-model';
@@ -13,7 +14,7 @@ import { pieceArt } from './piece-art';
 export const PARTY_MS = 6000;
 
 export function partyText(level: number, offer: readonly Piece[]): { title: string; note: string } {
-  return { title: `Niveau ${level} !`, note: offer.length ? 'À choisir à l’arrivée' : '' };
+  return { title: tr('Niveau {level} !', { level }), note: offer.length ? tr('À choisir à l’arrivée') : '' };
 }
 
 export interface LevelPartyDeps {

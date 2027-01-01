@@ -1,3 +1,4 @@
+import { tr } from '../../shared/i18n/tr';
 import { blockDurationS, BLOCK_LABEL, defaultBlock, type BlockType, type EditorBlock } from './blocks';
 
 /**
@@ -15,13 +16,13 @@ export interface PresetCategoryInfo {
 }
 
 export const PRESET_CATEGORIES: PresetCategoryInfo[] = [
-  { id: 'warm', name: 'Échauffement', zone: 'z2' },
-  { id: 'endu', name: 'Endurance', zone: 'z2' },
-  { id: 'sweet', name: 'Sweet spot', zone: 'z3' },
-  { id: 'thr', name: 'Seuil', zone: 'z4' },
+  { id: 'warm', name: tr('Échauffement'), zone: 'z2' },
+  { id: 'endu', name: tr('Endurance'), zone: 'z2' },
+  { id: 'sweet', name: tr('Sweet spot'), zone: 'z3' },
+  { id: 'thr', name: tr('Seuil'), zone: 'z4' },
   { id: 'vo2', name: 'VO2 max', zone: 'z5' },
   { id: 'spr', name: 'Sprint', zone: 'z6' },
-  { id: 'cool', name: 'Retour au calme', zone: 'z1' },
+  { id: 'cool', name: tr('Retour au calme'), zone: 'z1' },
 ];
 
 export interface BlockPreset {
@@ -34,20 +35,20 @@ export interface BlockPreset {
 const intervals = (repeat: number, onS: number, onPower: number, offS: number, offPower: number): EditorBlock => ({ type: 'intervals', repeat, onS, offS, onPower, offPower });
 
 export const BLOCK_PRESETS: BlockPreset[] = [
-  { id: 'warm-progressive', category: 'warm', name: 'Progressif', blocks: [{ type: 'warmup', durationS: 600, from: 0.45, to: 0.75 }] },
-  { id: 'warm-accel', category: 'warm', name: 'Avec 3 accélérations', blocks: [{ type: 'warmup', durationS: 360, from: 0.45, to: 0.65 }, intervals(3, 30, 1.15, 90, 0.55)] },
-  { id: 'endu-3x15', category: 'endu', name: 'Endurance 3×15', blocks: [intervals(3, 900, 0.68, 180, 0.5)] },
-  { id: 'endu-45', category: 'endu', name: 'Endurance 45 min', blocks: [{ type: 'steady', durationS: 2700, power: 0.7 }] },
+  { id: 'warm-progressive', category: 'warm', name: tr('Progressif'), blocks: [{ type: 'warmup', durationS: 600, from: 0.45, to: 0.75 }] },
+  { id: 'warm-accel', category: 'warm', name: tr('Avec 3 accélérations'), blocks: [{ type: 'warmup', durationS: 360, from: 0.45, to: 0.65 }, intervals(3, 30, 1.15, 90, 0.55)] },
+  { id: 'endu-3x15', category: 'endu', name: tr('Endurance 3×15'), blocks: [intervals(3, 900, 0.68, 180, 0.5)] },
+  { id: 'endu-45', category: 'endu', name: tr('Endurance 45 min'), blocks: [{ type: 'steady', durationS: 2700, power: 0.7 }] },
   { id: 'sweet-2x20', category: 'sweet', name: 'Sweet spot 2×20', blocks: [intervals(2, 1200, 0.9, 300, 0.55)] },
   { id: 'sweet-30', category: 'sweet', name: 'Sweet spot 30 min', blocks: [{ type: 'steady', durationS: 1800, power: 0.9 }] },
-  { id: 'thr-3x10', category: 'thr', name: 'Seuil 3×10', blocks: [intervals(3, 600, 1, 300, 0.55)] },
-  { id: 'thr-20', category: 'thr', name: 'Seuil 20 min', blocks: [{ type: 'steady', durationS: 1200, power: 1 }] },
+  { id: 'thr-3x10', category: 'thr', name: tr('Seuil 3×10'), blocks: [intervals(3, 600, 1, 300, 0.55)] },
+  { id: 'thr-20', category: 'thr', name: tr('Seuil 20 min'), blocks: [{ type: 'steady', durationS: 1200, power: 1 }] },
   { id: 'vo2-5x4', category: 'vo2', name: 'VO2 5×4', blocks: [intervals(5, 240, 1.2, 240, 0.5)] },
   { id: 'vo2-5', category: 'vo2', name: 'VO2 5 min', blocks: [{ type: 'steady', durationS: 300, power: 1.15 }] },
   { id: 'spr-30-30', category: 'spr', name: '30/30 × 10', blocks: [intervals(10, 30, 1.28, 30, 0.5)] },
   { id: 'spr-30s', category: 'spr', name: 'Sprint 30 s', blocks: [{ type: 'steady', durationS: 30, power: 1.5 }] },
-  { id: 'cool-10', category: 'cool', name: 'Retour au calme', blocks: [{ type: 'cooldown', durationS: 600, from: 0.65, to: 0.4 }] },
-  { id: 'cool-down', category: 'cool', name: 'Descente progressive', blocks: [{ type: 'cooldown', durationS: 480, from: 0.7, to: 0.35 }] },
+  { id: 'cool-10', category: 'cool', name: tr('Retour au calme'), blocks: [{ type: 'cooldown', durationS: 600, from: 0.65, to: 0.4 }] },
+  { id: 'cool-down', category: 'cool', name: tr('Descente progressive'), blocks: [{ type: 'cooldown', durationS: 480, from: 0.7, to: 0.35 }] },
 ];
 
 /**
@@ -56,12 +57,12 @@ export const BLOCK_PRESETS: BlockPreset[] = [
  * Colonnes : zone, nom, palier simple (puissance, minutes), intervalles (répétitions, effort en s, puissance, récupération en s, puissance).
  */
 const ZONE_BLOCKS: [PresetCategoryInfo['zone'], string, [number, number], [number, number, number, number, number]][] = [
-  ['z1', 'Récupération', [0.45, 10], [6, 120, 0.5, 60, 0.35]],
-  ['z2', 'Endurance', [0.65, 10], [4, 300, 0.68, 120, 0.45]],
-  ['z3', 'Tempo', [0.85, 10], [3, 480, 0.85, 180, 0.5]],
-  ['z4', 'Seuil', [0.98, 10], [3, 480, 0.98, 240, 0.5]],
+  ['z1', tr('Récupération'), [0.45, 10], [6, 120, 0.5, 60, 0.35]],
+  ['z2', tr('Endurance'), [0.65, 10], [4, 300, 0.68, 120, 0.45]],
+  ['z3', tr('Tempo'), [0.85, 10], [3, 480, 0.85, 180, 0.5]],
+  ['z4', tr('Seuil'), [0.98, 10], [3, 480, 0.98, 240, 0.5]],
   ['z5', 'VO2max', [1.13, 5], [5, 180, 1.13, 180, 0.5]],
-  ['z6', 'Anaérobie', [1.3, 3], [8, 30, 1.3, 90, 0.45]],
+  ['z6', tr('Anaérobie'), [1.3, 3], [8, 30, 1.3, 90, 0.45]],
 ];
 /** « 3 min » ou « 30 s » : la durée d'un effort, dans le nom du bloc. */
 const effortText = (s: number) => (s % 60 === 0 ? `${s / 60} min` : `${s} s`);

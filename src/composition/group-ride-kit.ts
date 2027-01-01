@@ -2,6 +2,7 @@
  * La séance de groupe une fois partie : la bascule à l'heure, la dérive et le recalage, ma place dans le peloton selon mon
  * effort (docs/design/groupe.md). Chargé à part (composition/online-kit.ts).
  */
+import { tr } from '../shared/i18n/tr';
 import { GroupDeparture } from '../app/group-departure';
 import type { GroupPlan } from '../app/group-session';
 import { GroupDrift } from '../domain/group/drift';
@@ -63,7 +64,7 @@ export function createGroupRideKit(w: Wiring, pace: (plan: GroupPlan) => RidePac
     w.rideSession.repace(pace(plan));
     drift.reset();
     w.log('séance de groupe : recalé sur le groupe');
-    w.followNotice('Recalé sur le groupe.');
+    w.followNotice(tr('Recalé sur le groupe.'));
   });
 
   // Chaque pas de la sortie en groupe : sans pédaler pendant une minute, on sort du groupe.

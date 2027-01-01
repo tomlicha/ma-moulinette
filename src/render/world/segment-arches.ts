@@ -1,3 +1,4 @@
+import { tr } from '../../shared/i18n/tr';
 import * as THREE from 'three/webgpu';
 import { attribute, texture as sample } from 'three/tsl';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
@@ -64,10 +65,10 @@ export function segmentMarks(edges: ReadonlySet<string>): SegmentMark[] {
     const first = segment.legs[0]!;
     const last = segment.legs[segment.legs.length - 1]!;
     const mark = (at: SegmentMark['at'], leg: SegmentLeg, s: number, text: string) => ({ segmentId: segment.id, at, edgeId: leg.edgeId, s, forward: leg.forward, text });
-    if (isLap(segment)) return [mark('lap', first, startOf(first), 'TOUR · DÉPART / ARRIVÉE')];
+    if (isLap(segment)) return [mark('lap', first, startOf(first), tr('TOUR · DÉPART / ARRIVÉE'))];
     return [
-      mark('start', first, startOf(first), `DÉPART · ${segment.name} · ${segmentFigures(segment)}`),
-      mark('finish', last, endOf(last), `ARRIVÉE · ${segment.name}`),
+      mark('start', first, startOf(first), tr('DÉPART · {name} · {segment}', { name: segment.name, segment: segmentFigures(segment) })),
+      mark('finish', last, endOf(last), tr('ARRIVÉE · {name}', { name: segment.name })),
     ];
   });
 }
@@ -200,7 +201,7 @@ function textAtlas(marks: readonly SegmentMark[]): THREE.CanvasTexture | undefin
       const category = climbCategory(segment);
       if (category) {
         const figures = mark.at === 'start' ? mark.text.split(' · ').slice(2).join(' · ') : '';
-        drawClimbBanner(ctx, CELL_W, CELL_H, { name: segment.name, sub: figures ? `DÉPART · ${figures}` : 'ARRIVÉE', category, finish: mark.at === 'finish' });
+        drawClimbBanner(ctx, CELL_W, CELL_H, { name: segment.name, sub: figures ? tr('DÉPART · {figures}', { figures }) : tr('ARRIVÉE'), category, finish: mark.at === 'finish' });
         ctx.restore();
         return;
       }

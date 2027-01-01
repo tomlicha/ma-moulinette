@@ -3,6 +3,7 @@
  * avec une bascule Liste / Carte. Seul, sans coureur proche, l'encart n'a que la carte. À l'approche d'un carrefour il
  * passe seul sur la carte (`TabController`). Référence : docs/design/sortie.md.
  */
+import { tr } from '../../shared/i18n/tr';
 import type { NearbyRiders } from '../../render/riders/others-model';
 import type { Journey, PendingJunction } from '../../domain/sim/journey';
 import { NearRiders } from './near-riders';
@@ -18,7 +19,7 @@ interface Store {
   setItem(k: string, v: string): void;
 }
 
-const LABELS: Record<Tab, string> = { list: 'Liste', map: 'Carte' };
+const LABELS: Record<Tab, string> = { list: tr('Liste'), map: tr('Carte') };
 
 const el = <K extends keyof HTMLElementTagNameMap>(tag: K, className: string, text?: string): HTMLElementTagNameMap[K] => {
   const e = document.createElement(tag);
@@ -72,7 +73,7 @@ export class RidePanel {
     this.ctl = new TabController(pref);
 
     this.tabBar.setAttribute('role', 'tablist');
-    this.tabBar.setAttribute('aria-label', 'Contenu de l’encart');
+    this.tabBar.setAttribute('aria-label', tr('Contenu de l’encart'));
     for (const tab of ['list', 'map'] as const) {
       const b = el('button', 'rn-tab', LABELS[tab]);
       b.type = 'button';
@@ -157,11 +158,11 @@ export class RidePanel {
     if (!t) return;
     // Court : l'encart ne fait que 168 px sur téléphone. Le libellé complet est pour les lecteurs d'écran et l'infobulle.
     const m = Math.max(0, Math.round((t.inM ?? 0) / 10) * 10);
-    const label = t.armed ? `Sortie à ${m} m ✕` : 'Sortir du vélodrome →';
+    const label = t.armed ? tr('Sortie à {m} m ✕', { m }) : tr('Sortir du vélodrome →');
     if (this.exit.textContent !== label) this.exit.textContent = label;
     this.exit.setAttribute('aria-pressed', String(t.armed));
-    this.exit.setAttribute('aria-label', t.armed ? `Sortie programmée à la porte, dans ${m} m. Annuler.` : 'Sortir du vélodrome à la prochaine porte');
-    this.exit.title = t.armed ? 'Annuler la sortie (←)' : 'Sortir à la prochaine porte (→)';
+    this.exit.setAttribute('aria-label', t.armed ? tr('Sortie programmée à la porte, dans {m} m. Annuler.', { m }) : tr('Sortir du vélodrome à la prochaine porte'));
+    this.exit.title = t.armed ? tr('Annuler la sortie (←)') : tr('Sortir à la prochaine porte (→)');
   }
 
   private apply(header: string | null | undefined = undefined): void {

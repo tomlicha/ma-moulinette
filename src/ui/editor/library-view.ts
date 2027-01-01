@@ -1,3 +1,4 @@
+import { tr, trn } from '../../shared/i18n/tr';
 import type { EditorSession } from '../../app/editor-session';
 import { blocksToWorkout, workoutStats, workoutToBlocks, type EditorBlock } from '../../domain/workout/blocks';
 import type { SavedWorkout, WorkoutLibrary } from '../../domain/workout/library';
@@ -70,11 +71,11 @@ export class LibraryView {
     const sc = this.scale(sport);
     const s = workoutStats(w, sc.ref);
     const middle = sport === 'run' ? `≈ ${formatKm(estimatedDistanceM(w.steps, this.c.thresholdPace()))}` : `${s.avgW} W`;
-    return `${fmtLong(s.durationS)} · ${middle} · charge ${s.load}`;
+    return tr('{durationS} · {middle} · charge {load}', { durationS: fmtLong(s.durationS), middle, load: s.load });
   }
 
   private row(key: string, w: Workout, meta: string, pressed: boolean, onPick?: () => void, onRemove?: () => void, extra: RowExtra = {}) {
-    const text = el('span', { className: 'lib-text' }, el('strong', { textContent: w.name || 'Séance sans nom' }), el('small', { textContent: meta }), ...(extra.sub ? [extra.sub] : []));
+    const text = el('span', { className: 'lib-text' }, el('strong', { textContent: w.name || tr('Séance sans nom') }), el('small', { textContent: meta }), ...(extra.sub ? [extra.sub] : []));
     const profile = miniProfile(w, this.scale(w.sport ?? 'ride'));
     // Une séance planifiée porte sa date en tête de ligne ; son profil passe à la fin.
     const main = el('button', { type: 'button', className: extra.tile ? 'lib-item dated' : 'lib-item' }, ...(extra.tile ? [extra.tile, text, profile] : [profile, text]));
@@ -83,8 +84,8 @@ export class LibraryView {
     if (onPick) main.addEventListener('click', onPick);
     const row = el('li', { className: 'lib-row' }, main);
     if (onRemove) {
-      const del = el('button', { type: 'button', className: 'lib-del', textContent: '✕', title: 'Supprimer' });
-      del.setAttribute('aria-label', `Supprimer la séance « ${w.name} »`);
+      const del = el('button', { type: 'button', className: 'lib-del', textContent: '✕', title: tr('Supprimer') });
+      del.setAttribute('aria-label', tr('Supprimer la séance « {name} »', { name: w.name }));
       del.addEventListener('click', onRemove);
       row.append(del);
     }
@@ -115,7 +116,7 @@ export class LibraryView {
 
     const aside = document.querySelector<HTMLElement>('.sea-lib')!;
     aside.dataset.mode = this.mode;
-    byId('lib-title').textContent = this.mode === 'archive' ? 'Archive' : 'Séances';
+    byId('lib-title').textContent = this.mode === 'archive' ? tr('Archive') : tr('Séances');
     byId('lib-back').hidden = this.mode !== 'archive';
     byId('lib-filters').hidden = this.mode !== 'archive';
     const count = (k: ArchiveFilter) => everything.archive.filter((x) => k === 'all' || x.kind === k).length;
@@ -124,19 +125,19 @@ export class LibraryView {
       b.setAttribute('aria-pressed', String(k === this.filter));
       b.querySelector('span')!.textContent = String(count(k));
     }
-    byId('lib-archive-count').textContent = `${count('all')} ${count('all') > 1 ? 'séances' : 'séance'}`;
+    byId('lib-archive-count').textContent = trn(count('all'), '{n} séance', '{n} séances');
     byId('lib-archive').replaceChildren(...(this.mode === 'archive' ? archiveGroups(found.archive, this.filter, planned) : []));
     byId('lib-agenda').replaceChildren(...(this.mode === 'todo' ? plannedGroups(found, today, planned) : []));
 
     const saved = everything.undated;
     const mine: HTMLElement[] = [];
     // Une séance nouvelle, importée ou copiée n'est pas encore dans la bibliothèque : on la montre en tête, ouverte.
-    if (session.draft && !session.draft.id && !session.draft.readOnly) mine.push(this.row('draft', session.workout(), 'Non enregistrée', true));
+    if (session.draft && !session.draft.id && !session.draft.readOnly) mine.push(this.row('draft', session.workout(), tr('Non enregistrée'), true));
     for (const w of found.undated) {
       const key = `lib:${w.id}`;
       mine.push(this.row(key, blocksToWorkout(w.name, w.description, w.blocks, w.sport), this.summary(w.blocks, w.sport), current === key, () => onPick(key), () => onRemove(w)));
     }
-    if (!mine.length) mine.push(el('li', { className: 'note', textContent: saved.length ? 'Aucune séance ne correspond.' : 'Aucune séance enregistrée : crée-en une ou duplique un modèle.' }));
+    if (!mine.length) mine.push(el('li', { className: 'note', textContent: saved.length ? tr('Aucune séance ne correspond.') : tr('Aucune séance enregistrée : crée-en une ou duplique un modèle.') }));
     byId('lib-list').replaceChildren(...mine);
     byId('lib-count').textContent = String(saved.length);
 
@@ -147,7 +148,7 @@ export class LibraryView {
         ? [this.row(`sample:${s.id}`, w, this.summary(workoutToBlocks(w, this.c.ftp()).blocks, w.sport), current === `sample:${s.id}`, () => onPick(`sample:${s.id}`))]
         : [];
     });
-    byId('lib-samples').replaceChildren(...(samples.length ? samples : [el('li', { className: 'note', textContent: 'Aucun modèle ne correspond.' })]));
+    byId('lib-samples').replaceChildren(...(samples.length ? samples : [el('li', { className: 'note', textContent: tr('Aucun modèle ne correspond.') })]));
     byId('lib-sample-count').textContent = String(models.length);
 
     if (focusKey) document.querySelector<HTMLElement>(`.sea-lib [data-key="${CSS.escape(focusKey)}"]`)?.focus();

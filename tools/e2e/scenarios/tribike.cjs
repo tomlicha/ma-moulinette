@@ -77,11 +77,12 @@ module.exports = async function tribike({ browser, url }) {
   await waitFor(() => document.getElementById('garage-wardrobe').hasAttribute('data-open') && document.getElementById('garage-wardrobe').getAnimations().length === 0);
   await page.locator('#garage-wardrobe .gw-switch[aria-label="Partie"] button[data-key="bike"]').click();
   await settled();
-  await steps.mark('vélo : neuf emplacements', { open: true, fits: true, small: '', clipped: '', slots: 'bike,frame,tape,saddle,tyre,frontwheel,wheel,frontbottle,rearbottle' });
+  await steps.mark('vélo : dix emplacements', { open: true, fits: true, small: '', clipped: '', slots: 'bike,frame,tape,saddle,tyre,wheels,frontwheel,wheel,frontbottle,rearbottle' });
 
   await slot('bike');
   await settled();
-  await steps.mark('les deux vélos', { pieces: 'origine,velo-triathlon', photos: true, fits: true });
+  // La Classique est à vendre à la boutique : elle se propose après les vélos de chacun.
+  await steps.mark('les vélos', { pieces: 'origine,velo-triathlon,velo-classique', photos: true, fits: true });
   await shot('modele');
   await piece('velo-triathlon');
   await settled();

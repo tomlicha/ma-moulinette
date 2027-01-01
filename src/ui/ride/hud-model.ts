@@ -1,4 +1,4 @@
-import { locale } from '../../shared/i18n/tr';
+import { locale, tr } from '../../shared/i18n/tr';
 import type { Course, LiftState } from '../../domain/course/course';
 import type { JunctionOption } from '../../domain/sim/journey';
 import { targetWatts, type Target, type WorkoutStep } from '../../domain/workout/model';
@@ -244,7 +244,7 @@ export function turnArrow(turnDeg: number): string {
  */
 export function junctionLabel(o: JunctionOption): { arrow: string; name: string; meta: string; base: string; climb: string } {
   const climb = o.climbM >= 10 ? ` · +${Math.round(o.climbM)} m` : '';
-  const base = o.cableS ? `sans pédaler · ${o.cableS} s` : `${fmt1(o.lengthM / 1000)} km · ${signed(o.avgGradePct, 1)} %`;
+  const base = o.cableS ? tr('sans pédaler · {cableS} s', { cableS: o.cableS }) : `${fmt1(o.lengthM / 1000)} km · ${signed(o.avgGradePct, 1)} %`;
   return { arrow: turnArrow(o.turnDeg), name: o.name, meta: base + climb, base, climb };
 }
 
@@ -260,7 +260,7 @@ export function liftBanner(lift: LiftState): { label: string; value: string; uni
     value: String(Math.round(lift.altitudeM + (lift.datumM ?? 0))),
     unit: 'm',
     info: `${lift.name} · ${Math.round(lift.fromAltitudeM + (lift.datumM ?? 0))} → ${Math.round(lift.toAltitudeM + (lift.datumM ?? 0))} m`,
-    right: `${lift.toName} dans ${left} s`,
+    right: tr('{toName} dans {left} s', { toName: lift.toName, left }),
   };
 }
 
@@ -284,13 +284,14 @@ export function runCue(s: WorkoutState): string | undefined {
   const byDistance = s.stepRemainingM !== undefined;
   const soon = byDistance ? s.stepRemainingM! <= RUN_CUE_M : s.stepRemainingS <= RUN_CUE_S;
   if (!soon) return undefined;
-  const when = byDistance ? `Dans ${Math.max(0, Math.round(s.stepRemainingM!))} m` : `Dans ${Math.max(0, Math.ceil(s.stepRemainingS))} s`;
+  const when = byDistance ? tr('Dans {n} m', { n: Math.max(0, Math.round(s.stepRemainingM!)) }) : tr('Dans {n} s', { n: Math.max(0, Math.ceil(s.stepRemainingS)) });
   const what = STEP_LABEL[s.next.kind];
   const to = s.nextTargetSpeedMs;
-  if (to === undefined) return `${when} : ${what}, à ton allure.`;
+  if (to === undefined) return tr('{when} : {what}, à ton allure.', { when, what });
   const from = s.targetSpeedMs;
-  const verb = from === undefined || Math.abs(to - from) < 0.03 ? 'Garde' : to > from ? 'Accélère' : 'Ralentis';
-  return `${when} : ${what}. ${verb} la bande à ${kmh(to)}.`;
+  const speed = { when, what, to: kmh(to) };
+  if (from === undefined || Math.abs(to - from) < 0.03) return tr('{when} : {what}. Garde la bande à {to}.', speed);
+  return to > from ? tr('{when} : {what}. Accélère la bande à {to}.', speed) : tr('{when} : {what}. Ralentis la bande à {to}.', speed);
 }
 
 /**

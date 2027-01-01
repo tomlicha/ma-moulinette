@@ -1,3 +1,4 @@
+import { tr } from '../shared/i18n/tr';
 import { GarageDeparture, type DepartureStage, type Sport } from '../app/garage-departure';
 import { whenPrepared } from '../app/view-prepared';
 import { isStroke } from '../app/auto-start';
@@ -130,8 +131,8 @@ export function composeDepartureKit(w: Wiring): GarageDeparture {
     const p = departure.phase;
     if (p !== 'walking' && p !== 'waiting') return;
     if (w.devicesView.sport === 'run') {
-      if (!w.runDeviceConnected()) departure.cancel('Tapis déconnecté.');
-    } else if (!w.trainerCtl.connected) departure.cancel('Home trainer déconnecté.');
+      if (!w.runDeviceConnected()) departure.cancel(tr('Tapis déconnecté.'));
+    } else if (!w.trainerCtl.connected) departure.cancel(tr('Home trainer déconnecté.'));
   });
   // La sortie démarrée à la main (ou par une séance, ou le groupe) : le départ n'attend plus.
   w.rideSession.on('started', () => departure.roadOver());

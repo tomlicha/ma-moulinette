@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { ClosetContent } from '../domain/progress/wardrobe/closet-content';
-import { PIECES } from '../domain/progress/wardrobe/pieces';
+import { PIECES, SHOP_PIECES } from '../domain/progress/wardrobe/pieces';
 import { EMPTY_WARDROBE, kitsOf, offerAt, tryOn, type Wardrobe } from '../domain/progress/wardrobe/wardrobe';
 import type { DressState } from './dressing-state';
 import { GarageDressing, type DressingDeps } from './garage-dressing';
@@ -15,6 +15,8 @@ function rig(opts: { pending?: boolean; offer?: typeof OFFER; chooseClears?: boo
   let shown: DressState | undefined;
   let current: Wardrobe = EMPTY_WARDROBE;
   let trial: { bike: unknown; run: unknown } | undefined | 'none' = 'none';
+  let balance = 2000;
+  let forSale = [...SHOP_PIECES];
   const content = (): ClosetContent => ({
     level: { level: 2, total: 0, into: 0, span: 1 } as unknown as ClosetContent['level'],
     owned: PIECES.filter((p) => p.from === 'base'),
@@ -23,12 +25,18 @@ function rig(opts: { pending?: boolean; offer?: typeof OFFER; chooseClears?: boo
     figure: 'm',
     pending: pending ? { count: 1, level: 2, offer: opts.offer ?? OFFER } : undefined,
     challenges: [],
+    balance,
+    shop: forSale,
   });
   const deps: DressingDeps = {
     closet: {
       content,
       current: (): Wardrobe => current,
       wear: (slot, id) => calls.push(`wear ${slot} ${id}`),
+      buy: (id) => {
+        calls.push(`buy ${id}`);
+        forSale = forSale.filter((p) => p.id !== id);
+      },
       choose: (level, id) => {
         calls.push(`choose ${level} ${id}`);
         if (opts.chooseClears) pending = false;
@@ -70,6 +78,9 @@ function rig(opts: { pending?: boolean; offer?: typeof OFFER; chooseClears?: boo
     trial: () => trial,
     setCurrent: (w: Wardrobe) => {
       current = w;
+    },
+    setBalance: (n: number) => {
+      balance = n;
     },
     setPending: (v: boolean) => {
       pending = v;
@@ -279,5 +290,90 @@ describe('GarageDressing', () => {
     r.d.figure('f');
     expect(r.calls).toContain('figure f');
     expect(r.d.isOpen).toBe(true);
+  });
+});
+
+describe('GarageDressing : la boutique', () => {
+  const open = () => {
+    const r = rig();
+    r.openThere();
+    r.d.slot('bike');
+    r.clear();
+    return r;
+  };
+
+  it('toucher une pièce à vendre l’essaie sans rien acheter ni enregistrer', () => {
+    const r = open();
+    r.d.shop('velo-classique');
+    expect(r.calls).toEqual(['trial on']);
+    expect(r.trial()).toEqual(kitsOf(tryOn(EMPTY_WARDROBE, 'velo-classique', 'bike')));
+    expect(r.shown()).toMatchObject({ trying: 'velo-classique', confirming: false });
+  });
+
+  it('le premier « Acheter » arme, le deuxième achète une fois', () => {
+    const r = open();
+    r.d.shop('velo-classique');
+    r.clear();
+    r.d.buy('velo-classique');
+    expect(r.calls).toEqual([]);
+    expect(r.shown().confirming).toBe(true);
+    r.d.buy('velo-classique');
+    r.d.buy('velo-classique'); // un toucher de trop
+    expect(r.calls).toEqual(['buy velo-classique', 'trial off']);
+    expect(r.shown()).toMatchObject({ trying: undefined, confirming: false });
+  });
+
+  it('sans assez de gouttes au moment de confirmer, rien n’est acheté', () => {
+    const r = open();
+    r.d.shop('velo-classique');
+    r.d.buy('velo-classique');
+    r.setBalance(10);
+    r.clear();
+    r.d.buy('velo-classique');
+    expect(r.calls).toEqual([]);
+    expect(r.shown().confirming).toBe(false);
+  });
+
+  it('toute autre action désarme la confirmation', () => {
+    const actions: ((d: GarageDressing) => void)[] = [(d) => d.page(1), (d) => d.shop('velo-classique'), (d) => d.figure('f'), (d) => d.slot('bike')];
+    for (const act of actions) {
+      const r = open();
+      r.d.shop('velo-classique');
+      r.d.buy('velo-classique');
+      act(r.d);
+      expect(r.shown().confirming, String(act)).toBe(false);
+    }
+  });
+
+  it('changer d’emplacement ou porter une autre pièce rend la tenue d’avant', () => {
+    const actions: ((d: GarageDressing) => void)[] = [(d) => d.slot('saddle'), (d) => d.wear('bike', undefined), (d) => d.choice()];
+    for (const act of actions) {
+      const r = open();
+      r.d.shop('velo-classique');
+      r.clear();
+      act(r.d);
+      expect(r.calls, String(act)).toContain('trial off');
+      expect(r.shown().trying).toBeUndefined();
+    }
+  });
+
+  it('fermer rend la tenue d’avant ; un rafraîchissement garde l’essai d’une pièce encore à vendre', () => {
+    const r = open();
+    r.d.shop('velo-classique');
+    r.clear();
+    r.d.refresh();
+    expect(r.calls).toContain('trial on');
+    expect(r.shown().trying).toBe('velo-classique');
+    r.clear();
+    r.d.close();
+    expect(r.calls).toContain('trial off');
+  });
+
+  it('une pièce qui n’est pas à vendre ne s’essaie ni ne s’achète', () => {
+    const r = open();
+    r.d.shop('gants-gris');
+    r.d.buy('gants-gris');
+    r.d.buy('velo-classique'); // pas à l’essai
+    expect(r.calls).toEqual([]);
   });
 });

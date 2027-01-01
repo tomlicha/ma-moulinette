@@ -10,8 +10,10 @@ export interface DressState {
   mode: 'outfit' | 'choice';
   slot: Slot;
   page: number;
-  /** La pièce offerte qu'il porte à l'essai. */
+  /** La pièce offerte, ou à vendre, qu'il porte à l'essai. */
   trying: string | undefined;
+  /** « Acheter » a été touché une fois : le deuxième toucher achète. */
+  confirming: boolean;
   content: ClosetContent;
 }
 
@@ -22,6 +24,10 @@ export interface WardrobeSignals {
   /** Ouvrir le choix de la pièce d'un niveau. */
   choice(): void;
   tryOn(pieceId: string): void;
+  /** Essayer une pièce de la boutique. */
+  shop(pieceId: string): void;
+  /** « Acheter » la pièce essayée : arme la confirmation, puis achète. */
+  buy(pieceId: string): void;
   take(pieceId: string): void;
   later(): void;
   figure(f: Figure): void;

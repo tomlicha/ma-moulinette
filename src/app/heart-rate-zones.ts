@@ -1,3 +1,4 @@
+import { tr } from '../shared/i18n/tr';
 import { HR_SOURCE_NAME, hrZoneOf, hrZonesBySport, isHrOrigin, type HrScale, type HrSource, type HrSport, type HrZones, type HrZonesBySport } from '../domain/hr/hr-zones';
 import type { HrZonesResult } from '../infra/net/hr-zones';
 import type { KeyValueStore } from '../shared/util/key-value-store';
@@ -73,7 +74,7 @@ export class HeartRateZones {
       this.strava = source === 'strava' ? { readAt: this.deps.now(), sports: sportsOf(result.zones) } : undefined;
       this.keep();
     }
-    this.deps.log(`zones cardiaques ${HR_SOURCE_NAME[source]} : ${result.ok ? 'importées' : result.reason}`);
+    this.deps.log(`zones cardiaques ${HR_SOURCE_NAME[source]} : ${result.ok ? tr('importées') : result.reason}`);
     return result;
   }
 

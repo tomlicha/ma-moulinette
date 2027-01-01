@@ -1,3 +1,4 @@
+import { tr } from '../../shared/i18n/tr';
 import type { KeyValueStore } from '../../shared/util/key-value-store';
 import type { ChangeJournal } from './change-journal';
 import type { EditorBlock } from './blocks';
@@ -43,7 +44,7 @@ export class BlockLibrary {
 
   /** Ajoute le bloc (ou les blocs) à la bibliothèque ; une erreur de quota remonte : l'éditeur doit dire que c'est raté. */
   save(name: string, blocks: EditorBlock[], now = Date.now(), sport?: Sport): SavedBlock {
-    const saved: SavedBlock = { id: this.newId(), name: name.trim() || 'Bloc sans nom', blocks: structuredClone(blocks), ...(sport === 'run' ? { sport } : {}), updatedAt: now };
+    const saved: SavedBlock = { id: this.newId(), name: name.trim() || tr('Bloc sans nom'), blocks: structuredClone(blocks), ...(sport === 'run' ? { sport } : {}), updatedAt: now };
     this.store.setItem(KEY, JSON.stringify([saved, ...this.list()]));
     this.journal?.record('block', saved.id, blockBody(saved), saved.updatedAt);
     return saved;

@@ -1,3 +1,4 @@
+import { tr } from '../../shared/i18n/tr';
 import { WorkoutParseError, type Target, type Workout, type WorkoutMessage, type WorkoutStep } from './model';
 
 /**
@@ -36,7 +37,7 @@ interface Block {
 export function parseZwo(xml: string): Workout {
   const clean = xml.replace(/<!--[\s\S]*?-->/g, '');
   const body = clean.match(/<workout\b[^>]*>([\s\S]*?)<\/workout\s*>/i);
-  if (!body) throw new WorkoutParseError('Fichier .zwo sans élément <workout>');
+  if (!body) throw new WorkoutParseError(tr('Fichier .zwo sans élément <workout>'));
 
   const blocks: Block[] = [];
   let open: Block | undefined;
@@ -72,11 +73,11 @@ export function parseZwo(xml: string): Workout {
       t += s.durationS;
     }
   }
-  if (!steps.length) throw new WorkoutParseError('Séance vide : aucun bloc reconnu dans <workout>');
+  if (!steps.length) throw new WorkoutParseError(tr('Séance vide : aucun bloc reconnu dans <workout>'));
 
   const sport = textOf(clean, 'sportType')?.toLowerCase() === 'run' ? ('run' as const) : undefined;
   return {
-    name: textOf(clean, 'name') ?? 'Séance sans nom',
+    name: textOf(clean, 'name') ?? tr('Séance sans nom'),
     ...(sport ? { sport } : {}),
     description: textOf(clean, 'description'),
     steps,
@@ -103,7 +104,7 @@ function expand(b: Block, warnings: string[]): WorkoutStep[] {
     return m !== undefined && m > 0 ? { distanceM: m } : {};
   };
   const need = (v: number | undefined, what: string) => {
-    if (v === undefined) throw new WorkoutParseError(`Bloc <${b.type}> sans ${what}`);
+    if (v === undefined) throw new WorkoutParseError(tr('Bloc <{type}> sans {what}', { type: b.type, what }));
     return v;
   };
 
@@ -138,7 +139,7 @@ function expand(b: Block, warnings: string[]): WorkoutStep[] {
     case 'maxeffort':
       return [{ kind: 'max', durationS: need(duration, 'Duration'), target: { kind: 'free' } }];
     default:
-      warnings.push(`Bloc <${b.type}> non pris en charge : ignoré`);
+      warnings.push(tr('Bloc <{type}> non pris en charge : ignoré', { type: b.type }));
       return [];
   }
 }

@@ -1,3 +1,4 @@
+import { tr } from '../../shared/i18n/tr';
 import { groupRepeats } from './group-repeats';
 import type { Workout, WorkoutStep } from './model';
 
@@ -60,12 +61,12 @@ function stepNode(s: WorkoutStep): NolioNode {
 }
 
 export function toNolioWorkout(workout: Workout): NolioWorkout {
-  if (!workout.steps.length) throw new NolioConversionError('La séance n’a aucune étape.');
-  if (workout.steps.length > NOLIO_MAX_STEPS) throw new NolioConversionError(`La séance a plus de ${NOLIO_MAX_STEPS} étapes : Nolio ne la prendrait pas.`);
+  if (!workout.steps.length) throw new NolioConversionError(tr('La séance n’a aucune étape.'));
+  if (workout.steps.length > NOLIO_MAX_STEPS) throw new NolioConversionError(tr('La séance a plus de {NOLIO_MAX_STEPS} étapes : Nolio ne la prendrait pas.', { NOLIO_MAX_STEPS }));
   const notes: string[] = [];
-  if (workout.steps.some((s) => s.target.kind === 'ftp')) notes.push('Les pourcentages de FTP suivent la FTP réglée dans Nolio.');
-  if (workout.steps.some((s) => s.kind === 'max')) notes.push('Les efforts maximaux partent sans consigne de puissance.');
-  if (workout.messages.length) notes.push('Les messages texte de la séance ne sont pas envoyés.');
+  if (workout.steps.some((s) => s.target.kind === 'ftp')) notes.push(tr('Les pourcentages de FTP suivent la FTP réglée dans Nolio.'));
+  if (workout.steps.some((s) => s.kind === 'max')) notes.push(tr('Les efforts maximaux partent sans consigne de puissance.'));
+  if (workout.messages.length) notes.push(tr('Les messages texte de la séance ne sont pas envoyés.'));
   const nodes = groupRepeats(workout.steps).flatMap((g): NolioNode[] =>
     g.reps > 1 ? [{ kind: 'repeat', times: g.reps, steps: g.steps.map(stepNode) }] : g.steps.map(stepNode));
   return { workout: nodes, notes };

@@ -1,19 +1,23 @@
+import { tr } from '../../shared/i18n/tr';
 import type { DressState } from '../../app/dressing-state';
 import { CLOSET_PER_PAGE, pageCount, slotPieces } from '../../domain/progress/wardrobe/closet-content';
 import { BIKE_PARTS, pieceById, RECORD_CHOICE, recordCard, slotsOf, type Paints, type Slot, type WardrobeSport } from '../../domain/progress/wardrobe/pieces';
 import type { Figure } from '../../shared/figure';
 import { figureChoices } from '../shared/figure-choices';
-import { choicesLabel, menuSlotOf, menuSlots, originLabel, shownSlot, slotLabel, subSlots } from '../progress/closet-model';
+import { buyButton, type BuyButton, choicesLabel, menuSlotOf, menuSlots, originLabel, shownSlot, slotLabel, subSlots } from '../progress/closet-model';
 import { tileArt } from '../progress/piece-tile-art';
+import { dropsLabel } from '../progress/progress-text';
 import { outfitWith, paintsOf, withRecordJersey } from '../../domain/progress/wardrobe/wardrobe';
 
 export interface WardrobePanel {
   title: string;
   level: string;
+  /** Les gouttes qu'il reste à dépenser. */
+  balance: string;
   figures: { figure: Figure; label: string; pressed: boolean }[];
   sports: { sport: WardrobeSport; label: string; pressed: boolean }[];
   /** À vélo, deux sous-menus : la tenue et le vélo ; `first`, l'emplacement que montre chacun en s'ouvrant. */
-  groups?: { group: 'outfit' | 'bike'; label: 'Tenue' | 'Vélo'; pressed: boolean; first: Slot }[];
+  groups?: { group: 'outfit' | 'bike'; label: string; pressed: boolean; first: Slot }[];
   /**
    * `paints` : la tenue à photographier pour la case (ce qu'on porte, la pièce de la case à sa place) ; `art` : son dessin,
    * montré si la photo ne peut pas se faire.
@@ -25,7 +29,10 @@ export interface WardrobePanel {
   /** Le sous-menu d'une entrée qui réunit deux emplacements (casque, lunettes). */
   parts?: { slot: Slot; label: string; pressed: boolean }[];
   slotTitle: string;
-  pieces: { id: string | undefined; name: string; art: string; paints: Paints; worn: boolean; badge?: 'Porté' | 'Défi' }[];
+  /** `badge` : « Porté » ou « Défi », dans la langue de la page ; `price` : une pièce à vendre ; `trying` : celle qu'il porte à l'essai. */
+  pieces: { id: string | undefined; name: string; art: string; paints: Paints; worn: boolean; badge?: string; price?: string; trying?: boolean }[];
+  /** Le bouton d'achat de la pièce essayée. */
+  buy?: BuyButton;
   pager: { page: number; pages: number };
   /** Le bouton doré d'un niveau en attente. */
   choose?: string;
@@ -35,8 +42,8 @@ export interface WardrobePanel {
 }
 
 const SPORTS: readonly [WardrobeSport, string][] = [
-  ['bike', 'Vélo'],
-  ['run', 'Course'],
+  ['bike', tr('Vélo')],
+  ['run', tr('Course')],
 ];
 
 /**
@@ -46,7 +53,8 @@ const SPORTS: readonly [WardrobeSport, string][] = [
 export function wardrobePanel(s: DressState): WardrobePanel {
   const c = s.content;
   const slot = shownSlot(slotsOf(c.sport).includes(s.slot) ? s.slot : 'jersey', c.outfit);
-  const pages = pageCount(c.owned, slot, c.record);
+  const pages = pageCount(c.owned, slot, c.record, c.shop);
+  const tried = s.mode === 'outfit' ? c.shop.find((x) => x.id === s.trying && x.slot === slot) : undefined;
   const page = Math.max(0, Math.min(s.page, pages - 1));
   // Le maillot d'un record choisi et détenu : c'est lui qu'on porte.
   const chosen = withRecordJersey(c.outfit, c.record);
@@ -71,36 +79,47 @@ export function wardrobePanel(s: DressState): WardrobePanel {
     return paintsOf(outfitWith(c.outfit, x, id === undefined ? undefined : pieceById(id)));
   };
   return {
-    title: choosing ? `Niveau ${c.pending!.level}` : 'Ta tenue',
-    level: `Niveau ${c.level.level}`,
+    title: choosing ? tr('Niveau {level}', { level: c.pending!.level }) : tr('Ta tenue'),
+    level: tr('Niveau {level}', { level: c.level.level }),
+    balance: dropsLabel(c.balance),
     figures: figureChoices(c.figure),
     sports: SPORTS.map(([sport, label]) => ({ sport, label, pressed: sport === c.sport })),
     ...(grouped
       ? {
           groups: [
-            { group: 'outfit' as const, label: 'Tenue' as const, pressed: !onBike, first: all.find((x) => !part(x.slot))!.slot },
-            { group: 'bike' as const, label: 'Vélo' as const, pressed: onBike, first: all.find((x) => part(x.slot))!.slot },
+            { group: 'outfit' as const, label: tr('Tenue'), pressed: !onBike, first: all.find((x) => !part(x.slot))!.slot },
+            { group: 'bike' as const, label: tr('Vélo'), pressed: onBike, first: all.find((x) => part(x.slot))!.slot },
           ],
         }
       : {}),
     slots: all.filter((x) => !grouped || part(x.slot) === onBike).map((x) => ({ ...x, pressed: x.slot === menu, art: tileArt(x.slot, wornIn(x.slot), around), paints: around })),
     slot,
-    count: slotPieces(c.owned, slot, c.record).length - 1,
+    count: slotPieces(c.owned, slot, c.record, c.shop).length - 1,
     ...(parts.length ? { parts } : {}),
     slotTitle: slotLabel(menu, c.sport),
-    pieces: slotPieces(c.owned, slot, c.record)
+    pieces: slotPieces(c.owned, slot, c.record, c.shop)
       .slice(page * CLOSET_PER_PAGE, (page + 1) * CLOSET_PER_PAGE)
       .map((p) => {
         const on = worn === p?.id;
-        const badge = on ? 'Porté' : p?.from === 'challenge' ? 'Défi' : undefined;
-        return { id: p?.id, name: p?.name ?? originLabel(slot), art: tileArt(slot, p, around), paints: dressed(slot, p?.id), worn: on, ...(badge ? { badge } : {}) };
+        const badge = on ? tr('Porté') : p?.from === 'challenge' ? tr('Défi') : undefined;
+        const forSale = p && c.shop.includes(p) ? p : undefined;
+        return {
+          id: p?.id,
+          name: p?.name ?? originLabel(slot),
+          art: tileArt(slot, p, around),
+          paints: dressed(slot, p?.id),
+          worn: on,
+          ...(badge ? { badge } : {}),
+          ...(forSale ? { price: dropsLabel(forSale.price!), trying: forSale === tried } : {}),
+        };
       }),
     pager: { page, pages },
+    ...(tried ? { buy: buyButton(tried, c.balance, s.confirming) } : {}),
     ...(c.pending ? { choose: `${choicesLabel(c.pending.count)} ›` } : {}),
     ...(choosing
       ? {
           offers: c.pending!.offer.map((p) => ({ id: p.id, slot: p.slot, name: p.name, slotLabel: slotLabel(p.slot, c.sport), art: tileArt(p.slot, p, around), paints: dressed(p.slot, p.id), trying: p.id === s.trying })),
-          after: c.pending!.count > 1 ? `Encore ${choicesLabel(c.pending!.count - 1)} après celle-ci.` : '',
+          after: c.pending!.count > 1 ? tr('Encore {n} après celle-ci.', { n: choicesLabel(c.pending!.count - 1) }) : '',
         }
       : {}),
   };

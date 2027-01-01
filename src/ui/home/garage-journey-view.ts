@@ -1,3 +1,4 @@
+import { tr } from '../../shared/i18n/tr';
 import './garage-journey.css';
 import { caption, cardLabel, CARDS, linkPath, type Journey, type JourneyCard, type Rect, type ServiceId, type Side } from './garage-journey-model';
 
@@ -15,7 +16,7 @@ const LOGOS: Record<ServiceId, string> = {
 const WHEEL =
   '<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="12" r="11" stroke="#c2410c" stroke-width="1.6" stroke-dasharray="1.6 1.28"/><circle cx="12" cy="12" r="8" stroke="#c2410c" stroke-width="1.8"/><path d="M12 12V5.4M12 12l6.3-2M12 12l3.9 5.3M12 12l-3.9 5.3M12 12l-6.3-2" stroke="#14171a" stroke-width="1.3"/><circle cx="12" cy="12" r="2.1" fill="#14171a"/></svg>';
 
-const HEADS: Record<Side, string> = { from: 'Tes séances arrivent de', to: '…et ça repart vers' };
+const HEADS: Record<Side, string> = { from: tr('Tes séances arrivent de'), to: tr('…et ça repart vers') };
 
 /**
  * Le trajet à l'écran de l'ordinateur (docs/design/ordinateur.md) : d'où viennent les séances à gauche, où elles repartent
@@ -156,7 +157,7 @@ export class GarageJourneyView {
     el.disabled = card.state === 'locked';
     el.setAttribute('aria-label', cardLabel(card));
     const mark = el.querySelector('.journey-mark')!;
-    mark.textContent = card.state === 'off' ? 'Relier' : card.state === 'locked' && card.id !== 'strava' ? 'après Strava' : '';
+    mark.textContent = card.state === 'off' ? tr('Relier') : card.state === 'locked' && card.id !== 'strava' ? tr('après Strava') : '';
   }
 
   private showRider({ rider, road }: Journey): void {

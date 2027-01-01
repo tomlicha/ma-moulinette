@@ -1,3 +1,4 @@
+import { tr } from '../../shared/i18n/tr';
 import type { WorkoutSender } from '../../app/workout-send';
 import type { Workout } from '../../domain/workout/model';
 
@@ -31,20 +32,20 @@ export function setupPlatformSend(spec: PlatformSendSpec): void {
   dialog.setAttribute('aria-labelledby', `${id}-send-title`);
   dialog.innerHTML = `
     <form class="rider-card name-card final-surge-card ${id}-card" method="dialog">
-      <div class="fs-dialog-brand"><span class="${spec.logo}-logo ${spec.logo}-dialog-logo" aria-hidden="true"></span><span><span class="home-kicker">Dans ton calendrier</span><h2 id="${id}-send-title">Envoyer à ${name}</h2></span></div>
+      <div class="fs-dialog-brand"><span class="${spec.logo}-logo ${spec.logo}-dialog-logo" aria-hidden="true"></span><span><span class="home-kicker">${tr('Dans ton calendrier')}</span><h2 id="${id}-send-title">${tr('Envoyer à {name}', { name })}</h2></span></div>
       <p class="note"><b class="${id}-send-name"></b></p>
       <div class="${id}-send-form">
-        <label class="name-field ${id}-date"><span>Jour</span><input type="date" name="date" required></label>
+        <label class="name-field ${id}-date"><span>${tr('Jour')}</span><input type="date" name="date" required></label>
         <ul class="fs-errors ${id}-notes" hidden></ul>
       </div>
       <div class="${id}-send-connect" hidden>
         <p class="note ${id}-connect-why"></p>
-        <button type="button" data-act="connect">Connecter ${name}</button>
+        <button type="button" data-act="connect">${tr('Connecter {name}', { name })}</button>
       </div>
       <p class="note fs-status" role="status" aria-live="polite"></p>
       <div class="row">
-        <button type="button" class="secondary" data-act="close">Annuler</button>
-        <button type="submit" data-act="send">Envoyer</button>
+        <button type="button" class="secondary" data-act="close">${tr('Annuler')}</button>
+        <button type="submit" data-act="send">${tr('Envoyer')}</button>
       </div>
     </form>`;
   document.body.append(dialog);
@@ -75,7 +76,7 @@ export function setupPlatformSend(spec: PlatformSendSpec): void {
     current = spec.workout();
     if (!current) return;
     nameEl.textContent = current.name;
-    close.textContent = 'Annuler';
+    close.textContent = tr('Annuler');
     date.min = todayLocal();
     date.value = todayLocal();
     say('');
@@ -91,11 +92,11 @@ export function setupPlatformSend(spec: PlatformSendSpec): void {
     notes.hidden = !preview.notes.length;
     try {
       const state = await sender.status();
-      if (!state.configured) offer('message', `${name} n’est pas encore activé sur ce serveur.`);
-      else if (!state.connected) offer('connect', `Relie d’abord ton compte ${name} : tu ne le fais qu’une fois.`);
+      if (!state.configured) offer('message', tr('{name} n’est pas encore activé sur ce serveur.', { name }));
+      else if (!state.connected) offer('connect', tr('Relie d’abord ton compte {name} : tu ne le fais qu’une fois.', { name }));
       else send.disabled = false;
     } catch (error) {
-      offer('message', error instanceof Error ? error.message : `${name} est indisponible pour l’instant.`);
+      offer('message', error instanceof Error ? error.message : tr('{name} est indisponible pour l’instant.', { name }));
     }
   }
 
@@ -108,13 +109,13 @@ export function setupPlatformSend(spec: PlatformSendSpec): void {
     event.preventDefault();
     if (!current || send.disabled || !form.reportValidity()) return;
     send.disabled = true;
-    say(`Envoi à ${name}…`);
+    say(tr('Envoi à {name}…', { name }));
     try {
       const sent = await sender.send(current, date.value);
-      offer('message', `Envoyée pour le ${sent.date}. Elle apparaît dans ton calendrier ${name}.`);
-      close.textContent = 'Fermer';
+      offer('message', tr('Envoyée pour le {date}. Elle apparaît dans ton calendrier {name}.', { date: sent.date, name }));
+      close.textContent = tr('Fermer');
     } catch (error) {
-      say(error instanceof Error ? error.message : 'Envoi impossible.');
+      say(error instanceof Error ? error.message : tr('Envoi impossible.'));
       send.disabled = false;
     }
   });

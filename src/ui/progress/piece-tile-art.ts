@@ -48,8 +48,9 @@ const ZONES: Record<Slot, readonly PaintZone[]> = {
   tape: ['tape'],
   saddle: ['saddle'],
   tyre: ['rubber'],
-  // Le vélo et ses options n'ont pas de couleur à eux : ils prennent celles de la tenue.
+  // Le vélo et ses options n'ont pas de couleur à eux : ils prennent celles de la tenue (La Classique a les siennes).
   bike: [],
+  wheels: [],
   frontwheel: [],
   wheel: [],
   frontbottle: [],
@@ -178,12 +179,35 @@ function draw(slot: Slot, zone: (z: PaintZone) => string, piece: Piece | undefin
       const main = zone('frame');
       const alt = zone('frameAlt');
       const rubber = hex(ORIGIN.rubber.color);
+      if (piece?.shape?.bike === 'classic') {
+        // Le vélo acier garde ses couleurs : tube du dessus droit, fourche chromée, selle en cuir, guidon courbé.
+        const own = (z: PaintZone) => hex((piece.paint[z] ?? ORIGIN[z]).color);
+        return [
+          `<g fill="none" stroke="${rubber}" stroke-width="2.4"><circle cx="11" cy="33" r="8.5"/><circle cx="37" cy="33" r="8.5"/></g>`,
+          `<path d="M33 18 Q34 27 37.5 33" fill="none" stroke="${own('frameAlt')}" stroke-width="2.4"/>`,
+          `<path d="M11 33 L17 18 L33 18 L23 33 Z M17 18 L23 33 M17 18 L16 14" fill="none" stroke="${own('frame')}" stroke-width="2.8"/>`,
+          `<path d="M12.5 13 L20 13" fill="none" stroke="${own('saddle')}" stroke-width="3"/>`,
+          `<path d="M33 18 L32.5 14 L39 14 Q43 16 40 20 L37.5 20" fill="none" stroke="${own('tape')}" stroke-width="2.6"/>`,
+        ].join('');
+      }
       if (piece?.shape?.bike !== 'tri') return draw('frame', zone, undefined, around);
       return [
         `<g fill="none" stroke="${rubber}" stroke-width="2.4"><circle cx="11" cy="33" r="8.5"/><circle cx="37" cy="33" r="8.5"/></g>`,
         `<path d="M11 33 L22 33 M11 33 L17.5 19 M33 21 L37 33" fill="none" stroke="${alt}" stroke-width="3"/>`,
         `<path d="M17 18 L33 17 L22 33 L17 18" fill="none" stroke="${main}" stroke-width="4.4"/>`,
         `<path d="M14.5 15.5 L20.5 15.5 M33 17 L33 13 L38 13 L45 9" fill="none" stroke="${DARK}" stroke-width="2"/>`,
+      ].join('');
+    }
+    case 'wheels': {
+      const tyre = `<circle cx="24" cy="24" r="18" fill="none" stroke="${zone('rubber')}" stroke-width="4"/>`;
+      const hub = `<circle cx="24" cy="24" r="3" fill="${GREY}"/>`;
+      if (!piece?.shape?.wheels) return `<g stroke="${GREY}" stroke-width=".9"><path d="M24 8 L24 40 M8 24 L40 24 M12.7 12.7 L35.3 35.3 M35.3 12.7 L12.7 35.3"/></g>${tyre}${hub}`;
+      return [
+        `<circle cx="24" cy="24" r="12.5" fill="none" stroke="#22262d" stroke-width="7"/>`,
+        `<path d="M24 11.5 A12.5 12.5 0 0 1 36.5 24" fill="none" stroke="#f4f4f0" stroke-width="2.4"/>`,
+        `<path d="M24 15 L24 33 M16.2 19.5 L31.8 28.5 M16.2 28.5 L31.8 19.5" fill="none" stroke="${DARK}" stroke-width="1.2"/>`,
+        tyre,
+        hub,
       ].join('');
     }
     case 'frontwheel': {

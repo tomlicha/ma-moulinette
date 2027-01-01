@@ -1,3 +1,4 @@
+import { tr } from '../../shared/i18n/tr';
 import type { EditorSession } from '../../app/editor-session';
 import { BLOCK_LABEL, blocksToWorkout, type EditorBlock } from '../../domain/workout/blocks';
 import { blockRanges, blockShort } from '../../domain/workout/block-ops';
@@ -106,7 +107,7 @@ export class BlockShelf {
       return b;
     };
     const categories = this.run ? RUN_PRESET_CATEGORIES : PRESET_CATEGORIES;
-    this.tabsEl.replaceChildren(tab('all', 'Tous'), tab('zones', 'Par zone'), ...categories.map((c) => tab(c.id, c.name, c.zone)), tab('blank', 'Vierges'), tab('mine', '★ Mes blocs'));
+    this.tabsEl.replaceChildren(tab('all', tr('Tous')), tab('zones', tr('Par zone')), ...categories.map((c) => tab(c.id, c.name, c.zone)), tab('blank', tr('Vierges')), tab('mine', tr('★ Mes blocs')));
     const sc = session.scale();
     const sport = this.run ? 'run' : undefined;
 
@@ -127,8 +128,8 @@ export class BlockShelf {
         el('span', { className: 'sh-text' }, el('strong', { textContent: item.name }), el('small', { textContent: meta })),
       );
       card.dataset.i = String(i);
-      card.title = `${item.name} : toucher pour l’ajouter après le bloc sélectionné, ou glisser sur le profil`;
-      if (ro) setBlocked(card, 'Un modèle est en lecture seule : duplique-le pour le modifier.');
+      card.title = tr('{name} : toucher pour l’ajouter après le bloc sélectionné, ou glisser sur le profil', { name: item.name });
+      if (ro) setBlocked(card, tr('Un modèle est en lecture seule : duplique-le pour le modifier.'));
       else
         card.addEventListener('click', () => {
           if (this.justDragged || !session.draft) return;
@@ -137,10 +138,10 @@ export class BlockShelf {
       const wrap = el('div', { className: 'sh-item' }, card);
       if (item.mine) {
         const mine = item.mine;
-        const del = el('button', { type: 'button', className: 'sh-del', textContent: '✕', title: 'Retirer de Mes blocs' });
-        del.setAttribute('aria-label', `Retirer « ${mine.name} » de Mes blocs`);
+        const del = el('button', { type: 'button', className: 'sh-del', textContent: '✕', title: tr('Retirer de Mes blocs') });
+        del.setAttribute('aria-label', tr('Retirer « {name} » de Mes blocs', { name: mine.name }));
         del.addEventListener('click', () => {
-          if (!confirm(`Retirer le bloc « ${mine.name} » de Mes blocs ?`)) return;
+          if (!confirm(tr('Retirer le bloc « {name} » de Mes blocs ?', { name: mine.name }))) return;
           this.c.blocks.remove(mine.id);
           this.render();
         });
@@ -149,22 +150,22 @@ export class BlockShelf {
       return wrap;
     });
     this.cardsEl.replaceChildren(
-      ...(cards.length ? cards : [el('p', { className: 'sh-empty', textContent: 'Aucun bloc ici : « Enregistrer comme bloc », dans le menu du bloc, le range sur l’étagère.' })]),
+      ...(cards.length ? cards : [el('p', { className: 'sh-empty', textContent: tr('Aucun bloc ici : « Enregistrer comme bloc », dans le menu du bloc, le range sur l’étagère.') })]),
     );
   }
 
   /** Range le bloc dans « Mes blocs » et ouvre cet onglet. */
   saveAsBlock(b: EditorBlock): void {
-    const name = prompt('Nom du bloc', `${BLOCK_LABEL[b.type]} ${blockShort(b)}`);
+    const name = prompt(tr('Nom du bloc'), `${BLOCK_LABEL[b.type]} ${blockShort(b)}`);
     if (name === null) return;
     try {
       this.c.blocks.save(name, [b], Date.now(), this.run ? 'run' : undefined);
-      this.c.log(`bloc enregistré : ${name.trim() || 'Bloc sans nom'}`);
+      this.c.log(`bloc enregistré : ${name.trim() || tr('Bloc sans nom')}`);
       this.tab = 'mine';
       this.cardsEl.scrollLeft = 0;
       this.render();
     } catch (e) {
-      this.c.say(`enregistrement du bloc impossible (stockage du navigateur plein ou bloqué) : ${e instanceof Error ? e.message : e}`);
+      this.c.say(tr('enregistrement du bloc impossible (stockage du navigateur plein ou bloqué) : {e}', { e: e instanceof Error ? e.message : String(e) }));
     }
   }
 

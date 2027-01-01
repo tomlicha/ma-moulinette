@@ -1,3 +1,4 @@
+import { tr } from '../../shared/i18n/tr';
 import type { LastRideBackup } from '../../app/last-ride-backup';
 import { savedTargets, sendSavedEverywhere, type Destination, type SavedSend } from '../../app/last-ride-sync';
 import type { RideExport } from '../../app/ride-export';
@@ -10,9 +11,9 @@ const SERVICE: Record<Destination, string> = { strava: 'Strava', ...LOG_PLATFORM
 
 /** « Strava : envoyée · intervals.icu : déjà reçue ». */
 function say({ to, outcome }: SavedSend): string {
-  const done = () => ('duplicate' in outcome && outcome.duplicate ? 'déjà reçue' : 'processing' in outcome && outcome.processing ? 'reçue, en traitement' : 'envoyée');
+  const done = () => ('duplicate' in outcome && outcome.duplicate ? tr('déjà reçue') : 'processing' in outcome && outcome.processing ? tr('reçue, en traitement') : tr('envoyée'));
   // Strava connaît déjà la sortie : le détail de sa réponse n'apprend rien.
-  return `${SERVICE[to]} : ${outcome.ok ? done() : outcome.message.startsWith('déjà envoyée') ? 'déjà envoyée' : outcome.message}`;
+  return `${SERVICE[to]} : ${outcome.ok ? done() : outcome.message.startsWith('déjà envoyée') ? tr('déjà envoyée') : outcome.message}`;
 }
 
 export interface LastRideViewDeps {
@@ -35,14 +36,14 @@ export function setupLastRide({ backup, exporter, chip, entry, dialog }: LastRid
   dialog.setAttribute('aria-labelledby', 'lastride-title');
   dialog.innerHTML = `
     <div class="rider-card name-card lastride-card">
-      <div><span class="home-kicker">Sauvegarde</span><h2 id="lastride-title">Dernière sortie</h2></div>
+      <div><span class="home-kicker">${tr('Sauvegarde')}</span><h2 id="lastride-title">${tr('Dernière sortie')}</h2></div>
       <p class="note" id="lastride-label"></p>
       <div class="lastride-actions">
-        <button type="button" id="lastride-fit">Télécharger le FIT</button>
+        <button type="button" id="lastride-fit">${tr('Télécharger le FIT')}</button>
         <button type="button" class="secondary" id="lastride-sync"></button>
       </div>
       <p class="note lastride-status" id="lastride-status" role="status"></p>
-      <div class="lastride-close"><button type="button" class="secondary" id="lastride-close" autofocus>Fermer</button></div>
+      <div class="lastride-close"><button type="button" class="secondary" id="lastride-close" autofocus>${tr('Fermer')}</button></div>
     </div>`;
 
   const $ = <T extends HTMLElement>(id: string) => dialog.querySelector<T>(`#${id}`)!;
@@ -62,7 +63,7 @@ export function setupLastRide({ backup, exporter, chip, entry, dialog }: LastRid
     fit.disabled = off;
     sync.disabled = off;
     sync.hidden = !targets.length;
-    sync.textContent = `${login ? 'Connecter Strava et synchroniser' : 'Synchroniser'}\n${targets.map((to) => SERVICE[to]).join(' · ')}`;
+    sync.textContent = `${login ? tr('Connecter Strava et synchroniser') : tr('Synchroniser')}\n${targets.map((to) => SERVICE[to]).join(' · ')}`;
   }
 
   async function open(): Promise<void> {
@@ -71,14 +72,14 @@ export function setupLastRide({ backup, exporter, chip, entry, dialog }: LastRid
     const mine = ++opened;
     ride = undefined;
     label.textContent = lastRideLabel(meta);
-    status.textContent = 'Récupération du fichier…';
+    status.textContent = tr('Récupération du fichier…');
     render();
     dialog.showModal();
     const loaded = await backup.load().catch(() => undefined);
     if (mine !== opened) return;
     ride = loaded;
     if (loaded) label.textContent = lastRideLabel(loaded);
-    status.textContent = loaded ? '' : 'Impossible de récupérer le fichier. Vérifie ta connexion et réessaie.';
+    status.textContent = loaded ? '' : tr('Impossible de récupérer le fichier. Vérifie ta connexion et réessaie.');
     render();
   }
 
@@ -87,7 +88,7 @@ export function setupLastRide({ backup, exporter, chip, entry, dialog }: LastRid
     render();
     // L'envoi part avant tout `await` : la fenêtre de connexion à Strava s'ouvre dans le geste.
     const sending = sendSavedEverywhere(exporter, r);
-    status.textContent = 'Synchronisation…';
+    status.textContent = tr('Synchronisation…');
     const sent = await sending;
     busy = false;
     status.textContent = sent.map(say).join(' · ');
@@ -102,7 +103,7 @@ export function setupLastRide({ backup, exporter, chip, entry, dialog }: LastRid
   }
   $('lastride-close').addEventListener('click', () => dialog.close());
   fit.addEventListener('click', () => {
-    if (ride) void exporter.downloadSaved(ride).catch(() => (status.textContent = 'Le téléchargement a échoué. Réessaie.'));
+    if (ride) void exporter.downloadSaved(ride).catch(() => (status.textContent = tr('Le téléchargement a échoué. Réessaie.')));
   });
   sync.addEventListener('click', () => {
     if (ride) void synchronise(ride);

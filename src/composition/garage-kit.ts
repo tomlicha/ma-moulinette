@@ -1,3 +1,4 @@
+import { tr } from '../shared/i18n/tr';
 import { DEFAULT_LOOK } from '../domain/progress/wardrobe/look';
 import { GarageAttention } from '../app/garage-attention';
 import { GarageDressing } from '../app/garage-dressing';
@@ -217,7 +218,7 @@ export function composeGarageKit(w: Wiring, style: HomeStyle): OpenSlot {
   function labelDoor(): void {
     const soon = w.calendar.today();
     spots.setDot('door', soon);
-    spots.setLabel('door', `La porte du garage : ${soon ? 'un rendez-vous aujourd’hui' : 'rouler avec d’autres'}`);
+    spots.setLabel('door', tr('La porte du garage : {what}', { what: soon ? tr('un rendez-vous aujourd’hui') : tr('rouler avec d’autres') }));
     showMenu();
   }
   let doorOpener: HTMLElement | undefined;
@@ -334,7 +335,7 @@ export function composeGarageKit(w: Wiring, style: HomeStyle): OpenSlot {
     });
     levelRow.hidden = !mine;
     if (!mine) return;
-    levelRow.querySelector('b')!.textContent = `Niveau ${mine.level.level}`;
+    levelRow.querySelector('b')!.textContent = tr('Niveau {level}', { level: mine.level.level });
     levelRow.querySelector('small')!.textContent = toNext(mine.level);
   }
   levelRow.addEventListener('click', () => {
@@ -412,7 +413,7 @@ export function composeGarageKit(w: Wiring, style: HomeStyle): OpenSlot {
         })()
       : null;
     const key = [wo ? value || wo.name : '', notes.today ? 'today' : '', notes.next].filter(Boolean).join('|');
-    view?.setBoardContent(key, { session: content, ...(notes.today ? { kicker: 'Aujourd’hui' } : {}), ...(notes.next ? { next: notes.next } : {}) });
+    view?.setBoardContent(key, { session: content, ...(notes.today ? { kicker: tr('Aujourd’hui') } : {}), ...(notes.next ? { next: notes.next } : {}) });
     stage.write(key);
   };
   w.tripChanged = showBoard;
@@ -595,6 +596,8 @@ export function composeGarageKit(w: Wiring, style: HomeStyle): OpenSlot {
       page: (d) => dressing.page(d),
       choice: () => dressing.choice(),
       tryOn: (id) => dressing.tryOn(id),
+      shop: (id) => dressing.shop(id),
+      buy: (id) => dressing.buy(id),
       take: (id) => dressing.take(id),
       later: () => dressing.later(),
       figure: (f) => dressing.figure(f),
@@ -615,6 +618,7 @@ export function composeGarageKit(w: Wiring, style: HomeStyle): OpenSlot {
       current: () => w.closet!.current(),
       wear: (slot, id) => w.closet!.wear(slot, id),
       choose: (level, id) => w.closet!.choose(level, id),
+      buy: (id) => w.closet!.buy(id),
       chooseFigure: (f) => w.closet!.chooseFigure(f),
     },
     chooseSport: (s) => w.devicesView.chooseSport(s),
@@ -663,13 +667,13 @@ export function composeGarageKit(w: Wiring, style: HomeStyle): OpenSlot {
       const m = await loadShots();
       const pending: Promise<unknown>[] = [];
       const host = document.createElement('div'); // hors page : la Vue ne sert qu'à demander les photos de ses cases
-      const signals = { slot: noop, wear: noop, page: noop, choice: noop, tryOn: noop, take: noop, later: noop, figure: noop, sport: noop, close: noop };
+      const signals = { slot: noop, wear: noop, page: noop, choice: noop, tryOn: noop, shop: noop, buy: noop, take: noop, later: noop, figure: noop, sport: noop, close: noop };
       const offscreen = new GarageWardrobeView(host, { kicker: document.createElement('div'), title: document.createElement('div') }, signals, (slot, paints, sport, figure) => {
         const shot = m.pieceShot(slot, paints, sport, figure);
         if (typeof shot !== 'string') pending.push(shot);
         return shot;
       });
-      offscreen.render({ mode: 'outfit', slot: 'jersey', page: 0, trying: undefined, content: w.closet!.content() });
+      offscreen.render({ mode: 'outfit', slot: 'jersey', page: 0, trying: undefined, confirming: false, content: w.closet!.content() });
       await Promise.allSettled(pending);
     },
     isOpen: () => dressing.isOpen,
@@ -714,7 +718,7 @@ export function composeGarageKit(w: Wiring, style: HomeStyle): OpenSlot {
         if (panels.open === 'rider') panels.close();
       },
     },
-    tag: (text) => spots.setLabel('rider', 'Ta fiche de coureur', text),
+    tag: (text) => spots.setLabel('rider', tr('Ta fiche de coureur'), text),
   });
   let riderOpener: HTMLElement | undefined;
   /** Ouvre la fiche si le garage est là ; faux sinon (scène pas prête, accueil caché, départ). */

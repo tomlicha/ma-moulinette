@@ -1,3 +1,4 @@
+import { tr } from '../../shared/i18n/tr';
 import './garage-door.css';
 import type { DoorState } from '../../app/garage-door';
 import type { DoorSign } from '../calendar/calendar-model';
@@ -48,18 +49,18 @@ export class GarageVisitorsView {
     this.from.className = 'garage-sign-from';
     this.inviter.className = 'garage-sign-inviter';
     // Un nom trop long se coupe ; « t’invite » reste entier.
-    this.from.append(this.inviter, Object.assign(document.createElement('span'), { textContent: 't’invite' }));
+    this.from.append(this.inviter, Object.assign(document.createElement('span'), { textContent: tr('t’invite') }));
     body.append(this.what, this.riders, this.from);
     this.board.append(date, body);
     this.board.addEventListener('click', () => this.content && this.actions.sign(this.content, this.board));
     this.online.type = 'button';
     this.online.id = 'garage-online';
     this.online.className = 'garage-online';
-    this.online.setAttribute('aria-label', 'Qui est en ligne');
+    this.online.setAttribute('aria-label', tr('Qui est en ligne'));
     this.online.setAttribute('aria-haspopup', 'dialog');
     this.online.append(
-      Object.assign(document.createElement('span'), { textContent: 'Qui est' }),
-      Object.assign(document.createElement('span'), { textContent: 'en ligne ›' }),
+      Object.assign(document.createElement('span'), { textContent: tr('Qui est') }),
+      Object.assign(document.createElement('span'), { textContent: tr('en ligne ›') }),
     );
     // Safari ne donne pas le focus au bouton touché : sans cela, la fenêtre refermée ne l'y rendrait pas.
     this.online.addEventListener('click', () => {
@@ -101,7 +102,7 @@ export class GarageVisitorsView {
           line.textContent = doing;
           pill.append(line);
         }
-        b.setAttribute('aria-label', `${v.name}, ${doing?.toLowerCase() ?? (v.riding ? 'en sortie' : 'en ligne')}`);
+        b.setAttribute('aria-label', `${v.name}, ${doing?.toLowerCase() ?? (v.riding ? tr('en sortie') : tr('en ligne'))}`);
         b.style.display = 'none';
         return b;
       }),
@@ -116,7 +117,7 @@ export class GarageVisitorsView {
     this.board.dataset.open = String(s.open);
     this.when.textContent = s.when;
     this.time.textContent = s.time;
-    this.what.textContent = s.open ? 'Rejoindre ▸' : s.name;
+    this.what.textContent = s.open ? tr('Rejoindre ▸') : s.name;
     this.board.setAttribute('aria-label', s.label);
     this.riders.replaceChildren(
       ...s.riders.map((text) => Object.assign(document.createElement('span'), { textContent: text })),

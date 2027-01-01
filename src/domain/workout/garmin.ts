@@ -1,3 +1,4 @@
+import { tr, trn } from '../../shared/i18n/tr';
 import type { Workout, WorkoutStep } from './model';
 
 /**
@@ -122,8 +123,8 @@ const sameDraft = (a: Draft[], b: Draft[]) => JSON.stringify(a) === JSON.stringi
  * c'est ce qui garde une séance de 20 × 30 s sous la limite de 100 étapes.
  */
 export function toGarminWorkout(workout: Workout, ftpW: number): { workout: GarminWorkout; notes: string[] } {
-  if (!workout.steps.length) throw new GarminConversionError('La séance ne contient aucune étape.');
-  if (workout.steps.some((s) => s.target.kind === 'ftp') && !(ftpW > 0)) throw new GarminConversionError('La FTP du cycliste est nécessaire pour envoyer cette séance.');
+  if (!workout.steps.length) throw new GarminConversionError(tr('La séance ne contient aucune étape.'));
+  if (workout.steps.some((s) => s.target.kind === 'ftp') && !(ftpW > 0)) throw new GarminConversionError(tr('La FTP du cycliste est nécessaire pour envoyer cette séance.'));
 
   const notes: string[] = [];
   let ramps = 0;
@@ -161,11 +162,11 @@ export function toGarminWorkout(workout: Workout, ftpW: number): { workout: Garm
     const stepOrder = ++order;
     steps.push({ type: 'WorkoutRepeatStep', stepOrder, repeatType: 'REPEAT_UNTIL_STEPS_CMPLT', repeatValue: item.repeat, steps: item.drafts.map((d) => ({ ...d, stepOrder: ++order })) });
   }
-  if (order > GARMIN_MAX_STEPS) throw new GarminConversionError(`Garmin accepte ${GARMIN_MAX_STEPS} étapes au plus par séance ; celle-ci en demande ${order}.`);
+  if (order > GARMIN_MAX_STEPS) throw new GarminConversionError(tr('Garmin accepte {GARMIN_MAX_STEPS} étapes au plus par séance ; celle-ci en demande {order}.', { GARMIN_MAX_STEPS, order }));
 
-  if (ramps) notes.push(`${ramps} rampe${ramps > 1 ? 's' : ''} ${ramps > 1 ? 'deviendront des' : 'deviendra une suite de'} paliers d’une minute chez Garmin.`);
-  if (workout.steps.some((s) => s.target.kind === 'ftp')) notes.push(`Les puissances sont envoyées en watts, d’après ta FTP de ${Math.round(ftpW)} W.`);
-  if (workout.messages.length) notes.push('Les messages affichés pendant la séance ne sont pas envoyés.');
+  if (ramps) notes.push(trn(ramps, '{n} rampe deviendra une suite de paliers d’une minute chez Garmin.', '{n} rampes deviendront des paliers d’une minute chez Garmin.'));
+  if (workout.steps.some((s) => s.target.kind === 'ftp')) notes.push(tr('Les puissances sont envoyées en watts, d’après ta FTP de {ftpW} W.', { ftpW: Math.round(ftpW) }));
+  if (workout.messages.length) notes.push(tr('Les messages affichés pendant la séance ne sont pas envoyés.'));
 
   return {
     workout: {

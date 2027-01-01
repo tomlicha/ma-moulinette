@@ -83,6 +83,11 @@ export class RideKeeper {
     this.tally?.relocated();
   }
 
+  /** Un segment mené au bout pendant la sortie : voir `RideTally.segmentDone`. */
+  segmentDone(id: string, ms: number): void {
+    this.tally?.segmentDone(id, ms);
+  }
+
   /** La séance peut démarrer avant la sortie qui la porte : elle est retenue jusqu'à sa fin. */
   workoutStarted(workout: Workout, ftpW: number, plannedDay?: string): void {
     this.workout = { workout, ftpW, plannedDay };

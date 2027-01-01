@@ -1,3 +1,4 @@
+import { tr } from '../../shared/i18n/tr';
 import type { GarminSender } from '../../app/garmin-send';
 import type { Workout } from '../../domain/workout/model';
 
@@ -18,21 +19,21 @@ export function setupGarminSend(options: { sender: GarminSender; workout: () => 
   dialog.setAttribute('aria-labelledby', 'garmin-send-title');
   dialog.innerHTML = `
     <form class="rider-card name-card final-surge-card garmin-card" method="dialog">
-      <div class="fs-dialog-brand"><img class="garmin-tile" src="/garmin/garmin-connect-tile.png" alt="" width="48" height="48"><span><span class="home-kicker">Vers ta montre ou ton compteur</span><h2 id="garmin-send-title">Envoyer à Garmin Connect™</h2></span></div>
+      <div class="fs-dialog-brand"><img class="garmin-tile" src="/garmin/garmin-connect-tile.png" alt="" width="48" height="48"><span><span class="home-kicker">${tr('Vers ta montre ou ton compteur')}</span><h2 id="garmin-send-title">${tr('Envoyer à Garmin Connect™')}</h2></span></div>
       <p class="note"><b class="garmin-send-name"></b></p>
       <div class="garmin-send-form">
-        <label class="name-field fs-erg-choice"><span><input type="checkbox" name="plan" checked> Placer dans mon calendrier Garmin</span></label>
-        <label class="name-field garmin-date"><span>Jour</span><input type="date" name="date" required></label>
+        <label class="name-field fs-erg-choice"><span><input type="checkbox" name="plan" checked> ${tr('Placer dans mon calendrier Garmin')}</span></label>
+        <label class="name-field garmin-date"><span>${tr('Jour')}</span><input type="date" name="date" required></label>
         <ul class="fs-errors garmin-notes" hidden></ul>
       </div>
       <div class="garmin-send-connect" hidden>
         <p class="note garmin-connect-why"></p>
-        <button type="button" data-act="connect">Connecter Garmin Connect</button>
+        <button type="button" data-act="connect">${tr('Connecter Garmin Connect')}</button>
       </div>
       <p class="note fs-status" role="status" aria-live="polite"></p>
       <div class="row">
-        <button type="button" class="secondary" data-act="close">Annuler</button>
-        <button type="submit" data-act="send">Envoyer</button>
+        <button type="button" class="secondary" data-act="close">${tr('Annuler')}</button>
+        <button type="submit" data-act="send">${tr('Envoyer')}</button>
       </div>
     </form>`;
   document.body.append(dialog);
@@ -65,7 +66,7 @@ export function setupGarminSend(options: { sender: GarminSender; workout: () => 
     current = options.workout();
     if (!current) return;
     nameEl.textContent = current.name;
-    close.textContent = 'Annuler';
+    close.textContent = tr('Annuler');
     plan.checked = true;
     date.disabled = false;
     date.required = true;
@@ -84,12 +85,12 @@ export function setupGarminSend(options: { sender: GarminSender; workout: () => 
     notes.hidden = !preview.notes.length;
     try {
       const state = await sender.status();
-      if (!state.configured) offer('message', 'Garmin Connect n’est pas encore activé sur ce serveur.');
-      else if (!state.connected) offer('connect', 'Relie d’abord ton compte Garmin Connect : tu ne le fais qu’une fois.');
-      else if (!state.canSend) offer('connect', 'Garmin n’a pas autorisé l’import de séances. Reconnecte ton compte et laisse cette autorisation activée.');
+      if (!state.configured) offer('message', tr('Garmin Connect n’est pas encore activé sur ce serveur.'));
+      else if (!state.connected) offer('connect', tr('Relie d’abord ton compte Garmin Connect : tu ne le fais qu’une fois.'));
+      else if (!state.canSend) offer('connect', tr('Garmin n’a pas autorisé l’import de séances. Reconnecte ton compte et laisse cette autorisation activée.'));
       else send.disabled = false;
     } catch (error) {
-      offer('message', error instanceof Error ? error.message : 'Garmin Connect est indisponible pour l’instant.');
+      offer('message', error instanceof Error ? error.message : tr('Garmin Connect est indisponible pour l’instant.'));
     }
   }
 
@@ -102,15 +103,15 @@ export function setupGarminSend(options: { sender: GarminSender; workout: () => 
     event.preventDefault();
     if (!current || send.disabled || !form.reportValidity()) return;
     send.disabled = true;
-    say('Envoi à Garmin Connect…');
+    say(tr('Envoi à Garmin Connect…'));
     try {
       const sent = await sender.send(current, plan.checked ? date.value : undefined);
       offer('message', sent.date
-        ? `Envoyée pour le ${sent.date}. Elle arrive sur ta montre à la prochaine synchronisation de Garmin Connect.`
-        : 'Envoyée dans tes séances Garmin Connect. Elle arrive sur ta montre à sa prochaine synchronisation.');
-      close.textContent = 'Fermer';
+        ? tr('Envoyée pour le {date}. Elle arrive sur ta montre à la prochaine synchronisation de Garmin Connect.', { date: sent.date })
+        : tr('Envoyée dans tes séances Garmin Connect. Elle arrive sur ta montre à sa prochaine synchronisation.'));
+      close.textContent = tr('Fermer');
     } catch (error) {
-      say(error instanceof Error ? error.message : 'Envoi impossible.');
+      say(error instanceof Error ? error.message : tr('Envoi impossible.'));
       send.disabled = false;
     }
   });

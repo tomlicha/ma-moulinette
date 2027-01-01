@@ -381,3 +381,26 @@ describe('le maillot le temps d’un segment', () => {
     expect(paintsOf(withRecordJersey(dit, undefined)).jersey?.color).toBe(0xff6b5a);
   });
 });
+
+describe('le triathlon garde ses roues', () => {
+  const shop = { ...EMPTY_WARDROBE, bought: { 'roues-carbone': 800, 'velo-classique': 1500 } };
+  const put = (w: typeof shop, slot: Parameters<typeof wear>[2], id: string) => wear(w, ['roue-batons'], slot, id, 'bike') as typeof shop;
+  const wheels = put(shop, 'wheels', 'roues-carbone');
+
+  it('porter le vélo de triathlon, ou une de ses options, range les roues', () => {
+    expect(put(wheels, 'bike', 'velo-triathlon').outfit.wheels).toBeUndefined();
+    const batons = put(wheels, 'frontwheel', 'roue-batons').outfit;
+    expect([batons.bike, batons.frontwheel, batons.wheels]).toEqual(['velo-triathlon', 'roue-batons', undefined]);
+  });
+
+  it('porter les roues sur le triathlon le range avec ses options', () => {
+    const out = put(put(shop, 'frontwheel', 'roue-batons'), 'wheels', 'roues-carbone').outfit;
+    expect([out.bike, out.frontwheel, out.wheels]).toEqual([undefined, undefined, 'roues-carbone']);
+  });
+
+  it('passer du triathlon à La Classique range aussi les options, et garde les roues', () => {
+    const out = put(put(shop, 'frontwheel', 'roue-batons'), 'bike', 'velo-classique').outfit;
+    expect([out.bike, out.frontwheel]).toEqual(['velo-classique', undefined]);
+    expect(put(wheels, 'bike', 'velo-classique').outfit.wheels).toBe('roues-carbone');
+  });
+});

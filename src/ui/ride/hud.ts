@@ -1,3 +1,4 @@
+import { tr } from '../../shared/i18n/tr';
 import '@fontsource/barlow/500.css';
 import '@fontsource/barlow/600.css';
 import '@fontsource/barlow/700.css';
@@ -125,17 +126,17 @@ const TEMPLATE = `
   <section class="hud-p hud-left">
     <div class="col" style="gap:6px" data-when="ride">
       <div class="title" data-h="routeName"></div>
-      <div class="lab" style="margin-bottom:4px" data-h="kind">Sortie libre</div>
-      <div class="row"><span class="lab">Temps</span><span class="n" style="font-size:26px" data-h="time">–</span></div>
-      <div class="row"><span class="lab">Distance</span><span class="n" style="font-size:26px"><span data-h="dist">–</span> <span class="u">km</span></span></div>
-      <div class="row"><span class="lab">Dénivelé</span><span class="n" style="font-size:26px"><span data-h="climb">–</span> <span class="u">m</span></span></div>
+      <div class="lab" style="margin-bottom:4px" data-h="kind">${tr('Sortie libre')}</div>
+      <div class="row"><span class="lab">${tr('Temps')}</span><span class="n" style="font-size:26px" data-h="time">–</span></div>
+      <div class="row"><span class="lab">${tr('Distance')}</span><span class="n" style="font-size:26px"><span data-h="dist">–</span> <span class="u">km</span></span></div>
+      <div class="row"><span class="lab">${tr('Dénivelé')}</span><span class="n" style="font-size:26px"><span data-h="climb">–</span> <span class="u">m</span></span></div>
     </div>
     <div class="col" style="gap:6px" data-when="workout">
       <div class="lab" data-h="stepName">–</div>
-      <div style="display:flex; align-items:baseline; gap:8px"><span class="n" style="font-size:64px; font-weight:700; white-space:nowrap" data-h="stepLeft">–</span><span class="lab">restant</span></div>
+      <div style="display:flex; align-items:baseline; gap:8px"><span class="n" style="font-size:64px; font-weight:700; white-space:nowrap" data-h="stepLeft">–</span><span class="lab">${tr('restant')}</span></div>
       <div class="hud-prog"><i class="hud-fill" data-h="stepProg"></i></div>
       <div class="col lab" style="white-space:nowrap"><span data-h="stepDone">–</span><span data-h="stepCadence"></span></div>
-      <div class="hud-next" aria-label="Paliers à venir">
+      <div class="hud-next" aria-label="${tr('Paliers à venir')}">
         <div class="hud-next-head"><span data-h="upTitle"></span><span data-h="upInfo"></span></div>
         <div style="display:grid; grid-template-columns:minmax(0,1fr); align-items:start" data-h="upStack"><div class="hud-next-list" style="grid-area:1/1" data-h="upList"></div></div>
       </div>
@@ -156,17 +157,17 @@ const TEMPLATE = `
         </span>
       </div>
       <div class="hud-sub lab">
-        <span class="hud-power-lab" data-h="powerLab">Puissance 3 s</span>
-        <span class="hud-wo-avg" data-when="workout">moy. <span data-h="woAvg">–</span> W</span>
-        <span data-when="not-workout"><span data-h="pctFtp">–</span> <span data-h="pctLab">% de la FTP</span></span>
-        <span class="hud-wo-line" data-when="workout"><span>écart <span data-h="delta">–</span> <span data-h="deltaUnit">W</span></span><span data-h="range"></span></span>
+        <span class="hud-power-lab" data-h="powerLab">${tr('Puissance 3 s')}</span>
+        <span class="hud-wo-avg" data-when="workout">${tr('moy.')} <span data-h="woAvg">–</span> W</span>
+        <span data-when="not-workout"><span data-h="pctFtp">–</span> <span data-h="pctLab">${tr('% de la FTP')}</span></span>
+        <span class="hud-wo-line" data-when="workout"><span>${tr('écart')} <span data-h="delta">–</span> <span data-h="deltaUnit">W</span></span><span data-h="range"></span></span>
       </div>
     </div>
     <div class="hud-metrics">
-      <div class="col"><span class="lab">FC<span data-h="hrZone"></span></span><span class="n" data-h="hr">–</span><span class="u">bpm</span></div>
-      <div class="col"><span class="lab">Cadence</span><span class="n" data-h="cad">–</span><span class="u" data-h="cadUnit">rpm</span></div>
-      <div class="col hud-speed"><span class="lab">Vitesse</span><span class="n" data-h="speed">–</span><span class="u">km/h</span></div>
-      <div class="col hud-balance" data-h="balanceCol" hidden><span class="lab">G / D</span><span class="n" data-h="balance">–</span><span class="u">%</span></div>
+      <div class="col"><span class="lab">${tr('FC')}<span data-h="hrZone"></span></span><span class="n" data-h="hr">–</span><span class="u">bpm</span></div>
+      <div class="col"><span class="lab">${tr('Cadence')}</span><span class="n" data-h="cad">–</span><span class="u" data-h="cadUnit">${tr('rpm')}</span></div>
+      <div class="col hud-speed"><span class="lab">${tr('Vitesse')}</span><span class="n" data-h="speed">–</span><span class="u">km/h</span></div>
+      <div class="col hud-balance" data-h="balanceCol" hidden><span class="lab">${tr('G / D')}</span><span class="n" data-h="balance">–</span><span class="u">%</span></div>
     </div>
     <div class="hud-zbar" data-h="zbar"></div>
   </section>
@@ -174,7 +175,7 @@ const TEMPLATE = `
   <section class="hud-p hud-bottom">
     <div data-when="ride" style="display:flex; align-items:center; gap:24px">
       <div class="col" style="width:120px; flex:none">
-        <span class="lab" data-h="gradeLab">Pente</span>
+        <span class="lab" data-h="gradeLab">${tr('Pente')}</span>
         <span class="n hud-grade"><span data-h="grade">–</span> <span data-h="gradeUnit">%</span></span>
       </div>
       <div class="col" style="gap:4px; width:${ROUTE_W}px; flex:none">
@@ -183,23 +184,23 @@ const TEMPLATE = `
       </div>
       <div class="col" style="gap:6px; align-items:flex-end; flex:1; min-width:0">
         <span class="hud-chip" data-h="control"></span>
-        <span class="hud-dots"><span><b data-h="dotTrainer">●</b> <span data-h="dotTrainerLab">Home trainer</span></span><span><b data-h="dotHr">●</b> Cardio</span></span>
+        <span class="hud-dots"><span><b data-h="dotTrainer">●</b> <span data-h="dotTrainerLab">${tr('Home trainer')}</span></span><span><b data-h="dotHr">●</b> ${tr('Cardio')}</span></span>
       </div>
     </div>
     <div data-when="workout" class="col" style="gap:6px">
       <div class="row hud-wo-head">
         <span class="hud-wo-name" data-h="woName"></span>
         <span class="lab" data-h="woTime"></span>
-        <span class="lab" style="white-space:nowrap">fin dans <span style="color:var(--hud-fg); font-weight:600" data-h="woLeft"></span></span>
+        <span class="lab" style="white-space:nowrap">${tr('fin dans')} <span style="color:var(--hud-fg); font-weight:600" data-h="woLeft"></span></span>
       </div>
-      <svg data-h="woSvg" width="${WO_W}" height="${WO_H}" viewBox="0 0 ${WO_W} ${WO_H}" preserveAspectRatio="none" role="img" aria-label="Profil de la séance"></svg>
+      <svg data-h="woSvg" width="${WO_W}" height="${WO_H}" viewBox="0 0 ${WO_W} ${WO_H}" preserveAspectRatio="none" role="img" aria-label="${tr('Profil de la séance')}"></svg>
     </div>
   </section>
 
-  <section class="hud-p hud-follow" id="follow" aria-label="Suivi" hidden></section>
+  <section class="hud-p hud-follow" id="follow" aria-label="${tr('Suivi')}" hidden></section>
 
   <section class="hud-p hud-message" data-h="message" role="status" hidden></section>
-  <section class="hud-p hud-junction" data-h="junction" role="group" aria-label="Carrefour" hidden></section>
+  <section class="hud-p hud-junction" data-h="junction" role="group" aria-label="${tr('Carrefour')}" hidden></section>
 </div>`;
 
 const svgEl = <K extends keyof SVGElementTagNameMap>(tag: K, attrs: Record<string, string | number>, parent?: Element) => {
@@ -231,7 +232,7 @@ function upRow(s: UpcomingStep, ftpW: number, cls: string, pace?: (w: number) =>
   }
   const frac = free ? 0 : Math.min(1, Math.max(s.fromW!, s.toW!) / (ftpW * UP_MAX));
   const v = (w: number) => (pace ? pace(w) : String(w));
-  const pw = hEl('span', 'hud-up-pw', free ? 'libre' : band ? `${v(s.fromW!)}–${v(s.toW!)}${pace ? '' : ' W'}` : ramp ? `${v(s.fromW!)}→${v(s.toW!)}` : v(s.fromW!));
+  const pw = hEl('span', 'hud-up-pw', free ? tr('libre') : band ? `${v(s.fromW!)}–${v(s.toW!)}${pace ? '' : ' W'}` : ramp ? `${v(s.fromW!)}→${v(s.toW!)}` : v(s.fromW!));
   if (!free && !ramp && !band) pw.append(hEl('small', '', pace ? '/km' : 'W'));
   pw.style.width = `calc(66px + (100% - 66px) * ${frac.toFixed(3)})`;
   const track = hEl('span', 'hud-up-track');
@@ -248,10 +249,10 @@ function upItem(it: UpcomingItem, k: number, ftpW: number, pace?: (w: number) =>
   const rows = hEl('div', 'hud-up-rows');
   rows.append(...it.steps.map((x, i) => upRow(x, ftpW, it.nextIs === i ? 'first' : '', pace)));
   const n = hEl('div', 'hud-up-x');
-  n.setAttribute('aria-label', `Répétition ${it.rep} sur ${it.reps}`);
+  n.setAttribute('aria-label', tr('Répétition {rep} sur {reps}', { rep: it.rep, reps: it.reps }));
   const b = hEl('b', '', String(it.rep));
   b.append(hEl('i', '', `/${it.reps}`));
-  n.append(hEl('small', '', 'rép.'), b);
+  n.append(hEl('small', '', tr('rép.')), b);
   g.append(rows, n);
   return g;
 }
@@ -379,18 +380,18 @@ export class RideHud {
     const mode = i.workout ? 'workout' : 'ride';
     if (this.root.dataset.mode !== mode) this.root.dataset.mode = mode;
 
-    this.text('kind', i.pending ? `Séance : ${i.pending}` : 'Sortie libre');
+    this.text('kind', i.pending ? tr('Séance : {pending}', { pending: i.pending }) : tr('Sortie libre'));
 
     // Centre : puissance et mesures du cycliste, ou allure et mesures du coureur à pied.
     const p = i.powerW;
     const run = i.run;
     const sport = run ? 'run' : 'bike';
     if (this.root.dataset.sport !== sport) this.root.dataset.sport = sport;
-    this.text('powerLab', run ? 'Allure' : `Puissance ${i.powerWindowS ?? 3} s`);
+    this.text('powerLab', run ? tr('Allure') : tr('Puissance {n} s', { n: i.powerWindowS ?? 3 }));
     this.text('powerUnit', run ? '/km' : 'W');
-    this.text('cadUnit', run ? 'pas/min' : 'rpm');
-    this.text('pctLab', run ? '% du seuil' : '% de la FTP');
-    this.text('dotTrainerLab', run ? 'Tapis' : 'Home trainer');
+    this.text('cadUnit', run ? tr('pas/min') : 'rpm');
+    this.text('pctLab', run ? tr('% du seuil') : tr('% de la FTP'));
+    this.text('dotTrainerLab', run ? tr('Tapis') : tr('Home trainer'));
     this.text('hr', i.heartRateBpm === undefined ? '–' : String(Math.round(i.heartRateBpm)));
     this.text('hrZone', i.heartRateZone ? ` · ${i.heartRateZone}` : '');
     this.text('cad', i.cadenceRpm === undefined ? '–' : String(Math.round(i.cadenceRpm)));
@@ -454,10 +455,10 @@ export class RideHud {
       panel.replaceChildren();
       const head = document.createElement('div');
       head.className = 'hud-junction-head';
-      const title = Object.assign(document.createElement('span'), { textContent: 'Carrefour' });
+      const title = Object.assign(document.createElement('span'), { textContent: tr('Carrefour') });
       const dist = document.createElement('span');
       dist.dataset.role = 'dist';
-      const hint = Object.assign(document.createElement('span'), { className: 'hud-junction-hint', textContent: '← → pour choisir' });
+      const hint = Object.assign(document.createElement('span'), { className: 'hud-junction-hint', textContent: tr('← → pour choisir') });
       hint.dataset.role = 'hint';
       head.append(title, dist, hint);
       const row = document.createElement('div');
@@ -481,13 +482,13 @@ export class RideHud {
       });
       panel.append(head, row);
     }
-    panel.querySelector<HTMLElement>('[data-role="dist"]')!.textContent = `dans ${Math.max(0, Math.round(j.distanceM / 10) * 10)} m`;
+    panel.querySelector<HTMLElement>('[data-role="dist"]')!.textContent = tr('dans {n} m', { n: Math.max(0, Math.round(j.distanceM / 10) * 10) });
     // Séance de groupe : seul le créateur choisit, et jusqu'à un peu avant le carrefour ; les autres voient la route du groupe.
     const open = !j.group || (j.group.decides && !j.group.closed);
     const hintEl = panel.querySelector<HTMLElement>('[data-role="hint"]')!;
     hintEl.toggleAttribute('data-group', !!j.group); // sur téléphone, l'indication du groupe reste dite (hud.css)
     hintEl.parentElement?.toggleAttribute('data-group', !!j.group);
-    hintEl.textContent = !j.group ? '← → pour choisir' : j.group.fixed ? 'En balade, pas de choix' : j.group.decides ? (j.group.closed ? 'Choix verrouillé' : 'Tu choisis pour le groupe') : 'Le créateur du groupe choisit';
+    hintEl.textContent = !j.group ? tr('← → pour choisir') : j.group.fixed ? tr('En balade, pas de choix') : j.group.decides ? (j.group.closed ? tr('Choix verrouillé') : tr('Tu choisis pour le groupe')) : tr('Le créateur du groupe choisit');
     panel.querySelectorAll<HTMLButtonElement>('.hud-junction-opt').forEach((b) => {
       const on = Number(b.dataset.i) === j.selected;
       b.classList.toggle('on', on);
@@ -550,7 +551,7 @@ export class RideHud {
     if (lift) return this.drawLift(lift);
     if (r.road === 'lift') {
       // Sorti de l'ascenseur : la pente et le nom du parcours reviennent.
-      this.text('gradeLab', 'Pente');
+      this.text('gradeLab', tr('Pente'));
       this.text('gradeUnit', '%');
       this.text('routeInfo', this.routeDef.name);
       r.summit.style.display = '';
@@ -572,7 +573,7 @@ export class RideHud {
     if (step !== r.step) {
       r.step = step;
       r.toSummit = nextSummitM(this.routeDef, distanceM);
-      this.text('summit', r.toSummit === undefined ? '' : `sommet dans ${fmt1(r.toSummit / 1000)} km`);
+      this.text('summit', r.toSummit === undefined ? '' : tr('sommet dans {n} km', { n: fmt1(r.toSummit / 1000) }));
     }
     const win = r.win;
     const x = win.x(distanceM);
@@ -597,29 +598,29 @@ export class RideHud {
     const r = repetitionAt(this.series!.list, s.stepIndex);
     this.text(
       'stepName',
-      r ? `${STEP_LABEL[s.step.kind]} · rép. ${r.rep} / ${r.reps}` : `${STEP_LABEL[s.step.kind]} · ${s.stepIndex + 1} / ${workout.steps.length}`,
+      r ? tr('{n} · rép. {rep} / {reps}', { n: STEP_LABEL[s.step.kind], rep: r.rep, reps: r.reps }) : `${STEP_LABEL[s.step.kind]} · ${s.stepIndex + 1} / ${workout.steps.length}`,
     );
     this.stepLeft(fmtTime(s.stepRemainingS));
     this.text('stepDone', `${fmtTime(s.stepElapsedS)} / ${fmtTime(s.step.durationS)}`);
-    this.text('stepCadence', s.step.cadenceRpm !== undefined ? `cadence ${s.step.cadenceRpm}${s.step.cadenceRpmTo !== undefined ? `–${s.step.cadenceRpmTo}` : ''} rpm` : '\u00a0');
+    this.text('stepCadence', s.step.cadenceRpm !== undefined ? tr('cadence {rpm} rpm', { rpm: `${s.step.cadenceRpm}${s.step.cadenceRpmTo !== undefined ? `–${s.step.cadenceRpmTo}` : ''}` }) : '\u00a0');
     const targetCenterW = band ? (s.targetRangeW!.fromW + s.targetRangeW!.toW) / 2 : s.targetW;
     const z = zoneLabel(targetCenterW ?? p ?? 0, ftpW);
     const prog = this.node('stepProg');
     prog.style.width = `${Math.min(100, (s.stepElapsedS / (s.step.durationS || 1)) * 100)}%`;
     prog.dataset.z = z.id;
 
-    this.text('target', free ? 'libre' : band ? `${s.targetRangeW!.fromW}–${s.targetRangeW!.toW}` : String(s.targetW));
+    this.text('target', free ? tr('libre') : band ? `${s.targetRangeW!.fromW}–${s.targetRangeW!.toW}` : String(s.targetW));
     this.node('targetUnit').hidden = free;
     this.node('target').dataset.z = free ? '' : z.id;
     this.node('target').classList.toggle('long', band);
     this.zone('woZone', free && p === undefined ? '' : z.id, free && p === undefined ? '–' : z.label);
     const delta = band && p !== undefined
-      ? p < s.targetRangeW!.fromW ? signed(p - s.targetRangeW!.fromW) : p > s.targetRangeW!.toW ? signed(p - s.targetRangeW!.toW) : 'dans la plage'
+      ? p < s.targetRangeW!.fromW ? signed(p - s.targetRangeW!.fromW) : p > s.targetRangeW!.toW ? signed(p - s.targetRangeW!.toW) : tr('dans la plage')
       : free || p === undefined ? '–' : signed(p - s.targetW!);
     this.text('delta', delta);
     this.node('deltaUnit').hidden = band && p !== undefined && p >= s.targetRangeW!.fromW && p <= s.targetRangeW!.toW;
-    this.text('range', free ? 'palier libre' : band ? `cible ${s.targetRangeW!.fromW}–${s.targetRangeW!.toW} W` : `plage ${Math.round(s.targetW! * (1 - TARGET_BAND))}–${Math.round(s.targetW! * (1 + TARGET_BAND))} W`);
-    this.text('woChip', band ? 'PLAGE' : 'ERG');
+    this.text('range', free ? tr('palier libre') : band ? tr('cible {fromW}–{toW} W', { fromW: s.targetRangeW!.fromW, toW: s.targetRangeW!.toW }) : tr('plage {n}–{n2} W', { n: Math.round(s.targetW! * (1 - TARGET_BAND)), n2: Math.round(s.targetW! * (1 + TARGET_BAND)) }));
+    this.text('woChip', band ? tr('PLAGE') : 'ERG');
     this.node('woChip').hidden = free;
     this.band.hidden = free;
     if (band) {
@@ -649,13 +650,13 @@ export class RideHud {
     const fresh = this.series?.workout !== workout;
     if (fresh) this.series = { workout, list: findSeries(workout.steps) };
     const r = repetitionAt(this.series!.list, s.stepIndex);
-    this.text('stepName', r ? `${STEP_LABEL[s.step.kind]} · rép. ${r.rep} / ${r.reps}` : `${STEP_LABEL[s.step.kind]} · ${s.stepIndex + 1} / ${workout.steps.length}`);
+    this.text('stepName', r ? tr('{n} · rép. {rep} / {reps}', { n: STEP_LABEL[s.step.kind], rep: r.rep, reps: r.reps }) : `${STEP_LABEL[s.step.kind]} · ${s.stepIndex + 1} / ${workout.steps.length}`);
     const left = runStepLeft(s);
     this.stepLeft(left.left);
     this.text('stepDone', left.done);
     const target = s.targetSpeedMs;
     const free = target === undefined;
-    this.text('stepCadence', free ? 'à ton allure' : `bande à ${kmh(target)}`);
+    this.text('stepCadence', free ? tr('à ton allure') : tr('bande à {target}', { target: kmh(target) }));
     const thr = thresholdSpeedMs(thresholdPace);
     const ratio = free ? undefined : target / thr;
     const zid = ratio === undefined ? '' : runZoneOf(ratio);
@@ -663,7 +664,7 @@ export class RideHud {
     const prog = this.node('stepProg');
     prog.style.width = `${Math.min(100, (s.stepElapsedS / (s.step.durationS || 1)) * 100)}%`;
     prog.dataset.z = zid;
-    this.text('target', free ? 'libre' : paceOf(target));
+    this.text('target', free ? tr('libre') : paceOf(target));
     this.text('targetUnit', '/km');
     this.node('targetUnit').hidden = free;
     this.node('target').dataset.z = zid;
@@ -673,7 +674,7 @@ export class RideHud {
     this.text('delta', gap === undefined ? '–' : signed(gap));
     this.text('deltaUnit', 's/km');
     this.node('deltaUnit').hidden = gap === undefined;
-    this.text('range', free ? 'palier libre' : `plage ${paceOf(target * (1 + RUN_BAND))}–${paceOf(target * (1 - RUN_BAND))}`);
+    this.text('range', free ? tr('palier libre') : tr('plage {n}–{n2}', { n: paceOf(target * (1 + RUN_BAND)), n2: paceOf(target * (1 - RUN_BAND)) }));
     this.node('woChip').hidden = true;
     this.band.hidden = free;
     if (ratio !== undefined) {
@@ -697,8 +698,8 @@ export class RideHud {
   private drawUpcoming(s: WorkoutState, ftpW: number, intensity: number, fresh: boolean, run?: { pace: (w: number) => string; zoneFn: (f: number) => Exclude<Zone, 'free'> }) {
     const { workout, list: series } = this.series!;
     const { items, rest } = upcoming(workout.steps, series, s.stepIndex, ftpW, intensity, this.upMax, run?.zoneFn);
-    this.text('upTitle', items.length ? 'À suivre' : 'Dernier palier');
-    this.text('upInfo', `${rest > 0 ? `+ ${rest} · ` : ''}fin dans ${fmtTime(s.totalS - s.elapsedS)}`);
+    this.text('upTitle', items.length ? tr('À suivre') : tr('Dernier palier'));
+    this.text('upInfo', `${rest > 0 ? `+ ${rest} · ` : ''}${tr('fin dans {time}', { time: fmtTime(s.totalS - s.elapsedS) })}`);
     const key = `${s.stepIndex}|${ftpW}|${intensity}|${this.upMax}`;
     if (!fresh && key === this.upKey) return;
     const animate = !fresh && this.upKey.split('|')[0] !== String(s.stepIndex);

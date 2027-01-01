@@ -1,3 +1,4 @@
+import { tr } from '../../shared/i18n/tr';
 import { byId as $ } from '../shared/dom';
 
 /**
@@ -22,12 +23,12 @@ export function setupHomeStyle(toggle: () => void): (classic: boolean) => void {
 
   return (classic) => {
     document.documentElement.dataset.home = classic ? 'classic' : 'garage';
-    label.textContent = classic ? 'Le garage' : 'Ancien menu';
-    button.setAttribute('aria-label', classic ? 'Revenir au garage' : 'Revenir à l’ancien menu');
+    label.textContent = classic ? tr('Le garage') : tr('Ancien menu');
+    button.setAttribute('aria-label', classic ? tr('Revenir au garage') : tr('Revenir à l’ancien menu'));
     if (classic === shown) return;
     shown = classic;
     seances.classList.toggle('home-kicker', classic);
-    seances.textContent = classic ? 'Séances' : 'Ta séance';
+    seances.textContent = classic ? tr('Séances') : tr('Ta séance');
     if (classic) {
       text.append($('home-desc'), $('home-credit'));
       trip.before(text, nav);

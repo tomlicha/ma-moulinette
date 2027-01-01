@@ -1,6 +1,7 @@
 import { fitGestureOf, type FitGesture } from '../domain/garage/fit';
+import { pressBuy } from '../domain/progress/credits/wallet';
 import { pageCount, type ClosetContent } from '../domain/progress/wardrobe/closet-content';
-import { slotsOf, type Paints, type Slot, type WardrobeSport } from '../domain/progress/wardrobe/pieces';
+import { slotsOf, type Paints, type Piece, type Slot, type WardrobeSport } from '../domain/progress/wardrobe/pieces';
 import { kitsOf, tryOn, type Wardrobe } from '../domain/progress/wardrobe/wardrobe';
 import type { Figure } from '../shared/figure';
 import type { DressState, WardrobeSignals } from './dressing-state';
@@ -11,6 +12,8 @@ export interface ClosetAccess {
   current(): Wardrobe;
   wear(slot: Slot, pieceId: string | undefined): void;
   choose(level: number, pieceId: string): void;
+  /** Achète une pièce de la boutique et la porte, si les gouttes suffisent. */
+  buy(pieceId: string): void;
   chooseFigure(f: Figure): void;
 }
 
@@ -28,7 +31,8 @@ const onBike = (slot: Slot): boolean => fitGestureOf(slot) === null;
 /**
  * Le vestiaire du garage (docs/superpowers/specs/2026-12-15-vestiaire-garage-design.md) : il s'avance devant la penderie,
  * la caméra vient à lui (ou au vélo pour un cadre, une selle…), le panneau montre la tenue ; une pièce portée lui fait
- * faire un geste ; une pièce offerte s'essaie sans s'enregistrer ; fermer rend tout comme avant.
+ * faire un geste ; une pièce offerte ou à vendre s'essaie sans s'enregistrer ; on achète en deux touchers ; fermer rend
+ * tout comme avant.
  */
 export class GarageDressing implements WardrobeSignals {
   private open_ = false;
@@ -36,6 +40,7 @@ export class GarageDressing implements WardrobeSignals {
   private slot_: Slot = 'jersey';
   private page_ = 0;
   private trying: string | undefined;
+  private confirming = false;
   private focus: 'rider' | 'bike' = 'rider';
   private spun = 0;
 
@@ -57,6 +62,7 @@ export class GarageDressing implements WardrobeSignals {
     this.slot_ = 'jersey';
     this.page_ = 0;
     this.trying = undefined;
+    this.confirming = false;
     this.focus = 'rider';
     this.deps.stage.dress();
     this.show();
@@ -87,7 +93,8 @@ export class GarageDressing implements WardrobeSignals {
     if (!this.open_) return;
     const c = this.deps.closet.content();
     if (this.mode === 'choice' && !c.pending) this.mode = 'outfit';
-    if (this.trying && (this.mode !== 'choice' || !c.pending?.offer.some((p) => p.id === this.trying))) this.dropTrial();
+    const triable = this.mode === 'choice' ? (c.pending?.offer ?? []) : c.shop;
+    if (this.trying && !triable.some((p) => p.id === this.trying)) this.dropTrial();
     // Un essai encore possible se repeint sur la tenue enregistrée, qui a pu changer ailleurs.
     else if (this.trying) this.deps.view.dressTrial(kitsOf(tryOn(this.deps.closet.current(), this.trying, c.sport)));
     if (!slotsOf(c.sport).includes(this.slot_)) this.slot_ = 'jersey';
@@ -96,6 +103,8 @@ export class GarageDressing implements WardrobeSignals {
   }
 
   slot(slot: Slot): void {
+    this.confirming = false;
+    if (slot !== this.slot_) this.dropTrial();
     this.slot_ = slot;
     this.page_ = 0;
     this.look(onBike(slot) ? 'bike' : 'rider');
@@ -103,6 +112,7 @@ export class GarageDressing implements WardrobeSignals {
   }
 
   wear(slot: Slot, pieceId: string | undefined): void {
+    this.dropTrial(); // l'essai cacherait la pièce qu'on vient de mettre
     this.deps.closet.wear(slot, pieceId);
     this.gesture(slot);
     this.show();
@@ -110,12 +120,14 @@ export class GarageDressing implements WardrobeSignals {
 
   page(delta: -1 | 1): void {
     const c = this.deps.closet.content();
-    this.page_ = Math.max(0, Math.min(this.page_ + delta, pageCount(c.owned, this.slot_, c.record) - 1));
+    this.confirming = false;
+    this.page_ = Math.max(0, Math.min(this.page_ + delta, pageCount(c.owned, this.slot_, c.record, c.shop) - 1));
     this.show();
   }
 
   choice(): void {
     if (!this.deps.closet.content().pending) return;
+    this.dropTrial();
     this.mode = 'choice';
     this.show();
   }
@@ -124,10 +136,29 @@ export class GarageDressing implements WardrobeSignals {
     const c = this.deps.closet.content();
     const piece = c.pending?.offer.find((p) => p.id === pieceId);
     if (this.mode !== 'choice' || !piece) return;
-    this.trying = pieceId;
-    this.deps.view.dressTrial(kitsOf(tryOn(this.deps.closet.current(), pieceId, c.sport)));
-    this.look(onBike(piece.slot) ? 'bike' : 'rider');
-    this.gesture(piece.slot);
+    this.wearTrial(piece, c.sport);
+  }
+
+  shop(pieceId: string): void {
+    const c = this.deps.closet.content();
+    const piece = c.shop.find((p) => p.id === pieceId);
+    if (this.mode !== 'outfit' || !piece) return;
+    this.confirming = false;
+    this.wearTrial(piece, c.sport);
+  }
+
+  buy(pieceId: string): void {
+    if (this.trying !== pieceId) return;
+    const c = this.deps.closet.content();
+    const price = c.shop.find((p) => p.id === pieceId)?.price;
+    if (price === undefined) return;
+    // Le solde a pu baisser depuis le premier toucher (un autre appareil) : on le revoit avant d'acheter.
+    const press = pressBuy(this.confirming, price, c.balance);
+    this.confirming = press.armed;
+    if (press.buy) {
+      this.deps.closet.buy(pieceId);
+      this.dropTrial();
+    }
     this.show();
   }
 
@@ -151,6 +182,7 @@ export class GarageDressing implements WardrobeSignals {
   }
 
   figure(f: Figure): void {
+    this.confirming = false;
     this.deps.closet.chooseFigure(f);
     this.show();
   }
@@ -177,7 +209,16 @@ export class GarageDressing implements WardrobeSignals {
     if (g) this.deps.stage.fit(g);
   }
 
+  private wearTrial(piece: Piece, sport: WardrobeSport): void {
+    this.trying = piece.id;
+    this.deps.view.dressTrial(kitsOf(tryOn(this.deps.closet.current(), piece.id, sport)));
+    this.look(onBike(piece.slot) ? 'bike' : 'rider');
+    this.gesture(piece.slot);
+    this.show();
+  }
+
   private dropTrial(): void {
+    this.confirming = false;
     if (this.trying === undefined) return;
     this.trying = undefined;
     this.deps.view.dressTrial(undefined);
@@ -186,6 +227,6 @@ export class GarageDressing implements WardrobeSignals {
   private show(): void {
     if (!this.open_) return;
     const content = this.deps.closet.content();
-    this.deps.panel.show({ mode: this.mode, slot: this.slot_, page: this.page_, trying: this.trying, content });
+    this.deps.panel.show({ mode: this.mode, slot: this.slot_, page: this.page_, trying: this.trying, confirming: this.confirming, content });
   }
 }
