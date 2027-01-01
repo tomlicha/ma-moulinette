@@ -6,6 +6,8 @@ export type UpdateState = 'none' | 'ready' | 'applying';
 
 /** Entre deux recherches de nouvelle version : les retours sur l'onglet ne mitraillent pas le serveur. */
 const MIN_CHECK_GAP_MS = 10 * 60_000;
+/** Après une recherche, quand relire l'inscription : le temps qu'une version annoncée par aucun évènement finisse de s'installer. */
+const LOOK_AGAIN_MS = [5_000, 30_000, 60_000, 120_000];
 /** Attente de la prise de relais de la nouvelle version avant de tout purger. */
 const TAKEOVER_WAIT_MS = 3000;
 
@@ -57,6 +59,17 @@ export class AppUpdater extends TypedEmitter<{ change: [UpdateState] }> {
       await this.deps.port.check();
     } catch {
       // hors ligne ou serveur injoignable : la prochaine occasion réessaiera
+    }
+    // Même sans réseau : une version a pu s'installer avant la coupure.
+    for (const ms of LOOK_AGAIN_MS) this.deps.later(() => void this.look(), ms);
+    await this.look();
+  }
+
+  private async look(): Promise<void> {
+    try {
+      await this.deps.port.look();
+    } catch {
+      // inscription illisible : la prochaine relecture réessaiera
     }
   }
 

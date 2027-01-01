@@ -110,6 +110,7 @@ function traceServiceWorker() {
     return register(...args).then((reg) => {
       const now = () => `installing=${reg.installing?.state} waiting=${reg.waiting?.state} contrôleur=${!!container.controller}`;
       say(`inscrit : ${now()}`);
+      window.__reg = reg; // l'objet que l'application a en main
       const followed = new WeakSet();
       const follow = () => {
         const worker = reg.installing;
@@ -140,7 +141,7 @@ async function pageState() {
   for (const name of await caches.keys()) urls.push(...(await (await caches.open(name)).keys()).map((r) => new URL(r.url).pathname));
   const chunk = urls.find((u) => /\/update-invite-[^/]+\.js$/.test(u));
   const imported = chunk ? await import(chunk).then(() => 'importé', (e) => String(e)) : 'absent du cache';
-  return { dialog: dialog.innerHTML.length, open: dialog.open, hash: location.hash, waiting: !!reg?.waiting, chip: !document.getElementById('home-update-chip').hidden, blocking, sw: window.__sw, chunk, imported, sheets };
+  return { dialog: dialog.innerHTML.length, open: dialog.open, hash: location.hash, waiting: !!reg?.waiting, chip: !document.getElementById('home-update-chip').hidden, blocking, sw: window.__sw, atStart: window.__reg && { same: window.__reg === reg, waiting: !!window.__reg.waiting, installing: !!window.__reg.installing }, chunk, imported, sheets };
 }
 
 module.exports = async function update({ browser }) {
