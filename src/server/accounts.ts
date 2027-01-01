@@ -33,10 +33,13 @@ const OAUTH_TTL_S = 600;
 export const NATIVE_RETURN = 'moulinette://auth';
 const TICKET_TTL_S = 120;
 export const NAME_MAX = 32;
+/** En dessous, un code se devinerait : la démonstration reste fermée. */
+export const DEMO_CODE_MIN = 16;
+const DEMO_NAME = 'Coureur démo';
 
 export type { User };
 
-export type Provider = 'strava' | 'dev';
+export type Provider = 'strava' | 'dev' | 'demo';
 
 export interface AccountStore {
   userByIdentity(provider: Provider, subject: string): Promise<User | undefined>;
@@ -78,6 +81,11 @@ export interface AccountOptions {
   publicOrigin?: string;
   /** Connexion sans Strava, par simple nom : pour le développement local seulement, jamais en ligne. */
   devLogin?: boolean;
+  /**
+   * Code du compte de démonstration (vérification App Store, secret `DEMO_LOGIN_CODE`) : il ouvre un compte sans Strava,
+   * que les autres coureurs ne voient jamais. Absent ou de moins de `DEMO_CODE_MIN` caractères : pas de démonstration.
+   */
+  demoCode?: string | undefined;
   fetch?: Fetch;
   /** Secondes epoch. */
   now?: () => number;
@@ -178,6 +186,7 @@ export function createAccounts(opts: AccountOptions) {
   const cfg: ClientConfig | undefined =
     opts.clientId && opts.clientSecret ? { clientId: opts.clientId, clientSecret: opts.clientSecret } : undefined;
   const { store } = opts;
+  const demoCode = (opts.demoCode?.length ?? 0) >= DEMO_CODE_MIN ? opts.demoCode : undefined;
 
   const originOf = (req: Request) => opts.publicOrigin?.replace(/\/$/, '') ?? new URL(req.url).origin;
 
@@ -330,7 +339,7 @@ export function createAccounts(opts: AccountOptions) {
 
     if (route === 'me' && req.method === 'GET') {
       const user = await userOf(req);
-      const methods = { strava: !!cfg, dev: !!opts.devLogin };
+      const methods = { strava: !!cfg, dev: !!opts.devLogin, ...(demoCode ? { demo: true } : {}) };
       const adoptDevice = !!user && (await adoptsDevice(user.id, url.searchParams));
       const renewed = user && (await renewedCookie(req));
       // 200 même sans session : ne pas être connecté est un état normal, pas une erreur (et la console reste propre).
@@ -384,6 +393,16 @@ export function createAccounts(opts: AccountOptions) {
       const token = readCookie(req, SESSION_COOKIE);
       if (token) await store.deleteSession(await sha256Hex(token));
       return json({ signedIn: false }, 200, { 'set-cookie': cookie(SESSION_COOKIE, '', 0) });
+    }
+
+    if (route === 'demo-login') {
+      if (!demoCode) return json({ error: 'not_found' }, 404);
+      if (!mutating(req)) return json({ error: 'forbidden' }, 403);
+      const body = (await req.json().catch(() => ({}))) as { code?: unknown };
+      if (typeof body.code !== 'string' || !safeEqual(body.code.trim(), demoCode)) return json({ error: 'invalid_code' }, 403);
+      // Un seul compte : supprimé par « Mes données », il renaît au code suivant.
+      const user = (await store.userByIdentity('demo', 'review')) ?? (await store.createUser('demo', 'review', DEMO_NAME, true));
+      return json({ user: { ...user, demo: true } }, 200, { 'set-cookie': await openSession(user.id) });
     }
 
     if (route === 'dev-login') {

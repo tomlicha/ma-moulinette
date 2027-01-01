@@ -1,3 +1,4 @@
+import { locale } from '../../shared/i18n/tr';
 import { byId } from '../shared/dom';
 
 /** La bande d'un tapis simulé : ce qu'il faut pour en régler la vitesse. */
@@ -10,7 +11,7 @@ export interface Belt {
 export const beltLabel = (kmh: number): string => {
   if (!(kmh > 0)) return '0 km/h · à l’arrêt';
   const secPerKm = Math.round(3600 / kmh);
-  return `${kmh.toLocaleString('fr-CA', { maximumFractionDigits: 1 })} km/h · ${Math.floor(secPerKm / 60)}:${String(secPerKm % 60).padStart(2, '0')} /km`;
+  return `${kmh.toLocaleString(locale(), { maximumFractionDigits: 1 })} km/h · ${Math.floor(secPerKm / 60)}:${String(secPerKm % 60).padStart(2, '0')} /km`;
 };
 
 let current: Belt | undefined;

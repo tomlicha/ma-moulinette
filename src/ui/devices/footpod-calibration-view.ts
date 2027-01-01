@@ -1,8 +1,9 @@
+import { decimalMark } from '../../shared/i18n/tr';
 import { boundedFactor, calibrationFromPaces, NO_CALIBRATION } from '../../domain/run/calibration';
 import { formatPace, parsePace } from '../../domain/run/pace';
 import './footpod-calibration.css';
 
-const written = (f: number) => f.toFixed(3).replace('.', ',');
+const written = (f: number) => decimalMark(f.toFixed(3));
 
 export interface FootpodCalibrationDialog {
   open(name: string, factor: number): void;

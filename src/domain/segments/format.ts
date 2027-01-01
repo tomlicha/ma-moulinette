@@ -1,6 +1,7 @@
+import { decimalMark } from '../../shared/i18n/tr';
 import { segmentGradePct, segmentLengthM, type Segment } from './catalog';
 
-const decimal = (n: number) => n.toFixed(1).replace('.', ',').replace('-', '−');
+const decimal = (n: number) => decimalMark(n.toFixed(1)).replace('-', '−');
 
 /** « 1,3 km » ou « 380 m ». */
 export const formatLength = (m: number): string => (m >= 1000 ? `${decimal(m / 1000)} km` : `${Math.round(m)} m`);

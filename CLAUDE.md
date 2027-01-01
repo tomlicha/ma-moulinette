@@ -18,6 +18,10 @@ L'écran « Nouveautés » (carte après une mise à jour, journal sur l'accueil
 - **Pas d'entrée** pour : refonte interne (découpage du code, `main.ts`, classes extraites), tests, CI, déploiement, outillage, docs, dépendances, correction que personne n'aurait remarquée, performance qui ne se sent pas. Test : *un cycliste qui n'a jamais vu le code s'en apercevrait-il ?* Sinon, aucune entrée.
 - Dis-le dans ton compte rendu : « entrée de nouveauté ajoutée : … », ou « pas d'entrée : changement interne ». `npx vitest run src/domain/whatsnew` (depuis PowerShell) vérifie l'ordre, les ids, les champs, et refuse le jargon de développeur.
 
+## Langues : tout texte visible passe par `tr`
+
+L'application s'ouvre à l'anglais, puis à l'allemand et à l'espagnol ([design](docs/superpowers/specs/2026-12-31-langues-design.md)). **Tout nouveau texte que le cycliste lit** s'écrit en français dans `tr('…')` ou `trn(n, '…', '…')` ([`src/shared/i18n/tr.ts`](src/shared/i18n/tr.ts)), en toutes lettres (valeurs en `{nom}`), et sa traduction anglaise va dans `src/shared/i18n/en.json` : `tools/i18n/complete.test.ts` échoue sinon. Dates, heures et nombres : `locale()` et `decimalMark()`, jamais `'fr-FR'`.
+
 ## Design : itérer avant de montrer
 
 Pour tout travail d’apparence (modèles 3D, écrans, icônes, illustrations), suivre le skill [`design-iteratif`](.claude/skills/design-iteratif/SKILL.md) : captures de près sous plusieurs angles, comparaison à la référence, corrections répétées jusqu’à un résultat satisfaisant, puis seulement le montrer.

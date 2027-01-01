@@ -1,3 +1,4 @@
+import { decimalMark } from '../../shared/i18n/tr';
 import { DEFAULT_RIDER } from './physics';
 
 /** Bornes des réglages du coureur : la fiche les impose à la saisie, la synchronisation à la réception. */
@@ -13,7 +14,7 @@ export const RUN_CALIBRATION_LIMITS = { min: 0.8, max: 1.2 } as const;
 export const DEFAULT_THRESHOLD_PACE_S_PER_KM = 300;
 
 /** Rapport puissance / masse, à la française : « 2,95 ». */
-export const wattsPerKg = (ftpW: number, massKg: number): string => (ftpW / massKg).toFixed(2).replace('.', ',');
+export const wattsPerKg = (ftpW: number, massKg: number): string => decimalMark((ftpW / massKg).toFixed(2));
 
 /** Ramène une saisie dans les bornes, arrondie ; une saisie illisible redonne `fallback`. */
 export function clampValue(raw: number, min: number, max: number, fallback: number): number {

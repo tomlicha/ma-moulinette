@@ -18,6 +18,8 @@ export interface Methods {
   strava: boolean;
   /** Connexion par simple nom (développement local). */
   dev: boolean;
+  /** Compte de démonstration ouvert par un code (vérification App Store). Absent : non. */
+  demo?: boolean;
 }
 
 export type AccountState =
@@ -83,6 +85,9 @@ export const logout = (f: Fetch = fetch) => post<unknown>('logout', {}, f).then(
 
 /** Connexion de développement, par simple nom. */
 export const devLogin = (name: string, f: Fetch = fetch) => post<{ user: User }>('dev-login', { name }, f).then((r) => r.user);
+
+/** Compte de démonstration, par son code. */
+export const demoLogin = (code: string, f: Fetch = fetch) => post<{ user: User }>('demo-login', { code }, f).then((r) => r.user);
 
 /** Ouvre une session d'authentification système et rend l'adresse de retour (plugin de la coquille native). */
 export type SystemAuth = (o: { url: string; callbackScheme: string }) => Promise<{ url: string }>;

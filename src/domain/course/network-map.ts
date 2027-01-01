@@ -1,3 +1,4 @@
+import { locale } from '../../shared/i18n/tr';
 import { LabelPlacer, type LabelSpot } from './map-labels';
 import type { CourseDef, CourseLeg, Edge, Landmark, NodeDef, RoadNetwork, SiteModel } from './network';
 
@@ -40,7 +41,7 @@ const textWidth = (s: string, size: number, em: number) => s.length * size * em;
 
 const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 const n1 = (v: number) => (Math.round(v * 10) / 10).toString();
-const fr = (v: number, digits = 1) => v.toLocaleString('fr-FR', { minimumFractionDigits: digits, maximumFractionDigits: digits });
+const fr = (v: number, digits = 1) => v.toLocaleString(locale(), { minimumFractionDigits: digits, maximumFractionDigits: digits });
 
 interface Pt {
   x: number;

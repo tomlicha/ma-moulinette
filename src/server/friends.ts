@@ -37,6 +37,7 @@ export function createFriends(accounts: Accounts, store: FriendStore, now: () =>
     if (req.method === 'POST' && !accounts.mutating(req)) return json({ error: 'forbidden' }, 403);
     const user = await accounts.userOf(req);
     if (!user) return json({ error: 'not_signed_in' }, 401);
+    if (user.demo) return json({ error: 'demo_account' }, 403);
 
     if (req.method === 'POST') {
       const text = await req.text();

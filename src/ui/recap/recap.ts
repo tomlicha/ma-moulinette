@@ -1,3 +1,4 @@
+import { decimalMark, locale } from '../../shared/i18n/tr';
 import '@fontsource/barlow/500.css';
 import '@fontsource/barlow/600.css';
 import '@fontsource/barlow/700.css';
@@ -198,8 +199,8 @@ const TEMPLATE = `
 </div>`;
 
 const fmtNum = (x: number | undefined, digits = 0) =>
-  x === undefined ? '–' : x.toLocaleString('fr-FR', { minimumFractionDigits: digits, maximumFractionDigits: digits });
-const fmtClock = (ms: number) => new Date(ms).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
+  x === undefined ? '–' : x.toLocaleString(locale(), { minimumFractionDigits: digits, maximumFractionDigits: digits });
+const fmtClock = (ms: number) => new Date(ms).toLocaleTimeString(locale(), { hour: '2-digit', minute: '2-digit' });
 
 /** « Strava », « Strava et Nolio », « Strava, intervals.icu et Nolio ». */
 const listed = (names: string[]) => (names.length > 1 ? `${names.slice(0, -1).join(', ')} et ${names.at(-1)}` : names[0] ?? '');
@@ -300,7 +301,7 @@ export function setupRecap(dialog: HTMLDialogElement, actions: RecapActions) {
   }
 
   /** « Étalonner », ou le coefficient que cet écran vient de retenir. */
-  const showFactor = (factor?: number) => (calibOpen.textContent = factor ? `Étalonné × ${factor.toFixed(3).replace('.', ',')}` : 'Étalonner');
+  const showFactor = (factor?: number) => (calibOpen.textContent = factor ? `Étalonné × ${decimalMark(factor.toFixed(3))}` : 'Étalonner');
 
   const closeCalibration = () => sheet?.close();
 
@@ -573,7 +574,7 @@ export function setupRecap(dialog: HTMLDialogElement, actions: RecapActions) {
     const any = c.summary;
     set('eyebrow', c.eyebrow);
     set('title', c.title);
-    const day = new Date(c.startMs).toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' });
+    const day = new Date(c.startMs).toLocaleDateString(locale(), { weekday: 'long', day: 'numeric', month: 'long' });
     // En sortie libre, le titre est déjà le parcours : on ne le répète pas.
     set('when', [c.place !== c.title ? c.place : '', day, fmtClock(c.startMs)].filter(Boolean).join(' · '));
     labelFor(isRunSummary(any) ? 'run' : 'bike');

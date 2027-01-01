@@ -1,3 +1,4 @@
+import { decimalMark } from '../../shared/i18n/tr';
 import { formatPace, parsePace, speedFromPace } from '../run/pace';
 import { PACE_ZONES } from '../run/pace-zones';
 import type { Sport, WorkoutStep } from './model';
@@ -44,7 +45,7 @@ export interface IntensityScale {
   readonly thresholdPaceSPerKm?: number;
 }
 
-const kmh = (speedMs: number) => `${(speedMs * 3.6).toFixed(1).replace('.', ',')} km/h`;
+const kmh = (speedMs: number) => `${decimalMark((speedMs * 3.6).toFixed(1))} km/h`;
 
 /** Échelle d'une séance à vélo, pour une FTP en W. */
 export function rideScale(ftpW: number): IntensityScale {
@@ -128,7 +129,7 @@ export function formatDistance(m: number): string {
   if (r < 1000) return `${r} m`;
   if (r === 1000) return '1 000 m';
   const km = Math.round(r / 100) / 10;
-  return `${String(km).replace('.', ',')} km`;
+  return `${decimalMark(String(km))} km`;
 }
 
 /** Pas d'une distance, en m : au bouton +/−, au clavier. */
@@ -149,4 +150,4 @@ export function estimatedDistanceM(steps: readonly WorkoutStep[], thresholdPaceS
 }
 
 /** « ≈ 8,1 km » : une distance estimée, au dixième de kilomètre. */
-export const formatKm = (m: number) => `${(Math.round(m / 100) / 10).toFixed(1).replace('.', ',')} km`;
+export const formatKm = (m: number) => `${decimalMark((Math.round(m / 100) / 10).toFixed(1))} km`;
