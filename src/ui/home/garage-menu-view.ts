@@ -35,7 +35,10 @@ export class GarageMenuView {
       const sign = signs[entry];
       b.setAttribute('aria-label', menuLabel(entry, sign));
       b.toggleAttribute('data-dot', !!sign.dot);
-      b.querySelector('i')!.textContent = sign.badge ?? '';
+      if (sign.tone) b.dataset.tone = sign.tone;
+      // N'écrit que ce qui change : Safari perd le clic d'un bouton dont le texte est réécrit pendant l'appui.
+      const i = b.querySelector('i')!;
+      if (i.textContent !== (sign.badge ?? '')) i.textContent = sign.badge ?? '';
     }
     this.settings.querySelector('[data-row="news"]')!.toggleAttribute('data-dot', facts.news);
   }

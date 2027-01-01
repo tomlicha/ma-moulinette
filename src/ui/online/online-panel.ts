@@ -1,3 +1,4 @@
+import { tr } from '../../shared/i18n/tr';
 import './online.css';
 import type { Workout } from '../../domain/workout/model';
 import type { GroupMember, GroupState, GroupSummary, OnlineRider } from '../../infra/net/group-protocol';
@@ -57,7 +58,7 @@ const STILL: LobbyLive = { riding: new Set(), leading: false, active: false };
 const TEMPLATE = `
 <aside class="op-panel">
   <header class="op-head">
-    <h2 id="op-title" class="op-title">Rouler avec d’autres</h2>
+    <h2 id="op-title" class="op-title" data-o="title"></h2>
     <button class="op-close" type="button" data-o="close" aria-label="Fermer">${ICON_CLOSE}</button>
   </header>
   <div class="op-scroll" data-o="scroll">
@@ -137,6 +138,9 @@ export function setupOnlinePanel(
   dialog.innerHTML = TEMPLATE;
   const o = <T extends HTMLElement = HTMLElement>(key: string) => dialog.querySelector<T>(`[data-o="${key}"]`)!;
 
+  /** On y vient par « Amis » ; une fois dans un groupe, c'est sa salle d'attente. */
+  const title = (inGroup: boolean) => (o('title').textContent = inGroup ? tr('Rouler avec d’autres') : tr('Amis'));
+  title(false);
   const q = o<HTMLInputElement>('q');
   const delay = o<HTMLSelectElement>('delay');
   const createBtn = o<HTMLButtonElement>('create');
@@ -209,6 +213,7 @@ export function setupOnlinePanel(
     const inGroup = group !== undefined;
     o('lobby').hidden = !inGroup;
     o('browse').hidden = inGroup;
+    title(inGroup);
     if (!group) return;
     o('lobby-name').textContent = group.name;
     const g = group;

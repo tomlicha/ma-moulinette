@@ -261,7 +261,7 @@ module.exports = async function garage({ browser, url }) {
 
   // Le menu du haut : chaque entrée ouvre ce qu'ouvre son objet, puis reprend le focus.
   const scene3d = await page.evaluate(() => document.querySelector('.home').dataset.garage === 'ready');
-  await steps.mark('menu au repos', { menu: 'friends,challenges,records,outfit,me,settings', menuNames: /^Amis.* ; Défis ; Records ; Tenue.* ; Moi.* ; Réglages/, menuFits: true, oldChips: '', ...(scene3d ? { tagsShown: 0 } : {}) });
+  await steps.mark('menu au repos', { menu: 'friends,challenges,records,outfit,me,settings', menuNames: /^Amis : (hors ligne|en ligne[^;]*) ; Défis ; Records ; Tenue.* ; Moi.* ; Réglages/, menuFits: true, oldChips: '', ...(scene3d ? { tagsShown: 0 } : {}) });
   const entry = async (name, opened, expected) => {
     await page.locator(`[data-menu="${name}"]`).click();
     await opened();
@@ -271,9 +271,8 @@ module.exports = async function garage({ browser, url }) {
     await sleep(400);
     await steps.mark(`menu : ${name}, refermé`, { open: '', dialog: '', wall: false, menuFocus: name });
   };
-  // Au garage, « Amis » mène au mur des sorties ; sans la scène 3D, au panneau.
-  if (scene3d) await entry('friends', () => waitFor(() => !!document.querySelector('.home[data-wall] #garage-wall .wall-bar:not([hidden])'), undefined, 30_000), { wall: true, dialog: '' });
-  else await entry('friends', () => waitFor(() => !!document.querySelector('#calendar-panel[open]') && document.querySelector('.cal-panel').getAnimations().length === 0, undefined, 30_000), { dialog: /calendar-panel/ });
+  // « Amis » : la liste des coureurs en ligne, sans détour par le mur des sorties, avec ou sans la scène 3D.
+  await entry('friends', () => waitFor(() => !!document.getElementById('online-panel')?.open && document.getElementById('op-title').textContent === 'Amis', undefined, 30_000), { wall: false, dialog: /online-panel/ });
   if (scene3d) {
     await entry('challenges', () => panelSettled('garage-showcase'), { open: 'garage-showcase', menu: '' });
     await entry('outfit', () => panelSettled('garage-wardrobe'), { open: 'garage-wardrobe', menu: '' });
@@ -299,14 +298,14 @@ module.exports = async function garage({ browser, url }) {
     await waitFor(() => !document.querySelector('dialog[open]'));
   }
   await entry('settings', () => panelSettled('garage-settings'), { open: 'garage-settings', menu: '', panelFits: true });
-  // Les panneaux de droite se ressemblent : le titre dit la fonction, la croix ne bouge pas, une même largeur (les amis, plus large).
-  const looks = [...(scene3d ? ['challenges', 'outfit', 'me'] : ['friends']), 'settings'].map((name) => ({ name, ...steps.byLabel(`menu : ${name}`) }));
-  const titles = { friends: 'Avec les amis', challenges: 'Tes défis', outfit: 'Ta tenue', me: 'Ta fiche', settings: 'Réglages' };
+  // Les panneaux de droite se ressemblent : le titre dit la fonction, la croix ne bouge pas, une même largeur.
+  const looks = [...(scene3d ? ['challenges', 'outfit', 'me'] : []), 'settings'].map((name) => ({ name, ...steps.byLabel(`menu : ${name}`) }));
+  const titles = { challenges: 'Tes défis', outfit: 'Ta tenue', me: 'Ta fiche', settings: 'Réglages' };
   const settings = looks.at(-1);
   for (const l of looks) {
     if (l.panelTitle !== titles[l.name]) steps.fail(`${l.name} : titre « ${l.panelTitle} »`);
     if (l.cross !== settings.cross) steps.fail(`${l.name} : croix en ${l.cross}, attendue en ${settings.cross}`);
-    if (l.name !== 'friends' && l.panelWidth !== settings.panelWidth) steps.fail(`${l.name} : large de ${l.panelWidth}, attendu ${settings.panelWidth}`);
+    if (l.panelWidth !== settings.panelWidth) steps.fail(`${l.name} : large de ${l.panelWidth}, attendu ${settings.panelWidth}`);
   }
   // « Comptes reliés » : l'écran de l'ordinateur prend la place du panneau ; le focus revient à « Réglages ».
   await page.locator('[data-menu="settings"]').click();
@@ -648,25 +647,6 @@ module.exports = async function garage({ browser, url }) {
   await steps.mark('nouveautés', { dialog: /whatsnew/ });
   await page.keyboard.press('Escape');
   await sleep(300);
-
-  // « Qui est en ligne », sur la porte : la liste de tous les coureurs, sans passer par le mur ; le focus revient au bouton.
-  if (scene3d) {
-    const clear = await page.evaluate(() => {
-      const r = document.querySelector('.garage-online').getBoundingClientRect();
-      const hit = [...document.querySelectorAll('.garage-visitor, .garage-sign, [data-spot="computer"], #garage-menu')].some((e) => {
-        const o = e.getBoundingClientRect();
-        return o.width && r.left < o.right && o.left < r.right && r.top < o.bottom && o.top < r.bottom;
-      });
-      return !hit && r.width >= 44 && r.height >= 44 && r.left >= 0 && r.right <= innerWidth && r.top >= 0;
-    });
-    if (!clear) steps.fail('« Qui est en ligne » : trop petit, hors de l’écran ou par-dessus un nom');
-    await page.locator('.garage-online').click();
-    await waitFor(() => !!document.getElementById('online-panel')?.open);
-    await steps.mark('« Qui est en ligne » : la liste', { dialog: /online-panel/, wall: false });
-    await page.keyboard.press('Escape');
-    await waitFor(() => document.activeElement?.classList.contains('garage-online'));
-    await steps.mark('liste refermée', { dialog: '', focus: 'garage-online' });
-  }
 
   // La porte touchée : au garage, le mur des sorties (le scénario `calendar` en joue les gestes) ; sans la scène, « Avec les
   // amis ». Échap ferme et rend le focus à la porte. Un nom touché : sa barre au mur, sans lancer de départ.

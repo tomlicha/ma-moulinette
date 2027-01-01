@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { placeNames, placeSignBox, shortName, type NameWish, type Rect, placeOnlineBox } from './name-places';
+import { placeNames, placeSignBox, shortName, type NameWish, type Rect } from './name-places';
 
 const WIDTHS = [1280, 915, 844, 1194];
 
@@ -126,20 +126,5 @@ describe('l’enseigne', () => {
   it('remonte au-dessus des noms, et reste dans l’écran', () => {
     expect(placeSignBox({ ...door, y: 60 }, { w: 200, h: 51 }, { width: 844, namesTop: 100, header: [] }).y).toBe(45);
     expect(placeSignBox({ x: 800, y: -30, w: 80, h: 40 }, { w: 200, h: 51 }, { width: 844, namesTop: 500, header: [] })).toMatchObject({ x: 636, y: 8 });
-  });
-});
-
-describe('« Qui est en ligne » sur la porte', () => {
-  const door = { x: 400, y: 40, w: 280, h: 220 };
-  const size = { w: 80, h: 44 };
-
-  it('à cheval sur le montant droit, au tiers de la hauteur', () => {
-    expect(placeOnlineBox(door, size, { width: 844 })).toEqual({ x: 648, y: 106, ...size });
-  });
-  it('reste dans l’écran', () => {
-    expect(placeOnlineBox(door, size, { width: 700 }).x).toBe(612);
-  });
-  it('descend sous l’enseigne qui le recouvrirait', () => {
-    expect(placeOnlineBox(door, size, { width: 844, sign: { x: 420, y: 60, w: 250, h: 60 } }).y).toBe(124);
   });
 });
