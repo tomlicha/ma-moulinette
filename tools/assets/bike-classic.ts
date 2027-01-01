@@ -6,8 +6,10 @@
  */
 import { CatmullRomCurve3, Vector3 } from 'three';
 import { BIKE_NODE, REGION } from '../../src/render/core/asset-contract.ts';
-import { BAR_CENTER, BB, FRONT_AXLE, HEAD_TOP, REAR_AXLE, SADDLE_CLAMP, SEAT_DIR, STEER_FWD, STEER_UP, TIRE_R } from './bike-geometry.ts';
-import { BIKE_FIT, cassette, chain, crankset, freewheelX, hood, hubShell, lerp, plate, rearDerailleur, round, saddle, tube, writeBike } from './bike.ts';
+import { BB, FRONT_AXLE, HEAD_TOP, REAR_AXLE, SADDLE_CLAMP, SEAT_DIR, STEER_FWD, STEER_UP, TIRE_R } from './bike-geometry.ts';
+import { BIKE_FIT, cassette, chain, crankset, freewheelX, hubShell, lerp, plate, rearDerailleur, round, saddle, tube, writeBike } from './bike.ts';
+import { cockpit } from './classic-cockpit.ts';
+import { band, pipe } from './classic-parts.ts';
 import { circle, curve, keys, MeshBuilder, oval, polyline, roundEnds, type SectionPoint } from './mesh.ts';
 
 const V = (x: number, y: number, z: number) => new Vector3(x, y, z);
@@ -34,11 +36,6 @@ const RIM_DEPTH = 0.0105;
 /** Pignons de la roue libre, du grand au petit. */
 const FREEWHEEL = [24, 21, 19, 17, 15, 14] as const;
 
-/** Un tube rond de rayon `r0` à `r1`. */
-function pipe(b: MeshBuilder, points: Vector3[], r0: number, r1 = r0, region: number = REGION.frame, { radial = 16, ds = 0.03, front = undefined as Vector3 | undefined } = {}) {
-  tube(b, points, { front, region, section: (t, th) => oval(th, lerp(r0, r1, t), lerp(r0, r1, t), lerp(r0, r1, t), lerp(r0, r1, t)), ds, radial, caps: 'flat' });
-}
-
 /**
  * Raccord chromé : un manchon autour d'un tube de rayon `r`, depuis le joint `from` et le long de `toward`, dont le bord
  * finit en deux pointes, comme un raccord découpé.
@@ -61,12 +58,6 @@ function lug(b: MeshBuilder, from: Vector3, toward: Vector3, r: number, length =
     capStart: 'open',
     capEnd: 'open',
   });
-}
-
-/** Bague chromée aux deux bouts d'un tube court (douille de direction, boîtier). */
-function band(b: MeshBuilder, center: Vector3, axis: Vector3, r: number, width: number) {
-  const half = axis.clone().normalize().multiplyScalar(width / 2);
-  pipe(b, [center.clone().sub(half), center.clone().add(half)], r, r, REGION.chrome, { radial: 20, ds: width, front: Math.abs(axis.x) > 0.9 ? Y : X });
 }
 
 /** Cadre et fourche : tubes ronds, raccords, pattes chromées. */
@@ -175,72 +166,7 @@ function caliperBrake(b: MeshBuilder, axle: Vector3, pivot: Vector3, ahead: numb
     tube(b, arm.getSpacedPoints(10), { front: X, region: REGION.chrome, section: (_t, th) => oval(th, 0.0045, 0.0045, 0.0032, 0.0032, 3), ds: 0.012, radial: 8 });
     pipe(b, [pad.clone().add(V(side * 0.02, 0, 0)).addScaledVector(out, -0.012), pad.clone().add(V(side * 0.02, 0, 0)).addScaledVector(out, 0.014)], 0.0045, 0.0045, REGION.rubber, { radial: 8, front: Y });
   }
-}
-
-/** Une gaine : un fil noir d'un seul jet par les points donnés. */
-function cable(b: MeshBuilder, points: Vector3[]) {
-  const spline = new CatmullRomCurve3(points);
-  const path = curve((t) => spline.getPoint(t), 80);
-  b.sweep({
-    path,
-    ds: 0.012,
-    radial: 6,
-    front: X,
-    section: (_s, th) => oval(th, 0.0026, 0.0026, 0.0026, 0.0026),
-    region: REGION.rubber,
-    capStart: 'flat',
-    capEnd: 'flat',
-  });
-}
-
-/** Potence à col de cygne, cintre rond guidoliné, cocottes et leurs gaines en boucle, freins. */
-function cockpit(b: MeshBuilder) {
-  // Jeu de direction et potence plongeur.
-  const stemTop = HEAD_TOP.clone().addScaledVector(STEER_UP, 0.052);
-  band(b, HEAD_TOP.clone().addScaledVector(STEER_UP, 0.008), STEER_UP, 0.018, 0.016);
-  pipe(b, [HEAD_TOP, stemTop], 0.0111, 0.0111, REGION.chrome);
-  pipe(b, [stemTop.clone().add(V(0, -0.002, -0.012)), V(0, BAR_CENTER.y, BAR_CENTER.z)], 0.0125, 0.0112, REGION.chrome, { front: Y });
-  band(b, V(0, BAR_CENTER.y, BAR_CENTER.z), X, 0.0162, 0.034);
-
-  const drop = (side: number) => [
-    V(side * 0.199, 0.728, 0.47),
-    V(side * 0.203, 0.727, 0.53),
-    V(side * 0.205, 0.735, 0.578),
-    V(side * 0.206, 0.76, 0.61),
-    V(side * 0.206, 0.798, 0.622),
-    V(side * 0.205, 0.835, 0.603),
-    V(side * 0.203, 0.85, 0.565),
-    V(side * 0.198, 0.85, 0.52),
-    V(side * 0.18, BAR_CENTER.y, BAR_CENTER.z + 0.006),
-  ];
-  const path = polyline([...drop(1), ...drop(-1).reverse()], 0.02);
-  b.sweep({
-    path,
-    ds: 0.018,
-    radial: 12,
-    front: Y,
-    section: (_s, th) => oval(th, 0.013, 0.013, 0.013, 0.013),
-    region: REGION.tape,
-    capStart: 'flat',
-    capEnd: 'flat',
-  });
-  // Le milieu du cintre, nu.
-  pipe(b, [V(0.06, BAR_CENTER.y, BAR_CENTER.z), V(-0.06, BAR_CENTER.y, BAR_CENTER.z)], 0.0133, 0.0133, REGION.chrome, { front: Y });
-  // Bouchons de cintre.
-  for (const side of [1, -1]) pipe(b, [V(side * 0.199, 0.728, 0.473), V(side * 0.1985, 0.729, 0.462)], 0.0135, 0.0135, REGION.chrome, { front: Y });
-
-  for (const side of [1, -1] as const) hood(b, side, { body: REGION.gum, lever: REGION.chrome, nose: REGION.gum, palette: false });
-
-  const fork = HEAD_LOW.clone().addScaledVector(STEER_UP, -0.014).addScaledVector(STEER_FWD, 0.02);
-  const bridge = brakeBridge();
-  caliperBrake(b, FRONT_AXLE, fork, 1);
-  caliperBrake(b, REAR_AXLE, bridge.clone().add(V(0, 0, -0.008)), -1);
-  // Devant : de la cocotte gauche à l'étrier, en boucle.
-  cable(b, [V(0.2, 0.9, 0.662), V(0.17, 0.962, 0.65), V(0.09, 0.955, 0.575), V(0.025, 0.84, 0.515), fork.clone().add(V(0.006, 0.018, 0.018))]);
-  // Derrière : de la cocotte droite au tube horizontal, puis couchée sur lui jusqu'au frein.
-  const along = SEAT_LUG.y + TOP_R + 0.0016;
-  cable(b, [V(-0.2, 0.9, 0.662), V(-0.17, 0.966, 0.64), V(-0.08, 0.93, 0.52), V(-0.008, along + 0.01, TOP_JOINT.z - 0.04), V(-0.003, along, 0.2), V(-0.003, along, -0.11), V(-0.012, along - 0.012, -0.19), bridge.clone().add(V(-0.012, 0.03, -0.026))]);
-  for (const z of [0.25, -0.02]) pipe(b, [V(0, SEAT_LUG.y, z - 0.004), V(0, SEAT_LUG.y, z + 0.004)], TOP_R + 0.0038, TOP_R + 0.0038, REGION.chrome, { radial: 16, front: Y });
+  return centre;
 }
 
 /** Dérailleur avant à l'ancienne : un collier sur le tube de selle et une fourchette étroite autour de la chaîne. */
@@ -302,7 +228,14 @@ async function classicFrame(): Promise<MeshBuilder> {
   frameTubes(b);
   // Tige de selle ronde et son collier.
   pipe(b, [SEAT_LUG, SADDLE_CLAMP.clone().addScaledVector(SEAT_DIR, -0.004)], 0.0132, 0.0132, REGION.chrome);
-  cockpit(b);
+  const crown = HEAD_LOW.clone().addScaledVector(STEER_UP, -0.014).addScaledVector(STEER_FWD, 0.02);
+  const bridge = brakeBridge();
+  caliperBrake(b, FRONT_AXLE, crown, 1);
+  const rear = caliperBrake(b, REAR_AXLE, bridge.clone().add(V(0, 0, -0.008)), -1);
+  const along = SEAT_LUG.y + TOP_R + 0.0016;
+  cockpit(b, { fork: crown, rear, along, topFront: TOP_JOINT.z });
+  // Les colliers qui tiennent la gaine arrière sur le tube horizontal.
+  for (const z of [0.25, -0.02]) pipe(b, [V(0, SEAT_LUG.y, z - 0.004), V(0, SEAT_LUG.y, z + 0.004)], TOP_R + 0.0038, TOP_R + 0.0038, REGION.chrome, { radial: 16, front: Y });
   saddle(b, { wide: 0.066, under: REGION.saddle, rails: REGION.chrome });
   // Les rivets de la selle en cuir, au troussequin.
   for (const [x, z] of [[0.047, -0.31], [0, -0.326], [-0.047, -0.31]] as const) {

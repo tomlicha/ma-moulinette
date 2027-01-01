@@ -247,8 +247,7 @@ export function hoodDistance(side: 1 | -1): (p: Vector3) => number {
   };
 }
 
-/** `body` : la matière de la gaine ; `lever` : celle des leviers ; `nose` : celle du capot du nez ; `palette` : la palette des vitesses. */
-export function hood(b: MeshBuilder, side: 1 | -1, { body = REGION.rubber as number, lever = REGION.carbon as number, nose = REGION.carbon as number, palette = true } = {}) {
+function hood(b: MeshBuilder, side: 1 | -1) {
   const x = side * HOOD_X;
   const top = hoodAt(1);
   const bottom = hoodAt(2);
@@ -271,7 +270,7 @@ export function hood(b: MeshBuilder, side: 1 | -1, { body = REGION.rubber as num
       const [a, across] = oval(th, h, h, w, w, HOOD_ROUNDNESS);
       return [a + (top(z) + bottom(z)) / 2 - y0, across];
     },
-    region: (s) => (s > face - z0 ? nose : body),
+    region: (s) => (s > face - z0 ? REGION.carbon : REGION.rubber),
     capStart: 'pole',
     capEnd: 'pole',
   });
@@ -297,9 +296,8 @@ export function hood(b: MeshBuilder, side: 1 | -1, { body = REGION.rubber as num
     brakeBlade(x),
     keys([[0, 0.0125], [0.25, 0.013], [0.65, 0.011], [1, 0.0085]]),
     keys([[0, 0.0125], [0.25, 0.0085], [1, 0.0072]]),
-    lever,
+    REGION.carbon,
   );
-  if (!palette) return;
   blade(
     [V(x - side * 0.003, 0.82, 0.66), V(x - side * 0.004, 0.793, 0.657), V(x - side * 0.004, 0.758, 0.652)],
     () => 0.0035,
