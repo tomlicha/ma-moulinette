@@ -215,12 +215,12 @@ const BASE: Piece[] = [
   // L'autre modèle de casque, à tout le monde : la couleur reste celle de l'emplacement « Casque ».
   { id: 'casque-grimpeur', slot: 'helmetmodel', name: tr('Casque grimpeur'), from: 'base', paint: {}, shape: { helmetModel: 'climb' } },
   // Le casque de contre-la-montre va avec le vélo de triathlon, comme la roue pleine.
-  { id: 'casque-chrono', slot: 'helmetmodel', name: tr('Casque chrono'), from: 'base', paint: {}, shape: { helmetModel: 'chrono' }, needs: 'velo-triathlon' },
-  { id: 'casque-ecran', slot: 'helmetmodel', name: tr('Casque à écran'), from: 'base', paint: {}, shape: { helmetModel: 'screen' }, needs: 'velo-triathlon' },
+  { id: 'casque-chrono', slot: 'helmetmodel', name: tr('Chrono goutte d’eau'), from: 'base', paint: {}, shape: { helmetModel: 'chrono' }, needs: 'velo-triathlon' },
+  { id: 'casque-ecran', slot: 'helmetmodel', name: tr('Chrono grand écran'), from: 'base', paint: {}, shape: { helmetModel: 'screen' }, needs: 'velo-triathlon' },
   // Le casque rétro : un cuir noir d'origine, la couleur de casque ne le repeint pas. Ses autres cuirs ont leur emplacement.
   { id: 'casque-boudins', slot: 'helmetmodel', name: tr('Casque à boudins'), from: 'base', paint: {}, shape: { helmetModel: 'leather' } },
   { id: 'casque-80', slot: 'helmetmodel', name: tr('Casque 80-90'), from: 'base', paint: {}, shape: { helmetModel: 'retro' } },
-  { id: 'casque-1989', slot: 'helmetmodel', name: tr('Casque 1989'), from: 'base', paint: {}, shape: { helmetModel: 'tt89' }, needs: 'velo-triathlon' },
+  { id: 'casque-1989', slot: 'helmetmodel', name: tr('Chrono 1989'), from: 'base', paint: {}, shape: { helmetModel: 'tt89' }, needs: 'velo-triathlon' },
   special('base', 'cuir-marron', 'leather', tr('Marron'), { leather: { color: 0x7a431f, roughness: 0.4 } }),
   { id: 'velo-triathlon', slot: 'bike', name: tr('Vélo de triathlon'), from: 'base', paint: {}, shape: { bike: 'tri' } },
 ];
