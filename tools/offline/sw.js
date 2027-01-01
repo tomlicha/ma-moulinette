@@ -12,7 +12,7 @@
  *   versions précédentes sont alors supprimés ; le portrait du coureur (autre cache) n'est pas touché.
  * - Requêtes : la page vient du cache (index.html de la version), les fichiers aussi ; /api/* (comptes, Strava, salle
  *   temps réel, journaux), les pages légales, les autres sites et tout ce qui n'est pas GET passent directement au réseau.
- * - Réparation : si la page d'une version déjà installée référence des fichiers absents de son cache (ou rangés sous le
+ * - Réparation : si la page de la version en service référence des fichiers absents de son cache (ou rangés sous le
  *   nom d'un script alors que c'est du HTML), la nouvelle version prend le relais tout de suite (skipWaiting) et recharge les onglets ouverts.
  * - Mise à jour : le navigateur revérifie sw.js à chaque lancement (servi sans cache) ; une nouvelle version
  *   s'installe en arrière-plan. Elle prend le relais quand le dernier onglet se ferme, ou tout de suite quand la page le
@@ -50,6 +50,20 @@ async function shellIntact(cache) {
 // Cloudflare : sa page demande alors des fichiers qui n'existent plus, et l'application ne démarre à aucun rechargement.
 let repairing = false;
 
+/**
+ * La version en service est-elle cassée ? Elle ne doit alors pas attendre qu'on ferme tous les onglets. Le worker ne sait pas
+ * quel cache elle utilise : un seul cache sain suffit à ne rien forcer. Une installation coupée (application fermée pendant
+ * le téléchargement) laisse un cache à moitié rempli, qui rechargeait sinon une page saine en pleine utilisation.
+ */
+async function installedBroken() {
+  if (!self.registration.active) return false;
+  const others = (await caches.keys()).filter((key) => key.startsWith(PREFIX) && key !== CACHE);
+  for (const key of others) {
+    if (await shellIntact(await caches.open(key))) return false;
+  }
+  return others.length > 0;
+}
+
 self.addEventListener('install', (event) => {
   event.waitUntil(
     (async () => {
@@ -71,10 +85,7 @@ self.addEventListener('install', (event) => {
         await caches.delete(CACHE);
         throw new Error('page et fichiers de versions différentes');
       }
-      // Une version déjà installée dont la page est cassée ne doit pas attendre qu'on ferme tous les onglets.
-      for (const key of await caches.keys()) {
-        if (key.startsWith(PREFIX) && key !== CACHE && !(await shellIntact(await caches.open(key)))) repairing = true;
-      }
+      repairing = await installedBroken();
       if (repairing) self.skipWaiting();
     })(),
   );

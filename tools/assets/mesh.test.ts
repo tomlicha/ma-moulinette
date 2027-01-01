@@ -33,6 +33,51 @@ describe('balayage', () => {
   });
 });
 
+describe('bouts d’un tube', () => {
+  // Un tube rond de 10 mm de rayon, de (0,0,0) à (0,0.1,0).
+  const tubeOf = (cap: 'flat' | 'pole', mirror: 1 | -1) =>
+    new MeshBuilder().sweep({
+      path: polyline([new Vector3(0, 0, 0), new Vector3(0, 0.1, 0)], 0),
+      ds: 0.02,
+      radial: 12,
+      front: new Vector3(0, 0, 1),
+      mirror,
+      section: (_s, th) => oval(th, 0.01, 0.01, 0.01, 0.01),
+      region: 0,
+      capStart: cap,
+      capEnd: cap,
+    });
+
+  /** Les triangles dont tous les sommets sont à la hauteur `y` : la face géométrique (produit vectoriel) et la normale écrite. */
+  const capAt = (b: MeshBuilder, y: number) => {
+    const at = (list: number[], i: number) => new Vector3(list[i * 3], list[i * 3 + 1], list[i * 3 + 2]);
+    const out: { face: Vector3; written: Vector3[] }[] = [];
+    for (let t = 0; t < b.indices.length; t += 3) {
+      const ids = b.indices.slice(t, t + 3);
+      const [p0, p1, p2] = ids.map((i) => at(b.positions, i)) as [Vector3, Vector3, Vector3];
+      if ([p0, p1, p2].some((p) => Math.abs(p.y - y) > 1e-9)) continue;
+      out.push({ face: p1.clone().sub(p0).cross(p2.clone().sub(p0)).normalize(), written: ids.map((i) => at(b.normals, i)) });
+    }
+    return out;
+  };
+
+  for (const cap of ['flat', 'pole'] as const) {
+    for (const mirror of [1, -1] as const) {
+      it(`bout « ${cap} », miroir ${mirror} : chaque triangle regarde vers l’extérieur, comme sa normale`, () => {
+        const b = tubeOf(cap, mirror);
+        for (const [y, outward] of [[0, -1], [0.1, 1]] as const) {
+          const triangles = capAt(b, y);
+          expect(triangles).toHaveLength(12);
+          for (const { face, written } of triangles) {
+            expect(face.y).toBeCloseTo(outward, 6);
+            for (const n of written) expect(Math.sign(n.y)).toBe(outward);
+          }
+        }
+      });
+    }
+  }
+});
+
 describe('peinture par sommet', () => {
   const v = (x: number, paint?: [number, number, number]) => ({ p: new Vector3(x, 0, 0), n: new Vector3(0, 0, 1), region: 0, skin: { joints: [0], weights: [1] }, paint });
 
