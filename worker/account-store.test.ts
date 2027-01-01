@@ -221,3 +221,68 @@ describe('compte de démonstration dans D1', () => {
     expect((await store.userBySession('h-rider', 0))?.demo).toBeUndefined();
   });
 });
+
+describe('jetons Strava chiffrés dans D1', () => {
+  const SECRET = 'une-cle-maitre-de-plus-de-trente-deux-caracteres';
+  const TOKENS = { accessToken: 'acces-lisible', refreshToken: 'rafraichissement-lisible', expiresAt: 123, athleteId: '7' };
+  const stored = (db: DatabaseSync, userId: string) => (db.prepare('SELECT body FROM user_strava_tokens WHERE user_id = ?').get(userId) as { body: string }).body;
+  const rider = async (d1: D1Database, athlete = '7') => (await createD1AccountStore(d1).createUser('strava', athlete, 'Léa M.', true)).id;
+
+  it('avec une clé, rien de lisible en base, et les jetons se relisent', async () => {
+    const { db, d1 } = open();
+    const store = createD1AccountStore(d1, { tokenSecret: SECRET });
+    const id = await rider(d1);
+    await store.saveStravaTokens(id, TOKENS);
+    expect(stored(db, id)).not.toContain('lisible');
+    expect(await store.loadStravaTokens(id)).toEqual(TOKENS);
+  });
+
+  it('sans clé, comme avant : le Worker local et les aperçus n’en ont pas besoin', async () => {
+    const { db, d1 } = open();
+    const store = createD1AccountStore(d1);
+    const id = await rider(d1);
+    await store.saveStravaTokens(id, TOKENS);
+    expect(JSON.parse(stored(db, id))).toEqual(TOKENS);
+    expect(await store.loadStravaTokens(id)).toEqual(TOKENS);
+  });
+
+  it('les jetons écrits en clair avant la clé se relisent', async () => {
+    const { d1 } = open();
+    const id = await rider(d1);
+    await createD1AccountStore(d1).saveStravaTokens(id, TOKENS);
+    expect(await createD1AccountStore(d1, { tokenSecret: SECRET }).loadStravaTokens(id)).toEqual(TOKENS);
+  });
+
+  it('clé perdue ou changée : une erreur, jamais « pas de jetons » (le passage de nuit effacerait le compte)', async () => {
+    const { d1 } = open();
+    const id = await rider(d1);
+    await createD1AccountStore(d1, { tokenSecret: SECRET }).saveStravaTokens(id, TOKENS);
+    await expect(createD1AccountStore(d1).loadStravaTokens(id)).rejects.toThrow('STRAVA_ENCRYPTION_KEY');
+    await expect(createD1AccountStore(d1, { tokenSecret: `${SECRET}-autre` }).loadStravaTokens(id)).rejects.toThrow();
+  });
+
+  it('le passage de nuit chiffre ce qui reste en clair, une seule fois', async () => {
+    const { db, d1 } = open();
+    const old = await rider(d1);
+    const done = await rider(d1, '8');
+    const store = createD1AccountStore(d1, { tokenSecret: SECRET });
+    await createD1AccountStore(d1).saveStravaTokens(old, TOKENS);
+    await store.saveStravaTokens(done, TOKENS);
+    const untouched = stored(db, done);
+
+    expect(await store.sealStravaTokens(100)).toBe(1);
+    expect(stored(db, old)).not.toContain('lisible');
+    expect(await store.loadStravaTokens(old)).toEqual(TOKENS);
+    expect(stored(db, done)).toBe(untouched);
+    expect(await store.sealStravaTokens(100)).toBe(0);
+  });
+
+  it('le passage de nuit ne fait rien sans clé', async () => {
+    const { db, d1 } = open();
+    const id = await rider(d1);
+    const store = createD1AccountStore(d1);
+    await store.saveStravaTokens(id, TOKENS);
+    expect(await store.sealStravaTokens(100)).toBe(0);
+    expect(JSON.parse(stored(db, id))).toEqual(TOKENS);
+  });
+});

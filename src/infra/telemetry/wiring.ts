@@ -1,17 +1,18 @@
+import { watchCspViolations } from './csp-violations';
 import type { createDeviceReporter } from './device-reporter';
 import type { TrainerRecord } from './device';
 import { LogBuffer } from './log-buffer';
 import type { PerfSample } from './perf';
 import type { PerfPipeline } from './perf-pipeline';
 import { createReporter } from './reporter';
-import type { LogLevel } from '../../shared/util/log';
+import type { LogFn, LogLevel } from '../../shared/util/log';
 import { newId } from '../../shared/util/uuid';
 
 export interface TelemetryOptions {
   /** État du moment, joint à chaque rapport (trainer, connexion…). Appelé au moment de l'envoi. */
   context: () => Record<string, unknown>;
   /** Journal visible de la page : y sont aussi inscrites les erreurs que le navigateur remonte seul. */
-  log: (msg: string) => void;
+  log: LogFn;
 }
 
 /**
@@ -60,6 +61,7 @@ export function setupTelemetry(opts: TelemetryOptions): Telemetry {
   addEventListener('pagehide', () => void reporter.retry('pagehide'));
   addEventListener('error', (e) => opts.log(`erreur non gérée : ${e.message} (${e.filename}:${e.lineno})`));
   addEventListener('unhandledrejection', (e) => opts.log(`erreur non gérée (promesse) : ${reason(e.reason)}`));
+  watchCspViolations(window, opts.log);
 
   // La fiche du trainer part même sans erreur, une fois, puis quand elle change (src/infra/telemetry/device-reporter.ts).
   // Chargée à la première connexion d'un trainer, hors du paquet de lancement.

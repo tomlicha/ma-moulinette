@@ -4,6 +4,7 @@ import type { AccountSession } from '../../app/account-session';
 import { loginUrl, type AccountState, type User } from '../../infra/net/account';
 import type { WorldStatus } from '../../infra/net/world-client';
 import { LEGAL } from './legal-links';
+import { escapeHtml } from '../../shared/util/escape-html';
 
 /**
  * Compte du joueur, en haut à droite des écrans plein écran (Accueil, Appareils, Séances), en face de la marque.
@@ -22,8 +23,6 @@ export interface AccountUi {
 
 const NAME_MAX = 32;
 const initialOf = (name: string) => [...name.trim()][0]?.toUpperCase() ?? '?';
-
-const html = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 
 export function worldLine(status: WorldStatus, population: number): { text: string; tone: 'ok' | 'busy' | 'off' } {
   switch (status) {
@@ -154,9 +153,9 @@ export function setupAccount(o: {
     const line = user.demo ? { text: tr('Compte de démonstration'), tone: 'off' as const } : online;
     el.className = 'account account-in';
     el.innerHTML = `
-      <button type="button" class="account-chip" data-tone="${line.tone}" aria-haspopup="menu" aria-expanded="false" aria-label="${tr('Compte de {name}', { name: html(user.displayName) })}">
-        <span class="account-avatar" aria-hidden="true">${html(initialOf(user.displayName))}</span>
-        <span class="account-who"><b>${html(user.displayName)}</b><span class="account-status" data-tone="${line.tone}">${html(line.text)}</span></span>
+      <button type="button" class="account-chip" data-tone="${line.tone}" aria-haspopup="menu" aria-expanded="false" aria-label="${tr('Compte de {name}', { name: escapeHtml(user.displayName) })}">
+        <span class="account-avatar" aria-hidden="true">${escapeHtml(initialOf(user.displayName))}</span>
+        <span class="account-who"><b>${escapeHtml(user.displayName)}</b><span class="account-status" data-tone="${line.tone}">${escapeHtml(line.text)}</span></span>
         <svg class="account-caret" viewBox="0 0 12 12" aria-hidden="true"><path d="M3 4.5 6 7.5 9 4.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" /></svg>
       </button>
       <div class="account-menu" role="menu" hidden>
