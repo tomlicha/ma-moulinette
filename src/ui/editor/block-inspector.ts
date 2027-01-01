@@ -1,3 +1,4 @@
+import { tr } from '../../shared/i18n/tr';
 import type { EditorSession } from '../../app/editor-session';
 import { BLOCK_LABEL, type EditorBlock } from '../../domain/workout/blocks';
 import { canRunDistance, describeBlock, partDistance, setPartByDistance, setPartDistance, type BlockPart } from '../../domain/workout/block-ops';
@@ -60,7 +61,7 @@ export class BlockInspector {
     const stepF = this.c.powerStep();
     const run = this.scale.sport === 'run';
     const input = el('input', { type: 'number', value: String(pct(value)), min: allowZero ? '0' : '1', max: '300', step: '1' });
-    input.setAttribute('aria-label', `${label}, en % ${this.scale.ofRef}`);
+    input.setAttribute('aria-label', tr('{label}, en % {ref}', { label, ref: this.scale.ofRef }));
     input.dataset.key = `${key}-in`;
     input.addEventListener('input', () => {
       const v = Number(input.value);
@@ -71,7 +72,8 @@ export class BlockInspector {
     });
     const step = (d: number) => {
       const b = el('button', { type: 'button', textContent: d > 0 ? '+' : '−' });
-      b.setAttribute('aria-label', `${label} ${d > 0 ? (run ? 'plus vite' : 'plus') : run ? 'moins vite' : 'moins'} ${Math.round(stepF * 100)} %`);
+      const by = { label, step: `${Math.round(stepF * 100)} %` };
+      b.setAttribute('aria-label', d > 0 ? (run ? tr('{label} plus vite {step}', by) : tr('{label} plus {step}', by)) : run ? tr('{label} moins vite {step}', by) : tr('{label} moins {step}', by));
       b.dataset.key = `${key}-${d > 0 ? 'up' : 'down'}`;
       b.addEventListener('click', () => {
         // Part de ce qui est affiché : une valeur tapée juste avant n'a pas encore redessiné le champ.
@@ -92,7 +94,7 @@ export class BlockInspector {
    * Durée d'une partie du bloc ; en course à pied, pour un palier ou un intervalle, le choix « temps » ou « distance » et
    * le champ qui va avec (la distance en mètres, par pas de 100 m).
    */
-  private amountField(label: string, part: BlockPart, seconds: number, set: (v: number) => void, key: string) {
+  private amountField(label: string, distanceLabel: string, part: BlockPart, seconds: number, set: (v: number) => void, key: string) {
     const { session } = this.c;
     const b = session.draft!.blocks[session.selected]!;
     if (this.scale.sport !== 'run' || !canRunDistance(b)) return this.durationField(label, seconds, set, key);
@@ -105,12 +107,12 @@ export class BlockInspector {
       t.addEventListener('click', () => session.updateSelected((x) => setPartByDistance(x, part, byDistance, pace)));
       return t;
     };
-    const unit = el('div', { className: 'units' }, toggle('temps', false), toggle('distance', true));
+    const unit = el('div', { className: 'units' }, toggle(tr('temps'), false), toggle(tr('distance'), true));
     unit.setAttribute('role', 'group');
-    unit.setAttribute('aria-label', `${label} : au temps ou à la distance`);
+    unit.setAttribute('aria-label', tr('{label} : au temps ou à la distance', { label }));
     if (meters === undefined) return el('div', { className: 'amount' }, unit, this.durationField(label, seconds, set, key));
     const input = el('input', { type: 'number', value: String(meters), min: String(DISTANCE_LIMITS_M.min), max: String(DISTANCE_LIMITS_M.max), step: String(DISTANCE_STEP_M) });
-    input.setAttribute('aria-label', `${label.replace('Durée', 'Distance')}, en mètres`);
+    input.setAttribute('aria-label', tr('{n}, en mètres', { n: distanceLabel }));
     input.dataset.key = `${key}-dist`;
     input.addEventListener('input', () => {
       const v = Math.round(Number(input.value));
@@ -118,7 +120,7 @@ export class BlockInspector {
       input.classList.toggle('invalid', !ok);
       if (ok) this.liveEdit(() => (session.draft!.blocks[session.selected] = setPartDistance(session.draft!.blocks[session.selected]!, part, v)));
     });
-    return el('div', { className: 'amount' }, unit, el('label', { className: 'dur' }, 'distance', input, el('span', { textContent: 'm' })));
+    return el('div', { className: 'amount' }, unit, el('label', { className: 'dur' }, tr('distance'), input, el('span', { textContent: 'm' })));
   }
 
   private durationField(label: string, value: number, set: (v: number) => void, key: string) {
@@ -131,12 +133,12 @@ export class BlockInspector {
       if (v === undefined || v < 1) return;
       this.liveEdit(() => set(v));
     });
-    return el('label', { className: 'dur' }, label.split(' ')[0]!.toLowerCase(), input);
+    return el('label', { className: 'dur' }, tr('durée'), input);
   }
 
   private countStepper(value: number, set: (v: number) => void) {
     const input = el('input', { type: 'number', value: String(value), min: '1', step: '1' });
-    input.setAttribute('aria-label', 'Répétitions');
+    input.setAttribute('aria-label', tr('Répétitions'));
     input.dataset.key = 'rep-in';
     input.addEventListener('input', () => {
       const v = Number(input.value);
@@ -146,7 +148,7 @@ export class BlockInspector {
     });
     const step = (d: number) => {
       const b = el('button', { type: 'button', textContent: d > 0 ? '+' : '−' });
-      b.setAttribute('aria-label', d > 0 ? 'Une répétition de plus' : 'Une répétition de moins');
+      b.setAttribute('aria-label', d > 0 ? tr('Une répétition de plus') : tr('Une répétition de moins'));
       b.dataset.key = `rep-${d > 0 ? 'up' : 'down'}`;
       b.addEventListener('click', () =>
         this.c.session.updateSelected((x) => (x.type === 'intervals' ? { ...x, repeat: Math.max(1, Math.min(50, x.repeat + d)) } : x)),
@@ -181,28 +183,28 @@ export class BlockInspector {
     if (b.type !== 'free' && this.scale.sport !== 'run') {
       const c = b.cadenceRpm;
       const cadenceRpmTo = 'cadenceRpmTo' in b ? b.cadenceRpmTo : undefined;
-      const cadenceLabel = c === undefined ? 'Cadence…' : `${c}${cadenceRpmTo !== undefined ? `–${cadenceRpmTo}` : ''} rpm…`;
+      const cadenceLabel = c === undefined ? tr('Cadence…') : `${c}${cadenceRpmTo !== undefined ? `–${cadenceRpmTo}` : ''} rpm…`;
       actions.append(button(cadenceLabel, () => this.c.openCadence(), 'secondary'));
-      actions.lastElementChild!.setAttribute('title', 'Cadence cible du bloc (facultative)');
+      actions.lastElementChild!.setAttribute('title', tr('Cadence cible du bloc (facultative)'));
       actions.lastElementChild!.classList.add('act-cadence');
     }
     actions.append(
-      button('← Avant', () => session.moveSelected(-1), 'secondary'),
-      button('Après →', () => session.moveSelected(1), 'secondary'),
-      button('Dupliquer', () => session.duplicateSelected(), 'secondary'),
+      button(tr('← Avant'), () => session.moveSelected(-1), 'secondary'),
+      button(tr('Après →'), () => session.moveSelected(1), 'secondary'),
+      button(tr('Dupliquer'), () => session.duplicateSelected(), 'secondary'),
     );
     if (b.type === 'intervals') {
-      const split = button('Séparer', () => session.splitSelected(), 'secondary');
-      split.title = 'Séparer les répétitions en blocs individuels';
+      const split = button(tr('Séparer'), () => session.splitSelected(), 'secondary');
+      split.title = tr('Séparer les répétitions en blocs individuels');
       actions.append(split);
     }
-    const keep = button('Enregistrer comme bloc', () => this.c.saveAsBlock(b), 'secondary');
-    keep.title = 'Le ranger dans « Mes blocs », sur l’étagère';
-    actions.append(keep, button('Supprimer', () => session.deleteSelected(), 'secondary danger'));
+    const keep = button(tr('Enregistrer comme bloc'), () => this.c.saveAsBlock(b), 'secondary');
+    keep.title = tr('Le ranger dans « Mes blocs », sur l’étagère');
+    actions.append(keep, button(tr('Supprimer'), () => session.deleteSelected(), 'secondary danger'));
     if (keyed) actions.querySelectorAll('button').forEach((x, i) => (x.dataset.key = `act-${i}`));
     const [before, after] = [...actions.querySelectorAll('button')].filter((x) => /Avant|Après/.test(x.textContent ?? ''));
-    if (before) setBlocked(before, session.selected === 0 ? 'C’est déjà le premier bloc.' : undefined);
-    if (after) setBlocked(after, session.selected === session.draft!.blocks.length - 1 ? 'C’est déjà le dernier bloc.' : undefined);
+    if (before) setBlocked(before, session.selected === 0 ? tr('C’est déjà le premier bloc.') : undefined);
+    if (after) setBlocked(after, session.selected === session.draft!.blocks.length - 1 ? tr('C’est déjà le dernier bloc.') : undefined);
     // Sur téléphone, ces actions vivent dans le menu « ⋯ » : une action faite, il se referme.
     actions.addEventListener('click', () => this.c.closePanel());
     return actions;
@@ -214,7 +216,7 @@ export class BlockInspector {
     const active = document.activeElement instanceof HTMLElement ? document.activeElement.dataset.key : undefined;
     const b = session.draft!.blocks[session.selected];
     if (!b) {
-      this.form.replaceChildren(el('p', { className: 'note', textContent: 'Aucun bloc : ajoute-en depuis l’étagère.' }));
+      this.form.replaceChildren(el('p', { className: 'note', textContent: tr('Aucun bloc : ajoute-en depuis l’étagère.') }));
       byId('ed-bactions').replaceChildren();
       return;
     }
@@ -231,7 +233,7 @@ export class BlockInspector {
         const schema = el(
           'div',
           { className: 'rep-schema' },
-          el('span', { textContent: 'Une répétition' }),
+          el('span', { textContent: tr('Une répétition') }),
           el('div', { className: 'bars' }),
           el('span', { textContent: `${b.onM === undefined ? formatDuration(b.onS) : `${b.onM} m`} + ${b.offM === undefined ? formatDuration(b.offS) : `${b.offM} m`}, × ${b.repeat}` }),
         );
@@ -245,34 +247,34 @@ export class BlockInspector {
         }
         line.append(
           schema,
-          this.fieldset('Répétitions', undefined, false, this.countStepper(b.repeat, set('repeat'))),
-          this.fieldset('Effort', z(b.onPower), true, this.powerStepper('Effort', b.onPower, set('onPower'), 'on'), this.amountField('Durée de l’effort', 'on', b.onS, set('onS'), 'on-dur')),
-          this.fieldset('Récupération', z(b.offPower), false, this.powerStepper('Récupération', b.offPower, set('offPower'), 'off'), this.amountField('Durée de la récupération', 'off', b.offS, set('offS'), 'off-dur')),
+          this.fieldset(tr('Répétitions'), undefined, false, this.countStepper(b.repeat, set('repeat'))),
+          this.fieldset(tr('Effort'), z(b.onPower), true, this.powerStepper(tr('Effort'), b.onPower, set('onPower'), 'on'), this.amountField(tr('Durée de l’effort'), tr('Distance de l’effort'), 'on', b.onS, set('onS'), 'on-dur')),
+          this.fieldset(tr('Récupération'), z(b.offPower), false, this.powerStepper(tr('Récupération'), b.offPower, set('offPower'), 'off'), this.amountField(tr('Durée de la récupération'), tr('Distance de la récupération'), 'off', b.offS, set('offS'), 'off-dur')),
         );
         break;
       }
       case 'steady':
-        line.append(this.fieldset(sc.sport === 'run' ? 'Allure' : 'Puissance', z(b.power), true, this.powerStepper('Minimum', b.power, set('power'), 'p', b.powerTo !== undefined), ...(b.powerTo !== undefined ? [this.powerStepper('Maximum', b.powerTo, set('powerTo'), 'p-to', true)] : []), this.amountField('Durée du palier', 'block', b.durationS, set('durationS'), 'dur')));
+        line.append(this.fieldset(sc.sport === 'run' ? tr('Allure') : tr('Puissance'), z(b.power), true, this.powerStepper(tr('Minimum'), b.power, set('power'), 'p', b.powerTo !== undefined), ...(b.powerTo !== undefined ? [this.powerStepper(tr('Maximum'), b.powerTo, set('powerTo'), 'p-to', true)] : []), this.amountField(tr('Durée du palier'), tr('Distance du palier'), 'block', b.durationS, set('durationS'), 'dur')));
         break;
       case 'warmup':
       case 'cooldown':
       case 'ramp':
         line.append(
-          this.fieldset('Début', z(b.from), true, this.powerStepper('Début', b.from, set('from'), 'from'), this.durationField('Durée du bloc', b.durationS, set('durationS'), 'dur')),
-          this.fieldset('Fin', z(b.to), false, this.powerStepper('Fin', b.to, set('to'), 'to')),
+          this.fieldset(tr('Début'), z(b.from), true, this.powerStepper(tr('Début'), b.from, set('from'), 'from'), this.durationField(tr('Durée du bloc'), b.durationS, set('durationS'), 'dur')),
+          this.fieldset(tr('Fin'), z(b.to), false, this.powerStepper(tr('Fin'), b.to, set('to'), 'to')),
         );
         break;
       case 'free':
-        line.append(this.fieldset('Libre', 'sans consigne', true, this.durationField('Durée du bloc', b.durationS, set('durationS'), 'dur')));
+        line.append(this.fieldset(tr('Libre'), tr('sans consigne'), true, this.durationField(tr('Durée du bloc'), b.durationS, set('durationS'), 'dur')));
         break;
     }
 
     const sentence = el('p', { className: 'sentence', textContent: describeBlock(b, sc) });
-    if (b.type === 'intervals') sentence.title = `Les ${b.repeat} répétitions sont modifiées ensemble`;
+    if (b.type === 'intervals') sentence.title = tr('Les {repeat} répétitions sont modifiées ensemble', { repeat: b.repeat });
     // Sur téléphone, l'inspecteur est une feuille (bouton ⋯ sous le profil) : titre et bouton Fermer en tête.
-    const close = el('button', { type: 'button', className: 'sheet-x', textContent: 'Fermer' });
+    const close = el('button', { type: 'button', className: 'sheet-x', textContent: tr('Fermer') });
     close.dataset.openPanel = '';
-    const head = el('div', { className: 'sheet-head' }, el('strong', { textContent: `${BLOCK_LABEL[b.type]} · bloc ${session.selected + 1} sur ${session.draft!.blocks.length}` }), close);
+    const head = el('div', { className: 'sheet-head' }, el('strong', { textContent: tr('{n} · bloc {n2} sur {blocks}', { n: BLOCK_LABEL[b.type], n2: session.selected + 1, blocks: session.draft!.blocks.length }) }), close);
     // Sur téléphone, l'inspecteur n'est plus qu'un menu d'actions : une action faite, il se referme.
     this.form.replaceChildren(head, sentence, el('div', { className: 'ed-body' }, line, actions));
     byId('ed-bactions').replaceChildren(this.blockActions(b, false)); // le même menu, dans le « ⋯ » de l'en-tête (téléphone)

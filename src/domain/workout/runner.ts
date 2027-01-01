@@ -1,3 +1,4 @@
+import { tr } from '../../shared/i18n/tr';
 import { speedFromPace } from '../run/pace';
 import { DEFAULT_RUNNER } from '../run/runner-params';
 import { targetWatts, totalDurationS, WorkoutParseError, type Workout, type WorkoutStep } from './model';
@@ -14,7 +15,7 @@ export function parseWorkout(fileName: string, text: string): Workout {
   const ext = fileName.toLowerCase().match(/\.(zwo|erg|mrc)$/)?.[1];
   if (ext === 'zwo' || (!ext && /<workout_file|<workout\b/i.test(text))) return parseZwo(text);
   if (ext === 'erg' || ext === 'mrc' || /\[COURSE HEADER\]/i.test(text)) return parseErgMrc(text, fileName);
-  throw new WorkoutParseError('Format non reconnu : .zwo, .erg ou .mrc attendu');
+  throw new WorkoutParseError(tr('Format non reconnu : .zwo, .erg ou .mrc attendu'));
 }
 
 export interface WorkoutState {

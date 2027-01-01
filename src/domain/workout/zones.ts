@@ -59,20 +59,20 @@ export function timeInZones(w: Workout, ftpW: number, zoneFn: (fraction: number)
 export const effortSeconds = (z: ZoneTimes) => z.z3 + z.z4 + z.z5 + z.z6;
 
 export function intensityWord(intensity: number): string {
-  if (intensity < 0.6) return 'facile';
-  if (intensity < 0.8) return 'modérée';
-  if (intensity < 0.9) return 'soutenue';
-  if (intensity < 1) return 'difficile';
-  return 'très difficile';
+  if (intensity < 0.6) return tr('facile');
+  if (intensity < 0.8) return tr('modérée');
+  if (intensity < 0.9) return tr('soutenue');
+  if (intensity < 1) return tr('difficile');
+  return tr('très difficile');
 }
 
 /** Une phrase de lecture du temps par zone, sans conseil médical. */
 export function zoneReading(z: ZoneTimes, fmt: (s: number) => string): string {
   const above = z.z5 + z.z6;
-  if (above > 0) return `${fmt(above)} au-dessus du seuil : séance intense.`;
-  if (z.z4 > 0) return `${fmt(z.z4)} au seuil : séance soutenue.`;
-  if (z.z3 > 0) return 'Pas de temps au seuil ni au-dessus : séance d’endurance active.';
-  return 'Uniquement de l’endurance et de la récupération : séance facile.';
+  if (above > 0) return tr('{above} au-dessus du seuil : séance intense.', { above: fmt(above) });
+  if (z.z4 > 0) return tr('{z4} au seuil : séance soutenue.', { z4: fmt(z.z4) });
+  if (z.z3 > 0) return tr('Pas de temps au seuil ni au-dessus : séance d’endurance active.');
+  return tr('Uniquement de l’endurance et de la récupération : séance facile.');
 }
 
 /** Une zone de puissance écrite : « ≤ 111 W », « 112–151 W », « ≥ 242 W ». */

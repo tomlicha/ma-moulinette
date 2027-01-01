@@ -1,3 +1,4 @@
+import { tr } from '../../shared/i18n/tr';
 import type { SavedWorkout } from '../../domain/workout/library';
 import { scheduleOf } from '../../domain/workout/schedule';
 import { longDay, shortDay } from '../../domain/workout/schedule-labels';
@@ -15,17 +16,17 @@ export function planBadge(w: Pick<SavedWorkout, 'source' | 'progress'>, today: s
     case 'undated':
       return undefined;
     case 'today':
-      return { tone: 'today', long: `Prévue aujourd’hui, ${longDay(s.day)}`, short: 'Prévue aujourd’hui' };
+      return { tone: 'today', long: tr('Prévue aujourd’hui, {day}', { day: longDay(s.day) }), short: tr('Prévue aujourd’hui') };
     case 'upcoming':
     case 'later':
-      return { tone: 'next', long: `Prévue ${longDay(s.day)}`, short: `Prévue ${shortDay(s.day)}` };
+      return { tone: 'next', long: tr('Prévue {day}', { day: longDay(s.day) }), short: tr('Prévue {day}', { day: shortDay(s.day) }) };
     case 'late':
-      return { tone: 'late', long: `Prévue ${longDay(s.day)} · en retard`, short: `En retard · ${shortDay(s.day)}` };
+      return { tone: 'late', long: tr('Prévue {day} · en retard', { day: longDay(s.day) }), short: tr('En retard · {day}', { day: shortDay(s.day) }) };
     case 'missed':
-      return { tone: 'missed', long: `Manquée : prévue ${longDay(s.day)}`, short: `Manquée · ${shortDay(s.day)}` };
+      return { tone: 'missed', long: tr('Manquée : prévue {day}', { day: longDay(s.day) }), short: tr('Manquée · {day}', { day: shortDay(s.day) }) };
     case 'done': {
-      const when = !s.day ? '' : s.day === s.doneOn ? ' · prévue le même jour' : ` · prévue ${longDay(s.day)}`;
-      return { tone: 'done', long: `✓ Faite ${longDay(s.doneOn)}${when}`, short: `Faite ${shortDay(s.doneOn)}` };
+      const when = !s.day ? '' : s.day === s.doneOn ? tr(' · prévue le même jour') : tr(' · prévue {day}', { day: longDay(s.day) });
+      return { tone: 'done', long: tr('✓ Faite {doneOn}{when}', { doneOn: longDay(s.doneOn), when }), short: tr('Faite {doneOn}', { doneOn: shortDay(s.doneOn) }) };
     }
   }
 }

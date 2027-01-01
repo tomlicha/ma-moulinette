@@ -249,7 +249,7 @@ function upItem(it: UpcomingItem, k: number, ftpW: number, pace?: (w: number) =>
   const rows = hEl('div', 'hud-up-rows');
   rows.append(...it.steps.map((x, i) => upRow(x, ftpW, it.nextIs === i ? 'first' : '', pace)));
   const n = hEl('div', 'hud-up-x');
-  n.setAttribute('aria-label', `Répétition ${it.rep} sur ${it.reps}`);
+  n.setAttribute('aria-label', tr('Répétition {rep} sur {reps}', { rep: it.rep, reps: it.reps }));
   const b = hEl('b', '', String(it.rep));
   b.append(hEl('i', '', `/${it.reps}`));
   n.append(hEl('small', '', tr('rép.')), b);

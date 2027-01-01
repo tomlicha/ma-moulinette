@@ -188,7 +188,7 @@ export class DevicesView {
     // L'aide parle de l'appareil du sport montré : le lien, le « ? » du téléphone et le titre de la fenêtre.
     const help = HELP_TITLE[sport];
     byId('garage-help-open').textContent = help;
-    byId('garage-help-icon').setAttribute('aria-label', `Aide : ${help.charAt(0).toLowerCase()}${help.slice(1)}`);
+    byId('garage-help-icon').setAttribute('aria-label', tr('Aide : {help}', { help: `${help.charAt(0).toLowerCase()}${help.slice(1)}` }));
     byId('garage-help-title').textContent = help;
 
     const busyT = m.trainer.state === 'connected' || (m.trainer.state === 'connecting' && !m.trainer.waiting);

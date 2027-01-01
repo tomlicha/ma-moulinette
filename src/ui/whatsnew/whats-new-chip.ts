@@ -1,3 +1,4 @@
+import { tr } from '../../shared/i18n/tr';
 import './whats-new-chip.css';
 
 /**
@@ -10,7 +11,7 @@ export function setupNewsChip(button: HTMLButtonElement, onOpen: () => void) {
   return {
     setUnread(unread: boolean): void {
       button.dataset.unread = String(unread);
-      button.setAttribute('aria-label', unread ? 'Nouveautés, du nouveau à lire' : 'Nouveautés');
+      button.setAttribute('aria-label', unread ? tr('Nouveautés, du nouveau à lire') : tr('Nouveautés'));
     },
   };
 }

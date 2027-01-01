@@ -1,3 +1,4 @@
+import { tr } from '../shared/i18n/tr';
 import { DEFAULT_RUNNER } from '../domain/run/runner-params';
 import { splitIntervals } from '../domain/workout/block-ops';
 import { blocksToWorkout, syncRunDurations, validateBlocks, workoutStats, workoutToBlocks, type EditorBlock, type WorkoutStats } from '../domain/workout/blocks';
@@ -188,7 +189,7 @@ export class EditorSession extends TypedEmitter<{
   duplicateModel(): void {
     const d = this.draft;
     if (!d?.readOnly) return;
-    this.open({ name: `${d.name} (copie)`, description: d.description, blocks: structuredClone(d.blocks), ...sportOf(d.sport) }, true);
+    this.open({ name: tr('{name} (copie)', { name: d.name }), description: d.description, blocks: structuredClone(d.blocks), ...sportOf(d.sport) }, true);
   }
 
   /** Ouvre une séance lue dans un fichier (.zwo, .erg, .mrc). */
@@ -260,7 +261,7 @@ export class EditorSession extends TypedEmitter<{
         ...(previous?.source ? { source: previous.source } : {}),
         ...(previous?.progress ? { progress: previous.progress } : {}),
         id: d.id,
-        name: d.name.trim() || 'Séance sans nom',
+        name: d.name.trim() || tr('Séance sans nom'),
         description: d.description.trim() || undefined,
         blocks: d.blocks,
         ...sportOf(d.sport),

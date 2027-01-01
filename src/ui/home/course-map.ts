@@ -1,3 +1,4 @@
+import { tr } from '../../shared/i18n/tr';
 import type { CourseDef, RoadNetwork } from '../../domain/course/network';
 import { renderCourseProfile, renderNetworkMap } from '../../domain/course/network-map';
 import { courseSummary } from './course-selection';
@@ -97,7 +98,7 @@ export function setupCourseMap(network: RoadNetwork, el: Elements): CourseMap {
     show(course) {
       current = course;
       el.thumb.innerHTML = renderNetworkMap(network, { layout: 'plan', selected: course.id, labels: 'none', stepM: 60 }).svg;
-      el.thumb.setAttribute('aria-label', `Agrandir la carte : ${course.name}`);
+      el.thumb.setAttribute('aria-label', tr('Agrandir la carte : {name}', { name: course.name }));
       // Si la grande carte est ouverte, elle suit.
       if (el.dialog.open) openFull(course);
     },
