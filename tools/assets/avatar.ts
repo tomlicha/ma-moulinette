@@ -98,7 +98,8 @@ function kneeFrame(knee: Vector3, thighDir: Vector3, shinDir: Vector3) {
   return { at, fillet };
 }
 
-export function legTube(pose: Pose, s: 'l' | 'r', mirror: 1 | -1): TubeSpec {
+/** Jambe, du bassin à la cheville ; `bulk` l'épaissit (`TorsoShape.bulk`), sauf à la cheville, où la chaussure s'y raccorde. */
+export function legTube(pose: Pose, s: 'l' | 'r', mirror: 1 | -1, bulk = 1): TubeSpec {
   const J = pose.joints;
   const hip = vec(J[`hip_${s}`]);
   const knee = vec(J[`knee_${s}`]);
@@ -155,7 +156,10 @@ export function legTube(pose: Pose, s: 'l' | 'r', mirror: 1 | -1): TubeSpec {
     mirror,
     // Exactement ronde à sa naissance : la section un peu carrée (2,15) y dessinait une étoile à quatre branches.
     radius: (ss, th) =>
-      lerp(0.059, r(ss, th), smooth(0, sh + 0.04, ss)) * lerp(1.03, CHUNK.leg, smooth(sh, sh + 0.14, ss)) +
+      lerp(0.059, r(ss, th), smooth(0, sh + 0.04, ss)) * lerp(1.03, CHUNK.leg, smooth(sh, sh + 0.14, ss)) *
+      // La corpulence épargne la face interne (les cuisses se colleraient debout), la cheville, et la naissance de la
+      // jambe sous les fessiers (grossie, elle y perçait deux piqûres).
+      (1 + (bulk - 1) * (1 - Math.max(0, -Math.sin(th))) * smooth(sh, sh + 0.14, ss) * (1 - smooth(sa - 0.14, sa - 0.03, ss))) +
       plateau(ss, band, shortsEnd, 0.0012) + ridge(ss, shortsEnd - 0.002) + ridge(ss, sockTop + 0.002, 0.0015),
     region: (ss, th) => {
       // Bande latérale de la couleur du maillot sur le cuissard, côté extérieur.
@@ -494,7 +498,7 @@ function saddlePrint(pose: Pose): Ellipsoid {
  * sortent par l'avant ; le buste s'y pose par le haut. Le galbe reste **discret, sans séparation** : le personnage est
  * sportif et neutre. Ni plaque ni ballon pour autant : la courbe va des reins au pli de la cuisse (`pelvis.test.ts`).
  */
-function pelvisMass(pose: Pose, seated: boolean): Shape {
+function pelvisMass(pose: Pose, seated: boolean, bulk = 1): Shape {
   const B = pose.bases.pelvis;
   const x = vec(B.x);
   const y = vec(B.y);
@@ -502,7 +506,11 @@ function pelvisMass(pose: Pose, seated: boolean): Shape {
   const root = vec(pose.joints.root);
   const at = (lx: number, ly: number, lz: number) => root.clone().addScaledVector(x, lx).addScaledVector(y, ly).addScaledVector(z, lz);
   const skin = { joints: [bone('pelvis')], weights: [1] };
-  const mass = (center: Vector3, radii: V3Tuple) => new Ellipsoid({ center, axes: [x, y, z], radii, region: () => REGION.shorts, skin });
+  // La corpulence élargit et épaissit un peu, deux fois moins que les jambes (de dos, les fesses grossissent vite à
+  // l'œil), sans toucher à la hauteur : l'appui sur la selle ne bouge pas.
+  const wide = 1 + (bulk - 1) / 2;
+  const deep = 1 + (bulk - 1) / 4;
+  const mass = (center: Vector3, [rx, ry, rz]: V3Tuple) => new Ellipsoid({ center, axes: [x, y, z], radii: [rx * wide, ry, rz * deep], region: () => REGION.shorts, skin });
   // Allongée vers le bas : elle descend entre les deux cuisses jusqu'à la selle, sans laisser d'entaille à leur départ.
   const core = mass(at(0, -0.022, seated ? 0.014 : 0.006), [0.098, 0.102, seated ? 0.07 : 0.075]);
   const g = seated ? GLUTE.seated : GLUTE.standing;
@@ -612,9 +620,9 @@ export function cageTorso(torso: Tube, cage: CageV3[][]): Shape {
 export function bodyImplicit(pose: Pose, seated: boolean, hands: HandOptions, shape: TorsoShape) {
   const torso = new Tube(torsoTube(pose, shape));
   const trunkShape: Shape = shape.cage ? cageTorso(torso, shape.cage) : torso;
-  const pelvis = pelvisMass(pose, seated);
-  const legL = new Tube(legTube(pose, 'l', 1));
-  const legR = new Tube(legTube(pose, 'r', -1));
+  const pelvis = pelvisMass(pose, seated, shape.bulk);
+  const legL = new Tube(legTube(pose, 'l', 1, shape.bulk));
+  const legR = new Tube(legTube(pose, 'r', -1, shape.bulk));
   const armL = new Tube(armTube(pose, 'l', 1, !hands.glove, shape.arm, hands.grip));
   const armR = new Tube(armTube(pose, 'r', -1, !hands.glove, shape.arm, hands.grip));
   // L'avant-bras s'arrête 3 cm avant le poignet : la main (hand.ts), une surface plus fine, reprend de là.
