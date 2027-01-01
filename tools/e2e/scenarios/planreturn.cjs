@@ -7,10 +7,12 @@
 const path = require('node:path');
 const { ROOT, openPage, sleep, Steps, screenshot, activeProfile } = require('../lib.cjs');
 
-const now = new Date();
 const p2 = (n) => String(n).padStart(2, '0');
-/** Jour local, comme l'application le calcule (le navigateur piloté est dans le fuseau de la machine). */
-const TODAY = `${now.getFullYear()}-${p2(now.getMonth() + 1)}-${p2(now.getDate())}`;
+/** Jour local, comme l'application le calcule (le navigateur piloté est dans le fuseau de la machine). Lu à chaque essai : le module reste chargé d'un essai à l'autre. */
+const today = () => {
+  const now = new Date();
+  return `${now.getFullYear()}-${p2(now.getMonth() + 1)}-${p2(now.getDate())}`;
+};
 const STEPS = [
   { kind: 'steady', durationS: 120, target: { kind: 'ftp', from: 0.6, to: 0.6 } },
   { kind: 'steady', durationS: 120, target: { kind: 'ftp', from: 0.9, to: 0.9 } },
@@ -23,6 +25,7 @@ async function fitLaps(base64) {
 }
 
 module.exports = async function planreturn({ browser, url }) {
+  const TODAY = today();
   const { page, errors: pageErrors } = await openPage(browser, { viewport: { width: 1280, height: 800 } }, url);
 
   // Le serveur simulé : compte connecté, TrainingPeaks et Final Surge connectés, une séance chacun ; les renvois reçus.

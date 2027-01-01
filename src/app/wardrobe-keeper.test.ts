@@ -54,4 +54,14 @@ describe('vestiaire gardé', () => {
     k.clear();
     expect(k.all()).toEqual([]);
   });
+
+  it('un compte qui ignore un achat fait ici (app d’avant la boutique) le reçoit de nouveau', () => {
+    const { k, journal } = keeper();
+    k.save({ choices: {}, outfit: {}, bought: { 'roues-carbone': 800 } });
+    journal.record.mockClear();
+    k.apply([{ kind: 'setting', id: 'wardrobe', updatedAt: 9, body: { choices: {}, outfit: {} } }]);
+    expect(k.current().bought).toEqual({ 'roues-carbone': 800 });
+    expect(journal.record).toHaveBeenCalledTimes(1);
+    expect(journal.record.mock.calls[0]![2]).toMatchObject({ bought: { 'roues-carbone': 800 } });
+  });
 });

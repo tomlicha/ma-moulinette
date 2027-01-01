@@ -1,10 +1,12 @@
-import { tr } from '../../shared/i18n/tr';
 import './closet.css';
+import { tr } from '../../shared/i18n/tr';
 import { pieceById, RECORD_CHOICE, RECORD_PIECE, slotsOf, type Slot, type WardrobeSport } from '../../domain/progress/wardrobe/pieces';
 import { ClosetTurn } from './closet-turn';
-import { challengeCard, choicesLabel, doneCount, figureChoices, ORIGIN_SWATCH, menuSlotOf, menuSlots, originLabel, shownSlot, slotLabel, subSlots, swatchOf, type ChallengeCard } from './closet-model';
+import { buyButton, challengeCard, choicesLabel, doneCount, figureChoices, ORIGIN_SWATCH, menuSlotOf, menuSlots, originLabel, shownSlot, slotLabel, subSlots, swatchOf, type ChallengeCard } from './closet-model';
 import type { Figure } from '../../shared/figure';
-import { withRecordJersey } from '../../domain/progress/wardrobe/wardrobe';
+import { outfitWith, withRecordJersey } from '../../domain/progress/wardrobe/wardrobe';
+import { pressBuy } from '../../domain/progress/credits/wallet';
+import { dropsLabel } from './progress-text';
 import { CLOSET_PER_PAGE, slotPieces, type ClosetContent } from '../../domain/progress/wardrobe/closet-content';
 
 /**
@@ -27,6 +29,8 @@ export interface ClosetStage {
 export interface ClosetDeps {
   content: () => ClosetContent;
   wear: (slot: Slot, pieceId: string | undefined) => void;
+  /** Acheter une pièce de la boutique et la porter. */
+  buy: (pieceId: string) => void;
   choose: (level: number, pieceId: string) => void;
   /** Porter l'autre personnage. */
   chooseFigure: (figure: Figure) => void;
@@ -57,6 +61,7 @@ const TEMPLATE = `
         <button type="button" class="cl-turn" data-c="turnLeft" aria-label="${tr('Tourner le coureur vers la gauche')}">‹</button>
         <button type="button" class="cl-turn" data-c="turnRight" aria-label="${tr('Tourner le coureur vers la droite')}">›</button>
       </div>
+      <button type="button" class="cl-shine" data-c="buy"></button>
       <button type="button" class="cl-shine" data-c="choose"></button>
     </section>
     <section class="cl-card cl-pieces" aria-labelledby="cl-pieces-title">
@@ -108,6 +113,13 @@ export function setupClosetScreen(deps: ClosetDeps) {
   let view: ClosetTab | 'choice' = 'outfit';
   let slot: Slot = 'jersey';
   let page = 0;
+  /** La pièce à vendre essayée, et « Acheter » touché une fois. */
+  let trying: string | undefined;
+  let confirming = false;
+  const endTrial = () => {
+    trying = undefined;
+    confirming = false;
+  };
   let selected: string | undefined;
   let stage: Promise<ClosetStage | undefined> | undefined;
   const turn = new ClosetTurn((degrees) => {
@@ -147,6 +159,7 @@ export function setupClosetScreen(deps: ClosetDeps) {
     el('slots').replaceChildren(
       ...menuSlots(c.owned, c.sport).map((s) => {
         const b = button('cl-slot', () => {
+          endTrial();
           slot = s.slot;
           page = 0;
           render();
@@ -157,8 +170,14 @@ export function setupClosetScreen(deps: ClosetDeps) {
         return b;
       }),
     );
-    el('level').textContent = tr('Niveau {level}', { level: c.level.level });
-    el('choose').hidden = !c.pending;
+    el('level').textContent = `${tr('Niveau {level}', { level: c.level.level })} · ${dropsLabel(c.balance)}`;
+    const tried = c.shop.find((p) => p.id === trying && p.slot === slot);
+    if (!tried) endTrial();
+    const buy = tried && buyButton(tried, c.balance, confirming);
+    el('buy').hidden = !buy;
+    el('buy').textContent = buy?.label ?? '';
+    el<HTMLButtonElement>('buy').disabled = buy ? !buy.enabled : true;
+    el('choose').hidden = !c.pending || !!buy;
     el('choose').textContent = c.pending ? `${choicesLabel(c.pending.count)} ›` : '';
     el('slotTitle').textContent = slotLabel(menuSlotOf(slot), c.sport);
     const parts = subSlots(slot, c.sport, c.outfit);
@@ -167,6 +186,7 @@ export function setupClosetScreen(deps: ClosetDeps) {
     el('parts').replaceChildren(
       ...parts.map((x) => {
         const b = button('cl-pill', () => {
+          endTrial();
           slot = x.slot;
           page = 0;
           render();
@@ -177,21 +197,29 @@ export function setupClosetScreen(deps: ClosetDeps) {
         return b;
       }),
     );
-    const mine = slotPieces(c.owned, slot, c.record);
+    const mine = slotPieces(c.owned, slot, c.record, c.shop);
     const pages = Math.ceil(mine.length / PER_PAGE);
     page = Math.min(page, pages - 1);
     el('pieces').replaceChildren(
       ...mine.slice(page * PER_PAGE, (page + 1) * PER_PAGE).map((p) => {
         const record = slot === 'jersey' && c.record && c.outfit[RECORD_CHOICE] === 'on' ? RECORD_PIECE[c.record] : undefined;
         const worn = (record ?? (c.outfit[slot] && pieceById(c.outfit[slot]!)?.slot === slot ? c.outfit[slot] : undefined)) === p?.id;
-        const b = button('cl-piece', () => {
-          deps.wear(slot, p?.id);
+        const forSale = p && c.shop.includes(p) ? p : undefined;
+        const b = button(`cl-piece${forSale && forSale === tried ? ' cl-trying' : ''}`, () => {
+          if (forSale) {
+            trying = forSale.id;
+            confirming = false;
+          } else {
+            endTrial();
+            deps.wear(slot, p?.id);
+          }
           render();
         });
         b.setAttribute('aria-pressed', String(worn));
         b.dataset.piece = p?.id ?? 'origine';
         b.append(dot(p ? swatchOf(p) : ORIGIN_SWATCH[slot]), node('span', '', p?.name ?? originLabel(slot)));
-        if (worn || p?.from === 'challenge') b.append(node('small', '', worn ? tr('Porté') : tr('Défi')));
+        if (forSale) b.append(node('small', 'cl-price', dropsLabel(forSale.price!)));
+        else if (worn || p?.from === 'challenge') b.append(node('small', '', worn ? tr('Porté') : tr('Défi')));
         return b;
       }),
     );
@@ -204,6 +232,7 @@ export function setupClosetScreen(deps: ClosetDeps) {
       ...figureChoices(c.figure).map((f) => {
         const b = button('', () => {
           if (f.pressed) return;
+          confirming = false;
           deps.chooseFigure(f.figure);
           render();
         });
@@ -214,8 +243,10 @@ export function setupClosetScreen(deps: ClosetDeps) {
       }),
     );
     openStage();
+    // Le coureur porte la pièce essayée, sans qu'elle soit enregistrée.
+    const shown = tried ? outfitWith(c.outfit, tried.slot, tried) : c.outfit;
     void stage?.then((s) => {
-      s?.paint(withRecordJersey(c.outfit, c.record));
+      s?.paint(withRecordJersey(shown, c.record));
       s?.setFigure(c.figure).catch(() => {}); // le personnage d'avant reste montré
     });
   }
@@ -264,7 +295,7 @@ export function setupClosetScreen(deps: ClosetDeps) {
     const cards = c.challenges.map(challengeCard);
     selected ??= (cards.find((x) => x.kind === 'hinted') ?? cards[0])?.id;
     const summary = node('div', 'cl-summary');
-    summary.append(node('b', '', tr('{count} réussis', { count: doneCount(c.challenges) })), node('span', '', 'Chacun donne des points et une pièce qu’on n’obtient pas autrement.'));
+    summary.append(node('b', '', tr('{count} réussis', { count: doneCount(c.challenges) })), node('span', '', tr('Chacun donne des points et une pièce qu’on n’obtient pas autrement.')));
     el('wall').replaceChildren(...cards.map(cardNode), summary);
     const card = cards.find((x) => x.id === selected);
     el('detail').replaceChildren(
@@ -276,7 +307,7 @@ export function setupClosetScreen(deps: ClosetDeps) {
     const c = deps.content();
     if (view === 'choice' && !c.pending) view = 'outfit';
     dialog.dataset.view = view;
-    el('title').textContent = view === 'choice' ? tr('Niveau {level}', { level: c.pending!.level }) : view === 'outfit' ? 'Vestiaire' : tr('Défis');
+    el('title').textContent = view === 'choice' ? tr('Niveau {level}', { level: c.pending!.level }) : view === 'outfit' ? tr('Vestiaire') : tr('Défis');
     el('back').textContent = view === 'choice' ? tr('‹ Plus tard') : tr('‹ Progression');
     el('tabChallenges').textContent = tr('Défis · {count}', { count: doneCount(c.challenges) });
     el('tabOutfit').setAttribute('aria-pressed', String(view === 'outfit'));
@@ -294,11 +325,25 @@ export function setupClosetScreen(deps: ClosetDeps) {
   el('tabOutfit').addEventListener('click', () => (deps.openOutfit?.() ? dialog.close() : show('outfit')));
   el('tabChallenges').addEventListener('click', () => show('challenges'));
   el('choose').addEventListener('click', () => show('choice'));
+  el('buy').addEventListener('click', () => {
+    const c = deps.content();
+    const piece = c.shop.find((p) => p.id === trying);
+    if (!piece) return;
+    const press = pressBuy(confirming, piece.price!, c.balance);
+    confirming = press.armed;
+    if (press.buy) {
+      deps.buy(piece.id);
+      endTrial();
+    }
+    render();
+  });
   el('prev').addEventListener('click', () => {
+    confirming = false;
     page--;
     render();
   });
   el('next').addEventListener('click', () => {
+    confirming = false;
     page++;
     render();
   });
@@ -318,7 +363,10 @@ export function setupClosetScreen(deps: ClosetDeps) {
     e.preventDefault();
     turn.step(e.key === 'ArrowLeft' ? -1 : 1);
   });
-  dialog.addEventListener('close', closeStage);
+  dialog.addEventListener('close', () => {
+    endTrial();
+    closeStage();
+  });
   // La sortie peut démarrer d'elle-même (au pédalage) : l'écran ne reste pas par-dessus.
   addEventListener('hashchange', () => dialog.open && dialog.close());
 

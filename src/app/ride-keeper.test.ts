@@ -123,4 +123,14 @@ describe('tenue de la sortie en cours', () => {
     keeper.close();
     expect(saved.at(-1)).toMatchObject({ climbM: 0 });
   });
+
+  it('un temps de segment va à la sortie ouverte, et à aucune autre', () => {
+    const { keeper, saved, pedal, open } = setup();
+    keeper.segmentDone('a', 5000);
+    open();
+    pedal(MIN_PEDALING_S + 1);
+    keeper.segmentDone('b', 6000);
+    keeper.close();
+    expect(saved.at(-1)!.segments).toEqual([{ id: 'b', ms: 6000 }]);
+  });
 });

@@ -5,7 +5,7 @@
  */
 
 import { tr } from '../../../shared/i18n/tr';
-import type { BikeModel } from './bike-model';
+import type { BikeModel, WheelModel } from './bike-model';
 import type { Glasses } from './glasses';
 import type { HelmetModel } from './helmet-model';
 import type { JerseyKind } from '../../segments/jerseys';
@@ -15,7 +15,7 @@ import { RECORD_CHOICE } from './saved';
  * Le maillot d'abord : une tenue complète est peinte avant les pièces qui la recouvrent (`paintsOf`). Ces noms sont gardés
  * et échangés avec le compte : minuscules, chiffres et tirets seulement, sinon `saved.ts` refuse tout le vestiaire.
  */
-export const SLOTS = ['jersey', 'shorts', 'helmet', 'helmetmodel', 'leather', 'glasses', 'lens', 'shoe', 'sock', 'glove', 'bike', 'frame', 'tape', 'saddle', 'tyre', 'frontwheel', 'wheel', 'frontbottle', 'rearbottle'] as const;
+export const SLOTS = ['jersey', 'shorts', 'helmet', 'helmetmodel', 'leather', 'glasses', 'lens', 'shoe', 'sock', 'glove', 'bike', 'frame', 'tape', 'saddle', 'tyre', 'wheels', 'frontwheel', 'wheel', 'frontbottle', 'rearbottle'] as const;
 export type Slot = (typeof SLOTS)[number];
 
 /** Le sport dont on porte la tenue : le vélo a tous les emplacements, la course à pied seulement ses vêtements (mains nues, pas de vélo). */
@@ -23,7 +23,7 @@ export type WardrobeSport = 'bike' | 'run';
 export const RUN_SLOTS: readonly Slot[] = ['jersey', 'shorts', 'helmet', 'glasses', 'lens', 'shoe', 'sock'];
 
 /** Les pièces du vélo (les autres emplacements habillent le personnage). */
-export const BIKE_PARTS: readonly Slot[] = ['bike', 'frame', 'tape', 'saddle', 'tyre', 'frontwheel', 'wheel', 'frontbottle', 'rearbottle'];
+export const BIKE_PARTS: readonly Slot[] = ['bike', 'frame', 'tape', 'saddle', 'tyre', 'wheels', 'frontwheel', 'wheel', 'frontbottle', 'rearbottle'];
 
 export const slotsOf = (sport: WardrobeSport): readonly Slot[] => (sport === 'run' ? RUN_SLOTS : SLOTS);
 
@@ -53,6 +53,7 @@ export interface Shape {
   glasses?: Glasses;
   helmetModel?: HelmetModel;
   bike?: BikeModel;
+  wheels?: WheelModel;
   batons?: boolean;
   disc?: boolean;
   rearBottle?: boolean;
@@ -66,8 +67,10 @@ export interface Piece {
   id: string;
   slot: Slot;
   name: string;
-  /** Au choix à un niveau, au choix à un niveau multiple de cinq, donnée par un défi, donnée à tous dès le départ, ou réservée à certains comptes (colonne `users.pieces`, en base). */
-  from: 'level' | 'milestone' | 'challenge' | 'base' | 'invitation';
+  /** Au choix à un niveau, au choix à un niveau multiple de cinq, donnée par un défi, donnée à tous dès le départ, réservée à certains comptes (colonne `users.pieces`, en base), ou à acheter avec des gouttes. */
+  from: 'level' | 'milestone' | 'challenge' | 'base' | 'invitation' | 'shop';
+  /** Pour une pièce à vendre : son prix, en gouttes (domain/progress/credits/). */
+  price?: number;
   paint: ZonePaints;
   /** Pour une pièce de forme (lunettes, vélo et ses options) : ce qu'elle change sur le personnage. */
   shape?: Shape;
@@ -78,7 +81,7 @@ export interface Piece {
 }
 
 /** Les emplacements dont les pièces de niveau sont des couleurs ; le modèle de casque, le vélo et ses options n'en ont pas. */
-type ColourSlot = Exclude<Slot, 'helmetmodel' | 'leather' | 'bike' | 'frontwheel' | 'wheel' | 'frontbottle' | 'rearbottle'>;
+type ColourSlot = Exclude<Slot, 'helmetmodel' | 'leather' | 'bike' | 'wheels' | 'frontwheel' | 'wheel' | 'frontbottle' | 'rearbottle'>;
 
 /** Zone peinte par les pièces de couleur d'un emplacement ; les lunettes n'ont que des pièces de forme (`glasses`). */
 const ZONE: Record<ColourSlot, PaintZone> = { jersey: 'jersey', shorts: 'shorts', helmet: 'helmet', glasses: 'lens', lens: 'lens', shoe: 'shoe', sock: 'sock', glove: 'glove', frame: 'frame', tape: 'tape', saddle: 'saddle', tyre: 'rubber' };
@@ -234,7 +237,18 @@ const INVITED: Piece[] = [
   { ...special('invitation', 'combinaison-france', 'jersey', tr('Combinaison France'), TRI_PAINT), logo: 'tri-france' },
 ];
 
-export const PIECES: readonly Piece[] = [...BASE, ...LEVEL_PIECES, ...MILESTONE, ...CHALLENGE, ...INVITED];
+/**
+ * La boutique (docs/superpowers/specs/2026-12-31-boutique-design.md) : des pièces qu'on achète avec les gouttes gagnées en
+ * roulant. Un vélo et des roues inspirés du réel, sans rien changer à la physique. Le prix payé est gardé avec le
+ * vestiaire : le changer ici ne touche pas ceux qui ont déjà acheté.
+ */
+export const SHOP_PIECES: readonly Piece[] = [
+  // Un cadre acier à manchons : laque rouge foncé, fourche et raccords chromés, guidoline crème, selle en cuir.
+  { id: 'velo-classique', slot: 'bike', name: tr('La Classique'), from: 'shop', price: 1500, shape: { bike: 'classic' }, paint: { frame: { color: 0x8f1d24, roughness: 0.25 }, frameAlt: metal(0xd4d7dc), tape: { color: 0xe8dcc0 }, saddle: { color: 0x6b3a1f } } },
+  { id: 'roues-carbone', slot: 'wheels', name: tr('Carbone profondes'), from: 'shop', price: 800, shape: { wheels: 'deep' }, paint: {} },
+];
+
+export const PIECES: readonly Piece[] = [...BASE, ...LEVEL_PIECES, ...MILESTONE, ...CHALLENGE, ...INVITED, ...SHOP_PIECES];
 
 export const pieceById = (id: string): Piece | undefined => PIECES.find((p) => p.id === id);
 

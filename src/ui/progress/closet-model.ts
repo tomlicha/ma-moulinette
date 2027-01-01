@@ -4,7 +4,7 @@ import { CHALLENGE_POINTS } from '../../domain/progress/challenges/model';
 import { GLASSES_NAME, type Glasses } from '../../domain/progress/wardrobe/glasses';
 import { glassesArt, pieceArt, slotArt } from './piece-art';
 import { pieceById, slotsOf, type Paint, type Piece, type Slot, type WardrobeSport } from '../../domain/progress/wardrobe/pieces';
-import { number } from './progress-text';
+import { dropsLabel, number } from './progress-text';
 export { figureChoices } from '../shared/figure-choices';
 
 /** Ce que le vestiaire et le mur des défis écrivent et peignent (docs/design/defis.md). */
@@ -24,6 +24,7 @@ const SLOT_LABEL: Record<Slot, string> = {
   tape: tr('Guidoline'),
   saddle: tr('Selle'),
   tyre: tr('Pneus'),
+  wheels: tr('Roues'),
   bike: tr('Modèle|vestiaire'),
   frontwheel: tr('Roue avant'),
   wheel: tr('Roue arrière'),
@@ -42,6 +43,8 @@ const artSwatch = (svg: string) => `url("data:image/svg+xml,${encodeURIComponent
 /** La pastille d'une pièce : sa couleur, un reflet pour un métal, ses bandes quand elle en peint plusieurs ; le dessin d'une forme. */
 export function swatchOf(piece: Piece): string {
   if (piece.shape?.glasses) return glassesSwatch(piece.shape.glasses);
+  // Un modèle de vélo se reconnaît à son dessin, pas à ses peintures.
+  if (piece.shape?.bike) return artSwatch(pieceArt(piece));
   const paints = Object.values(piece.paint);
   if (!paints.length) return artSwatch(pieceArt(piece));
   if (paints.length === 1) return finish(paints[0]!);
@@ -66,6 +69,7 @@ export const ORIGIN_SWATCH: Record<Slot, string> = {
   saddle: '#16181d',
   tyre: '#141518',
   bike: artSwatch(slotArt('frame', '#5be3c9')),
+  wheels: artSwatch(slotArt('tyre', '#8b9099')),
   frontwheel: artSwatch(slotArt('tyre', '#8b9099')),
   wheel: artSwatch(slotArt('tyre', '#8b9099')),
   frontbottle: artSwatch(slotArt('frontbottle', '#c9ced6')),
@@ -74,7 +78,7 @@ export const ORIGIN_SWATCH: Record<Slot, string> = {
 
 /** Le nom de l'origine d'un emplacement : sans gants, on roule mains nues ; les lunettes d'origine sont un grand écran ; sans choix, on roule sur le vélo de route. */
 export const originLabel = (slot: Slot): string => ORIGIN_NAME[slot] ?? tr('Origine');
-const ORIGIN_NAME: Partial<Record<Slot, string>> = { helmetmodel: tr('Casque aéro'), leather: tr('Noir'), glove: tr('Mains nues'), glasses: GLASSES_NAME.shield, bike: tr('Vélo de route'), frontwheel: tr('À rayons'), wheel: tr('À rayons'), frontbottle: tr('Sans bidon'), rearbottle: tr('Sans bidon') };
+const ORIGIN_NAME: Partial<Record<Slot, string>> = { helmetmodel: tr('Casque aéro'), leather: tr('Noir'), glove: tr('Mains nues'), glasses: GLASSES_NAME.shield, bike: tr('Vélo de route'), wheels: tr('D’origine'), frontwheel: tr('À rayons'), wheel: tr('À rayons'), frontbottle: tr('Sans bidon'), rearbottle: tr('Sans bidon') };
 
 /** Le nom d'un emplacement : le casque est une casquette en course à pied. */
 export const slotLabel = (slot: Slot, sport: WardrobeSport): string => (slot === 'helmet' && sport === 'run' ? tr('Casquette') : SLOT_LABEL[slot]);
@@ -117,6 +121,20 @@ export function shownSlot(slot: Slot, outfit: Readonly<Partial<Record<Slot, stri
 export function subSlots(slot: Slot, sport: WardrobeSport, outfit: Readonly<Partial<Record<Slot, string>>> = {}): { slot: Slot; label: string; pressed: boolean }[] {
   const parts = (mergedWith(slot) ?? []).filter(([s]) => slotsOf(sport).includes(s) && shownSlot(s, outfit) === s);
   return parts.length < 2 ? [] : parts.map(([s, label]) => ({ slot: s, label, pressed: s === slot }));
+}
+
+/** Le bouton d'achat d'une pièce essayée (garage et « Ta tenue »). */
+export interface BuyButton {
+  id: string;
+  label: string;
+  enabled: boolean;
+}
+
+/** « Acheter », puis « Confirmer l’achat » ; sans assez de gouttes, ce qui manque. */
+export function buyButton(piece: Piece, balance: number, confirming: boolean): BuyButton {
+  const price = piece.price!;
+  if (balance < price) return { id: piece.id, label: tr('Il manque {drops}', { drops: dropsLabel(price - balance) }), enabled: false };
+  return { id: piece.id, label: confirming ? tr('Confirmer l’achat') : tr('Acheter · {drops}', { drops: dropsLabel(price) }), enabled: true };
 }
 
 export const choicesLabel = (n: number) => trn(n, '1 pièce à choisir', '{n} pièces à choisir');

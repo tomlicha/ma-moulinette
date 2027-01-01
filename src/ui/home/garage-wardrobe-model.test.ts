@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { DressState } from '../../app/dressing-state';
 import type { ClosetContent } from '../../domain/progress/wardrobe/closet-content';
-import { PIECES } from '../../domain/progress/wardrobe/pieces';
+import { PIECES, SHOP_PIECES } from '../../domain/progress/wardrobe/pieces';
 import { wardrobePanel } from './garage-wardrobe-model';
 
 const jerseys = PIECES.filter((p) => p.slot === 'jersey');
@@ -14,9 +14,11 @@ const content = (over: Partial<ClosetContent> = {}): ClosetContent => ({
   figure: 'm',
   pending: undefined,
   challenges: [],
+  balance: 0,
+  shop: [],
   ...over,
 });
-const state = (over: Partial<DressState> = {}): DressState => ({ mode: 'outfit', slot: 'jersey', page: 0, trying: undefined, content: content(), ...over });
+const state = (over: Partial<DressState> = {}): DressState => ({ mode: 'outfit', slot: 'jersey', page: 0, trying: undefined, confirming: false, content: content(), ...over });
 
 describe('wardrobePanel : ce que montre le panneau du vestiaire', () => {
   it('un maillot de record détenu est une case parmi les maillots, portée seulement si on l’a choisie', () => {
@@ -113,7 +115,7 @@ describe('wardrobePanel : ce que montre le panneau du vestiaire', () => {
     expect(p.slots.map((x) => x.slot)).toEqual(['jersey', 'shorts', 'helmet', 'glasses', 'shoe', 'sock', 'glove']);
     const bike = wardrobePanel(state({ slot: 'saddle' }));
     expect(bike.groups!.map((g) => g.pressed)).toEqual([false, true]);
-    expect(bike.slots.map((x) => x.slot)).toEqual(['bike', 'frame', 'tape', 'saddle', 'tyre', 'frontwheel', 'wheel', 'frontbottle', 'rearbottle']);
+    expect(bike.slots.map((x) => x.slot)).toEqual(['bike', 'frame', 'tape', 'saddle', 'tyre', 'wheels', 'frontwheel', 'wheel', 'frontbottle', 'rearbottle']);
   });
 
   it('le casque et les lunettes : une entrée chacun, un sous-menu, et la grille de la partie choisie', () => {
@@ -134,5 +136,35 @@ describe('wardrobePanel : ce que montre le panneau du vestiaire', () => {
 
   it('en course à pied, pas de sous-menu : il n’y a que la tenue', () => {
     expect(wardrobePanel(state({ content: content({ sport: 'run' }) })).groups).toBeUndefined();
+  });
+});
+
+describe('wardrobePanel : la boutique', () => {
+  const shop = (balance: number, over: Partial<DressState> = {}) => wardrobePanel(state({ slot: 'bike', content: content({ balance, shop: [...SHOP_PIECES] }), ...over }));
+
+  it('les gouttes à côté du niveau, et le prix sur la case d’une pièce à vendre', () => {
+    const p = shop(320);
+    expect([p.level, p.balance]).toEqual(['Niveau 4', '320 gouttes']);
+    expect(shop(1).balance).toBe('1 goutte');
+    expect(p.pieces.map((x) => [x.id, x.price])).toEqual([[undefined, undefined], ['velo-classique', '1\u202f500 gouttes']]);
+    expect(p.count).toBe(1);
+    expect(p.buy).toBeUndefined();
+  });
+
+  it('la pièce essayée : « Acheter », puis « Confirmer l’achat », ou ce qui manque', () => {
+    const rich = shop(1600, { trying: 'velo-classique' });
+    expect(rich.buy).toEqual({ id: 'velo-classique', label: 'Acheter · 1\u202f500 gouttes', enabled: true });
+    expect(rich.pieces.map((x) => x.trying ?? false)).toEqual([false, true]);
+    expect(shop(1600, { trying: 'velo-classique', confirming: true }).buy).toEqual({ id: 'velo-classique', label: 'Confirmer l’achat', enabled: true });
+    expect(shop(1499, { trying: 'velo-classique' }).buy).toEqual({ id: 'velo-classique', label: 'Il manque 1 goutte', enabled: false });
+    expect(shop(0, { trying: 'velo-classique', confirming: true }).buy).toEqual({ id: 'velo-classique', label: 'Il manque 1\u202f500 gouttes', enabled: false });
+  });
+
+  it('une pièce achetée redevient une pièce ordinaire', () => {
+    const owned = [SHOP_PIECES[0]!];
+    const p = wardrobePanel(state({ slot: 'bike', content: content({ owned, shop: [SHOP_PIECES[1]!], outfit: { bike: 'velo-classique' } }) }));
+    expect(p.pieces[1]).toMatchObject({ id: 'velo-classique', worn: true });
+    expect(p.pieces[1]!.price).toBeUndefined();
+    expect(p.buy).toBeUndefined();
   });
 });

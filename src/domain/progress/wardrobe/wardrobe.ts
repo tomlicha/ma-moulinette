@@ -45,22 +45,36 @@ function withoutRecordChoice(outfit: Wardrobe['outfit']): Wardrobe['outfit'] {
   return rest;
 }
 
-/** La tenue avec la pièce à son emplacement, et celle qu'elle demande (`needs`). */
+/** Le vélo de triathlon a ses roues à lui. */
+const TRI_BIKE = 'velo-triathlon';
+
+/** La tenue sans les pièces dont celle qu'elles demandent (`needs`) n'est plus portée. */
+function withoutOrphans(outfit: Wardrobe['outfit']): Wardrobe['outfit'] {
+  const rest = { ...outfit };
+  const worn = new Set(Object.values(rest));
+  for (const [slot, id] of Object.entries(rest)) {
+    const needs = id === undefined ? undefined : pieceById(id)?.needs;
+    if (needs !== undefined && !worn.has(needs)) delete rest[slot as Slot];
+  }
+  return rest;
+}
+
+/**
+ * La tenue avec la pièce à son emplacement, et celle qu'elle demande (`needs`). Des roues et le vélo de triathlon ne vont
+ * pas ensemble : le dernier mis l'emporte, et ce qui n'allait qu'avec le vélo rangé le suit.
+ */
 function putOn(outfit: Wardrobe['outfit'], piece: Piece): Wardrobe['outfit'] {
   const needed = piece.needs === undefined ? undefined : pieceById(piece.needs);
-  return { ...(piece.slot === 'jersey' ? withoutRecordChoice(outfit) : outfit), ...(needed ? { [needed.slot]: needed.id } : {}), [piece.slot]: piece.id };
+  const on = { ...(piece.slot === 'jersey' ? withoutRecordChoice(outfit) : outfit), ...(needed ? { [needed.slot]: needed.id } : {}), [piece.slot]: piece.id };
+  if (on.bike === TRI_BIKE) delete on[piece.slot === 'wheels' ? 'bike' : 'wheels'];
+  return withoutOrphans(on);
 }
 
 /** La tenue sans la pièce de l'emplacement, ni celles qui ne vont pas sans elle. */
 function takeOff(outfit: Wardrobe['outfit'], slot: Slot): Wardrobe['outfit'] {
   const rest = { ...(slot === 'jersey' ? withoutRecordChoice(outfit) : outfit) };
   delete rest[slot];
-  const worn = new Set(Object.values(rest));
-  for (const [other, id] of Object.entries(rest)) {
-    const needs = id === undefined ? undefined : pieceById(id)?.needs;
-    if (needs !== undefined && !worn.has(needs)) delete rest[other as Slot];
-  }
-  return rest;
+  return withoutOrphans(rest);
 }
 
 /** Prend une pièce à un niveau et la porte, dans la tenue du sport (`sportFor`). Sans effet si ce niveau n'attend pas de choix ou ne la propose pas. */
@@ -73,10 +87,11 @@ export function choose(wardrobe: Wardrobe, level: number, currentLevel: number, 
   return withOutfit(taken, where, putOn(outfitOf(wardrobe, where), piece));
 }
 
-/** Les pièces qu'on possède, dans l'ordre du catalogue : celles données à tous, plus les choisies. `rewards` : celles des défis réussis. */
+/** Les pièces qu'on possède, dans l'ordre du catalogue : celles données à tous, les choisies et les achetées. `rewards` : celles des défis réussis. */
 export function ownedPieces(wardrobe: Wardrobe, rewards: readonly string[]): Piece[] {
   const ids = new Set([...Object.values(wardrobe.choices), ...rewards]);
-  return PIECES.filter((p) => p.from === 'base' || ids.has(p.id));
+  const bought = wardrobe.bought ?? {};
+  return PIECES.filter((p) => p.from === 'base' || ids.has(p.id) || (p.from === 'shop' && Object.hasOwn(bought, p.id)));
 }
 
 /** Porte une pièce qu'on possède, ou revient à l'origine (`undefined`) sur un emplacement, dans la tenue du sport (`sportFor`). */

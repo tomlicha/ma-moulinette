@@ -208,3 +208,16 @@ describe('pièces offertes à qui roule avec un compte (users.meet_pieces)', () 
     expect((await store.userByIdentity('strava', 'b'))?.meetGifts).toEqual({ [marie.id]: ['tenue-vert-blanc'] });
   });
 });
+
+describe('compte de démonstration dans D1', () => {
+  it('se reconnaît à son moyen de connexion, à la session comme à l’identité', async () => {
+    const store = createD1AccountStore(open().d1);
+    const demo = await store.createUser('demo', 'review', 'Coureur démo', true);
+    const rider = await store.createUser('strava', '42', 'Tom L.', true);
+    await store.createSession('h-demo', demo.id, 100);
+    await store.createSession('h-rider', rider.id, 100);
+    expect((await store.userByIdentity('demo', 'review'))?.demo).toBe(true);
+    expect((await store.userBySession('h-demo', 0))?.demo).toBe(true);
+    expect((await store.userBySession('h-rider', 0))?.demo).toBeUndefined();
+  });
+});

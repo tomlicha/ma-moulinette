@@ -23,7 +23,7 @@ const mapAndSaveFinalSurgeWorkouts = (options: Parameters<typeof import('../app/
 const mapAndSaveTrainingPeaksWorkouts = (options: Parameters<typeof import('../app/trainingpeaks-import').importTrainingPeaksWorkouts>[0]) => import('../app/trainingpeaks-import').then((x) => x.importTrainingPeaksWorkouts(options));
 const mapAndSaveIntervalsWorkouts = (options: Parameters<typeof import('../app/intervals-import').importIntervalsWorkouts>[0]) => import('../app/intervals-import').then((x) => x.importIntervalsWorkouts(options));
 const mapAndSaveNolioWorkouts = (options: Parameters<typeof import('../app/nolio-import').importNolioWorkouts>[0]) => import('../app/nolio-import').then((x) => x.importNolioWorkouts(options));
-import { devLogin, fetchAccount, logout, nativeStravaLogin, saveDisplayName } from '../infra/net/account';
+import { demoLogin, devLogin, fetchAccount, logout, nativeStravaLogin, saveDisplayName } from '../infra/net/account';
 import { Moulinette, isNativeShell } from '../infra/native/shell';
 import { setupAccount } from '../ui/account/account-chip';
 import type { Wiring } from './wiring';
@@ -179,6 +179,7 @@ export function composeAccount(w: Wiring): void {
       saveDisplayName: (name) => saveDisplayName(name),
       logout: () => logout(),
       devLogin: (name) => devLogin(name),
+      demoLogin: (code) => demoLogin(code),
       nativeStravaLogin: () => nativeStravaLogin((x) => Moulinette.authenticate(x)),
     },
     store: w.prefs,
@@ -331,7 +332,7 @@ export function composeAccount(w: Wiring): void {
     w.devicesView.simulator = offersSimulator(import.meta.env.DEV, location.hostname, s.kind === 'signed-in' ? s.user : undefined);
     if (w.devicesView.simulator) void import('./virtual-riders').then((m) => m.setupVirtualRiders());
     w.renderDevices();
-    if (s.kind === 'signed-in' && s.user.nameConfirmed) world.connect();
+    if (s.kind === 'signed-in' && s.user.nameConfirmed && !s.user.demo) world.connect();
     else world.disconnect();
     firstSync = sync.setUser(s.kind === 'signed-in' ? s.user : undefined, { adoptDevice: s.kind === 'signed-in' && s.adoptDevice === true });
     w.rideLogAccount(s.kind === 'signed-in' ? s.user : undefined, s.kind === 'signed-in' && s.adoptDevice === true);

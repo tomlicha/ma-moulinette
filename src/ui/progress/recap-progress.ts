@@ -2,7 +2,7 @@ import { tr } from '../../shared/i18n/tr';
 import './progress.css';
 import type { RideGains } from '../../domain/progress/overview';
 import { levelMedal } from './level-ring';
-import { gainLines, highlightText, levelTitle, number, toNext, type CourseName } from './progress-text';
+import { dropsEarned, gainLines, highlightText, levelTitle, number, toNext, type CourseName } from './progress-text';
 
 /**
  * Les points dans le récapitulatif (docs/design/progression.md) : sur grand écran, une colonne à droite (maquette A) avec
@@ -18,6 +18,7 @@ const TEMPLATE = `
     <span class="rp-up" data-p="up" hidden>${tr('Nouveau niveau !')}</span>
     <b class="rp-points" data-p="points"></b>
     <span class="rp-next"><span class="rp-word">${tr('points ·')} </span><span data-p="next"></span></span>
+    <b class="rp-drops" data-p="drops" hidden></b>
   </div>
   <div class="rp-level">
     <b data-p="title"></b>
@@ -30,7 +31,8 @@ const TEMPLATE = `
 <ul class="rp-feats" data-p="feats"></ul>
 <button type="button" class="rp-more" data-p="more" aria-expanded="false">${tr('Détail')}</button>`;
 
-export function renderRecapProgress(host: HTMLElement, data: RideGains, courseName: CourseName): void {
+/** `credits` : les gouttes gagnées par cette sortie, pour la boutique du vestiaire. */
+export function renderRecapProgress(host: HTMLElement, data: RideGains, courseName: CourseName, credits: number): void {
   host.innerHTML = TEMPLATE;
   const el = (k: string) => host.querySelector<HTMLElement>(`[data-p="${k}"]`)!;
   const { level } = data;
@@ -38,6 +40,9 @@ export function renderRecapProgress(host: HTMLElement, data: RideGains, courseNa
   el('up').hidden = !data.levelUp;
   el('points').textContent = `+${number(data.points)}`;
   el('next').textContent = toNext(level);
+  const drops = dropsEarned(credits);
+  el('drops').hidden = !drops;
+  el('drops').textContent = drops ?? '';
   el('title').textContent = levelTitle(level, data.levelUp);
   el('fill').style.width = `${Math.round((level.into / level.span) * 100)}%`;
   el('nextShort').textContent = toNext(level);

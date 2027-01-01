@@ -8,6 +8,7 @@ export interface AccountApi {
   saveDisplayName(name: string): Promise<User>;
   logout(): Promise<void>;
   devLogin(name: string): Promise<User>;
+  demoLogin(code: string): Promise<User>;
   /** Coquille native : connexion Strava dans une session d'authentification système. `false` si annulée ou refusée. */
   nativeStravaLogin(): Promise<boolean>;
 }
@@ -87,6 +88,19 @@ export class AccountSession extends TypedEmitter<{ changed: [state: AccountState
     } catch (e) {
       this.deps.log(`compte : connexion de développement refusée (${e instanceof Error ? e.message : e})`);
     }
+  }
+
+  /** Compte de démonstration : `false` si le code est refusé, pour que l'écran le dise. */
+  async demoLogin(code: string): Promise<boolean> {
+    try {
+      await this.deps.api.demoLogin(code);
+    } catch (e) {
+      this.deps.log(`compte : code de démonstration refusé (${e instanceof Error ? e.message : e})`);
+      return false;
+    }
+    this.deps.log('compte : connecté au compte de démonstration');
+    await this.refresh();
+    return true;
   }
 
   /** Valide ou change le nom montré aux autres. Un refus du serveur (`invalid_name`, panne) est relancé : l'écran le dit. */

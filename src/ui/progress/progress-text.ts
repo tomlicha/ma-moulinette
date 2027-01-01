@@ -14,6 +14,10 @@ const km = (m: number) => `${number(m / 1000, m < 100_000 ? 1 : 0)} km`;
 
 /** Le rang d'une sortie : « 3ᵉ » en français (l'exposant des écrans), la forme de la langue ailleurs. */
 export const nth = (n: number) => (language() === 'fr' ? `${n}ᵉ` : ordinal(n));
+/** La monnaie de la boutique, gagnée en roulant. */
+export const dropsLabel = (n: number) => trn(n, '{n} goutte', '{n} gouttes', { n: number(n) });
+/** Les gouttes d'une sortie au récapitulatif ; rien pour zéro. */
+export const dropsEarned = (n: number) => (n > 0 ? `+${dropsLabel(n)}` : undefined);
 
 export function duration(seconds: number): string {
   const min = Math.round(seconds / 60);

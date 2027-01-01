@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { CHALLENGES, type ChallengeState } from '../../domain/progress/challenges/challenges';
-import { PIECES, pieceById } from '../../domain/progress/wardrobe/pieces';
+import { PIECES, pieceById, SHOP_PIECES } from '../../domain/progress/wardrobe/pieces';
 import { DEFAULT_FINISH } from '../../render/core/asset-contract';
-import { ORIGIN_SWATCH, challengeCard, choicesLabel, figureChoices, menuSlotOf, menuSlots, originLabel, shownSlot, slotCounts, slotLabel, subSlots, swatchOf } from './closet-model';
+import { buyButton, ORIGIN_SWATCH, challengeCard, choicesLabel, figureChoices, menuSlotOf, menuSlots, originLabel, shownSlot, slotCounts, slotLabel, subSlots, swatchOf } from './closet-model';
 
 const state = (id: string, over: Partial<ChallengeState> = {}): ChallengeState => ({ challenge: CHALLENGES.find((c) => c.id === id)!, value: 0, done: false, hinted: false, ...over });
 
@@ -67,8 +67,8 @@ describe('pièces', () => {
     expect([choicesLabel(1), choicesLabel(3)]).toEqual(['1 pièce à choisir', '3 pièces à choisir']);
   });
 
-  it('à vélo dix-neuf emplacements, à pied sept dans l’ordre de la tenue de course', () => {
-    expect(slotCounts([], 'bike')).toHaveLength(19);
+  it('à vélo vingt emplacements, à pied sept dans l’ordre de la tenue de course', () => {
+    expect(slotCounts([], 'bike')).toHaveLength(20);
     expect(slotCounts([], 'run').map((s) => s.slot)).toEqual(['jersey', 'shorts', 'helmet', 'glasses', 'lens', 'shoe', 'sock']);
     expect(slotCounts([pieceById('jersey-corail')!], 'run').find((s) => s.slot === 'jersey')!.count).toBe(1);
   });
@@ -149,5 +149,42 @@ describe('les emplacements réunis : le casque (couleur et modèle), les lunette
   it('pas de sous-menu pour la casquette (une seule partie) ni pour un autre emplacement', () => {
     expect(subSlots('helmet', 'run')).toEqual([]);
     expect(subSlots('jersey', 'bike')).toEqual([]);
+  });
+});
+
+describe('le bouton d’achat (garage et « Ta tenue »)', () => {
+  const [, wheels] = SHOP_PIECES;
+  it('parle la langue de la page : le bouton d’achat et les gouttes', () => {
+    globalThis.__mmLang = {
+      lang: 'en',
+      dict: { 'Acheter · {drops}': 'Buy · {drops}', 'Confirmer l’achat': 'Confirm purchase', 'Il manque {drops}': '{drops} more needed', '{n} goutte': '{n} drop', '{n} gouttes': '{n} drops' },
+    };
+    try {
+      expect(buyButton(wheels!, 800, false).label).toBe('Buy · 800 drops');
+      expect(buyButton(wheels!, 800, true).label).toBe('Confirm purchase');
+      expect(buyButton(wheels!, 799, false).label).toBe('1 drop more needed');
+    } finally {
+      globalThis.__mmLang = undefined;
+    }
+  });
+
+  it('« Acheter », puis « Confirmer l’achat », ou ce qui manque', () => {
+    expect(buyButton(wheels!, 800, false)).toEqual({ id: 'roues-carbone', label: 'Acheter · 800 gouttes', enabled: true });
+    expect(buyButton(wheels!, 800, true)).toEqual({ id: 'roues-carbone', label: 'Confirmer l’achat', enabled: true });
+    expect(buyButton(wheels!, 799, true)).toEqual({ id: 'roues-carbone', label: 'Il manque 1 goutte', enabled: false });
+  });
+});
+
+describe('La Classique au vestiaire', () => {
+  it('se montre par un vélo dessiné à la couleur de son cadre, différent du vélo de triathlon', () => {
+    const drawing = (id: string) => {
+      const swatch = swatchOf(pieceById(id)!);
+      expect(swatch, id).toMatch(/^url\("data:image\/svg\+xml,/);
+      return decodeURIComponent(swatch.split('"')[1]!);
+    };
+    const classic = drawing('velo-classique');
+    expect(classic).toContain('#8f1d24');
+    const path = (svg: string) => /<path d="([^"]+)"/.exec(svg)![1];
+    expect(path(classic)).not.toBe(path(drawing('velo-triathlon')));
   });
 });

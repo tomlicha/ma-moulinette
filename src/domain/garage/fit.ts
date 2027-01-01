@@ -26,6 +26,7 @@ const GESTURE: Record<Slot, FitGesture | null> = {
   tape: null,
   saddle: null,
   tyre: null,
+  wheels: null,
   frontwheel: null,
   wheel: null,
   frontbottle: null,

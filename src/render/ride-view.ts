@@ -1,9 +1,10 @@
+import { tr } from '../shared/i18n/tr';
 import * as THREE from 'three/webgpu';
 import type { Journey } from '../domain/sim/journey';
 import { capPixelRatio } from './core/pixel-cap';
 import { createRenderer, gpuLabel, type Backend } from './core/renderer';
 import { ambianceFor, type Mood } from './core/ambiance';
-import type { BikeModel } from '../domain/progress/wardrobe/bike-model';
+import { bikeBuildOf, type BikeBuild } from '../domain/progress/wardrobe/bike-model';
 import { boardingLookY, cosmicVeil, rideSwell } from './world/cabins/ride-envelope';
 import { loadBike, loadRiderAssets, loadRunnerAvatar, type RiderAssets } from './core/assets';
 import type { Figure as Character } from '../shared/figure';
@@ -202,8 +203,8 @@ export class RideView {
   private figure: Figure = 'bike';
   /** Le personnage du joueur (src/shared/figure.ts), cycliste et coureur à pied. */
   private character: Character;
-  /** Le vélo monté, ou en train de l'être. */
-  private bikeModel: BikeModel = 'road';
+  /** La monture montée, ou en train de l'être. */
+  private bikeBuild: BikeBuild = 'road';
   private readonly others: OthersLayer;
   private readonly traffic = new Traffic(LANE_M);
   /** Écart à l'axe du joueur, en m : `LANE_M`, plus à gauche le temps d'un dépassement. */
@@ -323,7 +324,7 @@ export class RideView {
     const quality = opts.quality ?? 'high';
     // Parts de chaque étape dans l'attente totale, d'après les mesures (docs/audit/2026-11-16/mesure-demarrage.md).
     const progress = opts.onProgress ?? (() => {});
-    progress(0, 'Relief du parcours');
+    progress(0, tr('Relief du parcours'));
     // Le monde précalculé de la saison arrive pendant que le plan se calcule ; sans lui, le monde se calcule.
     const bakedLoading = opts.baked
       ? Promise.resolve(opts.baked)
@@ -345,7 +346,7 @@ export class RideView {
     performance.mark('ride:layout');
     await textures.settled;
     textures.install();
-    progress(0.29, 'Coureur et moteur 3D');
+    progress(0.29, tr('Coureur et moteur 3D'));
     const [{ renderer, backend }, [assets, womanAssets]] = await ready;
     const character = opts.character ?? 'm';
     performance.mark('ride:renderer');
@@ -361,11 +362,11 @@ export class RideView {
       if (view) view.handleLoss(loss);
       else lostEarly ??= loss;
     };
-    progress(0.31, 'Routes, villages et décor');
+    progress(0.31, tr('Routes, villages et décor'));
     const scene = new THREE.Scene();
     const world = await background.run(buildWorldSteps(layout, scene, { ...(quality === 'high' ? WORLD_HIGH : WORLD_LOW), christmas: opts.christmas ?? false, winter: opts.winter ?? false, baked: await bakedLoading }, assets, womanAssets));
     performance.mark('ride:world');
-    progress(0.44, 'Abords du départ');
+    progress(0.44, tr('Abords du départ'));
     view = new RideView(renderer, backend, canvas, journey, quality, opts.dynamicResolution ?? true, assets, scene, layout, world, {
       character,
       assets: character === 'f' ? womanAssets : assets,
@@ -376,21 +377,21 @@ export class RideView {
     // tâche de fond, sans presser, même si l'écran de sortie est ouvert : il ne doit pas voler d'images.
     await background.run(world.primeSteps(view.p.x, view.p.z, true));
     performance.mark('ride:prime');
-    progress(0.6, 'Lumières et matériaux');
+    progress(0.6, tr('Lumières et matériaux'));
     // Shaders compilés d'avance, la caméra posée comme à la première image (seul ce qu'elle voit est compilé) : sinon le
     // premier `render()` les compile tous d'un coup et fige la page à l'ouverture de la sortie. `compileAsync` construit
     // les matériaux objet par objet en rendant la main entre deux, et crée les pipelines de façon asynchrone.
     view.follow(0);
     world.placeCabins(view.p); // sinon les cabines, encore toutes visibles, se prépareraient de l'autre bout du monde
     await background.run(boundsSteps(scene)); // les sphères englobantes que `compileAsync` calculerait d'un bloc
-    const compiled = (e: ProgressEvent) => progress(0.6 + (0.3 * e.loaded) / Math.max(1, e.total), 'Lumières et matériaux');
+    const compiled = (e: ProgressEvent) => progress(0.6 + (0.3 * e.loaded) / Math.max(1, e.total), tr('Lumières et matériaux'));
     await compileOverlapped(renderer, () => renderer.compileAsync(scene, view.camera, null, compiled)).catch((e: unknown) => console.warn('rendu 3D : précompilation des shaders impossible', e));
     performance.mark('ride:compile');
     if (lostEarly) {
       view.dispose();
       throw new GpuLostError(lostEarly);
     }
-    progress(0.9, 'Première image');
+    progress(0.9, tr('Première image'));
     view.raf = requestAnimationFrame((t) => view.frame(t));
     view.warmUpWhenIdle();
     void view.fill
@@ -682,7 +683,7 @@ export class RideView {
   /** Les tenues choisies au vestiaire : celle du cycliste, et celle du coureur à pied (tout de suite s'il est là, à son arrivée sinon). */
   dress(bike: Kit, run: Kit) {
     this.rider.dress(bike);
-    this.wearBike(bike.bike ?? 'road');
+    this.wearBike(bikeBuildOf(bike));
     this.runKit = run;
     this.runner?.material.paint(run);
     this.pacer.invalidate();
@@ -693,19 +694,19 @@ export class RideView {
     return this.others.state();
   }
 
-  /** Le vélo de la tenue (route, triathlon) : il se charge s'il manque ; le précédent reste monté d'ici là. */
-  private wearBike(model: BikeModel): void {
-    if (model === this.bikeModel) return;
-    const previous = this.bikeModel;
-    this.bikeModel = model;
-    loadBike(model)
+  /** La monture de la tenue : elle se charge si elle manque ; la précédente reste montée d'ici là. */
+  private wearBike(build: BikeBuild): void {
+    if (build === this.bikeBuild) return;
+    const previous = this.bikeBuild;
+    this.bikeBuild = build;
+    loadBike(build)
       .then((bike) => {
-        if (this.disposed || this.bikeModel !== model) return;
+        if (this.disposed || this.bikeBuild !== build) return;
         this.rider.setBike(bike);
         this.pacer.invalidate();
       })
       .catch((e: unknown) => {
-        if (this.bikeModel === model) this.bikeModel = previous; // le prochain habillage réessaie
+        if (this.bikeBuild === build) this.bikeBuild = previous; // le prochain habillage réessaie
         console.warn('rendu 3D : vélo indisponible', e);
       });
   }
