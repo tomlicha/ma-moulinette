@@ -1,3 +1,4 @@
+import { tr } from '../../shared/i18n/tr';
 import { GattDevice, writeChar } from './ble/gatt-device';
 import { canonicalUUID } from './ble/uuid';
 import { CLICK_MESSAGE, decodeClickFrame } from './protocols/zwift-click';
@@ -62,7 +63,7 @@ export class ZwiftClick extends GattDevice {
     const wanted = [ZWIFT_SERVICE, ZWIFT_SERVICE_SHORT].map(canonicalUUID);
     const svc = services.find((s) => wanted.includes(canonicalUUID(s.uuid)));
     // Une v2 verrouillée par Zwift cache son service (d'après BikeControl).
-    if (!svc) throw new Error('service Zwift absent, manette verrouillée ? Ouvre-la une fois dans l’app Zwift');
+    if (!svc) throw new Error(tr('service Zwift absent, manette verrouillée ? Ouvre-la une fois dans l’app Zwift'));
 
     const onFrame = (b: Uint8Array) => this.onFrame(b);
     await this.subscribe(await svc.getCharacteristic(ZWIFT_DATA_CHAR), 'Zwift Click', onFrame);

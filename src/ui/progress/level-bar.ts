@@ -1,6 +1,6 @@
+import { tr, trn } from '../../shared/i18n/tr';
 import './level-bar.css';
 import type { Level } from '../../domain/progress/level';
-import { plural } from './progress-text';
 
 /**
  * La barre du niveau en haut du bloc central du HUD (docs/design/hud.md) : le niveau, la part faite, le suivant et les
@@ -18,9 +18,9 @@ export interface BarText {
 
 export function barText(level: Level): BarText {
   return {
-    from: `Niv. ${level.level}`,
-    to: `Niv. ${level.level + 1}`,
-    left: plural(level.span - level.into, 'pt'),
+    from: tr('Niv. {level}', { level: level.level }),
+    to: tr('Niv. {level}', { level: level.level + 1 }),
+    left: trn(level.span - level.into, '{n} pt', '{n} pts'),
     share: Math.max(0, Math.min(1, level.into / level.span)),
   };
 }
@@ -71,7 +71,7 @@ export class LevelBar {
     for (const key of ['from', 'to', 'left'] as const) if (this.el(key).textContent !== text[key]) this.el(key).textContent = text[key];
     this.root.setAttribute('aria-valuemax', String(level.span));
     this.root.setAttribute('aria-valuenow', String(level.into));
-    this.root.setAttribute('aria-label', `Niveau ${level.level}, ${text.left} avant le niveau ${level.level + 1}`);
+    this.root.setAttribute('aria-label', tr('Niveau {level}, {left} avant le niveau {next}', { level: level.level, left: text.left, next: level.level + 1 }));
   }
 
   private el(key: string): HTMLElement {

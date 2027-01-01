@@ -1,4 +1,5 @@
 import './closet.css';
+import { tr } from '../../shared/i18n/tr';
 import { pieceById, RECORD_CHOICE, RECORD_PIECE, slotsOf, type Slot, type WardrobeSport } from '../../domain/progress/wardrobe/pieces';
 import { ClosetTurn } from './closet-turn';
 import { buyButton, challengeCard, choicesLabel, doneCount, figureChoices, ORIGIN_SWATCH, menuSlotOf, menuSlots, originLabel, shownSlot, slotLabel, subSlots, swatchOf, type ChallengeCard } from './closet-model';
@@ -169,7 +170,7 @@ export function setupClosetScreen(deps: ClosetDeps) {
         return b;
       }),
     );
-    el('level').textContent = `Niveau ${c.level.level} · ${dropsLabel(c.balance)}`;
+    el('level').textContent = `${tr('Niveau {level}', { level: c.level.level })} · ${dropsLabel(c.balance)}`;
     const tried = c.shop.find((p) => p.id === trying && p.slot === slot);
     if (!tried) endTrial();
     const buy = tried && buyButton(tried, c.balance, confirming);

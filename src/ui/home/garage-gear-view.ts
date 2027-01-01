@@ -1,3 +1,4 @@
+import { tr } from '../../shared/i18n/tr';
 import { gearOf } from '../../domain/garage/devices';
 import type { GarageItem } from '../../domain/garage/layout';
 
@@ -10,17 +11,17 @@ export interface LockerRow {
 }
 
 const LABEL: Record<GarageItem, { name: string; what: string }> = {
-  trainer: { name: 'Home trainer', what: 'Le vélo sur son trainer' },
-  hr: { name: 'Ceinture cardio', what: 'Sur toi, à vélo comme en courant' },
-  treadmill: { name: 'Tapis de course', what: 'Pour courir dans le garage' },
-  footpod: { name: 'Capteur de foulée', what: 'À ta chaussure' },
+  trainer: { name: tr('Home trainer'), what: tr('Le vélo sur son trainer') },
+  hr: { name: tr('Ceinture cardio'), what: tr('Sur toi, à vélo comme en courant') },
+  treadmill: { name: tr('Tapis de course'), what: tr('Pour courir dans le garage') },
+  footpod: { name: tr('Capteur de foulée'), what: tr('À ta chaussure') },
 };
 
 const ORDER: readonly GarageItem[] = ['trainer', 'hr', 'treadmill', 'footpod'];
 
 /** Le panneau du matériel ouvert depuis le vélo ou les chaussures : son surtitre, son titre, ses appareils. */
 export function gearPanel(sport: 'bike' | 'run'): { kicker: string; title: string; items: GarageItem[] } {
-  return sport === 'bike' ? { kicker: 'À vélo', title: 'Ton home trainer', items: gearOf('bike') } : { kicker: 'En course', title: 'Ton tapis', items: gearOf('run') };
+  return sport === 'bike' ? { kicker: tr('À vélo'), title: tr('Ton home trainer'), items: gearOf('bike') } : { kicker: tr('En course'), title: tr('Ton tapis'), items: gearOf('run') };
 }
 
 /**
@@ -75,7 +76,7 @@ export class GarageGearView {
       const el = this.rows.get(r.item)!;
       el.row.dataset.state = r.state;
       el.sub.textContent = r.name ?? LABEL[r.item].what;
-      const text = r.state === 'connected' ? 'Connecté' : r.state === 'connecting' ? 'Connexion…' : 'Ajouter';
+      const text = r.state === 'connected' ? tr('Connecté') : r.state === 'connecting' ? tr('Connexion…') : tr('Ajouter');
       el.button.textContent = text;
       el.button.setAttribute('aria-label', `${text} : ${LABEL[r.item].name}`);
       el.button.setAttribute('aria-disabled', String(r.state === 'connected' || r.state === 'connecting'));

@@ -1,3 +1,4 @@
+import { tr } from '../../shared/i18n/tr';
 import { GattDevice, writeChar } from './ble/gatt-device';
 import { decodeCyclingPower } from './protocols/decoders';
 import { CHAR, SERVICE } from './protocols/uuids';
@@ -13,15 +14,15 @@ const OP_ZERO = 0x0c;
 const OP_RESPONSE = 0x20;
 const RESULT_SUCCESS = 1;
 const RESULT_NOT_SUPPORTED = 2;
-const NO_ZERO = 'ce capteur ne fait pas son zéro d’ici : utilise l’application du fabricant';
+const NO_ZERO = tr('ce capteur ne fait pas son zéro d’ici : utilise l’application du fabricant');
 
 /**
  * Capteur de puissance (Cycling Power, 0x1818) branché en plus du home trainer, pour l'équilibre gauche/droite
  * (domain/balance). Sa puissance ne remplace pas celle du trainer : la sortie reste menée par lui.
  */
 export class PowerMeter extends GattDevice {
-  name = 'Capteur de puissance';
-  protected readonly fallbackName = 'Capteur de puissance';
+  name = tr('Capteur de puissance');
+  protected readonly fallbackName = tr('Capteur de puissance');
   location?: MeterLocation;
   zeroTimeoutMs = 10_000;
   private control?: BluetoothRemoteGATTCharacteristic;
@@ -50,13 +51,13 @@ export class PowerMeter extends GattDevice {
     let timer: ReturnType<typeof setTimeout> | undefined;
     const response = new Promise<Uint8Array>((resolve, reject) => {
       this.answer = resolve;
-      timer = setTimeout(() => reject(new Error('le capteur n’a pas répondu')), this.zeroTimeoutMs);
+      timer = setTimeout(() => reject(new Error(tr('le capteur n’a pas répondu'))), this.zeroTimeoutMs);
     });
     try {
       // Les deux ensemble : la réponse peut arriver avant que l'écriture soit confirmée.
       const [, b] = await Promise.all([writeChar(control, Uint8Array.of(OP_ZERO)), response]);
       if (b[2] === RESULT_NOT_SUPPORTED) throw new Error(NO_ZERO);
-      if (b[2] !== RESULT_SUCCESS) throw new Error('le zéro a échoué : rien sur les pédales, puis recommence');
+      if (b[2] !== RESULT_SUCCESS) throw new Error(tr('le zéro a échoué : rien sur les pédales, puis recommence'));
       return b.length >= 5 ? new DataView(b.buffer, b.byteOffset).getInt16(3, true) : undefined;
     } finally {
       clearTimeout(timer);
@@ -71,13 +72,13 @@ export class PowerMeter extends GattDevice {
   protected async setup() {
     const server = await this.connectGatt();
     if (await server.getPrimaryService(SERVICE.fitnessMachine).then(() => true, () => false)) {
-      throw new Error('c’est un home trainer : choisis le capteur de tes pédales ou de ta manivelle');
+      throw new Error(tr('c’est un home trainer : choisis le capteur de tes pédales ou de ta manivelle'));
     }
     let cps: BluetoothRemoteGATTService;
     try {
       cps = await server.getPrimaryService(SERVICE.cyclingPower);
     } catch {
-      throw new Error('ce n’est pas un capteur de puissance (pas de service Cycling Power)');
+      throw new Error(tr('ce n’est pas un capteur de puissance (pas de service Cycling Power)'));
     }
     this.location = undefined;
     try {
@@ -96,7 +97,7 @@ export class PowerMeter extends GattDevice {
       // pas de Control Point : le zéro se fait avec l'application du fabricant
     }
     const measurement = await cps.getCharacteristic(CHAR.cyclingPowerMeasurement);
-    await this.subscribe(measurement, 'Capteur de puissance', (b) => {
+    await this.subscribe(measurement, tr('Capteur de puissance'), (b) => {
       const { powerW, leftPct } = decodeCyclingPower(b);
       this.emit('measurement', { t: this.now(), powerW, ...(leftPct === undefined ? {} : { leftPct }) });
     });

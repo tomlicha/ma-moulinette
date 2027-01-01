@@ -4,6 +4,7 @@
  * `details`, fait l'image à partager (1080 × 1440). Le dessin seul.
  */
 
+import { tr } from '../../shared/i18n/tr';
 import { posterPalette, type PosterPalette } from './poster-art';
 import type { Mount } from './session-mounts';
 
@@ -72,7 +73,7 @@ function propose(g: CanvasRenderingContext2D, c: HTMLCanvasElement): void {
   g.fillText('+', c.width / 2, c.height * 0.34);
   g.fillStyle = RED;
   font(g, 92);
-  ['PROPOSER', 'UNE SORTIE'].forEach((line, i) => g.fillText(line, c.width / 2, c.height * 0.68 + i * 96));
+  [tr('PROPOSER'), tr('UNE SORTIE')].forEach((line, i) => g.fillText(line, c.width / 2, c.height * 0.68 + i * 96));
 }
 
 function ride(g: CanvasRenderingContext2D, p: Extract<WallPoster, { kind: 'ride' }>, at: { art: Box; titleY: number; whenY: number }): void {
@@ -161,7 +162,7 @@ function cancelled(g: CanvasRenderingContext2D, width: number, art: Box): void {
   g.fillRect(-width, -70, 2 * width, 140);
   g.fillStyle = '#fff';
   font(g, 110);
-  g.fillText('ANNULÉE', 0, 4);
+  g.fillText(tr('ANNULÉE'), 0, 4);
   g.restore();
 }
 

@@ -4,6 +4,7 @@
  * (ordinaire) ; un défi caché, une forme voilée. Elle brille d'autant plus qu'elle est remplie. Sans écran : se teste seul.
  */
 
+import { tr, trn } from '../../shared/i18n/tr';
 import type { ChallengeState } from '../progress/challenges/challenges';
 import { OBJECTS, type Box } from './layout';
 
@@ -33,8 +34,8 @@ export function showcaseOf(states: readonly ChallengeState[]): Showcase {
 
 /** Le libellé du bouton posé sur la vitrine. */
 export function showcaseLabel(s: Showcase): string {
-  const name = 'La vitrine';
-  return s.total ? `${name} : ${s.done} ${s.done > 1 ? 'défis' : 'défi'} sur ${s.total}` : `${name} : tes défis`;
+  if (!s.total) return tr('La vitrine : tes défis');
+  return trn(s.done, 'La vitrine : {n} défi sur {total}', 'La vitrine : {n} défis sur {total}', { total: s.total });
 }
 
 /** Places par rangée. */

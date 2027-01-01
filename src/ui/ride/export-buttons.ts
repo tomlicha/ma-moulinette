@@ -1,10 +1,11 @@
+import { tr } from '../../shared/i18n/tr';
 import type { ExportPlatform, RideExport } from '../../app/ride-export';
 import { LOG_PLATFORMS, LOG_PLATFORM_LABEL, type LogPlatformId } from '../../domain/workout/log-platforms';
 import { setBlocked } from '../shared/blocked';
 
 /** Ce que l'export demande au navigateur : fenêtre de connexion, saisie de la clé, téléchargement. */
 export const browserExportPlatform: ExportPlatform = {
-  askOwnerKey: (current) => window.prompt('Clé d’accès Ma Moulinette (nécessaire pour envoyer à Strava)', current),
+  askOwnerKey: (current) => window.prompt(tr('Clé d’accès Ma Moulinette (nécessaire pour envoyer à Strava)'), current),
   openLoginWindow: () => window.open('', 'strava-login', 'width=520,height=720'),
   saveFile(name, bytes) {
     const url = URL.createObjectURL(new Blob([bytes as BlobPart], { type: 'application/octet-stream' }));
@@ -16,7 +17,7 @@ export const browserExportPlatform: ExportPlatform = {
   },
 };
 
-const NOTHING = 'Rien à exporter pour l’instant : l’enregistrement démarre dès qu’un trainer connecté envoie des mesures.';
+const NOTHING = tr('Rien à exporter pour l’instant : l’enregistrement démarre dès qu’un trainer connecté envoie des mesures.');
 
 /** Les boutons de l'export (fichier FIT, envoi à Strava et aux carnets) : ils se redessinent quand l'export change, et lui passent les clics. */
 export class ExportButtons {
@@ -40,24 +41,24 @@ export class ExportButtons {
 
   private render(): void {
     const s = this.exporter.status();
-    setBlocked(this.fit, s.busy ? 'Export en cours…' : s.samples === 0 && s.frozenSamples === undefined ? NOTHING : undefined);
+    setBlocked(this.fit, s.busy ? tr('Export en cours…') : s.samples === 0 && s.frozenSamples === undefined ? NOTHING : undefined);
     this.fit.textContent =
       s.frozenSamples !== undefined
-        ? `Exporter FIT (${s.frozenSamples} s)`
+        ? tr('Exporter FIT ({samples} s)', { samples: s.frozenSamples })
         : s.samples
-          ? `Exporter FIT (${s.samples} s${s.paused ? ', en pause' : ''})`
-          : 'Exporter FIT';
+          ? s.paused ? tr('Exporter FIT ({samples} s, en pause)', { samples: s.samples }) : tr('Exporter FIT ({samples} s)', { samples: s.samples })
+          : tr('Exporter FIT');
     this.strava.hidden = !s.stravaConfigured;
-    setBlocked(this.strava, s.busy ? 'Envoi en cours…' : s.samples === 0 && !s.kept && s.frozenSamples === undefined ? NOTHING : undefined);
-    this.strava.textContent = s.samples === 0 && s.kept ? 'Réessayer l’envoi à Strava' : 'Envoyer à Strava';
+    setBlocked(this.strava, s.busy ? tr('Envoi en cours…') : s.samples === 0 && !s.kept && s.frozenSamples === undefined ? NOTHING : undefined);
+    this.strava.textContent = s.samples === 0 && s.kept ? tr('Réessayer l’envoi à Strava') : tr('Envoyer à Strava');
     for (const id of LOG_PLATFORMS) {
       const button = this.platforms[id];
       const { readiness, kept } = s.platforms[id];
       const label = LOG_PLATFORM_LABEL[id];
       button.hidden = readiness === 'none';
       const toLink = readiness === 'login';
-      setBlocked(button, !toLink && s.busy ? 'Envoi en cours…' : !toLink && s.samples === 0 && !kept && s.frozenSamples === undefined ? NOTHING : undefined);
-      button.textContent = toLink ? `Connecter ${label}` : s.samples === 0 && kept ? `Réessayer l’envoi à ${label}` : `Envoyer à ${label}`;
+      setBlocked(button, !toLink && s.busy ? tr('Envoi en cours…') : !toLink && s.samples === 0 && !kept && s.frozenSamples === undefined ? NOTHING : undefined);
+      button.textContent = toLink ? tr('Connecter {label}', { label }) : s.samples === 0 && kept ? tr('Réessayer l’envoi à {label}', { label }) : tr('Envoyer à {label}', { label });
     }
   }
 }

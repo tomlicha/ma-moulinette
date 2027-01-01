@@ -3,6 +3,8 @@
  * elles repartent, ce qui est relié. L'état se lit dans le compte posé sur l'ordinateur (ui/account/account-chip.ts),
  * dont les lignes suivent déjà les services (ui/account/connection-rows.ts).
  */
+import { tr, trn } from '../../shared/i18n/tr';
+
 export type ServiceId = 'strava' | 'intervals' | 'trainingpeaks' | 'final-surge' | 'nolio' | 'garmin';
 export type Side = 'from' | 'to';
 /** `unknown` : le service n'a pas encore répondu ; `locked` : il faut d'abord un compte. */
@@ -43,14 +45,14 @@ const NAMES: Record<ServiceId, string> = {
 /** Les cartes, dans l'ordre où elles s'affichent, avec ce que chacune apporte de son côté. */
 export const CARDS: readonly { side: Side; id: ServiceId; name: string; note: string }[] = (
   [
-    ['from', 'intervals', '14 prochains jours'],
-    ['from', 'trainingpeaks', 'séances, résultat renvoyé'],
-    ['from', 'final-surge', 'séances, résultat renvoyé'],
-    ['from', 'nolio', '14 prochains jours'],
-    ['to', 'strava', 'tes sorties'],
-    ['to', 'intervals', 'sorties et séances'],
-    ['to', 'garmin', 'séances sur ta montre'],
-    ['to', 'nolio', 'sorties et séances'],
+    ['from', 'intervals', tr('14 prochains jours')],
+    ['from', 'trainingpeaks', tr('séances, résultat renvoyé')],
+    ['from', 'final-surge', tr('séances, résultat renvoyé')],
+    ['from', 'nolio', tr('14 prochains jours')],
+    ['to', 'strava', tr('tes sorties')],
+    ['to', 'intervals', tr('sorties et séances')],
+    ['to', 'garmin', tr('séances sur ta montre')],
+    ['to', 'nolio', tr('sorties et séances')],
   ] as const
 ).map(([side, id, note]) => ({ side, id, name: NAMES[id], note }));
 
@@ -86,18 +88,18 @@ export function readJourney(account: ParentNode): Journey {
 /** Sous la roue : combien de services sont reliés ; sans carnet d'entraînement, on le propose. */
 export function caption(j: Journey): string {
   const linked = new Set(j.cards.filter((c) => c.state === 'on').map((c) => c.id));
-  if (![...linked].some((id) => id !== 'strava')) return 'Relie ton carnet d’entraînement';
-  return `${linked.size} service${linked.size > 1 ? 's' : ''} relié${linked.size > 1 ? 's' : ''}`;
+  if (![...linked].some((id) => id !== 'strava')) return tr('Relie ton carnet d’entraînement');
+  return trn(linked.size, '{n} service relié', '{n} services reliés');
 }
 
 export function cardLabel(card: JourneyCard): string {
   switch (card.state) {
     case 'on':
-      return `Gérer ${card.name}, compte connecté`;
+      return tr('Gérer {name}, compte connecté', { name: card.name });
     case 'off':
-      return `Relier ${card.name}`;
+      return tr('Relier {name}', { name: card.name });
     case 'locked':
-      return `${card.name}, après Strava`;
+      return tr('{name}, après Strava', { name: card.name });
     default:
       return card.name;
   }

@@ -1,4 +1,4 @@
-import { locale } from '../../shared/i18n/tr';
+import { locale, tr } from '../../shared/i18n/tr';
 import type { ChallengeState } from '../../domain/progress/challenges/challenges';
 import { CHALLENGE_POINTS } from '../../domain/progress/challenges/model';
 import { GLASSES_NAME, type Glasses } from '../../domain/progress/wardrobe/glasses';
@@ -24,7 +24,7 @@ const SLOT_LABEL: Record<Slot, string> = {
   tape: 'Guidoline',
   saddle: 'Selle',
   tyre: 'Pneus',
-  wheels: 'Roues',
+  wheels: tr('Roues'),
   bike: 'Modèle',
   frontwheel: 'Roue avant',
   wheel: 'Roue arrière',
@@ -78,7 +78,7 @@ export const ORIGIN_SWATCH: Record<Slot, string> = {
 
 /** Le nom de l'origine d'un emplacement : sans gants, on roule mains nues ; les lunettes d'origine sont un grand écran ; sans choix, on roule sur le vélo de route. */
 export const originLabel = (slot: Slot): string => ORIGIN_NAME[slot] ?? 'Origine';
-const ORIGIN_NAME: Partial<Record<Slot, string>> = { helmetmodel: 'Casque aéro', leather: 'Noir', glove: 'Mains nues', glasses: GLASSES_NAME.shield, bike: 'Vélo de route', wheels: 'D’origine', frontwheel: 'À rayons', wheel: 'À rayons', frontbottle: 'Sans bidon', rearbottle: 'Sans bidon' };
+const ORIGIN_NAME: Partial<Record<Slot, string>> = { helmetmodel: 'Casque aéro', leather: 'Noir', glove: 'Mains nues', glasses: GLASSES_NAME.shield, bike: 'Vélo de route', wheels: tr('D’origine'), frontwheel: 'À rayons', wheel: 'À rayons', frontbottle: 'Sans bidon', rearbottle: 'Sans bidon' };
 
 /** Le nom d'un emplacement : le casque est une casquette en course à pied. */
 export const slotLabel = (slot: Slot, sport: WardrobeSport): string => (slot === 'helmet' && sport === 'run' ? 'Casquette' : SLOT_LABEL[slot]);
@@ -133,8 +133,8 @@ export interface BuyButton {
 /** « Acheter », puis « Confirmer l’achat » ; sans assez de gouttes, ce qui manque. */
 export function buyButton(piece: Piece, balance: number, confirming: boolean): BuyButton {
   const price = piece.price!;
-  if (balance < price) return { id: piece.id, label: `Il manque ${dropsLabel(price - balance)}`, enabled: false };
-  return { id: piece.id, label: confirming ? 'Confirmer l’achat' : `Acheter · ${dropsLabel(price)}`, enabled: true };
+  if (balance < price) return { id: piece.id, label: tr('Il manque {drops}', { drops: dropsLabel(price - balance) }), enabled: false };
+  return { id: piece.id, label: confirming ? tr('Confirmer l’achat') : tr('Acheter · {drops}', { drops: dropsLabel(price) }), enabled: true };
 }
 
 export const choicesLabel = (n: number) => (n > 1 ? `${n} pièces à choisir` : '1 pièce à choisir');

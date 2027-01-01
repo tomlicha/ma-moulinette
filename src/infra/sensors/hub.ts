@@ -1,3 +1,4 @@
+import { tr } from '../../shared/i18n/tr';
 import { Emitter } from './emitter';
 import type { Measurement, SimulationParams, TrainerAdapter } from './types';
 
@@ -131,7 +132,7 @@ export class SensorHub extends Emitter {
   }
 
   private requireTrainer(): TrainerAdapter {
-    if (!this.trainer) throw new Error('Aucun trainer connecté');
+    if (!this.trainer) throw new Error(tr('Aucun trainer connecté'));
     return this.trainer;
   }
 }

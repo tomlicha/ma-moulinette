@@ -154,6 +154,20 @@ describe('les emplacements réunis : le casque (couleur et modèle), les lunette
 
 describe('le bouton d’achat (garage et « Ta tenue »)', () => {
   const [, wheels] = SHOP_PIECES;
+  it('parle la langue de la page : le bouton d’achat et les gouttes', () => {
+    globalThis.__mmLang = {
+      lang: 'en',
+      dict: { 'Acheter · {drops}': 'Buy · {drops}', 'Confirmer l’achat': 'Confirm purchase', 'Il manque {drops}': '{drops} more needed', '{n} goutte': '{n} drop', '{n} gouttes': '{n} drops' },
+    };
+    try {
+      expect(buyButton(wheels!, 800, false).label).toBe('Buy · 800 drops');
+      expect(buyButton(wheels!, 800, true).label).toBe('Confirm purchase');
+      expect(buyButton(wheels!, 799, false).label).toBe('1 drop more needed');
+    } finally {
+      globalThis.__mmLang = undefined;
+    }
+  });
+
   it('« Acheter », puis « Confirmer l’achat », ou ce qui manque', () => {
     expect(buyButton(wheels!, 800, false)).toEqual({ id: 'roues-carbone', label: 'Acheter · 800 gouttes', enabled: true });
     expect(buyButton(wheels!, 800, true)).toEqual({ id: 'roues-carbone', label: 'Confirmer l’achat', enabled: true });

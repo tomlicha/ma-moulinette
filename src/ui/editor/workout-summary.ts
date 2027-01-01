@@ -1,4 +1,4 @@
-import { decimalMark } from '../../shared/i18n/tr';
+import { decimalMark, tr } from '../../shared/i18n/tr';
 import type { EditorSession } from '../../app/editor-session';
 import type { WorkoutStats } from '../../domain/workout/blocks';
 import type { Zone } from '../../domain/workout/profile';
@@ -34,15 +34,15 @@ export class WorkoutSummary {
         el('div', { className: 'v' }, v, small ? el('small', { textContent: ` ${small}` }) : '', d ? el('span', { className: 'delta', textContent: d }) : ''),
       );
     byId('ed-summary').replaceChildren(
-      cell('Durée', fmtLong(s.durationS), `dont ${fmtLong(effortSeconds(z))} d'effort`, delta(s.durationS / 60, session.baseStats && session.baseStats.durationS / 60, 0, ' min')),
+      cell(tr('Durée'), fmtLong(s.durationS), tr('dont {z} d\'effort', { z: fmtLong(effortSeconds(z)) }), delta(s.durationS / 60, session.baseStats && session.baseStats.durationS / 60, 0, ' min')),
       ...(sc.sport === 'run'
         ? [
-            cell('Distance', `≈ ${formatKm(estimatedDistanceM(session.workout().steps, sc.thresholdPaceSPerKm!))}`, 'Les paliers au temps comptent à leur allure visée'),
-            cell('Allure moy.', sc.value(s.avgW / sc.ref), `${Math.round((s.avgW / sc.ref) * 100)} % ${sc.ofRef} (${sc.refLabel})`),
+            cell(tr('Distance'), `≈ ${formatKm(estimatedDistanceM(session.workout().steps, sc.thresholdPaceSPerKm!))}`, tr('Les paliers au temps comptent à leur allure visée')),
+            cell(tr('Allure moy.'), sc.value(s.avgW / sc.ref), `${Math.round((s.avgW / sc.ref) * 100)} % ${sc.ofRef} (${sc.refLabel})`),
           ]
-        : [cell('Moyenne', sc.value(s.avgW / sc.ref), `${Math.round((s.avgW / sc.ref) * 100)} % de ta FTP (${sc.ref} W)`, delta(s.avgW, session.baseStats?.avgW))]),
-      cell('Intensité', decimalMark(s.intensity.toFixed(2)), sc.sport === 'run' ? '1,00 = courir à l’allure au seuil' : '1,00 = tenir sa FTP', delta(s.intensity, session.baseStats?.intensity, 2), intensityWord(s.intensity)),
-      cell('Charge', String(s.load), sc.sport === 'run' ? '1 h à l’allure au seuil = 100' : '1 h à la FTP = 100', delta(s.load, session.baseStats?.load)),
+        : [cell(tr('Moyenne'), sc.value(s.avgW / sc.ref), tr('{n} % de ta FTP ({ref} W)', { n: Math.round((s.avgW / sc.ref) * 100), ref: sc.ref }), delta(s.avgW, session.baseStats?.avgW))]),
+      cell(tr('Intensité'), decimalMark(s.intensity.toFixed(2)), sc.sport === 'run' ? tr('1,00 = courir à l’allure au seuil') : tr('1,00 = tenir sa FTP'), delta(s.intensity, session.baseStats?.intensity, 2), intensityWord(s.intensity)),
+      cell(tr('Charge'), String(s.load), sc.sport === 'run' ? tr('1 h à l’allure au seuil = 100') : tr('1 h à la FTP = 100'), delta(s.load, session.baseStats?.load)),
     );
   }
 
@@ -69,10 +69,10 @@ export class WorkoutSummary {
       .map((id) => {
         const swatch = el('i');
         swatch.style.background = color(id);
-        const was = session.baseZones && session.baseZones[id] !== z[id] ? ` (avant : ${formatDuration(session.baseZones[id])})` : '';
+        const was = session.baseZones && session.baseZones[id] !== z[id] ? tr(' (avant : {n})', { n: formatDuration(session.baseZones[id]) }) : '';
         return el('li', { title: `${zoneName(id)}${was}` }, swatch, `${zoneName(id)} `, el('strong', { textContent: formatDuration(z[id]) }));
       });
-    const parts = [el('span', { className: 'k', textContent: 'Zones' }), bar, el('ul', {}, ...items)];
+    const parts = [el('span', { className: 'k', textContent: tr('Zones') }), bar, el('ul', {}, ...items)];
     for (const id of ['ed-zones', 'ed-zones-m']) {
       byId(id).title = zoneReading(z, formatDuration);
       byId(id).replaceChildren(...parts.map((n) => n.cloneNode(true)));

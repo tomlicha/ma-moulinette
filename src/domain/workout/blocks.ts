@@ -1,3 +1,4 @@
+import { tr } from '../../shared/i18n/tr';
 import { targetWatts, totalDurationS, type Sport, type Workout, type WorkoutStep } from './model';
 import { runDurationS } from './scale';
 
@@ -30,12 +31,12 @@ export type EditorBlock =
 export type BlockType = EditorBlock['type'];
 
 export const BLOCK_LABEL: Record<BlockType, string> = {
-  warmup: 'Échauffement',
-  steady: 'Palier',
-  intervals: 'Intervalles',
-  ramp: 'Rampe',
-  cooldown: 'Retour au calme',
-  free: 'Libre',
+  warmup: tr('Échauffement'),
+  steady: tr('Palier'),
+  intervals: tr('Intervalles'),
+  ramp: tr('Rampe'),
+  cooldown: tr('Retour au calme'),
+  free: tr('Libre'),
 };
 
 /** Bloc par défaut proposé à l'ajout : des valeurs raisonnables qu'on ajuste ensuite. */
@@ -106,7 +107,7 @@ export function blockSteps(b: EditorBlock): WorkoutStep[] {
 
 export function blocksToWorkout(name: string, description: string | undefined, blocks: EditorBlock[], sport?: Sport): Workout {
   return {
-    name: name.trim() || 'Séance sans nom',
+    name: name.trim() || tr('Séance sans nom'),
     description: description?.trim() || undefined,
     ...(sport === 'run' ? { sport } : {}),
     steps: blocks.flatMap(blockSteps),
@@ -118,23 +119,23 @@ export function blocksToWorkout(name: string, description: string | undefined, b
 /** Problèmes qui empêchent d'enregistrer : chaque message cite le bloc concerné (numérotés à partir de 1). */
 export function validateBlocks(blocks: EditorBlock[], sport?: Sport): string[] {
   const errors: string[] = [];
-  if (!blocks.length) errors.push('La séance ne contient aucun bloc.');
+  if (!blocks.length) errors.push(tr('La séance ne contient aucun bloc.'));
   blocks.forEach((b, i) => {
-    const at = `Bloc ${i + 1} (${BLOCK_LABEL[b.type]})`;
+    const at = tr('Bloc {n} ({n2})', { n: i + 1, n2: BLOCK_LABEL[b.type] });
     const durations = b.type === 'intervals' ? [b.onS, b.offS] : [b.durationS];
-    if (durations.some((d) => !Number.isFinite(d) || d < 1)) errors.push(`${at} : durée d'au moins 1 s attendue.`);
-    if (b.type === 'intervals' && (!Number.isInteger(b.repeat) || b.repeat < 1)) errors.push(`${at} : nombre de répétitions entier attendu.`);
-    if (b.type === 'steady' && b.powerTo !== undefined && b.powerTo < b.power) errors.push(`${at} : la borne maximale doit être supérieure ou égale à la borne minimale.`);
+    if (durations.some((d) => !Number.isFinite(d) || d < 1)) errors.push(tr('{at} : durée d\'au moins 1 s attendue.', { at }));
+    if (b.type === 'intervals' && (!Number.isInteger(b.repeat) || b.repeat < 1)) errors.push(tr('{at} : nombre de répétitions entier attendu.', { at }));
+    if (b.type === 'steady' && b.powerTo !== undefined && b.powerTo < b.power) errors.push(tr('{at} : la borne maximale doit être supérieure ou égale à la borne minimale.', { at }));
     const powers = b.type === 'intervals' ? [b.onPower, b.offPower] : b.type === 'steady' ? [b.power, ...(b.powerTo === undefined ? [] : [b.powerTo])] : b.type === 'free' ? [] : [b.from, b.to];
     const allowZero = b.type === 'steady';
     if (sport === 'run') {
       const { min, max } = RUN_FRACTION_LIMITS;
-      if (powers.some((p) => !Number.isFinite(p) || p < min || p > max)) errors.push(`${at} : allure entre ${min * 100} et ${max * 100} % de l’allure au seuil attendue.`);
+      if (powers.some((p) => !Number.isFinite(p) || p < min || p > max)) errors.push(tr('{at} : allure entre {n} et {n2} % de l’allure au seuil attendue.', { at, n: min * 100, n2: max * 100 }));
       const distances = b.type === 'steady' ? [b.distanceM] : b.type === 'intervals' ? [b.onM, b.offM] : [];
       if (distances.some((m) => m !== undefined && (!Number.isFinite(m) || m < DISTANCE_LIMITS_M.min || m > DISTANCE_LIMITS_M.max))) {
-        errors.push(`${at} : distance entre ${DISTANCE_LIMITS_M.min} m et ${DISTANCE_LIMITS_M.max / 1000} km attendue.`);
+        errors.push(tr('{at} : distance entre {min} m et {n} km attendue.', { at, min: DISTANCE_LIMITS_M.min, n: DISTANCE_LIMITS_M.max / 1000 }));
       }
-    } else if (powers.some((p) => !Number.isFinite(p) || (allowZero ? p < 0 : p <= 0) || p > 3)) errors.push(`${at} : puissance entre 1 et 300 % de la FTP attendue.`);
+    } else if (powers.some((p) => !Number.isFinite(p) || (allowZero ? p < 0 : p <= 0) || p > 3)) errors.push(tr('{at} : puissance entre 1 et 300 % de la FTP attendue.', { at }));
   });
   return errors;
 }
@@ -203,7 +204,7 @@ export function toZwo(name: string, description: string | undefined, blocks: Edi
   return [
     '<workout_file>',
     '  <author>Ma Moulinette</author>',
-    `  <name>${esc(name.trim() || 'Séance sans nom')}</name>`,
+    `  <name>${esc(name.trim() || tr('Séance sans nom'))}</name>`,
     `  <description>${esc(description?.trim() ?? '')}</description>`,
     `  <sportType>${sport === 'run' ? 'run' : 'bike'}</sportType>`,
     '  <workout>',
@@ -259,7 +260,7 @@ export function workoutToBlocks(w: Workout, ftpW: number): { blocks: EditorBlock
     }
     const p = frac(s);
     if (!p) {
-      if (s.kind === 'max') warnings.push('Effort maximal converti en bloc libre.');
+      if (s.kind === 'max') warnings.push(tr('Effort maximal converti en bloc libre.'));
       blocks.push({ type: 'free', durationS: s.durationS });
     } else if (s.kind === 'warmup' || s.kind === 'cooldown') {
       blocks.push({ type: s.kind, durationS: s.durationS, from: p[0], to: p[1], cadenceRpm: s.cadenceRpm, cadenceRpmTo: s.cadenceRpmTo });
@@ -271,7 +272,7 @@ export function workoutToBlocks(w: Workout, ftpW: number): { blocks: EditorBlock
       blocks.push({ type: 'ramp', durationS: s.durationS, from: p[0], to: p[1], cadenceRpm: s.cadenceRpm });
     }
   }
-  if (converted) warnings.push(`Consignes en watts converties en % de FTP sur la base de ${ftpW} W.`);
-  if (w.messages.length) warnings.push('Les messages de la séance ne sont pas encore éditables : ils ne sont pas repris.');
+  if (converted) warnings.push(tr('Consignes en watts converties en % de FTP sur la base de {ftpW} W.', { ftpW }));
+  if (w.messages.length) warnings.push(tr('Les messages de la séance ne sont pas encore éditables : ils ne sont pas repris.'));
   return { blocks, warnings };
 }

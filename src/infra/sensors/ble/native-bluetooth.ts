@@ -14,6 +14,7 @@
  *   plus pauvre (un seul jeu de services ou un seul nom), ne sert que si aucun n'est fourni.
  * - `id` est l'identifiant CoreBluetooth, stable pour cette installation : `getDevices()` le retrouve sans clic.
  */
+import { tr } from '../../../shared/i18n/tr';
 import type { BleCharacteristicProperties, BleDevice, BleService } from '@capacitor-community/bluetooth-le';
 import { canonicalUUID } from './uuid';
 
@@ -70,7 +71,7 @@ function view(data: BufferSource): DataView {
   return ArrayBuffer.isView(data) ? new DataView(data.buffer, data.byteOffset, data.byteLength) : new DataView(data);
 }
 
-const notFound = (what: string) => Object.assign(new Error(`${what} introuvable`), { name: 'NotFoundError' });
+const notFound = (what: string) => Object.assign(new Error(tr('{what} introuvable', { what })), { name: 'NotFoundError' });
 
 class NativeService {
   readonly uuid: string;
@@ -87,7 +88,7 @@ class NativeService {
   }
   async getCharacteristic(u: number | string): Promise<NativeCharacteristic> {
     const c = this.info.characteristics.find((x) => same(x.uuid, canonicalUUID(u)));
-    if (!c) throw notFound(`Caractéristique ${canonicalUUID(u)}`);
+    if (!c) throw notFound(tr('Caractéristique {u}', { u: canonicalUUID(u) }));
     return this.wrap(c);
   }
   async getCharacteristics(): Promise<NativeCharacteristic[]> {
@@ -121,7 +122,7 @@ class NativeGatt {
   }
   async getPrimaryService(u: number | string): Promise<NativeService> {
     const s = this.services.get(canonicalUUID(u));
-    if (!s) throw notFound(`Service ${canonicalUUID(u)}`);
+    if (!s) throw notFound(tr('Service {u}', { u: canonicalUUID(u) }));
     return s;
   }
   async getPrimaryServices(): Promise<NativeService[]> {

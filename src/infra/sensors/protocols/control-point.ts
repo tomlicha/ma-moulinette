@@ -1,3 +1,4 @@
+import { tr } from '../../../shared/i18n/tr';
 import type { SimulationParams } from '../types';
 
 export const OP = {
@@ -12,11 +13,11 @@ export const OP = {
 } as const;
 
 export const RESULT_LABEL: Record<number, string> = {
-  1: 'succès',
-  2: 'commande non supportée',
-  3: 'paramètre invalide',
-  4: 'échec',
-  5: 'contrôle non accordé',
+  1: tr('succès'),
+  2: tr('commande non supportée'),
+  3: tr('paramètre invalide'),
+  4: tr('échec'),
+  5: tr('contrôle non accordé'),
 };
 
 const clamp = (x: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, x));

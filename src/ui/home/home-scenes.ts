@@ -1,4 +1,5 @@
 // Un fichier à part (`no-inline`) : ce dessin ne pèse pas sur le JS du lancement, le navigateur le charge à l’affichage.
+import { tr } from '../../shared/i18n/tr';
 import stadeScene from '../../assets/scene-stade.svg?url&no-inline';
 
 /**
@@ -15,7 +16,7 @@ export interface HomeScene {
 export const HOME_SCENES: HomeScene[] = [
   {
     name: 'Rive du lac',
-    description: 'Couchant · un parcours régulier le long de l’eau, fait pour tenir une puissance.',
+    description: tr('Couchant · un parcours régulier le long de l’eau, fait pour tenir une puissance.'),
     svg: `
 <defs>
 <linearGradient id="skyA" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3B4690"/><stop offset=".55" stop-color="#8A6FA8"/><stop offset="1" stop-color="#F6C08F"/></linearGradient>
@@ -43,7 +44,7 @@ export const HOME_SCENES: HomeScene[] = [
   },
   {
     name: 'Quais de nuit',
-    description: 'La ville illuminée, ses quais et ses barrières néon.',
+    description: tr('La ville illuminée, ses quais et ses barrières néon.'),
     svg: `
 <defs>
 <linearGradient id="skyB" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#090D26"/><stop offset="1" stop-color="#2A3468"/></linearGradient>
@@ -76,7 +77,7 @@ export const HOME_SCENES: HomeScene[] = [
   },
   {
     name: 'Col des Érables',
-    description: 'Automne · la montée du col sous les érables roux.',
+    description: tr('Automne · la montée du col sous les érables roux.'),
     svg: `
 <defs>
 <linearGradient id="skyC" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#5E9AD6"/><stop offset="1" stop-color="#FBE3C0"/></linearGradient>
@@ -102,7 +103,7 @@ export const HOME_SCENES: HomeScene[] = [
   },
   {
     name: 'Alpe d’Huez',
-    description: 'Les 21 virages, du Bourg-d’Oisans à la station.',
+    description: tr('Les 21 virages, du Bourg-d’Oisans à la station.'),
     svg: `
 <defs>
 <linearGradient id="skyA" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3F86D2"/><stop offset="1" stop-color="#CFE6F6"/></linearGradient>
@@ -132,7 +133,7 @@ export const HOME_SCENES: HomeScene[] = [
   },
   {
     name: 'Montréal',
-    description: 'Fin d’été au pied du mont Royal : sa croix, les tours du centre-ville, la ligne d’arrivée sur l’avenue du Parc.',
+    description: tr('Fin d’été au pied du mont Royal : sa croix, les tours du centre-ville, la ligne d’arrivée sur l’avenue du Parc.'),
     svg: `
 <defs>
 <linearGradient id="skyM" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3F86CF"/><stop offset="1" stop-color="#F3E6CB"/></linearGradient>
@@ -161,7 +162,7 @@ export const HOME_SCENES: HomeScene[] = [
 <path d="M354 322 H454" stroke="#2E3A55" stroke-width="4" stroke-dasharray="10 10"/>
 <rect x="318" y="244" width="6" height="88" fill="#5A5F66"/><rect x="476" y="244" width="6" height="88" fill="#5A5F66"/>
 <rect x="318" y="244" width="164" height="26" rx="3" fill="#C2331F"/>
-<text x="400" y="263" font-family="Barlow, system-ui, sans-serif" font-size="16" font-weight="700" fill="#fff" text-anchor="middle" letter-spacing="2">ARRIVÉE</text>
+<text x="400" y="263" font-family="Barlow, system-ui, sans-serif" font-size="16" font-weight="700" fill="#fff" text-anchor="middle" letter-spacing="2">${tr('ARRIVÉE')}</text>
 <g fill="#2E6B4A"><path d="M30 352 L54 290 L78 352Z"/><path d="M36 320 L54 274 L72 320Z"/><path d="M724 348 L748 290 L772 348Z"/><path d="M730 318 L748 272 L766 318Z"/></g>
 <g fill="#5A3A22"><rect x="51" y="350" width="6" height="12"/><rect x="745" y="346" width="6" height="12"/></g>
 <rect x="150.5" y="350" width="7" height="40" fill="#7A4A2A"/><circle cx="154" cy="318" r="36" fill="#4E8A4C"/><circle cx="130" cy="336" r="25" fill="#6AAE58"/><circle cx="180" cy="334" r="27" fill="#3F7A3E"/>
@@ -170,7 +171,7 @@ export const HOME_SCENES: HomeScene[] = [
   },
   {
     name: 'Mont-Tremblant',
-    description: 'Les Laurentides en automne : le mont et ses pistes au-dessus du lac, la 117 qui file vers Labelle.',
+    description: tr('Les Laurentides en automne : le mont et ses pistes au-dessus du lac, la 117 qui file vers Labelle.'),
     svg: `
 <defs>
 <linearGradient id="skyT" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#4E8FD0"/><stop offset="1" stop-color="#F4E3C6"/></linearGradient>
@@ -204,7 +205,7 @@ export const HOME_SCENES: HomeScene[] = [
   },
   {
     name: 'Route arc-en-ciel',
-    description: 'Nuit · l’ascenseur céleste, puis une route de lumière dans le ciel.',
+    description: tr('Nuit · l’ascenseur céleste, puis une route de lumière dans le ciel.'),
     svg: `
 <defs>
 <linearGradient id="skyR" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#070A1F"/><stop offset=".7" stop-color="#1B2250"/><stop offset="1" stop-color="#2B3568"/></linearGradient>
@@ -233,7 +234,7 @@ export const HOME_SCENES: HomeScene[] = [
   },
   {
     name: 'Vélodrome de Roubaix',
-    description: 'Jour de course · la piste en béton, ses virages relevés et la tribune en fête.',
+    description: tr('Jour de course · la piste en béton, ses virages relevés et la tribune en fête.'),
     svg: `
 <defs>
 <linearGradient id="skyV" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#7FB8E6"/><stop offset="1" stop-color="#D4E8F6"/></linearGradient>
@@ -277,7 +278,7 @@ export const HOME_SCENES: HomeScene[] = [
   },
   {
     name: 'Stade',
-    description: 'La piste d’athlétisme du vélodrome · 400 m le tour, à courir.',
+    description: tr('La piste d’athlétisme du vélodrome · 400 m le tour, à courir.'),
     svg: `<image href="${stadeScene}" width="800" height="420"/>`,
   },
 ];

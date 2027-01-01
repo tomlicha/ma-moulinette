@@ -1,4 +1,4 @@
-import { decimalMark } from '../../shared/i18n/tr';
+import { decimalMark, tr } from '../../shared/i18n/tr';
 import * as THREE from 'three/webgpu';
 import type { Steps } from '../../shared/util/background';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
@@ -236,7 +236,7 @@ export function* buildRoadside(layout: WorldLayout, baked?: ArrayBuffer): Steps<
     group.add(mast);
     ways.forEach((w, k) => {
       const km = decimalMark((w.e.lengthM / 1000).toFixed(1));
-      const panel = sign([w.e.name.toUpperCase(), `${km} km`], 2.5, 0.72, COLORS.panel);
+      const panel = sign([w.e.name.toUpperCase(), tr('{km} km', { km })], 2.5, 0.72, COLORS.panel);
       const d = forwardOf(w.h);
       panel.position.set(x + d.x * 1.35, y + 3.1 - 0.8 * k, z + d.z * 1.35);
       panel.rotation.y = -w.h; // le long du panneau pointe vers sa route
@@ -374,9 +374,9 @@ function* buildStretchFurniture(layout: WorldLayout, edges: Edge[], dummy: THREE
     if (highwayAfter) {
       // La bretelle d'entrée : la route et sa direction ; au bout, pour qui revient, la sortie.
       greenSign(e, sIn, true, [`${ahead[0]} ↗`, ahead[1]]);
-      greenSign(e, sOut, false, ['Sortie ↗', behind[1]]);
+      greenSign(e, sOut, false, [tr('Sortie ↗'), behind[1]]);
     } else {
-      greenSign(e, sIn, true, ['Sortie ↗', ahead[1]]);
+      greenSign(e, sIn, true, [tr('Sortie ↗'), ahead[1]]);
       greenSign(e, sOut, false, [`${behind[0]} ↗`, behind[1]]);
     }
   }

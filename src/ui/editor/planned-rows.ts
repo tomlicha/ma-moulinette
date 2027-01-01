@@ -1,3 +1,4 @@
+import { tr } from '../../shared/i18n/tr';
 import type { SavedWorkout, WorkoutSource } from '../../domain/workout/library';
 import { addDays, plannedDay, UPCOMING_DAYS, type Agenda, type ArchivedWorkout } from '../../domain/workout/schedule';
 import { dateDay, monthTitle, shortDay } from '../../domain/workout/schedule-labels';
@@ -21,7 +22,7 @@ const group = (head: HTMLElement, rows: HTMLElement[]) => [head, el('ul', { clas
 
 function stoppedLine(w: SavedWorkout): HTMLElement | undefined {
   const s = w.progress?.stoppedAtS;
-  return s ? el('small', { className: 'lib-state stopped', textContent: `Interrompue à ${Math.max(1, Math.round(s / 60))} min` }) : undefined;
+  return s ? el('small', { className: 'lib-state stopped', textContent: tr('Interrompue à {n} min', { n: Math.max(1, Math.round(s / 60)) }) }) : undefined;
 }
 
 /** Les séances planifiées à faire, groupées : en retard, du jour, à venir. */
@@ -32,9 +33,9 @@ export function plannedGroups(a: Agenda, today: string, row: PlannedRow): HTMLEl
       return row(w, 'planned', { tile: dayTileElement({ day: plannedDay(w)!, tone }), ...(sub ? { sub } : {}) });
     });
   return [
-    ...(a.late.length ? group(heading('En retard', String(a.late.length), 'late'), rows(a.late, 'late')) : []),
-    ...(a.today.length ? group(heading(`Aujourd’hui · ${shortDay(today)}`, '', 'today'), rows(a.today, 'today')) : []),
-    ...(a.upcoming.length ? group(heading(`${UPCOMING_DAYS} prochains jours`, `jusqu’au ${dateDay(addDays(today, UPCOMING_DAYS - 1))}`), rows(a.upcoming, 'next')) : []),
+    ...(a.late.length ? group(heading(tr('En retard'), String(a.late.length), 'late'), rows(a.late, 'late')) : []),
+    ...(a.today.length ? group(heading(tr('Aujourd’hui · {today}', { today: shortDay(today) }), '', 'today'), rows(a.today, 'today')) : []),
+    ...(a.upcoming.length ? group(heading(tr('{UPCOMING_DAYS} prochains jours', { UPCOMING_DAYS }), tr('jusqu’au {today}', { today: dateDay(addDays(today, UPCOMING_DAYS - 1)) })), rows(a.upcoming, 'next')) : []),
   ];
 }
 
@@ -46,11 +47,11 @@ export function archiveGroups(list: ArchivedWorkout[], filter: ArchiveFilter, ro
     const key = x.day.slice(0, 7);
     months.set(key, [...(months.get(key) ?? []), x]);
   }
-  if (!months.size) return [el('p', { className: 'note', textContent: 'Aucune séance archivée ici.' })];
+  if (!months.size) return [el('p', { className: 'note', textContent: tr('Aucune séance archivée ici.') })];
   return [...months.values()].flatMap((items) =>
     group(heading(monthTitle(items[0]!.day), String(items.length)), items.map((x) => {
-      const moved = x.kind === 'done' && x.plannedOn && x.plannedOn !== x.day ? ` · prévue ${shortDay(x.plannedOn)}` : '';
-      const sub = el('small', { className: `lib-state ${x.kind}`, textContent: x.kind === 'done' ? `✓ Faite${moved}` : 'Manquée' });
+      const moved = x.kind === 'done' && x.plannedOn && x.plannedOn !== x.day ? tr(' · prévue {plannedOn}', { plannedOn: shortDay(x.plannedOn) }) : '';
+      const sub = el('small', { className: `lib-state ${x.kind}`, textContent: x.kind === 'done' ? tr('✓ Faite{moved}', { moved }) : tr('Manquée') });
       return row(x.workout, 'archived', { tile: dayTileElement({ day: x.day, tone: x.kind }), sub });
     })));
 }

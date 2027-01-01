@@ -1,3 +1,4 @@
+import { tr } from '../../shared/i18n/tr';
 import type { EditorSession } from '../../app/editor-session';
 import type { EditorBlock } from '../../domain/workout/blocks';
 import { blockRanges, canRunDistance, nudgeDuration, partDistance, setPartByDistance, setPartDistance, type BlockPart } from '../../domain/workout/block-ops';
@@ -126,12 +127,12 @@ export class PhoneBlockControls {
     byId('pop-title').textContent = spec.title;
     byId('pop-g-power').hidden = !spec.power;
     byId('pop-g-power2').hidden = !spec.power2;
-    byId('pop-l-power').textContent = spec.power2 ? 'Début' : run ? 'Allure' : 'Puissance';
+    byId('pop-l-power').textContent = spec.power2 ? tr('Début') : run ? tr('Allure') : tr('Puissance');
     for (const id of ['pop-u-w', 'pop-u-w2']) byId(id).textContent = sc.unit;
-    popIn('pop-w').setAttribute('aria-label', run ? 'Allure, en minutes par kilomètre' : 'Puissance en watts');
-    popIn('pop-w2').setAttribute('aria-label', run ? 'Allure de fin, en minutes par kilomètre' : 'Puissance de fin en watts');
-    popIn('pop-pct').setAttribute('aria-label', `${run ? 'Allure' : 'Puissance'} en % ${sc.ofRef}`);
-    popIn('pop-pct2').setAttribute('aria-label', `${run ? 'Allure' : 'Puissance'} de fin en % ${sc.ofRef}`);
+    popIn('pop-w').setAttribute('aria-label', run ? tr('Allure, en minutes par kilomètre') : tr('Puissance en watts'));
+    popIn('pop-w2').setAttribute('aria-label', run ? tr('Allure de fin, en minutes par kilomètre') : tr('Puissance de fin en watts'));
+    popIn('pop-pct').setAttribute('aria-label', tr('{n} en % {ofRef}', { n: run ? tr('Allure') : tr('Puissance'), ofRef: sc.ofRef }));
+    popIn('pop-pct2').setAttribute('aria-label', tr('{n} de fin en % {ofRef}', { n: run ? tr('Allure') : tr('Puissance'), ofRef: sc.ofRef }));
     for (const id of ['pop-w', 'pop-w2']) popIn(id).inputMode = run ? 'text' : 'numeric';
     byId('pop-g-unit').hidden = !(run && spec.dur && canRunDistance(block));
     byId('pop-g-cad').hidden = !spec.cad || run; // pas de cadence cible en course
@@ -283,12 +284,10 @@ export class PhoneBlockControls {
     /** Valeur touchable : ouvre la saisie d'un chiffre exact. */
     const val = (what: string, spec: EditSpec, ...children: HTMLElement[]) => {
       const v = el('button', { type: 'button', className: 'ov-val' }, ...children);
-      v.setAttribute('aria-label', `${what} : saisir une valeur`);
+      v.setAttribute('aria-label', tr('{what} : saisir une valeur', { what }));
       v.addEventListener('click', () => this.openEdit(spec));
       return v;
     };
-    const faster = run ? 'plus vite' : 'plus';
-    const slower = run ? 'moins vite' : 'moins';
     const cap = (field: PowerField, frac: number, cx: number, label: string, small: boolean, minTop: number, spec: EditSpec) => {
       // Course : l'allure en grand, la part du seuil dessous ; vélo : le pourcentage en grand, les watts dessous.
       const main = run ? sc.short(frac) : `${pct(frac)} %`;
@@ -296,22 +295,22 @@ export class PhoneBlockControls {
       const node = el(
         'div',
         { className: `ov-cap${small ? ' sm' : ''}` },
-        step('+', `${label} ${faster} ${stepTxt}`, () => this.bump(field, stepF)),
+        step('+', run ? tr('{label} plus vite {step}', { label, step: stepTxt }) : tr('{label} plus {step}', { label, step: stepTxt }), () => this.bump(field, stepF)),
         val(label, spec, el('strong', { textContent: main }), el('small', { textContent: sub })),
-        step('−', `${label} ${slower} ${stepTxt}`, () => this.bump(field, -stepF)),
+        step('−', run ? tr('{label} moins vite {step}', { label, step: stepTxt }) : tr('{label} moins {step}', { label, step: stepTxt }), () => this.bump(field, -stepF)),
       );
       put(node, cx, Math.min(Math.max(topOf(frac) + 3, minTop), H - (small ? 74 : 84)), 16);
     };
     /** Durée (ou distance, en course) du bloc : l'effort pour des intervalles. */
     const chip = (cx: number, seconds: number, meters: number | undefined, barTop: number, spec: EditSpec) => {
-      const unit = meters === undefined ? 'Durée' : 'Distance';
+      const unit = meters === undefined ? tr('Durée') : tr('Distance');
       const delta = meters === undefined ? '15 s' : `${DISTANCE_STEP_M} m`;
       const node = el(
         'div',
         { className: 'ov-chip' },
-        step('−', `${unit} moins ${delta}`, () => session.updateSelected((x) => nudgeDuration(x, -DURATION_STEP_S))),
+        step('−', tr('{unit} moins {delta}', { unit, delta }), () => session.updateSelected((x) => nudgeDuration(x, -DURATION_STEP_S))),
         val(unit, spec, el('strong', { textContent: meters === undefined ? formatDuration(seconds) : formatDistance(meters) })),
-        step('+', `${unit} plus ${delta}`, () => session.updateSelected((x) => nudgeDuration(x, DURATION_STEP_S))),
+        step('+', tr('{unit} plus {delta}', { unit, delta }), () => session.updateSelected((x) => nudgeDuration(x, DURATION_STEP_S))),
       );
       put(node, cx, barTop >= CHIP_ROOM ? barTop - 30 : 2, 52);
     };
@@ -320,13 +319,13 @@ export class PhoneBlockControls {
       if (!run || !canRunDistance(b)) return;
       const byDist = partDistance(b, part) !== undefined;
       const set = (d: boolean) => () => session.updateSelected((x) => setPartByDistance(x, part, d, this.thresholdPace));
-      const time = step('Temps', 'Au temps', set(false));
-      const dist = step('Distance', 'À la distance', set(true));
+      const time = step(tr('Temps'), tr('Au temps'), set(false));
+      const dist = step(tr('Distance'), tr('À la distance'), set(true));
       time.setAttribute('aria-pressed', String(!byDist));
       dist.setAttribute('aria-pressed', String(byDist));
       const node = el('div', { className: 'ov-chip ov-unit' }, time, dist);
       node.setAttribute('role', 'group');
-      node.setAttribute('aria-label', b.type === 'intervals' ? 'L’effort se court' : 'Le palier se court');
+      node.setAttribute('aria-label', b.type === 'intervals' ? tr('L’effort se court') : tr('Le palier se court'));
       put(node, 70, H - 30, 66);
     };
     const x0 = px(r.start);
@@ -334,15 +333,15 @@ export class PhoneBlockControls {
       case 'intervals': {
         const onW = px(b.onS);
         const barTop = topOf(b.onPower);
-        cap('onPower', b.onPower, x0 + onW / 2, 'Effort', false, capMin(barTop), { title: 'Effort', power: 'onPower', dur: 'on', cad: 'on' });
-        cap('offPower', b.offPower, x0 + onW + px(b.offS) / 2, 'Récupération', true, 0, { title: 'Récupération', power: 'offPower', dur: 'off', cad: 'off' });
-        chip(x0 + onW / 2, b.onS, b.onM, barTop, { title: b.onM === undefined ? 'Durée de l’effort' : 'Distance de l’effort', dur: 'on' });
+        cap('onPower', b.onPower, x0 + onW / 2, tr('Effort'), false, capMin(barTop), { title: tr('Effort'), power: 'onPower', dur: 'on', cad: 'on' });
+        cap('offPower', b.offPower, x0 + onW + px(b.offS) / 2, tr('Récupération'), true, 0, { title: tr('Récupération'), power: 'offPower', dur: 'off', cad: 'off' });
+        chip(x0 + onW / 2, b.onS, b.onM, barTop, { title: b.onM === undefined ? tr('Durée de l’effort') : tr('Distance de l’effort'), dur: 'on' });
         const reps = el(
           'div',
           { className: 'ov-chip ov-reps' },
-          step('−', 'Une répétition de moins', () => session.updateSelected((x) => (x.type === 'intervals' ? { ...x, repeat: Math.max(1, x.repeat - 1) } : x))),
-          val('Répétitions', { title: 'Répétitions', reps: true }, el('strong', { textContent: `× ${b.repeat}` })),
-          step('+', 'Une répétition de plus', () => session.updateSelected((x) => (x.type === 'intervals' ? { ...x, repeat: Math.min(50, x.repeat + 1) } : x))),
+          step('−', tr('Une répétition de moins'), () => session.updateSelected((x) => (x.type === 'intervals' ? { ...x, repeat: Math.max(1, x.repeat - 1) } : x))),
+          val(tr('Répétitions'), { title: tr('Répétitions'), reps: true }, el('strong', { textContent: `× ${b.repeat}` })),
+          step('+', tr('Une répétition de plus'), () => session.updateSelected((x) => (x.type === 'intervals' ? { ...x, repeat: Math.min(50, x.repeat + 1) } : x))),
         );
         put(reps, px(r.end) - 48, 4, 44);
         unitToggle('on');
@@ -350,14 +349,14 @@ export class PhoneBlockControls {
       }
       case 'steady': {
         const center = x0 + px(b.durationS) / 2;
-        const label = run ? 'Allure' : 'Puissance';
+        const label = run ? tr('Allure') : tr('Puissance');
         if (b.powerTo === undefined) {
           cap('power', b.power, center, label, false, capMin(topOf(b.power)), { title: label, power: 'power', dur: 'block', cad: 'on' });
         } else {
-          cap('power', b.power, center - 22, 'Minimum', true, capMin(Math.min(topOf(b.power), topOf(b.powerTo))), { title: 'Minimum', power: 'power', dur: 'block', cad: 'on' });
-          cap('powerTo', b.powerTo, center + 22, 'Maximum', true, 0, { title: 'Maximum', power: 'powerTo', dur: 'block', cad: 'on' });
+          cap('power', b.power, center - 22, tr('Minimum'), true, capMin(Math.min(topOf(b.power), topOf(b.powerTo))), { title: tr('Minimum'), power: 'power', dur: 'block', cad: 'on' });
+          cap('powerTo', b.powerTo, center + 22, tr('Maximum'), true, 0, { title: tr('Maximum'), power: 'powerTo', dur: 'block', cad: 'on' });
         }
-        chip(center, b.durationS, b.distanceM, Math.min(topOf(b.power), topOf(b.powerTo ?? b.power)), { title: b.distanceM === undefined ? 'Durée' : 'Distance', dur: 'block' });
+        chip(center, b.durationS, b.distanceM, Math.min(topOf(b.power), topOf(b.powerTo ?? b.power)), { title: b.distanceM === undefined ? tr('Durée') : tr('Distance'), dur: 'block' });
         unitToggle('block');
         break;
       }
@@ -367,17 +366,17 @@ export class PhoneBlockControls {
         const bw = px(b.durationS);
         const barTop = Math.min(topOf(b.from), topOf(b.to));
         if (bw >= 52) {
-          cap('from', b.from, x0 + bw * 0.22, 'Début', true, capMin(barTop), { title: 'Début', power: 'from', dur: 'block', cad: 'on' });
-          cap('to', b.to, x0 + bw * 0.78, 'Fin', true, capMin(barTop), { title: 'Fin', power: 'to', dur: 'block', cad: 'on' });
+          cap('from', b.from, x0 + bw * 0.22, tr('Début'), true, capMin(barTop), { title: tr('Début'), power: 'from', dur: 'block', cad: 'on' });
+          cap('to', b.to, x0 + bw * 0.78, tr('Fin'), true, capMin(barTop), { title: tr('Fin'), power: 'to', dur: 'block', cad: 'on' });
         } else {
           // Trop étroit pour deux capsules : une seule (la fin), dont la saisie règle aussi le début.
-          cap('to', b.to, x0 + bw / 2, 'Fin', true, capMin(barTop), { title: 'Début et fin', power: 'from', power2: 'to', dur: 'block', cad: 'on' });
+          cap('to', b.to, x0 + bw / 2, tr('Fin'), true, capMin(barTop), { title: tr('Début et fin'), power: 'from', power2: 'to', dur: 'block', cad: 'on' });
         }
-        chip(x0 + bw / 2, b.durationS, undefined, barTop, { title: 'Durée', dur: 'block' });
+        chip(x0 + bw / 2, b.durationS, undefined, barTop, { title: tr('Durée'), dur: 'block' });
         break;
       }
       case 'free':
-        chip(x0 + px(b.durationS) / 2, b.durationS, undefined, 0, { title: 'Durée', dur: 'block' });
+        chip(x0 + px(b.durationS) / 2, b.durationS, undefined, 0, { title: tr('Durée'), dur: 'block' });
         break;
     }
   }

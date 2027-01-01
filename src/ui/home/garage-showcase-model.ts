@@ -1,3 +1,4 @@
+import { tr } from '../../shared/i18n/tr';
 import type { ShowcaseState } from '../../app/garage-showcase';
 import { showcaseOf, type PlaceKind } from '../../domain/garage/showcase';
 import { challengeCard, doneCount, type ChallengeCard } from '../progress/closet-model';
@@ -26,7 +27,7 @@ export function showcasePanel(s: ShowcaseState): ShowcasePanel {
     places: s.states.map((st, i) => ({
       id: st.challenge.id,
       kind: kinds[i]!.kind,
-      label: st.done ? `${st.challenge.title}, réussi` : `Défi caché : ${st.challenge.riddle}`,
+      label: st.done ? tr('{title}, réussi', { title: st.challenge.title }) : tr('Défi caché : {riddle}', { riddle: st.challenge.riddle }),
       pressed: i === s.selected,
     })),
   };

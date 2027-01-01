@@ -1,4 +1,5 @@
 // Polices et feuille des écrans posés sur fond crème (accueil, Séances, fiche du coureur, roulette).
+import { tr } from '../../shared/i18n/tr';
 import '@fontsource/barlow/500.css';
 import '@fontsource/barlow/600.css';
 import '@fontsource/barlow/700.css';
@@ -114,8 +115,8 @@ export class HomeView {
     this.picker.setSport(sport);
     this.showRank(this.network.course(this.picker.selected())!); // le total change avec le sport
     const run = sport === 'run';
-    byId('home-ride-label').textContent = run ? 'Courir' : 'Rouler';
-    byId('home-trip-kicker').textContent = run ? 'Ta course' : 'Ta sortie';
+    byId('home-ride-label').textContent = run ? tr('Courir') : tr('Rouler');
+    byId('home-trip-kicker').textContent = run ? tr('Ta course') : tr('Ta sortie');
     byId('home-trip-workout').textContent = this.tripLine();
   }
 
@@ -131,7 +132,7 @@ export class HomeView {
 
   private showRank(course: CourseDef): void {
     const list = this.picker?.courses() ?? this.network.courses.filter((c) => !c.sport);
-    byId('home-course-rank').textContent = `Parcours ${list.indexOf(course) + 1} / ${list.length}`;
+    byId('home-course-rank').textContent = tr('Parcours {n} / {list}', { n: list.indexOf(course) + 1, list: list.length });
   }
 
   private showCourse(course: CourseDef): void {

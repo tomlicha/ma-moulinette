@@ -1,4 +1,4 @@
-import { locale } from '../../shared/i18n/tr';
+import { locale, tr, trn } from '../../shared/i18n/tr';
 import type { Highlight } from '../../domain/progress/highlights';
 import type { Level } from '../../domain/progress/level';
 import type { BestPower } from '../../domain/progress/ride-entry';
@@ -13,7 +13,7 @@ export const number = (x: number, digits = 0) => x.toLocaleString(locale(), { mi
 const km = (m: number) => `${number(m / 1000, m < 100_000 ? 1 : 0)} km`;
 export const plural = (n: number, one: string, many = `${one}s`) => `${number(n)} ${n > 1 ? many : one}`;
 /** La monnaie de la boutique, gagnée en roulant. */
-export const dropsLabel = (n: number) => plural(n, 'goutte');
+export const dropsLabel = (n: number) => trn(n, '{n} goutte', '{n} gouttes', { n: number(n) });
 /** Les gouttes d'une sortie au récapitulatif ; rien pour zéro. */
 export const dropsEarned = (n: number) => (n > 0 ? `+${dropsLabel(n)}` : undefined);
 
@@ -67,11 +67,11 @@ export function highlightText(h: Highlight, courseName: CourseName): { title: st
   }
 }
 
-export const levelTitle = (level: Level, up: boolean) => (up ? `Nouveau niveau : ${level.level} !` : `Niveau ${level.level}`);
+export const levelTitle = (level: Level, up: boolean) => (up ? tr('Nouveau niveau : {level} !', { level: level.level }) : tr('Niveau {level}', { level: level.level }));
 
 export function toNext(level: Level): string {
   const left = level.span - level.into;
-  return `${plural(left, 'point')} avant le niveau ${level.level + 1}`;
+  return trn(left, '{n} point avant le niveau {level}', '{n} points avant le niveau {level}', { n: number(left), level: level.level + 1 });
 }
 
 /** Une sortie dans la liste : son nom, puis le jour, la durée, la distance et ce qu'elle a eu de particulier. */

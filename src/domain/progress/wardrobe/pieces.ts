@@ -4,6 +4,7 @@
  * change jamais : il est gardé avec la tenue.
  */
 
+import { tr } from '../../../shared/i18n/tr';
 import type { BikeModel, WheelModel } from './bike-model';
 import type { Glasses } from './glasses';
 import type { HelmetModel } from './helmet-model';
@@ -228,8 +229,8 @@ const INVITED: Piece[] = [
  */
 export const SHOP_PIECES: readonly Piece[] = [
   // Un cadre acier à manchons : laque rouge foncé, fourche et raccords chromés, guidoline crème, selle en cuir.
-  { id: 'velo-classique', slot: 'bike', name: 'La Classique', from: 'shop', price: 1500, shape: { bike: 'classic' }, paint: { frame: { color: 0x8f1d24, roughness: 0.25 }, frameAlt: metal(0xd4d7dc), tape: { color: 0xe8dcc0 }, saddle: { color: 0x6b3a1f } } },
-  { id: 'roues-carbone', slot: 'wheels', name: 'Carbone profondes', from: 'shop', price: 800, shape: { wheels: 'deep' }, paint: {} },
+  { id: 'velo-classique', slot: 'bike', name: tr('La Classique'), from: 'shop', price: 1500, shape: { bike: 'classic' }, paint: { frame: { color: 0x8f1d24, roughness: 0.25 }, frameAlt: metal(0xd4d7dc), tape: { color: 0xe8dcc0 }, saddle: { color: 0x6b3a1f } } },
+  { id: 'roues-carbone', slot: 'wheels', name: tr('Carbone profondes'), from: 'shop', price: 800, shape: { wheels: 'deep' }, paint: {} },
 ];
 
 export const PIECES: readonly Piece[] = [...BASE, ...LEVEL_PIECES, ...MILESTONE, ...CHALLENGE, ...INVITED, ...SHOP_PIECES];
