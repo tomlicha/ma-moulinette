@@ -1,3 +1,4 @@
+import { tr } from '../../shared/i18n/tr';
 import type { Zeroing } from '../../app/power-meter-link';
 import { ZERO_HOW } from '../devices/power-meter-model';
 
@@ -13,17 +14,17 @@ export interface MeterCard {
 
 /** Ce que la carte du capteur de puissance demande sur la route : d'abord le côté, puis le zéro. */
 export function meterCard({ asksSide, zeroing }: { asksSide: boolean; zeroing: Zeroing }): MeterCard | undefined {
-  if (asksSide) return { title: 'Quelle jambe mesure ton capteur ?', text: 'Il n’envoie pas l’équilibre : dis-le pour le voir.', sides: true, later: 'Plus tard' };
+  if (asksSide) return { title: tr('Quelle jambe mesure ton capteur ?'), text: tr('Il n’envoie pas l’équilibre : dis-le pour le voir.'), sides: true, later: tr('Plus tard') };
   switch (zeroing.step) {
     case 'none':
       return undefined;
     case 'invite':
-      return { title: 'Étalonne ton capteur de puissance', text: ZERO_HOW, go: 'Étalonner', later: 'Plus tard' };
+      return { title: tr('Étalonne ton capteur de puissance'), text: ZERO_HOW, go: tr('Étalonner'), later: tr('Plus tard') };
     case 'running':
-      return { title: 'Étalonnage en cours…', text: 'Ne touche pas au vélo.' };
+      return { title: tr('Étalonnage en cours…'), text: tr('Ne touche pas au vélo.') };
     case 'done':
-      return { title: 'Capteur étalonné', text: 'Tu peux pédaler.', later: 'OK' };
+      return { title: tr('Capteur étalonné'), text: tr('Tu peux pédaler.'), later: 'OK' };
     case 'failed':
-      return { title: 'Étalonnage refusé', text: `${zeroing.message}.`, go: 'Réessayer', later: 'Plus tard' };
+      return { title: tr('Étalonnage refusé'), text: `${zeroing.message}.`, go: tr('Réessayer'), later: tr('Plus tard') };
   }
 }

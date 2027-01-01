@@ -1,3 +1,4 @@
+import { tr } from '../../shared/i18n/tr';
 import { byId } from '../shared/dom';
 
 /** Ce que la vue 3D mesure d'elle-même (images par seconde, charge). */
@@ -36,7 +37,7 @@ export class RideLoadingView {
    * Après une perte du GPU, ou pour dessiner un autre monde : un canevas neuf (le perdu garde son contexte mort), et
    * l'écran revient à zéro.
    */
-  retry(step = 'Reprise de la vue 3D'): void {
+  retry(step = tr('Reprise de la vue 3D')): void {
     const old = byId<HTMLCanvasElement>('view');
     old.replaceWith(old.cloneNode(false) as HTMLCanvasElement);
     this.root.hidden = false;
@@ -45,17 +46,17 @@ export class RideLoadingView {
 
   /** La vue 3D ne reviendra pas : la sortie continue sans elle. */
   unavailable(): void {
-    this.stats.textContent = 'rendu 3D indisponible';
+    this.stats.textContent = tr('rendu 3D indisponible');
     this.root.hidden = false;
     this.root.dataset.state = 'error';
-    byId('ride-loading-title').textContent = 'Vue 3D indisponible';
-    this.step.textContent = 'La sortie fonctionne sans elle : mesures, profil et séance restent affichés.';
+    byId('ride-loading-title').textContent = tr('Vue 3D indisponible');
+    this.step.textContent = tr('La sortie fonctionne sans elle : mesures, profil et séance restent affichés.');
   }
 
   showStats(s: ViewStats): void {
     this.stats.textContent =
-      `${s.backend === 'webgpu' ? 'WebGPU' : 'WebGL2'} · ${s.fps.toFixed(0)} i/s · ` +
+      `${s.backend === 'webgpu' ? 'WebGPU' : 'WebGL2'} · ${tr('{fps} i/s', { fps: s.fps.toFixed(0) })} · ` +
       `p50 ${s.frameP50Ms.toFixed(1)} ms · p95 ${s.frameP95Ms.toFixed(1)} ms · ` +
-      `${(s.triangles / 1000).toFixed(0)} k triangles · ${s.drawCalls} appels`;
+      tr('{n} k triangles · {drawCalls} appels', { n: (s.triangles / 1000).toFixed(0), drawCalls: s.drawCalls });
   }
 }

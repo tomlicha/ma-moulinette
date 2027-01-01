@@ -2,6 +2,7 @@
  * Logique pure de la carte de l'encart (sans DOM) : projection « route devant soi en haut », cadrage, placement des noms de
  * routes au carrefour, textes, et machine à états de la bascule Liste / Carte. Référence : docs/design/sortie.md.
  */
+import { tr, trn } from '../../shared/i18n/tr';
 import { formatGap, type NearbyRiders } from '../../render/riders/others-model';
 
 export interface Pt {
@@ -83,7 +84,7 @@ export function placeLabel(end: readonly [number, number], node: readonly [numbe
 
 /** Montée d'une route proposée, en texte : « +357 m », ou « plat » sous 10 m (comme le panneau du carrefour). */
 export function climbText(climbM: number): string {
-  return climbM >= 10 ? `+${Math.round(climbM)} m` : 'plat';
+  return climbM >= 10 ? `+${Math.round(climbM)} m` : tr('plat');
 }
 
 /** Pied de la carte : l'étendue du groupe affiché, comme la liste. Vide quand il n'y a personne. */
@@ -93,8 +94,8 @@ export function rangeText(n: NearbyRiders | undefined): string {
   const back = n.behind[n.behind.length - 1]; // le plus éloigné derrière
   const count = n.ahead.length + n.behind.length;
   if (!front && !back) return '';
-  const who = count === 1 ? '1 autre' : `${count} autres`;
-  if (front && back) return `${who} · de ${formatGap(back.gapM)} à ${formatGap(front.gapM)}`;
+  const who = trn(count, '{n} autre', '{n} autres');
+  if (front && back) return `${who} · ${tr('de {from} à {to}', { from: formatGap(back.gapM), to: formatGap(front.gapM) })}`;
   return `${who} · ${formatGap((front ?? back)!.gapM)}`;
 }
 

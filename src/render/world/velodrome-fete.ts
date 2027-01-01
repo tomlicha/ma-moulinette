@@ -1,4 +1,4 @@
-import { decimalMark } from '../../shared/i18n/tr';
+import { decimalMark, tr } from '../../shared/i18n/tr';
 import * as THREE from 'three/webgpu';
 import { type Steps } from '../../shared/util/background';
 import { attribute, cos, float, fract, instancedBufferAttribute, mod, positionGeometry, positionLocal, sin, smoothstep, time, vec3 } from 'three/tsl';
@@ -325,7 +325,7 @@ export function* buildFestivitiesSteps(ctx: FeteContext): Steps<Fete> {
   }
   k.place(gantry, finish.origin.x, 0, finish.origin.z, finish.yaw);
   for (const side of [-1, 1]) {
-    const banner = sign(['ARRIVÉE'], 7.2, 0.95, 0xd8262f);
+    const banner = sign([tr('ARRIVÉE')], 7.2, 0.95, 0xd8262f);
     banner.position.copy(finish.at(side * 0.34, 6.35, (zIn + zOut) / 2));
     banner.rotation.y = finish.yaw - Math.PI / 2;
     group.add(banner);
@@ -529,19 +529,19 @@ export function* buildFestivitiesSteps(ctx: FeteContext): Steps<Fete> {
       // Les tours du joueur, comme le tableau au bord de la piste.
       ctx2.fillStyle = '#f2c230';
       ctx2.font = font(60);
-      ctx2.fillText(laps === 1 ? 'TOUR BOUCLÉ' : 'TOURS BOUCLÉS', W / 2, 70);
+      ctx2.fillText(laps === 1 ? tr('TOUR BOUCLÉ') : tr('TOURS BOUCLÉS'), W / 2, 70);
       ctx2.fillStyle = '#ffffff';
       ctx2.font = font(170);
       ctx2.fillText(String(laps), W / 2, 190);
       ctx2.fillStyle = '#9fb3c8';
       ctx2.font = font(40);
-      ctx2.fillText(`${decimalMark((laps * 0.49975).toFixed(1))} km sur la piste`, W / 2, 284);
+      ctx2.fillText(tr('{n} km sur la piste', { n: decimalMark((laps * 0.49975).toFixed(1)) }), W / 2, 284);
     } else {
       const t = 5 * 3600 + 38 * 60 + 12 + Math.floor(clock);
       const hms = `${Math.floor(t / 3600)}:${String(Math.floor(t / 60) % 60).padStart(2, '0')}:${String(t % 60).padStart(2, '0')}`;
       ctx2.fillStyle = '#9fb3c8';
       ctx2.font = font(50);
-      ctx2.fillText('TEMPS DE COURSE', W / 2, 80);
+      ctx2.fillText(tr('TEMPS DE COURSE'), W / 2, 80);
       ctx2.fillStyle = '#ffffff';
       ctx2.font = font(150);
       ctx2.fillText(hms, W / 2, 210);
@@ -563,7 +563,7 @@ export function* buildFestivitiesSteps(ctx: FeteContext): Steps<Fete> {
     const msgs: [string, string, string][] = [
       ['ROUBAIX', '#d8262f', '#ffffff'],
       ["L'ENFER DU NORD", '#1a1a1a', '#f6d32a'],
-      ['ARRIVÉE', '#f6d32a', '#1a1a1a'],
+      [tr('ARRIVÉE'), '#f6d32a', '#1a1a1a'],
       ['PAVÉS DU NORD', '#2b3a55', '#ffffff'],
       ['HAUTS-DE-FRANCE', '#3a7d44', '#ffffff'],
       ['VÉLODROME', '#f5f3ee', '#2b3a55'],

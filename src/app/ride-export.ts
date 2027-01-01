@@ -1,3 +1,4 @@
+import { tr } from '../shared/i18n/tr';
 import { geoAt } from '../domain/course/geo';
 import { activityDescription, type RiddenRoute } from '../domain/course/activity-description';
 import type { SavedRide } from '../domain/progress/last-ride';
@@ -143,10 +144,10 @@ const errMsg = (e: unknown) => (e instanceof Error ? e.message : String(e));
 /** Le résultat de Strava (s'il est servi) et celui des carnets, réunis en un seul pour le récapitulatif. */
 function combine(strava: StravaOutcome | undefined, platforms: PlatformResult[]): StravaOutcome {
   const say = (list: PlatformResult[]) =>
-    list.map(({ id, outcome }) => `${LOG_PLATFORM_LABEL[id]} : ${outcome.ok ? 'envoyée' : outcome.message}`).join(' · ');
+    list.map(({ id, outcome }) => `${LOG_PLATFORM_LABEL[id]} : ${outcome.ok ? tr('envoyée') : outcome.message}`).join(' · ');
   const retry = platforms.some(({ outcome }) => !outcome.ok && outcome.kept);
   if (!strava) {
-    if (!platforms.length) return { ok: false, message: 'aucune destination prête', kept: false, login: false };
+    if (!platforms.length) return { ok: false, message: tr('aucune destination prête'), kept: false, login: false };
     const failed = platforms.filter((p) => !p.outcome.ok);
     if (failed.length) return { ok: false, message: say(platforms), kept: retry, login: false };
     const outcomes = platforms.map((p) => p.outcome as Extract<PlatformOutcome, { ok: true }>);
@@ -501,12 +502,12 @@ export class RideExport extends TypedEmitter<{ changed: []; resumed: []; idle: [
     if (this.stravaStatus?.locked) {
       // Site public : le relais Strava n'obéit qu'au propriétaire, qui saisit sa clé une seule fois par appareil.
       const key = platform.askOwnerKey(strava.ownerKey());
-      if (!key) return { ok: false, message: 'clé d’accès non saisie', kept: true, login: false };
+      if (!key) return { ok: false, message: tr('clé d’accès non saisie'), kept: true, login: false };
       strava.setOwnerKey(key.trim());
       await this.refreshStrava();
       if (this.stravaStatus?.locked) {
         strava.setOwnerKey('');
-        return fail('clé d’accès refusée', true);
+        return fail(tr('clé d’accès refusée'), true);
       }
     }
     const needsLogin = this.stravaStatus?.configured && !this.stravaStatus.connected;
@@ -522,14 +523,14 @@ export class RideExport extends TypedEmitter<{ changed: []; resumed: []; idle: [
       if (needsLogin && native) {
         await strava.nativeLogin();
         await this.refreshStrava();
-        if (!this.stravaStatus?.connected) return fail('connexion non terminée, la sortie est gardée en mémoire pour un nouvel essai', true);
+        if (!this.stravaStatus?.connected) return fail(tr('connexion non terminée, la sortie est gardée en mémoire pour un nouvel essai'), true);
         log(`Strava : connecté${this.stravaStatus.athlete ? ` (${this.stravaStatus.athlete})` : ''}`);
       } else if (needsLogin) {
-        if (!popup) return fail('fenêtre de connexion bloquée par le navigateur, autoriser les fenêtres puis réessayer', true);
+        if (!popup) return fail(tr('fenêtre de connexion bloquée par le navigateur, autoriser les fenêtres puis réessayer'), true);
         // Le succès se lit dans le statut du relais, pas dans le message de la fenêtre : Strava peut couper `window.opener`.
         await strava.waitForLogin(popup);
         await this.refreshStrava();
-        if (!this.stravaStatus?.connected) return fail('connexion non terminée, la sortie est gardée en mémoire pour un nouvel essai', true);
+        if (!this.stravaStatus?.connected) return fail(tr('connexion non terminée, la sortie est gardée en mémoire pour un nouvel essai'), true);
         log(`Strava : connecté${this.stravaStatus.athlete ? ` (${this.stravaStatus.athlete})` : ''}`);
       }
 
@@ -540,8 +541,8 @@ export class RideExport extends TypedEmitter<{ changed: []; resumed: []; idle: [
         this.noteDelivered(out);
         log(
           result.processing
-            ? 'Strava : fichier reçu, traitement en cours chez Strava'
-            : `Strava : activité créée ${result.activityUrl ?? ''}`,
+            ? tr('Strava : fichier reçu, traitement en cours chez Strava')
+            : tr('Strava : activité créée {url}', { url: result.activityUrl ?? '' }),
         );
         return { ok: true, name: out.name, ...(result.activityUrl ? { activityUrl: result.activityUrl } : {}), ...(result.processing ? { processing: true } : {}) };
       }
@@ -549,10 +550,10 @@ export class RideExport extends TypedEmitter<{ changed: []; resumed: []; idle: [
       const duplicate = result.reason === 'rejected' && /duplicate/i.test(result.message);
       if (result.reason === 'rejected') out.sent.strava = true; // Strava a statué : inutile de renvoyer le même fichier
       if (duplicate) this.noteDelivered(out);
-      return fail(`${duplicate ? 'déjà envoyée' : 'échec'} (${result.message})`, result.reason !== 'rejected');
+      return fail(`${duplicate ? tr('déjà envoyée') : tr('échec')} (${result.message})`, result.reason !== 'rejected');
     } catch (e) {
       popup?.close();
-      return fail(`échec (${errMsg(e)}), la sortie est gardée en mémoire`, true);
+      return fail(tr('échec ({error}), la sortie est gardée en mémoire', { error: errMsg(e) }), true);
     } finally {
       this.busy = false;
       this.emit('changed');
@@ -602,22 +603,22 @@ export class RideExport extends TypedEmitter<{ changed: []; resumed: []; idle: [
       log(`${label} : ${message}`);
       return { ok: false, message, kept };
     };
-    if (!port) return fail('non disponible', false);
+    if (!port) return fail(tr('non disponible'), false);
     this.busy = true;
     this.emit('changed');
     try {
       const out = await take();
-      if (!out) return fail('rien à envoyer', false);
+      if (!out) return fail(tr('rien à envoyer'), false);
       log(`${label} : envoi en cours…`);
       const result = await port.upload(out.bytes, { name: out.name, externalId: `mamoulinette-${out.startMs}` });
       out.sent[id] = true;
       this.noteDelivered(out);
-      log(result.created ? `${label} : sortie reçue ${result.activityUrl ?? ''}`.trim() : `${label} : sortie déjà reçue`);
+      log(result.created ? tr('{label} : sortie reçue {n}', { label, n: result.activityUrl ?? '' }).trim() : tr('{label} : sortie déjà reçue', { label }));
       return { ok: true, name: out.name, ...(result.activityUrl ? { activityUrl: result.activityUrl } : {}), ...(result.created ? {} : { duplicate: true }) };
     } catch (e) {
       // Accès refusé : le prochain essai passera par la fenêtre de connexion.
       void this.refreshPlatform(id);
-      return fail(`échec (${errMsg(e)}), la sortie est gardée en mémoire`, true);
+      return fail(tr('échec ({error}), la sortie est gardée en mémoire', { error: errMsg(e) }), true);
     } finally {
       this.busy = false;
       this.emit('changed');

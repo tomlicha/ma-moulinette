@@ -1,3 +1,4 @@
+import { tr } from '../../shared/i18n/tr';
 import { formatPace, speedFromPace } from './pace';
 
 /**
@@ -14,12 +15,12 @@ export interface PaceZoneInfo {
 }
 
 export const PACE_ZONES: PaceZoneInfo[] = [
-  { id: 'z1', name: 'Récupération', from: 0 },
-  { id: 'z2', name: 'Endurance', from: 0.78 },
-  { id: 'z3', name: 'Tempo', from: 0.88 },
-  { id: 'z4', name: 'Seuil', from: 0.95 },
+  { id: 'z1', name: tr('Récupération'), from: 0 },
+  { id: 'z2', name: tr('Endurance'), from: 0.78 },
+  { id: 'z3', name: tr('Tempo'), from: 0.88 },
+  { id: 'z4', name: tr('Seuil'), from: 0.95 },
   { id: 'z5', name: 'VO2max', from: 1.02 },
-  { id: 'z6', name: 'Vitesse', from: 1.1 },
+  { id: 'z6', name: tr('Vitesse'), from: 1.1 },
 ];
 
 /** Zone d'une vitesse (m/s) pour une allure au seuil donnée (s/km). */
@@ -54,7 +55,7 @@ export function paceZoneRanges(thresholdPaceSPerKm: number): PaceZoneRange[] {
 
 /** Une zone d'allure écrite : « plus lent que 6:24 », « 6:24 – 5:40 », « 4:32 et plus vite ». */
 export function paceRangeText(z: PaceZoneRange): string {
-  if (z.slowestSPerKm === undefined) return `plus lent que ${formatPace(z.fastestSPerKm!)}`;
-  if (z.fastestSPerKm === undefined) return `${formatPace(z.slowestSPerKm)} et plus vite`;
+  if (z.slowestSPerKm === undefined) return tr('plus lent que {n}', { n: formatPace(z.fastestSPerKm!) });
+  if (z.fastestSPerKm === undefined) return tr('{slowestSPerKm} et plus vite', { slowestSPerKm: formatPace(z.slowestSPerKm) });
   return `${formatPace(z.slowestSPerKm)} – ${formatPace(z.fastestSPerKm)}`;
 }

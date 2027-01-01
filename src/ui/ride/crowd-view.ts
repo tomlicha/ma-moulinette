@@ -1,3 +1,4 @@
+import { tr } from '../../shared/i18n/tr';
 import type { WorldStatus } from '../../infra/net/world-client';
 import { byId } from '../shared/dom';
 import type { RidePanel } from './ride-panel';
@@ -33,12 +34,12 @@ export class CrowdView {
       s === 'online'
         ? (this.groupLine ?? crowdLine(population))
         : s === 'connecting'
-          ? 'Connexion…'
+          ? tr('Connexion…')
           : s === 'replaced'
-            ? 'Connecté sur un autre appareil'
+            ? tr('Connecté sur un autre appareil')
             : s === 'outdated'
-              ? 'Mise à jour : recharger la page'
-              : 'Connexion perdue, nouvel essai…';
+              ? tr('Mise à jour : recharger la page')
+              : tr('Connexion perdue, nouvel essai…');
     if (s !== 'online') {
       this.riderTags.clear();
       this.ridePanel.clearNearby();

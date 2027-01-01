@@ -2,6 +2,7 @@
  * Ce que le classement d'un segment montre (sans DOM) : les détenteurs des records et l'écart avec eux, et sa place en
  * direct parmi les autres au même endroit. Spec : docs/superpowers/specs/2026-12-26-segments-classements-design.md.
  */
+import { tr } from '../../shared/i18n/tr';
 import type { SegmentBoard, SegmentRecord } from '../../domain/segments/boards';
 import { segmentLengthM, type Segment } from '../../domain/segments/catalog';
 import { formatEffort } from '../../domain/segments/format';
@@ -37,7 +38,7 @@ export interface LiveBoard {
   rows: BoardRow[];
 }
 
-const nameOf = (r: SegmentRecord, me: string) => (r.userId === me ? 'Toi' : r.name);
+const nameOf = (r: SegmentRecord, me: string) => (r.userId === me ? tr('Toi') : r.name);
 /** La couleur suit le dixième affiché. */
 const toneOf = (ms: number): Tone => (Math.round(ms / 100) < 0 ? 'ahead' : Math.round(ms / 100) > 0 ? 'behind' : 'even');
 
@@ -90,7 +91,7 @@ export function liveRows(segment: Segment, board: SegmentBoard, me: string, atM:
     tone: known ? toneOf(elapsedMs - o.ms) : 'even',
     me: false,
   }));
-  rows.splice(at, 0, { rank: 0, name: 'Toi', delta: '', tone: 'even', me: true });
+  rows.splice(at, 0, { rank: 0, name: tr('Toi'), delta: '', tone: 'even', me: true });
   rows.forEach((row, i) => (row.rank = i + 1));
   const from = Math.max(0, Math.min(at - Math.floor(size / 2), rows.length - size));
   return { rank: at + 1, of: rows.length, day, rows: rows.slice(from, from + size) };

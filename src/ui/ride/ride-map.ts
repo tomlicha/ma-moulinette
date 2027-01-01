@@ -3,6 +3,7 @@
  * estompée), les autres coureurs aux couleurs de leur maillot, et au carrefour les routes proposées, nommées. Route devant
  * soi en haut. La fonction `mapSvg` est pure ; `RideMap` ne fait que la poser dans le DOM, à la taille de son conteneur.
  */
+import { tr } from '../../shared/i18n/tr';
 import { hueOf } from '../../render/riders/others-model';
 import type { RoadNetwork } from '../../domain/course/network';
 import { clampToFrame, frameFor, pathOf, placeLabel, projector, type Frame, type Pt } from './ride-map-model';
@@ -110,7 +111,7 @@ export function mapSvg(scene: MapScene, net: MapNetwork, w: number, h: number, c
   const small = !wide; // téléphone : routes un peu plus fines
   const road = small ? 2.6 : 3;
   const course = small ? 4 : 4.5;
-  let s = `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" role="img" aria-label="Carte : ta position sur le réseau, route devant toi en haut">`;
+  let s = `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" role="img" aria-label="${tr('Carte : ta position sur le réseau, route devant toi en haut')}">`;
   s += `<defs><clipPath id="${clipId}"><rect x="0" y="0" width="${w}" height="${h}" rx="9"/></clipPath></defs>`;
   s += `<g clip-path="url(#${clipId})"><rect width="${w}" height="${h}" fill="${th.bg}" fill-opacity="${th.bgOpacity}"/>`;
   for (const lake of net.water) s += `<path d="${pathOf(lake, P, true)}" fill="${th.water}" fill-opacity="${th.waterOpacity}"/>`;

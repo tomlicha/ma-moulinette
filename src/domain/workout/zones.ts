@@ -1,3 +1,4 @@
+import { tr } from '../../shared/i18n/tr';
 import { targetWatts, type Workout } from './model';
 import { zoneOf, type Zone } from './profile';
 
@@ -10,12 +11,12 @@ export interface ZoneInfo {
 
 /** Zones de puissance usuelles, du plus facile au plus dur ; les bornes suivent `zoneOf`. */
 export const ZONES: ZoneInfo[] = [
-  { id: 'z1', name: 'Récupération', from: 0 },
+  { id: 'z1', name: tr('Récupération'), from: 0 },
   { id: 'z2', name: 'Endurance', from: 0.56 },
-  { id: 'z3', name: 'Tempo', from: 0.76 },
-  { id: 'z4', name: 'Seuil', from: 0.91 },
+  { id: 'z3', name: tr('Tempo'), from: 0.76 },
+  { id: 'z4', name: tr('Seuil'), from: 0.91 },
   { id: 'z5', name: 'VO2max', from: 1.06 },
-  { id: 'z6', name: 'Anaérobie', from: 1.21 },
+  { id: 'z6', name: tr('Anaérobie'), from: 1.21 },
 ];
 
 export interface ZoneRange {

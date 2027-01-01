@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import { decimalMark, language, locale, tr, trn } from './tr';
+import { decimalMark, language, locale, ordinal, tr, trn } from './tr';
 
 const english = (dict: Record<string, string>) => (globalThis.__mmLang = { lang: 'en', dict });
 afterEach(() => (globalThis.__mmLang = undefined));
@@ -40,5 +40,17 @@ describe('formats', () => {
     expect([locale(), decimalMark('2.50')]).toEqual(['en-GB', '2.50']);
     globalThis.__mmLang = { lang: 'de', dict: {} };
     expect([locale(), decimalMark('2.50')]).toEqual(['de-DE', '2,50']);
+  });
+});
+
+describe('ordinal', () => {
+  it('français : 1er, puis 2e ; anglais : 1st, 2nd, 3rd, 4th, 11th, 21st ; allemand : 2. ; espagnol : 2.º', () => {
+    expect([1, 2].map(ordinal)).toEqual(['1er', '2e']);
+    english({});
+    expect([1, 2, 3, 4, 11, 21].map(ordinal)).toEqual(['1st', '2nd', '3rd', '4th', '11th', '21st']);
+    globalThis.__mmLang = { lang: 'de', dict: {} };
+    expect(ordinal(2)).toBe('2.');
+    globalThis.__mmLang = { lang: 'es', dict: {} };
+    expect(ordinal(2)).toBe('2.º');
   });
 });

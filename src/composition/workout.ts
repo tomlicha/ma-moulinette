@@ -1,3 +1,4 @@
+import { tr } from '../shared/i18n/tr';
 import { AutoStart } from '../app/auto-start';
 import { BlockLibrary } from '../domain/workout/block-library';
 import { ManualControl } from '../app/manual-control';
@@ -104,16 +105,16 @@ export function composeWorkout(w: Wiring): void {
    */
   function workoutStartBlock(): string | BlockReason | undefined {
     const canErg = w.trainerCtl.canErg;
-    if (workoutSession.running) return 'La séance est déjà en cours.';
+    if (workoutSession.running) return tr('La séance est déjà en cours.');
     if (sport() === 'run') {
       return w.runDeviceConnected() || w.runActive() ? undefined : needRunDevice(() => w.router.go('appareils'));
     }
     return workoutSession.running
-      ? 'La séance est déjà en cours.'
+      ? tr('La séance est déjà en cours.')
       : !w.trainerCtl.connected
-        ? w.needTrainer('La séance pilote la résistance de ton home trainer : connecte-le d’abord.')
+        ? w.needTrainer(tr('La séance pilote la résistance de ton home trainer : connecte-le d’abord.'))
         : !canErg
-          ? w.noControl('mode ERG')
+          ? w.noControl(tr('mode ERG'))
           : undefined;
   }
 
@@ -127,7 +128,7 @@ export function composeWorkout(w: Wiring): void {
     }
     shownSport ??= sport();
     const { runner, workout } = workoutSession;
-    const startReason = !workout && !runner ? 'Choisis d’abord une séance dans la liste.' : workoutStartBlock();
+    const startReason = !workout && !runner ? tr('Choisis d’abord une séance dans la liste.') : workoutStartBlock();
     workoutControls.render({ running: !!runner, paused: workoutSession.paused, startReason, locked: workoutSession.synced });
     homeWorkouts.setStartBlock(startReason);
     refreshEditorRide?.();
@@ -138,7 +139,7 @@ export function composeWorkout(w: Wiring): void {
     const wo = workoutSession.workout;
     const min = wo ? Math.max(1, Math.round(wo.steps.reduce((t, s) => t + s.durationS, 0) / 60)) : 0;
     const run = sport() === 'run';
-    w.home?.setWorkoutLine(wo ? `${todayKit?.lead() ?? 'avec '}${wo.name} · ${min} min${wo.sport === 'run' ? '' : ' en ERG'}` : run ? 'course libre, sans consigne' : 'sortie libre, sans consigne');
+    w.home?.setWorkoutLine(wo ? `${todayKit?.lead() ?? tr('avec ')}${wo.name} · ${min} min${wo.sport === 'run' ? '' : ` ${tr('en ERG')}`}` : run ? tr('course libre, sans consigne') : tr('sortie libre, sans consigne'));
     w.tripChanged?.();
     w.tripBar?.refresh();
   }

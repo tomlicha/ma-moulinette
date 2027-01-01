@@ -1,3 +1,4 @@
+import { tr } from '../../shared/i18n/tr';
 /**
  * Sport d'une séance. Absent : vélo. En course à pied, les fractions (`kind: 'ftp'`) se lisent en part de la **vitesse
  * au seuil** (1,05 = 5 % plus vite que l'allure au seuil), comme les zones d'allure (domain/run/pace-zones.ts).
@@ -67,12 +68,12 @@ export function targetWatts(step: WorkoutStep, t: number, ftpW: number, intensit
 }
 
 export const STEP_LABEL: Record<StepKind, string> = {
-  warmup: 'Échauffement',
-  steady: 'Palier',
-  ramp: 'Rampe',
-  on: 'Effort',
-  off: 'Récupération',
-  cooldown: 'Retour au calme',
-  free: 'Libre',
-  max: 'Effort maximal',
+  warmup: tr('Échauffement'),
+  steady: tr('Palier'),
+  ramp: tr('Rampe'),
+  on: tr('Effort'),
+  off: tr('Récupération'),
+  cooldown: tr('Retour au calme'),
+  free: tr('Libre'),
+  max: tr('Effort maximal'),
 };

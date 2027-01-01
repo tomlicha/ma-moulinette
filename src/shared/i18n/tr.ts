@@ -30,3 +30,19 @@ export function trn(count: number, one: string, other: string, values?: Readonly
 
 /** Un nombre déjà arrondi (`toFixed`) avec le séparateur décimal de la langue. */
 export const decimalMark = (fixed: string): string => (language() === 'en' ? fixed : fixed.replace('.', ','));
+
+const ENGLISH_ORDINALS: Readonly<Record<string, string>> = { one: 'st', two: 'nd', few: 'rd', other: 'th' };
+
+/** Un rang : « 1er », « 2e » ; « 1st », « 2nd » en anglais. */
+export function ordinal(n: number): string {
+  switch (language()) {
+    case 'en':
+      return `${n}${ENGLISH_ORDINALS[new Intl.PluralRules('en-GB', { type: 'ordinal' }).select(n)]}`;
+    case 'de':
+      return `${n}.`;
+    case 'es':
+      return `${n}.º`;
+    default:
+      return n === 1 ? '1er' : `${n}e`;
+  }
+}
