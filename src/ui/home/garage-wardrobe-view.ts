@@ -1,3 +1,4 @@
+import { tr, trn } from '../../shared/i18n/tr';
 import type { DressState, WardrobeSignals } from '../../app/dressing-state';
 import type { Paints, Slot, WardrobeSport } from '../../domain/progress/wardrobe/pieces';
 import type { Figure } from '../../shared/figure';
@@ -22,12 +23,12 @@ export class GarageWardrobeView {
 
   render(s: DressState): void {
     const p = wardrobePanel(s);
-    this.heading.kicker.textContent = s.mode === 'choice' && p.offers ? 'Ta tenue' : p.level;
+    this.heading.kicker.textContent = s.mode === 'choice' && p.offers ? tr('Ta tenue') : p.level;
     this.heading.title.textContent = p.title;
     const toggles = el('div', 'gw-toggles');
     toggles.append(
-      this.switch('Personnage', p.figures.map((f) => ({ label: f.label, pressed: f.pressed, key: f.figure, act: () => this.signals.figure(f.figure) }))),
-      this.switch('Sport', p.sports.map((x) => ({ label: x.label, pressed: x.pressed, key: x.sport, act: () => this.signals.sport(x.sport) }))),
+      this.switch(tr('Personnage'), p.figures.map((f) => ({ label: f.label, pressed: f.pressed, key: f.figure, act: () => this.signals.figure(f.figure) }))),
+      this.switch(tr('Sport'), p.sports.map((x) => ({ label: x.label, pressed: x.pressed, key: x.sport, act: () => this.signals.sport(x.sport) }))),
     );
     if (s.mode === 'choice' && p.offers) {
       const offers = el('div', 'gw-offers');
@@ -40,20 +41,20 @@ export class GarageWardrobeView {
       }
       const tried = p.offers.find((o) => o.trying);
       const take = button('gw-shine', () => tried && this.signals.take(tried.id));
-      take.textContent = tried ? 'Je la prends' : 'Touche une pièce pour l’essayer';
+      take.textContent = tried ? tr('Je la prends') : tr('Touche une pièce pour l’essayer');
       take.disabled = !tried;
       take.dataset.c = 'take';
       const later = button('gw-pill', () => this.signals.later());
-      later.textContent = '‹ Plus tard';
+      later.textContent = tr('‹ Plus tard');
       later.dataset.c = 'later';
       const foot = el('div', 'gw-foot');
       foot.append(later, take);
-      this.host.replaceChildren(toggles, el('p', 'gw-note', `Une pièce au choix. Les autres reviendront.${p.after ? ` ${p.after}` : ''}`), offers, foot);
+      this.host.replaceChildren(toggles, el('p', 'gw-note', tr('Une pièce au choix. Les autres reviendront.') + (p.after ? ` ${p.after}` : '')), offers, foot);
       this.host.dataset.mode = 'choice';
       return;
     }
     const groups = p.groups
-      ? this.switch('Partie', p.groups.map((g) => ({ label: g.label, pressed: g.pressed, key: g.group, act: () => this.signals.slot(g.first) })))
+      ? this.switch(tr('Partie'), p.groups.map((g) => ({ label: g.label, pressed: g.pressed, key: g.group, act: () => this.signals.slot(g.first) })))
       : undefined;
     const slots = el('nav', 'gw-slots');
     slots.setAttribute('aria-label', 'Emplacements');
@@ -61,13 +62,13 @@ export class GarageWardrobeView {
       const b = button('gw-slot', () => this.signals.slot(x.slot));
       b.dataset.slot = x.slot;
       b.title = x.label;
-      b.setAttribute('aria-label', `${x.label}, ${x.count} ${x.count > 1 ? 'pièces' : 'pièce'}`);
+      b.setAttribute('aria-label', `${x.label}, ${trn(x.count, '{n} pièce', '{n} pièces')}`);
       b.setAttribute('aria-pressed', String(x.pressed));
       b.append(this.art(x.art, x.slot, x.paints, s));
       slots.append(b);
     }
     const head = el('div', 'gw-slot-head');
-    head.append(el('b', '', p.slotTitle), el('span', '', `${p.count + 1} ${p.count ? 'modèles' : 'modèle'}`));
+    head.append(el('b', '', p.slotTitle), el('span', '', trn(p.count + 1, '{n} modèle', '{n} modèles')));
     if (p.parts) head.append(this.switch(p.slotTitle, p.parts.map((x) => ({ label: x.label, pressed: x.pressed, key: x.slot, act: () => this.signals.slot(x.slot) }))));
     const grid = el('div', 'gw-grid');
     grid.setAttribute('aria-label', p.slotTitle);
@@ -76,7 +77,7 @@ export class GarageWardrobeView {
       b.dataset.piece = piece.id ?? 'origine';
       b.setAttribute('aria-pressed', String(piece.worn));
       b.append(this.art(piece.art, p.slot, piece.paints, s), el('span', 'gw-name', piece.name));
-      if (piece.badge === 'Défi') b.append(el('small', 'gw-defi', 'Défi'));
+      if (piece.badge === tr('Défi')) b.append(el('small', 'gw-defi', tr('Défi')));
       if (piece.worn) b.append(el('i', 'gw-check'));
       grid.append(b);
     }

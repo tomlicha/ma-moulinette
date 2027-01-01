@@ -1,3 +1,4 @@
+import { tr } from '../shared/i18n/tr';
 import { pickVisitors, type Visitor } from '../domain/garage/visitors';
 
 /** Ce que la porte demande à « rouler avec d'autres ». */
@@ -116,7 +117,7 @@ export class GarageDoor {
   join(slot: number): void {
     const r = this.present().find((v) => v.slot === slot);
     if (!r) return;
-    const why = !r.riding ? `${r.name} ne roule pas pour le moment.` : !r.open ? `${r.name} n’accepte pas d’être rejoint.` : this.online.blockReason();
+    const why = !r.riding ? tr('{name} ne roule pas pour le moment.', { name: r.name }) : !r.open ? tr('{name} n’accepte pas d’être rejoint.', { name: r.name }) : this.online.blockReason();
     if (why) {
       this.notice = why;
       return this.publish();

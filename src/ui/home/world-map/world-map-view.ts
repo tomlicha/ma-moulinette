@@ -1,3 +1,4 @@
+import { tr } from '../../../shared/i18n/tr';
 import type { WorldMapIntents, WorldMapScreen } from '../../../app/world-map-session';
 import type { RoadNetwork } from '../../../domain/course/network';
 import { courseOutline, renderCourseSparkline, type CourseOutline } from '../../../domain/course/network-map';
@@ -24,13 +25,13 @@ const SHELL = `
     <div class="wm-stage">
       <div class="wm-decor"></div>
       <div class="wm-routes"></div>
-      <div class="wm-pins" role="group" aria-label="Parcours"></div>
+      <div class="wm-pins" role="group" aria-label="${tr('Parcours')}"></div>
       <aside class="wm-card" aria-live="polite"></aside>
-      <div class="wm-title"><small class="wm-kicker"></small><h2 id="wm-title">Choisis ton parcours</h2></div>
+      <div class="wm-title"><small class="wm-kicker"></small><h2 id="wm-title">${tr('Choisis ton parcours')}</h2></div>
     </div>
   </div>
-  <p class="wm-turn">Tourne ton appareil à l’horizontale pour voir la carte.</p>
-  <button class="wm-close" type="button" aria-label="Fermer"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>`;
+  <p class="wm-turn">${tr('Tourne ton appareil à l’horizontale pour voir la carte.')}</p>
+  <button class="wm-close" type="button" aria-label="${tr('Fermer')}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>`;
 
 /**
  * La carte des parcours plein cadre : le monde illustré, les parcours posés dessus et la fiche de celui qu'on regarde.
@@ -167,7 +168,7 @@ export class WorldMapView implements WorldMapScreen {
       `${banner}<div class="wm-card-body"><h3></h3><div class="wm-chips">${chips}</div>` +
       // Plus bas sur téléphone : la fiche ne doit pas monter sur les parcours.
       (card.profile ? `<div class="wm-spark">${renderCourseSparkline(network, id, 284, frame.phone ? 40 : 54).svg}</div>` : '') +
-      '<div class="wm-actions"><button class="wm-go" type="button">Choisir ce parcours</button><button class="wm-plan" type="button" aria-haspopup="dialog">Plan détaillé</button></div>' +
+      `<div class="wm-actions"><button class="wm-go" type="button">${tr('Choisir ce parcours')}</button><button class="wm-plan" type="button" aria-haspopup="dialog">${tr('Plan détaillé')}</button></div>` +
       '<small class="wm-credit"></small></div>';
     this.el('.wm-card h3').textContent = card.name;
     this.el('.wm-credit').textContent = card.credit ?? '';

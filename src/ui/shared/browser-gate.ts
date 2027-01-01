@@ -1,3 +1,4 @@
+import { tr } from '../../shared/i18n/tr';
 import './browser-gate.css';
 
 /**
@@ -24,8 +25,8 @@ const EDGE_URL = 'https://www.microsoft.com/edge/download';
 // Gabarits statiques : l'adresse de la page passe par `value`, les liens par `href`.
 const LINK = `
   <div class="bg-link">
-    <input class="bg-url" data-g="url" type="text" readonly aria-label="Adresse de Ma Moulinette" />
-    <button class="bg-copy" type="button" data-g="copy">Copier l’adresse</button>
+    <input class="bg-url" data-g="url" type="text" readonly aria-label="${tr('Adresse de Ma Moulinette')}" />
+    <button class="bg-copy" type="button" data-g="copy">${tr('Copier l’adresse')}</button>
   </div>
   <p class="bg-done" data-g="done" role="status"></p>`;
 
@@ -33,19 +34,19 @@ const LINK = `
 const CHROME = `
 <div class="bg-card">
   <div class="bg-intro">
-    <p class="bg-eyebrow">Ma Moulinette</p>
-    <h1 id="bg-title" class="bg-title">Ouvre Ma Moulinette dans Chrome ou Edge</h1>
-    <p class="bg-text">Safari ne peut pas se connecter à un home trainer : Apple n’y a pas mis le Bluetooth web, et aucun réglage ne l’active. Chrome et Edge le font, sur ce même Mac.</p>
+    <p class="bg-eyebrow">${tr('Ma Moulinette')}</p>
+    <h1 id="bg-title" class="bg-title">${tr('Ouvre Ma Moulinette dans Chrome ou Edge')}</h1>
+    <p class="bg-text">${tr('Safari ne peut pas se connecter à un home trainer : Apple n’y a pas mis le Bluetooth web, et aucun réglage ne l’active. Chrome et Edge le font, sur ce même Mac.')}</p>
   </div>
   <div class="bg-act">
     <ol class="bg-steps">
-      <li>Copie l’adresse de cette page.</li>
-      <li>Ouvre-la dans Chrome ou Edge. Tu ne les as pas ? Ils sont gratuits.</li>
+      <li>${tr('Copie l’adresse de cette page.')}</li>
+      <li>${tr('Ouvre-la dans Chrome ou Edge. Tu ne les as pas ? Ils sont gratuits.')}</li>
     </ol>
     ${LINK}
     <div class="bg-get">
-      <a class="bg-browser" href="${CHROME_URL}" target="_blank" rel="noopener">Télécharger Chrome</a>
-      <a class="bg-browser" href="${EDGE_URL}" target="_blank" rel="noopener">Télécharger Edge</a>
+      <a class="bg-browser" href="${CHROME_URL}" target="_blank" rel="noopener">${tr('Télécharger Chrome')}</a>
+      <a class="bg-browser" href="${EDGE_URL}" target="_blank" rel="noopener">${tr('Télécharger Edge')}</a>
     </div>
   </div>
 </div>`;
@@ -53,28 +54,28 @@ const CHROME = `
 const BLUEFY = `
 <div class="bg-card">
   <div class="bg-intro">
-    <p class="bg-eyebrow">Ma Moulinette</p>
-    <h1 id="bg-title" class="bg-title">Ouvre Ma Moulinette dans Bluefy</h1>
-    <p class="bg-text">Sur iPad et iPhone, Safari, Chrome et Edge ne peuvent pas se connecter à un home trainer : Apple ne leur donne pas le Bluetooth. Bluefy, un navigateur gratuit, l’a.</p>
+    <p class="bg-eyebrow">${tr('Ma Moulinette')}</p>
+    <h1 id="bg-title" class="bg-title">${tr('Ouvre Ma Moulinette dans Bluefy')}</h1>
+    <p class="bg-text">${tr('Sur iPad et iPhone, Safari, Chrome et Edge ne peuvent pas se connecter à un home trainer : Apple ne leur donne pas le Bluetooth. Bluefy, un navigateur gratuit, l’a.')}</p>
   </div>
   <div class="bg-act">
     <div class="bg-get bg-get-first">
-      <a class="bg-store" data-g="open">Ouvrir dans Bluefy</a>
-      <a class="bg-browser" data-g="store" target="_blank" rel="noopener">Installer Bluefy</a>
+      <a class="bg-store" data-g="open">${tr('Ouvrir dans Bluefy')}</a>
+      <a class="bg-browser" data-g="store" target="_blank" rel="noopener">${tr('Installer Bluefy')}</a>
     </div>
-    <p class="bg-hint">Rien ne s’ouvre ? Installe Bluefy, puis reviens toucher «&nbsp;Ouvrir&nbsp;».</p>
+    <p class="bg-hint">${tr('Rien ne s’ouvre ? Installe Bluefy, puis reviens toucher «&nbsp;Ouvrir&nbsp;».')}</p>
     ${LINK}
-    <p class="bg-alt">Rester dans Safari (iOS 26.2 ou plus) : installe l’extension gratuite <a data-g="beacio" target="_blank" rel="noopener">beacio</a>, d’un autre éditeur, active-la pour ce site, puis recharge la page.</p>
+    <p class="bg-alt">${tr('Rester dans Safari (iOS 26.2 ou plus) : installe l’extension gratuite <a data-g="beacio" target="_blank" rel="noopener">beacio</a>, d’un autre éditeur, active-la pour ce site, puis recharge la page.')}</p>
   </div>
 </div>`;
 
 const COPIED: Record<GateTarget, string> = {
-  chrome: 'Adresse copiée : colle-la dans la barre d’adresse de Chrome ou d’Edge.',
-  bluefy: 'Adresse copiée : colle-la dans la barre d’adresse de Bluefy.',
+  chrome: tr('Adresse copiée : colle-la dans la barre d’adresse de Chrome ou d’Edge.'),
+  bluefy: tr('Adresse copiée : colle-la dans la barre d’adresse de Bluefy.'),
 };
 const COPY_FALLBACK: Record<GateTarget, string> = {
-  chrome: 'Copie impossible ici : l’adresse est sélectionnée, fais ⌘ C.',
-  bluefy: 'Copie impossible ici : touche l’adresse, puis « Copier ».',
+  chrome: tr('Copie impossible ici : l’adresse est sélectionnée, fais ⌘ C.'),
+  bluefy: tr('Copie impossible ici : touche l’adresse, puis « Copier ».'),
 };
 
 export function showBrowserGate(

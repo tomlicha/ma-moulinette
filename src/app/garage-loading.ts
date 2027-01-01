@@ -1,12 +1,14 @@
 /** Les étapes réelles du chargement du garage, dans l'ordre, chacune racontée comme un geste d'atelier. */
+import { tr } from '../shared/i18n/tr';
+
 const STAGES = [
-  { stage: 'open', at: 0.05, label: 'On ouvre le garage' }, // la page est là
-  { stage: 'kit', at: 0.15, label: 'Changement de pneu' }, // le garage et le moteur 3D se téléchargent
-  { stage: 'models', at: 0.3, label: 'Graissage de la chaîne' }, // les modèles : vélo, personnage
-  { stage: 'room', at: 0.55, label: 'Réglage du dérailleur' }, // la pièce, le tableau, l'affiche
-  { stage: 'paint', at: 0.65, label: 'Serrage des freins' }, // les matières se compilent
-  { stage: 'image', at: 0.88, label: 'On gonfle les pneus' }, // la première image
-  { stage: 'wardrobe', at: 0.94, label: 'On range la penderie' }, // les photos des pièces du vestiaire
+  { stage: 'open', at: 0.05, label: tr('On ouvre le garage') }, // la page est là
+  { stage: 'kit', at: 0.15, label: tr('Changement de pneu') }, // le garage et le moteur 3D se téléchargent
+  { stage: 'models', at: 0.3, label: tr('Graissage de la chaîne') }, // les modèles : vélo, personnage
+  { stage: 'room', at: 0.55, label: tr('Réglage du dérailleur') }, // la pièce, le tableau, l'affiche
+  { stage: 'paint', at: 0.65, label: tr('Serrage des freins') }, // les matières se compilent
+  { stage: 'image', at: 0.88, label: tr('On gonfle les pneus') }, // la première image
+  { stage: 'wardrobe', at: 0.94, label: tr('On range la penderie') }, // les photos des pièces du vestiaire
 ] as const;
 
 export type GarageStageName = (typeof STAGES)[number]['stage'];

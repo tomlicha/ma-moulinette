@@ -1,4 +1,6 @@
 /** Hauteur d'une ligne de la roulette, en pixels : la même que dans home.css (`.wheel-item`). */
+import { tr } from '../../shared/i18n/tr';
+
 export const WHEEL_ROW_PX = 40;
 
 /**
@@ -45,7 +47,7 @@ interface Column {
 }
 
 /** Noms des colonnes pour les lecteurs d'écran seulement : l'ordre des chiffres est évident à l'écran. */
-const DIGIT_NAMES = ['centaines', 'dizaines', 'unités'];
+const DIGIT_NAMES = [tr('centaines'), tr('dizaines'), tr('unités')];
 
 /**
  * Roulettes de chiffres en surimpression (une boîte de dialogue) : on fait défiler jusqu'à la valeur, qui s'accroche au
@@ -85,7 +87,7 @@ export function setupWheel(dialog: HTMLDialogElement) {
     c.el.className = 'wheel';
     c.el.tabIndex = 0;
     c.el.setAttribute('role', 'listbox');
-    c.el.setAttribute('aria-label', req.digits ? `${req.title}, ${DIGIT_NAMES[k]}` : `${req.title} en ${req.unit}`);
+    c.el.setAttribute('aria-label', req.digits ? `${req.title}, ${DIGIT_NAMES[k]}` : tr('{title} en {unit}', { title: req.title, unit: req.unit }));
     c.el.replaceChildren(
       ...c.values.map((v, i) => {
         const li = document.createElement('div');

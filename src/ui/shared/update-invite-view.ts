@@ -1,3 +1,4 @@
+import { tr } from '../../shared/i18n/tr';
 import type { WhatsNewEntry } from '../../domain/whatsnew/entries';
 import type { Incoming } from '../../domain/whatsnew/incoming';
 import { fillNewsCardBody, newsCardBody } from '../whatsnew/news-card-body';
@@ -16,8 +17,8 @@ import './update-invite.css';
 const NOTHING_NEW: WhatsNewEntry = {
   id: '',
   kind: 'improved',
-  title: 'Prête en quelques secondes',
-  text: 'Tes réglages et tes séances restent là.',
+  title: tr('Prête en quelques secondes'),
+  text: tr('Tes réglages et tes séances restent là.'),
   icon: 'sync',
 };
 
@@ -25,15 +26,15 @@ const NOTHING_NEW: WhatsNewEntry = {
 const CARD = `
 <div class="wn-card" tabindex="-1" autofocus>
   <header class="wn-head">
-    <p class="wn-eyebrow">Mise à jour prête</p>
+    <p class="wn-eyebrow">${tr('Mise à jour prête')}</p>
     <h2 id="upd-title" class="wn-title" data-u="title"></h2>
     <p id="upd-text" class="wn-sub" data-u="sub"></p>
-    <button class="wn-close" type="button" data-u="later" aria-label="Fermer">${ICON_CLOSE}</button>
+    <button class="wn-close" type="button" data-u="later" aria-label="${tr('Fermer')}">${ICON_CLOSE}</button>
   </header>
   ${newsCardBody('upd')}
   <footer class="wn-foot">
-    <button class="wn-all" type="button" data-u="later">Plus tard</button>
-    <button class="wn-go" type="button" data-u="go"><span data-u="goLabel">Mettre à jour</span></button>
+    <button class="wn-all" type="button" data-u="later">${tr('Plus tard')}</button>
+    <button class="wn-go" type="button" data-u="go"><span data-u="goLabel">${tr('Mettre à jour')}</span></button>
   </footer>
 </div>`;
 
@@ -46,7 +47,7 @@ export function setupUpdateInviteView(dialog: HTMLDialogElement, actions: { onAp
     dialog.innerHTML = CARD;
     const [hero = NOTHING_NEW, ...rest] = news?.shown ?? [];
     fillNewsCardBody(dialog, hero, rest);
-    u('title').textContent = news ? 'Ce qui t’attend' : 'Une nouvelle version t’attend';
+    u('title').textContent = news ? tr('Ce qui t’attend') : tr('Une nouvelle version t’attend');
     u('sub').textContent = news ? countLabel(news.total) : '';
     // La puce « Nouveau / Amélioration » ne décrit qu'une vraie entrée.
     dialog.querySelector<HTMLElement>('[data-w="badge"]')!.hidden = !news;
@@ -87,7 +88,7 @@ export function setupUpdateInviteView(dialog: HTMLDialogElement, actions: { onAp
       all('go').forEach((b) => (b.disabled = value));
       all('later').forEach((b) => (b.hidden = value));
       dialog.dataset.busy = String(value);
-      u('goLabel').textContent = value ? 'Mise à jour…' : 'Mettre à jour';
+      u('goLabel').textContent = value ? tr('Mise à jour…') : tr('Mettre à jour');
     },
   };
 }

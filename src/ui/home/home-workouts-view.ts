@@ -1,3 +1,4 @@
+import { tr } from '../../shared/i18n/tr';
 import { setBlocked, type BlockReason } from '../shared/blocked';
 import { dayTileElement } from '../shared/day-tile';
 import { byId } from '../shared/dom';
@@ -131,15 +132,15 @@ export class HomeWorkoutsView {
     const current = this.cards.find((c) => c.value === this.selected);
 
     // Sortie libre : toujours en premier.
-    const items: HTMLElement[] = [this.item('', 'Sortie libre', 'Pas de consigne, la pente fait le reste', undefined, undefined)];
+    const items: HTMLElement[] = [this.item('', tr('Sortie libre'), tr('Pas de consigne, la pente fait le reste'), undefined, undefined)];
     for (const c of filterCards(this.cards, this.filter)) {
       items.push(this.item(c.value, c.name, c.line, c.durationShort, c));
     }
-    if (items.length === 1 && this.filter !== 'all') items.push(h('p', 'wo-empty', 'Aucune séance de cette famille.'));
+    if (items.length === 1 && this.filter !== 'all') items.push(h('p', 'wo-empty', tr('Aucune séance de cette famille.')));
     this.list.replaceChildren(...items);
 
     // Détail à côté de la liste (panneau iPhone).
-    this.detail.replaceChildren(...(current ? [this.detailBody(current, 'Choisir')] : [h('p', 'wo-empty', 'Sortie libre : pas de consigne, la pente du parcours fait le reste.')]));
+    this.detail.replaceChildren(...(current ? [this.detailBody(current, tr('Choisir'))] : [h('p', 'wo-empty', tr('Sortie libre : pas de consigne, la pente du parcours fait le reste.'))]));
 
     // Carte « Séance » de l'iPhone.
     this.renderPhoneCard(current);
@@ -224,7 +225,7 @@ export class HomeWorkoutsView {
       ok.addEventListener('click', () => this.openPanel(false));
       row.append(ok);
     } else {
-      const go = h('button', 'wo-start', 'Démarrer la séance');
+      const go = h('button', 'wo-start', tr('Démarrer la séance'));
       go.type = 'button';
       go.addEventListener('click', () => {
         this.openPanel(false); // le trajet se voit dans le garage
@@ -233,7 +234,7 @@ export class HomeWorkoutsView {
       this.startButtons.push(go);
       row.append(go);
     }
-    const edit = h('a', 'wo-edit', 'Modifier');
+    const edit = h('a', 'wo-edit', tr('Modifier'));
     edit.setAttribute('href', '#seances');
     row.append(edit);
     box.append(row);
@@ -243,10 +244,10 @@ export class HomeWorkoutsView {
   private renderPhoneCard(c: WorkoutCardModel | undefined): void {
     const name = byId('home-seance-name');
     const body = byId('home-seance-body');
-    name.textContent = c ? c.name : 'Sortie libre';
+    name.textContent = c ? c.name : tr('Sortie libre');
     body.replaceChildren();
     if (!c) {
-      body.append(h('span', 'wo-line', 'Sans consigne'));
+      body.append(h('span', 'wo-line', tr('Sans consigne')));
       return;
     }
     const prof = profileSvg(c, true);

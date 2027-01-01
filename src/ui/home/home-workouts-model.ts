@@ -1,3 +1,4 @@
+import { tr } from '../../shared/i18n/tr';
 import { digestWorkout, type WorkoutCategory } from '../../domain/workout/summary';
 import type { Workout } from '../../domain/workout/model';
 import { profilePeakW, profileShapes, type ProfileShape } from '../../domain/workout/profile';
@@ -10,10 +11,10 @@ export const PROFILE_H = 120;
 export type CategoryFilter = 'all' | WorkoutCategory;
 
 export const FILTERS: { id: CategoryFilter; label: string }[] = [
-  { id: 'all', label: 'Toutes' },
-  { id: 'endurance', label: 'Endurance' },
-  { id: 'seuil', label: 'Seuil' },
-  { id: 'vo2', label: 'VO2' },
+  { id: 'all', label: tr('Toutes') },
+  { id: 'endurance', label: tr('Endurance') },
+  { id: 'seuil', label: tr('Seuil') },
+  { id: 'vo2', label: tr('VO2') },
 ];
 
 /** Une séance telle que l'accueil la présente : tout est déjà du texte ou des formes, la vue ne calcule rien. */
@@ -62,8 +63,12 @@ export function workoutCard(value: string, w: Workout, scale: number | Intensity
   const effort = sc.value(d.effortW / ftpW);
   const min = fmtMinutes(d.totalS);
   const iv = d.intervals;
-  const structure = iv ? `${iv.count} × ${fmtMinutes(iv.durationS)}′` : `${min}′ continu`;
-  const recovery = iv?.recoveryS ? `récup ${fmtMinutes(iv.recoveryS)}′${iv.recoveryW ? ` à ${sc.value(iv.recoveryW / ftpW)}` : ''}` : 'sans pause';
+  const structure = iv ? `${iv.count} × ${fmtMinutes(iv.durationS)}′` : tr('{min}′ continu', { min });
+  let recovery = tr('sans pause');
+  if (iv?.recoveryS) {
+    const rest = fmtMinutes(iv.recoveryS);
+    recovery = iv.recoveryW ? tr('récup {recovery}′ à {effort}', { recovery: rest, effort: sc.value(iv.recoveryW / ftpW) }) : tr('récup {recovery}′', { recovery: rest });
+  }
   const peak = profilePeakW(w, ftpW);
   const share = (z: string) => d.zones[z as keyof typeof d.zones] / (d.totalS || 1);
   return {
@@ -73,16 +78,16 @@ export function workoutCard(value: string, w: Workout, scale: number | Intensity
     duration: `${min} min`,
     durationShort: `${min}′`,
     line: `${min} min · ${effort}`,
-    phoneLine: `${min} min · ${iv ? `${structure} à ` : ''}${effort}${run ? '' : ' · ERG'}`,
+    phoneLine: `${min} min · ${iv ? tr('{structure} à {effort}', { structure, effort }) : effort}${run ? '' : ' · ERG'}`,
     shapes: profileShapes(w, ftpW, PROFILE_W, PROFILE_H, sc.zoneOf),
     ftpW,
     refLabel: sc.refLabel.replace(' · ', ' '),
-    mode: run ? 'à l’allure' : 'ERG',
+    mode: run ? tr('à l’allure') : 'ERG',
     ftpY: +(PROFILE_H - (ftpW / peak) * PROFILE_H).toFixed(2),
     stats: [
-      { value: effort, label: `effort · ${d.effortPct} % ${run ? 'du seuil' : 'FTP'}` },
+      { value: effort, label: run ? tr('effort · {pct} % du seuil', { pct: d.effortPct }) : tr('effort · {pct} % FTP', { pct: d.effortPct }) },
       { value: structure, label: recovery },
-      { value: FOLLOW[d.dominant.zone]!, label: `${Math.round(d.dominant.share * 100)} % du temps` },
+      { value: FOLLOW[d.dominant.zone]!, label: tr('{n} % du temps', { n: Math.round(d.dominant.share * 100) }) },
     ],
     zoneShares: [...sc.zones.map((z) => z.id), 'free'].map((z) => ({ zone: z, share: share(z) })).filter((z) => z.share > 0),
   };

@@ -3,6 +3,8 @@
  * fera le grand bouton. Sans écran ni Bluetooth : se teste seul.
  */
 
+import { tr } from '../../shared/i18n/tr';
+
 /** Un appareil : `waiting`, on le connaît mais il ne répond pas (éteint, trop loin), sans limite de durée. */
 export interface Link {
   state: 'disconnected' | 'connecting' | 'connected' | 'error';
@@ -30,18 +32,18 @@ const rank = (l: Link) => (l.state === 'connected' ? 0 : l.state !== 'connecting
 
 export function nextStep(i: StepInput): NextStep {
   const run = i.sport === 'run';
-  const links: [string, Link][] = run ? [['Tapis', i.treadmill], ['Capteur de foulée', i.footpod]] : [['Home trainer', i.trainer]];
+  const links: [string, Link][] = run ? [[tr('Tapis'), i.treadmill], [tr('Capteur de foulée'), i.footpod]] : [[tr('Home trainer'), i.trainer]];
   // Le tri est stable : à égalité, le tapis d'abord.
   const [label, link] = links.sort((a, b) => rank(a[1]) - rank(b[1]))[0]!;
   const at = rank(link);
   const ready = at === 0;
   const device = {
     label,
-    value: ['Connecté', 'Connexion…', 'À allumer', 'À brancher'][at]!,
-    detail: (at < 3 && link.name) || [run ? 'prêt à courir' : 'prêt à rouler', 'un instant', 'il ne répond pas', run ? 'ou capteur de foulée' : 'en Bluetooth'][at]!,
+    value: [tr('Connecté'), tr('Connexion…'), tr('À allumer'), tr('À brancher')][at]!,
+    detail: (at < 3 && link.name) || [run ? tr('prêt à courir') : tr('prêt à rouler'), tr('un instant'), tr('il ne répond pas'), run ? tr('ou capteur de foulée') : tr('en Bluetooth')][at]!,
     ready,
   };
-  if (i.riding) return { act: 'resume', button: 'Reprendre', device };
-  if (ready) return { act: 'start', button: run ? 'Courir' : 'Rouler', device };
-  return at === 1 ? { act: 'wait', button: 'Connexion…', device } : { act: 'connect', button: 'Brancher', device };
+  if (i.riding) return { act: 'resume', button: tr('Reprendre'), device };
+  if (ready) return { act: 'start', button: run ? tr('Courir') : tr('Rouler'), device };
+  return at === 1 ? { act: 'wait', button: tr('Connexion…'), device } : { act: 'connect', button: tr('Brancher'), device };
 }
