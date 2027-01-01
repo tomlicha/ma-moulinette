@@ -1,3 +1,4 @@
+import { tr } from '../shared/i18n/tr';
 import { FriendsList } from '../app/friends-list';
 import { GroupSession } from '../app/group-session';
 import { changeFriend, fetchFriends } from '../infra/net/friends';
@@ -53,7 +54,7 @@ export function composeOnline(w: Wiring): void {
   };
 
   /** Pourquoi on ne peut pas rejoindre un coureur maintenant ; `undefined` : on peut. */
-  const riderBlock = (): string | undefined => (w.rideSession.active ? 'Une sortie est en cours : termine-la avant de rejoindre quelqu’un.' : trainerBlock(w));
+  const riderBlock = (): string | undefined => (w.rideSession.active ? tr('Une sortie est en cours : termine-la avant de rejoindre quelqu’un.') : trainerBlock(w));
 
   /** La liste « En ligne » telle que je la vois : mes amis en tête, d'après ma liste (elle suit mon geste sans attendre la salle). */
   const withFriends = (riders: readonly OnlineRider[]): OnlineRider[] =>
@@ -141,11 +142,11 @@ export function composeOnline(w: Wiring): void {
       .catch((e: unknown) => {
         w.log(`séance de groupe : départ impossible (${e instanceof Error ? e.message : e})`);
         groups.leave('manual');
-        const text = 'Départ manqué : recharge la page.';
+        const text = tr('Départ manqué : recharge la page.');
         kit?.notice(text);
         w.followNotice(text);
       });
   });
 }
 
-const trainerBlock = (w: Wiring): string | undefined => (w.trainerCtl.connected ? undefined : 'Connecte ton home trainer pour rouler avec d’autres.');
+const trainerBlock = (w: Wiring): string | undefined => (w.trainerCtl.connected ? undefined : tr('Connecte ton home trainer pour rouler avec d’autres.'));

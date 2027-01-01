@@ -1,3 +1,4 @@
+import { tr } from '../../shared/i18n/tr';
 import './online.css';
 import type { Workout } from '../../domain/workout/model';
 import type { GroupMember, GroupState, GroupSummary, OnlineRider } from '../../infra/net/group-protocol';
@@ -57,8 +58,8 @@ const STILL: LobbyLive = { riding: new Set(), leading: false, active: false };
 const TEMPLATE = `
 <aside class="op-panel">
   <header class="op-head">
-    <h2 id="op-title" class="op-title">Rouler avec d’autres</h2>
-    <button class="op-close" type="button" data-o="close" aria-label="Fermer">${ICON_CLOSE}</button>
+    <h2 id="op-title" class="op-title">${tr('Rouler avec d’autres')}</h2>
+    <button class="op-close" type="button" data-o="close" aria-label="${tr('Fermer')}">${ICON_CLOSE}</button>
   </header>
   <div class="op-scroll" data-o="scroll">
     <p class="op-block" data-o="block" role="status" hidden></p>
@@ -67,7 +68,7 @@ const TEMPLATE = `
     <section class="op-lobby" data-o="lobby" aria-labelledby="op-lobby-title" hidden>
       <div class="op-lobby-head">
         <div class="op-lobby-id">
-          <p class="op-kicker">Salle d’attente</p>
+          <p class="op-kicker">${tr('Salle d’attente')}</p>
           <h3 id="op-lobby-title" class="op-name" data-o="lobby-name"></h3>
           <p class="op-sub" data-o="lobby-sub"></p>
         </div>
@@ -75,39 +76,39 @@ const TEMPLATE = `
       </div>
       <div class="op-profile" data-o="lobby-profile"></div>
       <div class="op-lobby-go">
-        <button class="op-btn" type="button" data-o="warmup" data-needs-trainer>S’échauffer</button>
-        <button class="op-btn op-btn-quiet" type="button" data-o="now">Partir maintenant</button>
+        <button class="op-btn" type="button" data-o="warmup" data-needs-trainer>${tr('S’échauffer')}</button>
+        <button class="op-btn op-btn-quiet" type="button" data-o="now">${tr('Partir maintenant')}</button>
       </div>
-      <ul class="op-list" data-o="lobby-members" aria-label="Coureurs du groupe"></ul>
+      <ul class="op-list" data-o="lobby-members" aria-label="${tr('Coureurs du groupe')}"></ul>
       <p class="op-sub op-lobby-rule" data-o="lobby-leader"></p>
-      <button class="op-btn op-btn-quiet op-lobby-leave" type="button" data-o="leave">Quitter le groupe</button>
+      <button class="op-btn op-btn-quiet op-lobby-leave" type="button" data-o="leave">${tr('Quitter le groupe')}</button>
     </section>
 
     <div data-o="browse">
-      <label class="op-search"><span class="op-sr">Chercher un coureur</span><input type="search" data-o="q" maxlength="40" placeholder="Chercher un coureur" autocomplete="off" enterkeyhint="search" /></label>
+      <label class="op-search"><span class="op-sr">${tr('Chercher un coureur')}</span><input type="search" data-o="q" maxlength="40" placeholder="${tr('Chercher un coureur')}" autocomplete="off" enterkeyhint="search" /></label>
 
       <section aria-labelledby="op-riders-title">
-        <h3 id="op-riders-title" class="op-kicker" data-o="riders-title">En ligne</h3>
+        <h3 id="op-riders-title" class="op-kicker" data-o="riders-title">${tr('En ligne')}</h3>
         <p class="op-empty" data-o="riders-block" hidden></p>
         <ul class="op-list" data-o="riders"></ul>
-        <p class="op-empty" data-o="riders-empty">Personne d’autre en ligne pour l’instant.</p>
+        <p class="op-empty" data-o="riders-empty">${tr('Personne d’autre en ligne pour l’instant.')}</p>
       </section>
 
       <section aria-labelledby="op-groups-title">
-        <h3 id="op-groups-title" class="op-kicker">Séances de groupe</h3>
+        <h3 id="op-groups-title" class="op-kicker">${tr('Séances de groupe')}</h3>
         <ul class="op-list" data-o="groups"></ul>
-        <p class="op-empty" data-o="groups-empty">Aucune séance de groupe ouverte.</p>
+        <p class="op-empty" data-o="groups-empty">${tr('Aucune séance de groupe ouverte.')}</p>
       </section>
 
       <section aria-labelledby="op-create-title" class="op-create">
-        <h3 id="op-create-title" class="op-kicker">Créer une séance de groupe</h3>
+        <h3 id="op-create-title" class="op-kicker">${tr('Créer une séance de groupe')}</h3>
         <div class="op-create-row">
-          <label class="op-select op-choice"><span class="op-sr">Séance</span><select data-o="workout"></select></label>
-          <label class="op-select op-choice"><span class="op-sr">Parcours</span><select data-o="course"></select></label>
+          <label class="op-select op-choice"><span class="op-sr">${tr('Séance')}</span><select data-o="workout"></select></label>
+          <label class="op-select op-choice"><span class="op-sr">${tr('Parcours')}</span><select data-o="course"></select></label>
         </div>
         <div class="op-create-row">
-          <label class="op-select"><span class="op-sr">Départ</span><select data-o="delay"></select></label>
-          <button class="op-btn" type="button" data-o="create">Créer</button>
+          <label class="op-select"><span class="op-sr">${tr('Départ')}</span><select data-o="delay"></select></label>
+          <button class="op-btn" type="button" data-o="create">${tr('Créer')}</button>
         </div>
       </section>
 
@@ -239,7 +240,7 @@ export function setupOnlinePanel(
         const dot = el('i', `op-dot${r.riding ? ' op-riding' : ''}`);
         dot.setAttribute('aria-hidden', 'true');
         row.append(dot, el('span', 'op-who', r.name));
-        if (r.riding) row.append(el('span', 'op-state op-pedals', 'pédale'));
+        if (r.riding) row.append(el('span', 'op-state op-pedals', tr('pédale')));
         return row;
       }),
     );
@@ -248,8 +249,8 @@ export function setupOnlinePanel(
   function renderCountdown() {
     if (!group) return;
     const wait = group.t0 - env.serverNow();
-    o('count-label').textContent = wait > 0 ? 'Départ dans' : '';
-    o('count-value').textContent = wait > 0 ? countdownText(wait) : 'C’est parti…';
+    o('count-label').textContent = wait > 0 ? tr('Départ dans') : '';
+    o('count-value').textContent = wait > 0 ? countdownText(wait) : tr('C’est parti…');
     o('lobby-count').toggleAttribute('data-final', wait > 0 && wait <= FINAL_COUNT_MS);
     o('now').hidden = !live.leading || wait <= FINAL_COUNT_MS || group.eventId !== undefined;
   }
@@ -335,7 +336,7 @@ export function setupOnlinePanel(
   function renderRiders(riders: readonly OnlineRider[], total: number) {
     o('riders-title').textContent = ridersTitle(riders.length, total);
     o('riders-empty').hidden = riders.length > 0;
-    o('riders-empty').textContent = q.value.trim() ? 'Personne ne porte ce nom.' : 'Personne d’autre en ligne pour l’instant.';
+    o('riders-empty').textContent = q.value.trim() ? tr('Personne ne porte ce nom.') : tr('Personne d’autre en ligne pour l’instant.');
     o('riders').replaceChildren(
       ...riders.map((r) => {
         const row = el('li', 'op-row');
@@ -346,15 +347,15 @@ export function setupOnlinePanel(
         const star = el('button', `op-star${r.friend ? ' op-friend' : ''}`, r.friend ? '★' : '☆');
         star.type = 'button';
         star.setAttribute('aria-pressed', String(r.friend));
-        star.setAttribute('aria-label', r.friend ? `Retirer ${r.name} de mes amis` : `Ajouter ${r.name} à mes amis`);
-        star.title = r.friend ? 'Retirer de mes amis' : 'Ajouter à mes amis';
+        star.setAttribute('aria-label', r.friend ? tr('Retirer {name} de mes amis', { name: r.name }) : tr('Ajouter {name} à mes amis', { name: r.name }));
+        star.title = r.friend ? tr('Retirer de mes amis') : tr('Ajouter à mes amis');
         star.addEventListener('click', () => actions.toggleFriend(r.uid, r.name, !r.friend));
         row.append(star);
         if (r.riding && r.open) {
-          const join = el('button', 'op-btn', 'Rejoindre');
+          const join = el('button', 'op-btn', tr('Rejoindre'));
           join.type = 'button';
           join.dataset.joinsRider = '';
-          join.setAttribute('aria-label', `Rejoindre ${r.name}`);
+          join.setAttribute('aria-label', tr('Rejoindre {name}', { name: r.name }));
           join.addEventListener('click', () => actions.joinRider(r.slot, r.name));
           row.append(join);
         }
@@ -370,9 +371,9 @@ export function setupOnlinePanel(
         const row = el('li', 'op-row op-group');
         const text = el('div', 'op-group-txt');
         text.append(el('b', 'op-who', g.name), el('span', 'op-state', groupLine(g, env.serverNow(), env.courseName(g.courseId))));
-        const join = el('button', 'op-btn', 'Rejoindre');
+        const join = el('button', 'op-btn', tr('Rejoindre'));
         join.type = 'button';
-        join.setAttribute('aria-label', `Rejoindre ${g.name}, ${durationText(g.durationS)}`);
+        join.setAttribute('aria-label', tr('Rejoindre {name}, {durationS}', { name: g.name, durationS: durationText(g.durationS) }));
         const reason = joinBlock(g, env.serverNow(), blocks);
         join.disabled = !!reason;
         if (reason) join.title = reason;
