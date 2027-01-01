@@ -1,14 +1,13 @@
 import { tr } from '../../shared/i18n/tr';
 import './device-chooser.css';
 import type { Candidate, Chooser } from '../../infra/sensors/ble/native-bluetooth';
+import { escapeHtml } from '../../shared/util/escape-html';
 
 /**
  * Sélecteur d'appareil Bluetooth de la coquille native, à la place de la liste du plugin : il garde les règles de tri de
  * Chrome (services, nom, exclusions, voir `matchesRequest`) et la charte de l'application. La liste se remplit au fil
  * du balayage, les appareils les plus proches en tête.
  */
-const esc = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
-
 /** Force du signal en 0 à 3 barres. */
 export function signalBars(rssi: number | undefined): number {
   if (rssi === undefined) return 0;
@@ -41,8 +40,8 @@ export const openDeviceChooser: Chooser = (found) =>
       list.innerHTML = items
         .map((c) => {
           const bars = signalBars(c.rssi);
-          return `<li><button type="button" class="chooser-item" data-id="${esc(c.id)}">
-            <span class="chooser-name">${esc(c.name ?? tr('Appareil sans nom'))}</span>
+          return `<li><button type="button" class="chooser-item" data-id="${escapeHtml(c.id)}">
+            <span class="chooser-name">${escapeHtml(c.name ?? tr('Appareil sans nom'))}</span>
             <span class="chooser-signal" data-bars="${bars}" aria-label="${tr('signal {bars} sur 3', { bars })}"><i></i><i></i><i></i></span>
           </button></li>`;
         })

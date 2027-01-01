@@ -1,7 +1,6 @@
 import { tr } from '../../shared/i18n/tr';
 import type { AccountSession } from '../../app/account-session';
-
-const html = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+import { escapeHtml } from '../../shared/util/escape-html';
 
 /**
  * Fenêtre « Strava connecté », ouverte par la ligne Strava du menu du compte (événement `mm:strava-open`, comme Final Surge).
@@ -39,7 +38,7 @@ export function setupStravaDialog(o: { session: AccountSession }): void {
   });
   window.addEventListener('mm:strava-open', () => {
     const state = session.state;
-    who.innerHTML = state.kind === 'signed-in' ? `${tr('Relié à ton coureur :')} <b>${html(state.user.displayName)}</b>` : '';
+    who.innerHTML = state.kind === 'signed-in' ? `${tr('Relié à ton coureur :')} <b>${escapeHtml(state.user.displayName)}</b>` : '';
     if (!dialog.open) dialog.showModal();
   });
 }

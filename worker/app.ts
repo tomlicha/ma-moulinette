@@ -7,7 +7,7 @@
  * un 404, pas la page d'accueil).
  * Secrets à créer avec `npx wrangler secret put -c wrangler.app.toml` : STRAVA_CLIENT_ID, STRAVA_CLIENT_SECRET,
  * GARMIN_CLIENT_ID, GARMIN_CLIENT_SECRET, GARMIN_ENCRYPTION_KEY (docs/integrations/garmin.md), INTERVALS_CLIENT_SECRET,
- * INTERVALS_ENCRYPTION_KEY (docs/integrations/intervals.md), STRAVA_WEBHOOK_SECRET (docs/integrations.md, « Retrait de l'accès »),
+ * INTERVALS_ENCRYPTION_KEY (docs/integrations/intervals.md), STRAVA_ENCRYPTION_KEY (chiffre les jetons Strava en base), STRAVA_WEBHOOK_SECRET (docs/integrations.md, « Retrait de l'accès »),
  * NOLIO_CLIENT_ID, NOLIO_CLIENT_SECRET, NOLIO_ENCRYPTION_KEY,
  * NOLIO_WEBHOOK_SECRET (docs/integrations/nolio.md).
  */
@@ -63,6 +63,8 @@ interface Env {
   ASSETS: AssetFetcher;
   STRAVA_CLIENT_ID?: string;
   STRAVA_CLIENT_SECRET?: string;
+  /** Clé maître (32 caractères au moins) qui chiffre les jetons Strava avant D1. Une fois posée, ne plus la changer. */
+  STRAVA_ENCRYPTION_KEY?: string;
   /** Secret de l'adresse du webhook Strava (16 caractères au moins) ; absent, elle reste fermée. */
   STRAVA_WEBHOOK_SECRET?: string;
   FINAL_SURGE_ENCRYPTION_KEY?: string;
@@ -103,7 +105,7 @@ function refuse(code: number, reason: string): Response {
 
 /** Comptes, services reliés et effacement : les mêmes objets pour les requêtes et pour le passage de chaque nuit. */
 function accountServices(env: Env, devLogin: boolean) {
-  const store = createD1AccountStore(env.DB);
+  const store = createD1AccountStore(env.DB, { tokenSecret: env.STRAVA_ENCRYPTION_KEY });
   const strava = { clientId: env.STRAVA_CLIENT_ID, clientSecret: env.STRAVA_CLIENT_SECRET };
   const accounts = createAccounts({ store, ...strava, publicOrigin: env.PUBLIC_ORIGIN || undefined, devLogin, demoCode: env.DEMO_LOGIN_CODE });
   const intervals = createIntervals(accounts, createD1IntervalsStore(env.DB), { clientId: env.INTERVALS_CLIENT_ID, clientSecret: env.INTERVALS_CLIENT_SECRET, secret: env.INTERVALS_ENCRYPTION_KEY });
@@ -196,10 +198,13 @@ export default {
     return (await createUserStrava(accounts, strava)(req)) ?? new Response('not found', { status: 404 });
   },
 
-  /** Passage de chaque nuit (déclencheur `crons` de wrangler.app.toml) : sessions expirées, accès Strava retirés. */
+  /** Passage de chaque nuit (déclencheur `crons` de wrangler.app.toml) : sessions expirées, jetons à chiffrer, accès Strava retirés. */
   async scheduled(_event: unknown, env: Env): Promise<void> {
     const { store, revocations } = accountServices(env, false);
     await store.purgeSessions(Math.floor(Date.now() / 1000));
     await revocations.sweep();
+    // Les jetons écrits en clair avant la clé (un coureur actif les réécrit de lui-même). En dernier : une clé refusée
+    // ne prive pas la nuit du reste.
+    await store.sealStravaTokens(200);
   },
 };
