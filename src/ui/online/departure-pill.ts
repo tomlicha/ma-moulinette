@@ -1,3 +1,4 @@
+import { tr } from '../../shared/i18n/tr';
 import './departure-pill.css';
 import { finalCount, inviteText, pillText } from './online-model';
 
@@ -9,9 +10,9 @@ const TICK_MS = 200;
 // Gabarit statique : les noms des coureurs passent par textContent.
 const TEMPLATE = `
 <button id="group-pill" class="gd-pill" type="button" aria-haspopup="dialog" hidden><i class="gd-dot" aria-hidden="true"></i><span data-g="text"></span></button>
-<div id="group-countdown" class="gd-count" role="timer" hidden><span>Départ dans</span><b data-g="count"></b></div>
-<div id="group-invite" class="gd-invite" role="status" hidden><p data-g="invite"></p><button type="button" data-g="join">Rejoindre</button></div>
-<div id="group-left" class="gd-invite" role="status" hidden><p data-g="left"></p><button type="button" data-g="ok">OK</button></div>`;
+<div id="group-countdown" class="gd-count" role="timer" hidden><span>${tr('Départ dans')}</span><b data-g="count"></b></div>
+<div id="group-invite" class="gd-invite" role="status" hidden><p data-g="invite"></p><button type="button" data-g="join">${tr('Rejoindre')}</button></div>
+<div id="group-left" class="gd-invite" role="status" hidden><p data-g="left"></p><button type="button" data-g="ok">${tr('OK')}</button></div>`;
 
 /**
  * Le départ du groupe, hors du panneau : la pastille « Départ 3:05 · 3 coureurs » sur l'accueil et la sortie, les dix dernières

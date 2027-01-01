@@ -1,3 +1,4 @@
+import { tr } from '../../../shared/i18n/tr';
 import { CSRF_HEADER, OWNER_HEADER, PREFIX } from './relay';
 
 export interface StravaStatus {
@@ -37,7 +38,7 @@ const authHeaders = (): Record<string, string> => {
 export async function getLoginUrl(f: Fetch = fetch): Promise<string> {
   const res = await f(`${PREFIX}login`, { method: 'POST', headers: { [CSRF_HEADER]: '1', ...authHeaders() } });
   const body = (await res.json().catch(() => ({}))) as { url?: string; error?: string };
-  if (!res.ok || !body.url) throw new Error(body.error === 'locked' ? 'clé d’accès refusée' : `connexion impossible (HTTP ${res.status})`);
+  if (!res.ok || !body.url) throw new Error(body.error === 'locked' ? tr('clé d’accès refusée') : tr('connexion impossible (HTTP {status})', { status: res.status }));
   return body.url;
 }
 
@@ -49,7 +50,7 @@ type Fetch = typeof fetch;
 
 export async function getStatus(f: Fetch = fetch): Promise<StravaStatus> {
   const res = await f(`${PREFIX}status`, { headers: authHeaders() });
-  if (!res.ok) throw new Error(`relais Strava indisponible (HTTP ${res.status})`);
+  if (!res.ok) throw new Error(tr('relais Strava indisponible (HTTP {status})', { status: res.status }));
   return (await res.json()) as StravaStatus;
 }
 
@@ -64,7 +65,7 @@ export async function sendToStrava(
     const q = new URLSearchParams(meta);
     res = await f(`${PREFIX}upload?${q}`, { method: 'POST', headers: { [CSRF_HEADER]: '1', ...authHeaders() }, body: fit as BodyInit });
   } catch (e) {
-    return { ok: false, reason: 'error', message: `relais injoignable : ${e instanceof Error ? e.message : e}` };
+    return { ok: false, reason: 'error', message: tr('relais injoignable : {e}', { e: String(e instanceof Error ? e.message : e) }) };
   }
   const body = (await res.json().catch(() => ({}))) as {
     error?: string;
@@ -72,9 +73,9 @@ export async function sendToStrava(
     activityUrl?: string;
     activityId?: string;
   };
-  if (res.status === 503) return { ok: false, reason: 'not_configured', message: 'Strava non configuré (voir .env.example)' };
-  if (res.status === 403 && body.error === 'locked') return { ok: false, reason: 'locked', message: 'clé d’accès refusée' };
-  if (res.status === 401) return { ok: false, reason: 'not_connected', message: 'connexion Strava nécessaire' };
+  if (res.status === 503) return { ok: false, reason: 'not_configured', message: tr('Strava non configuré (voir .env.example)') };
+  if (res.status === 403 && body.error === 'locked') return { ok: false, reason: 'locked', message: tr('clé d’accès refusée') };
+  if (res.status === 401) return { ok: false, reason: 'not_connected', message: tr('connexion Strava nécessaire') };
   if (!res.ok) return { ok: false, reason: 'error', message: body.message ?? body.error ?? `HTTP ${res.status}` };
   if (body.error) return { ok: false, reason: 'rejected', message: body.error };
   return { ok: true, activityUrl: body.activityUrl, processing: !body.activityId };

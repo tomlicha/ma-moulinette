@@ -1,4 +1,4 @@
-import { decimalMark } from '../../shared/i18n/tr';
+import { decimalMark, tr } from '../../shared/i18n/tr';
 import type { RecapCalibration } from './recap';
 import './recap-calibration.css';
 
@@ -20,17 +20,17 @@ export interface CalibrationSheet {
 // Gabarit statique, sans donnée de l'utilisateur. Chargé à part du récapitulatif : le lancement ne le paie pas.
 const TEMPLATE = `
 <form class="rc-calib" data-r="calib" hidden aria-labelledby="rc-calib-title">
-  <h3 id="rc-calib-title">Étalonner la distance</h3>
-  <p class="rc-calib-help">Tu connais la vraie distance (piste, boucle mesurée, affichage du tapis) ? Saisis-la : cette course est corrigée, et le coefficient est gardé dans ton profil pour tes prochaines courses.</p>
+  <h3 id="rc-calib-title">${tr('Étalonner la distance')}</h3>
+  <p class="rc-calib-help">${tr('Tu connais la vraie distance (piste, boucle mesurée, affichage du tapis) ? Saisis-la : cette course est corrigée, et le coefficient est gardé dans ton profil pour tes prochaines courses.')}</p>
   <div class="rc-calib-row">
-    <label for="rc-calib-km">Distance réelle</label>
+    <label for="rc-calib-km">${tr('Distance réelle')}</label>
     <input id="rc-calib-km" type="text" inputmode="decimal" autocomplete="off" spellcheck="false" data-r="calibKm" />
     <span class="rc-calib-unit">km</span>
   </div>
   <p class="rc-calib-msg" data-r="calibMsg" role="alert"></p>
   <div class="rc-calib-actions">
-    <button type="submit" class="rc-ghost" data-r="calibApply">Corriger la distance</button>
-    <button type="button" class="rc-link" data-r="calibCancel">Annuler</button>
+    <button type="submit" class="rc-ghost" data-r="calibApply">${tr('Corriger la distance')}</button>
+    <button type="button" class="rc-link" data-r="calibCancel">${tr('Annuler')}</button>
   </div>
 </form>
 `;
@@ -65,7 +65,7 @@ export function createCalibrationSheet(card: HTMLElement, deps: CalibrationSheet
     void (async () => {
       const value = Number(km.value.trim().replace(',', '.'));
       if (!(value > 0) || !Number.isFinite(value)) {
-        msg.textContent = 'Saisis une distance en kilomètres, par exemple 5,02.';
+        msg.textContent = tr('Saisis une distance en kilomètres, par exemple 5,02.');
         return;
       }
       const res = await deps.calibrate(value);

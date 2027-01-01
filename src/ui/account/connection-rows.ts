@@ -2,6 +2,7 @@
  * Les lignes des services reliés dans le menu du compte : « Connecter X » ou « X connecté ». Chargé après le lancement,
  * à la première pastille d'un cycliste connecté (composition/account.ts, budget du lancement).
  */
+import { tr } from '../../shared/i18n/tr';
 import { IntegrationStatuses, type IntegrationId, type IntegrationStatusMap } from '../../app/integration-statuses';
 import { finalSurgeStatus } from '../../infra/net/final-surge';
 import { garminStatus } from '../../infra/net/garmin';
@@ -28,9 +29,9 @@ function showConnection(root: ParentNode, id: IntegrationId, connected: boolean,
   const name = NAMES[id];
   action.hidden = !configured && !connected;
   action.toggleAttribute('data-unconfigured', action.hidden); // l'ordinateur du garage montre une ligne en attente, pas celle-ci
-  label.textContent = connected ? `${name} connecté` : `Connecter ${name}`;
+  label.textContent = connected ? tr('{name} connecté', { name }) : tr('Connecter {name}', { name });
   action.classList.toggle('is-connected', connected);
-  action.setAttribute('aria-label', connected ? `Gérer ${name}, compte connecté` : `Connecter ${name}`);
+  action.setAttribute('aria-label', connected ? tr('Gérer {name}, compte connecté', { name }) : tr('Connecter {name}', { name }));
 }
 
 /**
@@ -43,7 +44,7 @@ function showConnections(root: ParentNode, statuses: IntegrationStatusMap, waiti
     if (status) showConnection(root, id, status.connected, status.configured);
     else if (!waiting) {
       const label = root.querySelector<HTMLElement>(`[data-${id}-label]`);
-      if (label) label.textContent = `Connecter ${NAMES[id]}`;
+      if (label) label.textContent = tr('Connecter {n}', { n: NAMES[id] });
     }
   }
 }

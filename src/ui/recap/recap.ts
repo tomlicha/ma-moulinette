@@ -1,4 +1,4 @@
-import { decimalMark, locale } from '../../shared/i18n/tr';
+import { decimalMark, locale, tr, trn } from '../../shared/i18n/tr';
 import '@fontsource/barlow/500.css';
 import '@fontsource/barlow/600.css';
 import '@fontsource/barlow/700.css';
@@ -81,15 +81,15 @@ function planLabel(s: PlanReturnState): { text: string; icon: string; title: str
   const name = PROVIDER_LABEL[s.provider];
   switch (s.kind) {
     case 'offer':
-      return { text: `Envoyer à ${name}`, icon: ICON.upload, title: `Envoyer cette sortie à ${name}`, enabled: true };
+      return { text: tr('Envoyer à {name}', { name }), icon: ICON.upload, title: tr('Envoyer cette sortie à {name}', { name }), enabled: true };
     case 'sending':
-      return { text: `Envoi à ${name}…`, icon: ICON.upload, title: '', enabled: false };
+      return { text: tr('Envoi à {name}…', { name }), icon: ICON.upload, title: '', enabled: false };
     case 'sent':
       return s.attached
-        ? { text: `Réalisée sur ${name}`, icon: ICON.check, title: `La séance prévue sur ${name} porte maintenant cette sortie`, enabled: false }
-        : { text: `Envoyée à ${name}`, icon: ICON.check, title: `Sortie envoyée à ${name}`, enabled: false };
+        ? { text: tr('Réalisée sur {name}', { name }), icon: ICON.check, title: tr('La séance prévue sur {name} porte maintenant cette sortie', { name }), enabled: false }
+        : { text: tr('Envoyée à {name}', { name }), icon: ICON.check, title: tr('Sortie envoyée à {name}', { name }), enabled: false };
     case 'error':
-      return { text: `Réessayer l’envoi à ${name}`, icon: ICON.warn, title: s.message, enabled: true };
+      return { text: tr('Réessayer l’envoi à {name}', { name }), icon: ICON.warn, title: s.message, enabled: true };
   }
 }
 
@@ -116,12 +116,12 @@ const tile = (key: string, label: string, unit = '') =>
 /** Libellés et unités des chiffres, à vélo et en course : [clé, libellé, unité]. */
 const LABELS: Record<'bike' | 'run', [string, string, string][]> = {
   bike: [
-    ['avgPower', 'Puissance moy.', 'W'], ['tss', 'Charge (TSS)', ''],
-    ['tAvg', 'P moy.', 'W'], ['tNp', 'NP', 'W'], ['tTss', 'TSS', ''], ['tIf', 'IF', ''], ['tKj', 'Travail', 'kJ'], ['tCad', 'Cadence', ''],
+    ['avgPower', tr('Puissance moy.'), 'W'], ['tss', tr('Charge (TSS)'), ''],
+    ['tAvg', tr('P moy.'), 'W'], ['tNp', 'NP', 'W'], ['tTss', 'TSS', ''], ['tIf', 'IF', ''], ['tKj', tr('Travail'), 'kJ'], ['tCad', tr('Cadence'), ''],
   ],
   run: [
-    ['avgPower', 'Allure moy.', '/km'], ['tss', 'Dénivelé', 'm'],
-    ['tAvg', 'Allure', '/km'], ['tNp', 'Vitesse', 'km/h'], ['tTss', 'Cadence', 'pas/min'], ['tIf', 'Pas', ''], ['tKj', 'Énergie', 'kcal'], ['tCad', 'Puissance', 'W'],
+    ['avgPower', tr('Allure moy.'), '/km'], ['tss', tr('Dénivelé'), 'm'],
+    ['tAvg', tr('Allure'), '/km'], ['tNp', tr('Vitesse'), 'km/h'], ['tTss', tr('Cadence'), tr('pas/min')], ['tIf', tr('Pas'), ''], ['tKj', tr('Énergie'), 'kcal'], ['tCad', tr('Puissance'), 'W'],
   ],
 };
 
@@ -131,7 +131,7 @@ const TEMPLATE = `
   <header class="rc-head">
     <div class="rc-titles">
       <p class="rc-eyebrow">${ICON.check}<span data-r="eyebrow"></span></p>
-      <h2 id="rc-title"><span class="rc-kicker">Bilan</span><span data-r="title"></span></h2>
+      <h2 id="rc-title"><span class="rc-kicker">${tr('Bilan')}</span><span data-r="title"></span></h2>
       <p class="rc-when" data-r="when"></p>
     </div>
     <button type="button" class="rc-plan" data-r="plan" hidden><span class="rc-plan-icon" data-r="planIcon"></span><span data-r="planText"></span></button>
@@ -141,10 +141,10 @@ const TEMPLATE = `
   </header>
 
   <div class="rc-big">
-    ${stat('duration', 'Durée')}
-    ${stat('distance', 'Distance', 'km')}
-    ${stat('avgPower', 'Puissance moy.', 'W')}
-    ${stat('tss', 'Charge (TSS)')}
+    ${stat('duration', tr('Durée'))}
+    ${stat('distance', tr('Distance'), 'km')}
+    ${stat('avgPower', tr('Puissance moy.'), 'W')}
+    ${stat('tss', tr('Charge (TSS)'))}
   </div>
   <p class="rc-more" data-r="more"></p>
 
@@ -157,14 +157,14 @@ const TEMPLATE = `
   </figure>
 
   <div class="rc-grid">
-    ${tile('tAvg', 'P moy.', 'W')}
+    ${tile('tAvg', tr('P moy.'), 'W')}
     ${tile('tNp', 'NP', 'W')}
     ${tile('tTss', 'TSS')}
     ${tile('tIf', 'IF')}
-    ${tile('tKj', 'Travail', 'kJ')}
-    ${tile('tCad', 'Cadence')}
-    ${tile('tHr', 'FC moy.')}
-    ${tile('tHrMax', 'FC max')}
+    ${tile('tKj', tr('Travail'), 'kJ')}
+    ${tile('tCad', tr('Cadence'))}
+    ${tile('tHr', tr('FC moy.'))}
+    ${tile('tHrMax', tr('FC max'))}
     <div class="rc-tile rc-tile-last" data-r="lastTile"></div>
   </div>
 
@@ -175,27 +175,27 @@ const TEMPLATE = `
     </div>
     <button type="button" class="rc-send" data-r="send">
       ${ICON.upload}<span data-r="sendLabel"></span>
-      <span class="rc-count" data-r="count"><span class="rc-count-long" data-r="countLong">envoi seul dans <span data-r="secs"></span> s</span><span class="rc-count-long" data-r="waitLong" hidden>envoi à l’arrêt</span><span class="rc-count-short"><span data-r="secs2"></span> s</span></span>
+      <span class="rc-count" data-r="count"><span class="rc-count-long" data-r="countLong">${tr('envoi seul dans')} <span data-r="secs"></span> s</span><span class="rc-count-long" data-r="waitLong" hidden>${tr('envoi à l’arrêt')}</span><span class="rc-count-short"><span data-r="secs2"></span> s</span></span>
       <span class="rc-drain" data-r="drain" aria-hidden="true"></span>
     </button>
     <a class="rc-ghost rc-view" data-r="view" hidden href="https://www.strava.com/athlete/training" target="_blank" rel="noopener">${ICON.out}<span>View on Strava</span></a>
-    <button type="button" class="rc-ghost rc-continue" data-r="continue">${ICON.ride}<span data-r="continueLabel">Continuer à rouler</span></button>
+    <button type="button" class="rc-ghost rc-continue" data-r="continue">${ICON.ride}<span data-r="continueLabel">${tr('Continuer à rouler')}</span></button>
     <div class="rc-bottom">
       <div class="rc-name" data-r="nameRow">
-        <label for="rc-name">Nom</label>
+        <label for="rc-name">${tr('Nom')}</label>
         <input id="rc-name" type="text" maxlength="200" autocomplete="off" spellcheck="false" data-r="name" />
       </div>
       <div class="rc-tools">
-        <button type="button" class="rc-link" data-r="calibOpen" hidden>Étalonner</button>
-        <button type="button" class="rc-link" data-r="skip">Ne pas envoyer</button>
-        <button type="button" class="rc-link" data-r="finish"><span>Terminer<span class="rc-long">, retour à l’accueil</span></span></button>
+        <button type="button" class="rc-link" data-r="calibOpen" hidden>${tr('Étalonner')}</button>
+        <button type="button" class="rc-link" data-r="skip">${tr('Ne pas envoyer')}</button>
+        <button type="button" class="rc-link" data-r="finish"><span>${tr('Terminer')}<span class="rc-long">${tr(', retour à l’accueil')}</span></span></button>
         <button type="button" class="rc-link rc-fit" data-r="fit">${ICON.download}<span>FIT</span></button>
-        <button type="button" class="rc-link rc-fit rc-garmin" data-r="garmin" title="Télécharge le fichier FIT et ouvre la page d’import de Garmin Connect">${ICON.out}<span>Garmin</span></button>
+        <button type="button" class="rc-link rc-fit rc-garmin" data-r="garmin" title="${tr('Télécharge le fichier FIT et ouvre la page d’import de Garmin Connect')}">${ICON.out}<span>Garmin</span></button>
       </div>
     </div>
   </footer>
 
-  <aside class="rc-prog" data-r="progress" aria-label="Points de la sortie" hidden></aside>
+  <aside class="rc-prog" data-r="progress" aria-label="${tr('Points de la sortie')}" hidden></aside>
 </div>`;
 
 const fmtNum = (x: number | undefined, digits = 0) =>
@@ -203,7 +203,7 @@ const fmtNum = (x: number | undefined, digits = 0) =>
 const fmtClock = (ms: number) => new Date(ms).toLocaleTimeString(locale(), { hour: '2-digit', minute: '2-digit' });
 
 /** « Strava », « Strava et Nolio », « Strava, intervals.icu et Nolio ». */
-const listed = (names: string[]) => (names.length > 1 ? `${names.slice(0, -1).join(', ')} et ${names.at(-1)}` : names[0] ?? '');
+const listed = (names: string[]) => (names.length > 1 ? `${names.slice(0, -1).join(', ')}${tr(' et ')}${names.at(-1)}` : names[0] ?? '');
 
 export function setupRecap(dialog: HTMLDialogElement, actions: RecapActions) {
   dialog.classList.add('recap');
@@ -228,22 +228,22 @@ export function setupRecap(dialog: HTMLDialogElement, actions: RecapActions) {
     if (out.ok && out.withoutStrava) {
       const names = listed((out.platforms ?? []).map((p) => LOG_PLATFORM_LABEL[p.id]));
       return {
-        title: `${out.duplicate ? 'Déjà reçue par' : 'Envoyée sur'} ${names} à ${fmtClock(Date.now())}`,
+        title: out.duplicate ? tr('Déjà reçue par {names} à {time}', { names, time: fmtClock(Date.now()) }) : tr('Envoyée sur {names} à {time}', { names, time: fmtClock(Date.now()) }),
         sub: out.name,
-        ...(out.activityUrl ? { url: out.activityUrl, urlLabel: `Voir sur ${names}` } : {}),
+        ...(out.activityUrl ? { url: out.activityUrl, urlLabel: tr('Voir sur {names}', { names }) } : {}),
       };
     }
     if (out.ok) {
       const note = (out.platforms ?? [])
-        .map(({ id, outcome }) => ` · ${outcome.ok ? `envoyée aussi sur ${LOG_PLATFORM_LABEL[id]}` : `${LOG_PLATFORM_LABEL[id]} : ${outcome.message} (réessaie depuis le menu Enregistrement)`}`)
+        .map(({ id, outcome }) => ` · ${outcome.ok ? tr('envoyée aussi sur {name}', { name: LOG_PLATFORM_LABEL[id] }) : tr('{name} : {message} (réessaie depuis le menu Enregistrement)', { name: LOG_PLATFORM_LABEL[id], message: outcome.message })}`)
         .join('');
       return {
-        title: out.processing ? `Reçue par Strava à ${fmtClock(Date.now())}` : `Envoyée sur Strava à ${fmtClock(Date.now())}`,
-        sub: (out.processing ? `${out.name} · traitement en cours chez Strava` : out.name) + note,
+        title: out.processing ? tr('Reçue par Strava à {time}', { time: fmtClock(Date.now()) }) : tr('Envoyée sur Strava à {time}', { time: fmtClock(Date.now()) }),
+        sub: (out.processing ? tr('{name} · traitement en cours chez Strava', { name: out.name }) : out.name) + note,
         ...(out.activityUrl ? { url: out.activityUrl } : {}),
       };
     }
-    return s === 'error' || s === 'none' ? { title: out.login ? 'Connexion Strava à refaire' : 'Envoi impossible', sub: out.message } : undefined;
+    return s === 'error' || s === 'none' ? { title: out.login ? tr('Connexion Strava à refaire') : tr('Envoi impossible'), sub: out.message } : undefined;
   }
 
   /** Où la sortie part, selon ce qui est relié. */
@@ -258,8 +258,9 @@ export function setupRecap(dialog: HTMLDialogElement, actions: RecapActions) {
     // Plusieurs destinations : leurs noms passent à la ligne sous le verbe, ils ne tiennent pas à la suite dans le bouton.
     const to = destinations(),
       several = to.length > 1;
-    const verb = content?.followUp ? 'Envoyer la suite' : 'Envoyer';
-    const label = s === 'sending' ? 'Envoi…' : sender.readiness === 'login' ? 'Connecter Strava et envoyer' : s === 'error' ? 'Réessayer' : several ? verb : `${verb} à ${to[0]}`;
+    const followUp = !!content?.followUp;
+    const verb = followUp ? tr('Envoyer la suite') : tr('Envoyer');
+    const label = s === 'sending' ? tr('Envoi…') : sender.readiness === 'login' ? tr('Connecter Strava et envoyer') : s === 'error' ? tr('Réessayer') : several ? verb : followUp ? tr('Envoyer la suite à {name}', { name: to[0]! }) : tr('Envoyer à {name}', { name: to[0]! });
     set('sendLabel', several ? `${label}\n${to.join(' · ')}` : label);
     // « View on Strava », en anglais et en gras : la formule imposée par les règles de marque de l'API Strava.
     viewLink.querySelector('span')!.textContent = info?.urlLabel ?? 'View on Strava';
@@ -301,7 +302,7 @@ export function setupRecap(dialog: HTMLDialogElement, actions: RecapActions) {
   }
 
   /** « Étalonner », ou le coefficient que cet écran vient de retenir. */
-  const showFactor = (factor?: number) => (calibOpen.textContent = factor ? `Étalonné × ${decimalMark(factor.toFixed(3))}` : 'Étalonner');
+  const showFactor = (factor?: number) => (calibOpen.textContent = factor ? tr('Étalonné × {n}', { n: decimalMark(factor.toFixed(3)) }) : tr('Étalonner'));
 
   const closeCalibration = () => sheet?.close();
 
@@ -368,7 +369,7 @@ export function setupRecap(dialog: HTMLDialogElement, actions: RecapActions) {
     planBtn.title = label.title;
     // Bouton seulement quand un geste a un sens (envoi proposé, nouvel essai) ; sinon une simple information.
     planBtn.disabled = !label.enabled;
-    planBtn.setAttribute('aria-label', [label.text, s.kind === 'error' ? label.title : ''].filter(Boolean).join(' : '));
+    planBtn.setAttribute('aria-label', s.kind === 'error' && label.title ? tr('{label} : {value}', { label: label.text, value: label.title }) : label.text);
   }
 
   const archBtn = el<HTMLButtonElement>('arch');
@@ -376,7 +377,7 @@ export function setupRecap(dialog: HTMLDialogElement, actions: RecapActions) {
   function showArchive(s: ArchiveState) {
     archBtn.hidden = s.kind === 'none';
     archBtn.dataset.kind = s.kind;
-    archBtn.textContent = s.kind === 'archived' ? '✓ Archivée · Annuler' : s.kind === 'offer' ? 'Archiver quand même' : '';
+    archBtn.textContent = s.kind === 'archived' ? tr('✓ Archivée · Annuler') : s.kind === 'offer' ? tr('Archiver quand même') : '';
   }
 
   // Qui pédale encore continue sa sortie : annoncé, puis le récapitulatif se ferme comme par « Continuer ».
@@ -435,7 +436,7 @@ export function setupRecap(dialog: HTMLDialogElement, actions: RecapActions) {
     line.setAttribute('y2', String(y(thresholdKmh)));
     line.setAttribute('class', 'rc-ftp');
     svg.append(line);
-    svg.setAttribute('aria-label', 'Vitesse au fil de la course, par zone d’allure');
+    svg.setAttribute('aria-label', tr('Vitesse au fil de la course, par zone d’allure'));
     set('legend', `Vitesse en couleur de zone d’allure · pointillé : seuil ${formatPace(s.thresholdPaceSPerKm)} /km`);
   }
 
@@ -459,11 +460,11 @@ export function setupRecap(dialog: HTMLDialogElement, actions: RecapActions) {
     set('avgPower', pace);
     set('tss', fmtNum(s.climbM));
     const more: [string, string | undefined][] = [
-      ['Vitesse moy.', s.avgSpeedKmh !== undefined ? `${fmtNum(s.avgSpeedKmh, 1)} km/h` : undefined],
-      ['FC moy.', s.avgHeartRate !== undefined ? `${s.avgHeartRate} bpm` : undefined],
-      ['Cadence', s.avgCadenceSpm !== undefined ? `${s.avgCadenceSpm} pas/min` : undefined],
-      ['Énergie', s.kcal !== undefined ? `${s.kcal} kcal` : undefined],
-      ['Puissance', s.avgPowerW !== undefined ? `${s.avgPowerW} W` : undefined],
+      [tr('Vitesse moy.'), s.avgSpeedKmh !== undefined ? tr('{avgSpeedKmh} km/h', { avgSpeedKmh: fmtNum(s.avgSpeedKmh, 1) }) : undefined],
+      [tr('FC moy.'), s.avgHeartRate !== undefined ? `${s.avgHeartRate} bpm` : undefined],
+      [tr('Cadence'), s.avgCadenceSpm !== undefined ? tr('{avgCadenceSpm} pas/min', { avgCadenceSpm: s.avgCadenceSpm }) : undefined],
+      [tr('Énergie'), s.kcal !== undefined ? `${s.kcal} kcal` : undefined],
+      [tr('Puissance'), s.avgPowerW !== undefined ? `${s.avgPowerW} W` : undefined],
     ];
     const moreEl = el('more');
     moreEl.replaceChildren();
@@ -560,13 +561,13 @@ export function setupRecap(dialog: HTMLDialogElement, actions: RecapActions) {
     }
     svg.setAttribute(
       'aria-label',
-      withTarget ? 'Consignes de la séance par zone et puissance mesurée' : 'Puissance mesurée au fil de la sortie, par zone',
+      withTarget ? tr('Consignes de la séance par zone et puissance mesurée') : tr('Puissance mesurée au fil de la sortie, par zone'),
     );
     set(
       'legend',
       withTarget
-        ? `Consigne en couleur de zone · puissance réelle · pointillé : FTP ${s.ftpW} W`
-        : `Puissance en couleur de zone · pointillé : FTP ${s.ftpW} W`,
+        ? tr('Consigne en couleur de zone · puissance réelle · pointillé : FTP {ftpW} W', { ftpW: s.ftpW })
+        : tr('Puissance en couleur de zone · pointillé : FTP {ftpW} W', { ftpW: s.ftpW }),
     );
   }
 
@@ -588,7 +589,7 @@ export function setupRecap(dialog: HTMLDialogElement, actions: RecapActions) {
     chip.hidden = !s.efforts;
     if (s.efforts) {
       const { held, total } = s.efforts;
-      chip.textContent = `${held} ${held > 1 ? 'blocs tenus' : 'bloc tenu'} sur ${total}`;
+      chip.textContent = trn(held, '{n} bloc tenu sur {total}', '{n} blocs tenus sur {total}', { total });
       chip.dataset.all = String(held === total);
     }
 
@@ -599,9 +600,9 @@ export function setupRecap(dialog: HTMLDialogElement, actions: RecapActions) {
     const more: [string, string | undefined][] = [
       ['NP', s.normalizedW !== undefined ? `${s.normalizedW} W` : undefined],
       ['IF', s.intensityFactor !== undefined ? fmtNum(s.intensityFactor, 2) : undefined],
-      ['FC moy.', s.avgHeartRate !== undefined ? `${s.avgHeartRate} bpm` : undefined],
-      ['Cadence', s.avgCadence !== undefined ? `${s.avgCadence} tr/min` : undefined],
-      ['Travail', s.workKj !== undefined ? `${s.workKj} kJ` : undefined],
+      [tr('FC moy.'), s.avgHeartRate !== undefined ? `${s.avgHeartRate} bpm` : undefined],
+      [tr('Cadence'), s.avgCadence !== undefined ? tr('{avgCadence} tr/min', { avgCadence: s.avgCadence }) : undefined],
+      [tr('Travail'), s.workKj !== undefined ? `${s.workKj} kJ` : undefined],
       ['D+', s.climbM !== undefined ? `${s.climbM} m` : undefined],
     ];
     const moreEl = el('more');
@@ -628,9 +629,9 @@ export function setupRecap(dialog: HTMLDialogElement, actions: RecapActions) {
     last.dataset.ok = String(!!s.efforts);
     if (s.efforts) {
       last.innerHTML = ICON.check;
-      last.append(`${s.efforts.held}/${s.efforts.total} ${s.efforts.held > 1 ? 'blocs tenus' : 'bloc tenu'}`);
+      last.append(`${s.efforts.held}/${s.efforts.total} ${trn(s.efforts.held, 'bloc tenu', 'blocs tenus')}`);
     } else {
-      last.innerHTML = '<span class="rc-lab">Vitesse moy.</span><span class="rc-num"><span></span><span class="rc-unit">km/h</span></span>';
+      last.innerHTML = `<span class="rc-lab">${tr('Vitesse moy.')}</span><span class="rc-num"><span></span><span class="rc-unit">km/h</span></span>`;
       last.querySelector('.rc-num > span')!.textContent = fmtNum(s.avgSpeedKmh, 1);
     }
 
@@ -673,7 +674,7 @@ export function setupRecap(dialog: HTMLDialogElement, actions: RecapActions) {
       const cont = el('continue');
       cont.querySelector('svg')?.remove();
       cont.insertAdjacentHTML('afterbegin', run ? ICON.run : ICON.ride);
-      set('continueLabel', c.rideRunning ? (run ? 'Continuer à courir' : 'Continuer à rouler') : run ? 'Reprendre la course' : 'Reprendre la sortie');
+      set('continueLabel', c.rideRunning ? (run ? tr('Continuer à courir') : tr('Continuer à rouler')) : run ? tr('Reprendre la course') : tr('Reprendre la sortie'));
       // Strava absent mais un carnet relié : la sortie part quand même (compte à rebours compris).
       const readiness: StravaReadiness = c.strava === 'none' && c.platforms?.length ? 'ready' : c.strava;
       sender.begin(readiness, c.defaultName, c.followUp);
