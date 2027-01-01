@@ -1,12 +1,13 @@
+import { tr } from '../../shared/i18n/tr';
 import { HOME_SCENES } from './home-scenes';
 
 /** La scène de l'accueil (`HOME_SCENES`, par son nom) qui illustre chaque parcours. */
 export const COURSE_SCENE: Record<string, string> = {
-  col: 'Col des Érables',
-  rive: 'Rive du lac',
-  'arc-en-ciel': 'Route arc-en-ciel',
-  velodrome: 'Vélodrome de Roubaix',
-  stade: 'Stade',
+  col: tr('Col des Érables'),
+  rive: tr('Rive du lac'),
+  'arc-en-ciel': tr('Route arc-en-ciel'),
+  velodrome: tr('Vélodrome de Roubaix'),
+  stade: tr('Stade'),
   'alpe-dhuez': 'Alpe d’Huez',
   tremblant: 'Mont-Tremblant',
   montreal: 'Montréal',

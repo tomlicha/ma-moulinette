@@ -1,3 +1,4 @@
+import { tr } from '../shared/i18n/tr';
 import * as THREE from 'three/webgpu';
 import type { Journey } from '../domain/sim/journey';
 import { capPixelRatio } from './core/pixel-cap';
@@ -323,7 +324,7 @@ export class RideView {
     const quality = opts.quality ?? 'high';
     // Parts de chaque étape dans l'attente totale, d'après les mesures (docs/audit/2026-11-16/mesure-demarrage.md).
     const progress = opts.onProgress ?? (() => {});
-    progress(0, 'Relief du parcours');
+    progress(0, tr('Relief du parcours'));
     // Le monde précalculé de la saison arrive pendant que le plan se calcule ; sans lui, le monde se calcule.
     const bakedLoading = opts.baked
       ? Promise.resolve(opts.baked)
@@ -345,7 +346,7 @@ export class RideView {
     performance.mark('ride:layout');
     await textures.settled;
     textures.install();
-    progress(0.29, 'Coureur et moteur 3D');
+    progress(0.29, tr('Coureur et moteur 3D'));
     const [{ renderer, backend }, [assets, womanAssets]] = await ready;
     const character = opts.character ?? 'm';
     performance.mark('ride:renderer');
@@ -361,11 +362,11 @@ export class RideView {
       if (view) view.handleLoss(loss);
       else lostEarly ??= loss;
     };
-    progress(0.31, 'Routes, villages et décor');
+    progress(0.31, tr('Routes, villages et décor'));
     const scene = new THREE.Scene();
     const world = await background.run(buildWorldSteps(layout, scene, { ...(quality === 'high' ? WORLD_HIGH : WORLD_LOW), christmas: opts.christmas ?? false, winter: opts.winter ?? false, baked: await bakedLoading }, assets, womanAssets));
     performance.mark('ride:world');
-    progress(0.44, 'Abords du départ');
+    progress(0.44, tr('Abords du départ'));
     view = new RideView(renderer, backend, canvas, journey, quality, opts.dynamicResolution ?? true, assets, scene, layout, world, {
       character,
       assets: character === 'f' ? womanAssets : assets,
@@ -376,21 +377,21 @@ export class RideView {
     // tâche de fond, sans presser, même si l'écran de sortie est ouvert : il ne doit pas voler d'images.
     await background.run(world.primeSteps(view.p.x, view.p.z, true));
     performance.mark('ride:prime');
-    progress(0.6, 'Lumières et matériaux');
+    progress(0.6, tr('Lumières et matériaux'));
     // Shaders compilés d'avance, la caméra posée comme à la première image (seul ce qu'elle voit est compilé) : sinon le
     // premier `render()` les compile tous d'un coup et fige la page à l'ouverture de la sortie. `compileAsync` construit
     // les matériaux objet par objet en rendant la main entre deux, et crée les pipelines de façon asynchrone.
     view.follow(0);
     world.placeCabins(view.p); // sinon les cabines, encore toutes visibles, se prépareraient de l'autre bout du monde
     await background.run(boundsSteps(scene)); // les sphères englobantes que `compileAsync` calculerait d'un bloc
-    const compiled = (e: ProgressEvent) => progress(0.6 + (0.3 * e.loaded) / Math.max(1, e.total), 'Lumières et matériaux');
+    const compiled = (e: ProgressEvent) => progress(0.6 + (0.3 * e.loaded) / Math.max(1, e.total), tr('Lumières et matériaux'));
     await compileOverlapped(renderer, () => renderer.compileAsync(scene, view.camera, null, compiled)).catch((e: unknown) => console.warn('rendu 3D : précompilation des shaders impossible', e));
     performance.mark('ride:compile');
     if (lostEarly) {
       view.dispose();
       throw new GpuLostError(lostEarly);
     }
-    progress(0.9, 'Première image');
+    progress(0.9, tr('Première image'));
     view.raf = requestAnimationFrame((t) => view.frame(t));
     view.warmUpWhenIdle();
     void view.fill

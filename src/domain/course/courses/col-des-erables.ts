@@ -38,21 +38,21 @@ const stadeRoads = athleticsRoads(velodrome);
  */
 export const COL_DES_ERABLES_DEF: NetworkDef = {
   id: 'erables',
-  name: 'Les Érables',
+  name: tr('Les Érables'),
   tagline: tr('Automne'),
   start: { edge: 'vallee', forward: true },
   regions: [ALPE_REGION, TREMBLANT_REGION, MONTREAL_REGION],
   courses: [
     {
       id: 'col',
-      name: 'Col des Érables',
+      name: tr('Col des Érables'),
       emoji: '🍁',
       description: tr('Automne · la montée du col sous les érables roux, puis la descente vers le lac.'),
       guide: ['vallee', 'col', 'descente', 'route-du-lac'],
     },
     {
       id: 'rive',
-      name: 'Rive du lac',
+      name: tr('Rive du lac'),
       emoji: '🌊',
       description: tr('Un parcours régulier le long de l’eau, fait pour tenir une puissance.'),
       ambiance: 'sunset',
@@ -85,13 +85,13 @@ export const COL_DES_ERABLES_DEF: NetworkDef = {
     },
   ],
   landmarks: [
-    { kind: 'arch', edge: 'vallee', s: 12, text: 'LES ÉRABLES' },
+    { kind: 'arch', edge: 'vallee', s: 12, text: tr('LES ÉRABLES') },
     { kind: 'arch', edge: 'pres', s: 8, text: tr('RIVE DU LAC · À PLAT') },
     { kind: 'fence', edge: 'canal', from: 300, to: 1500 },
-    { kind: 'arch', edge: 'col', s: 8, text: 'LE COL' },
+    { kind: 'arch', edge: 'col', s: 8, text: tr('LE COL') },
     { kind: 'arch', edge: 'col', s: 6360, text: tr('SOMMET · 372 m') },
     { kind: 'arch', edge: 'mur', s: 8, text: tr('LE MUR · jusqu’à 10 %') },
-    { kind: 'arch', edge: 'collines-est', s: 8, text: 'LES COLLINES' },
+    { kind: 'arch', edge: 'collines-est', s: 8, text: tr('LES COLLINES') },
     { kind: 'arch', edge: 'allee-velodrome', s: 8, text: tr('VÉLODROME · PISTE DE 500 m') },
     { kind: 'arch', edge: 'jetee', s: 8, text: tr('ROUTE ARC-EN-CIEL · ASCENSEUR') },
     { kind: 'fence', edge: 'vallee', from: 150, to: 1100 },
@@ -120,7 +120,7 @@ export const COL_DES_ERABLES_DEF: NetworkDef = {
       // Le grand lac, dans la boucle de la Rive du lac : Les Prés longent sa rive est, Le Canal sa rive ouest. Son contour
       // suit ces deux routes à 25 à 50 m (d'autant plus loin qu'elles le dominent), calculé d'après leur tracé.
       id: 'lac-de-la-rive',
-      name: 'Lac de la Rive',
+      name: tr('Lac de la Rive'),
       level: 2.5,
       shore: [
         [1169, 2848], [1105, 2722], [1041, 2597], [977, 2471], [912, 2346], [848, 2220], [783, 2095], [718, 1970],
@@ -132,7 +132,7 @@ export const COL_DES_ERABLES_DEF: NetworkDef = {
     {
       // Le lac d'altitude au carrefour du Lac, sur un replat à l'ouest : on le découvre en bas de La Descente.
       id: 'lac-des-erables',
-      name: 'Lac des Érables',
+      name: tr('Lac des Érables'),
       level: 97,
       shore: [
         [-540, -2905], [-548, -2786], [-660, -2738], [-790, -2732], [-840, -2850], [-869, -2970], [-778, -3057],
@@ -143,7 +143,7 @@ export const COL_DES_ERABLES_DEF: NetworkDef = {
     // village. Chacun est plus bas que le précédent, comme entre deux écluses, et reste 1 m sous la chaussée.
     {
       id: 'canal-haut',
-      name: 'Canal',
+      name: tr('Canal'),
       kind: 'canal',
       level: 0.9,
       shore: [
@@ -153,7 +153,7 @@ export const COL_DES_ERABLES_DEF: NetworkDef = {
     },
     {
       id: 'canal-milieu',
-      name: 'Canal',
+      name: tr('Canal'),
       kind: 'canal',
       level: -0.45,
       shore: [
@@ -163,7 +163,7 @@ export const COL_DES_ERABLES_DEF: NetworkDef = {
     },
     {
       id: 'canal-bas',
-      name: 'Canal',
+      name: tr('Canal'),
       kind: 'canal',
       level: -1.1,
       shore: [
@@ -175,12 +175,12 @@ export const COL_DES_ERABLES_DEF: NetworkDef = {
     ...TREMBLANT_WATER,
   ],
   nodes: [
-    { id: 'village', name: 'Village', x: 0, z: 0, altitude: 0, place: 'village' },
-    { id: 'moulin', name: 'Le Moulin', x: 2400, z: -300, altitude: 15, place: 'mill' },
-    { id: 'sommet', name: 'Sommet du col', x: 3200, z: -4400, altitude: 372, place: 'summit' },
-    { id: 'lac', name: 'Le Lac', x: -500, z: -2800, altitude: 100, place: 'tarn' },
-    { id: 'belvedere', name: 'Belvédère', x: 1300, z: -1400, altitude: 110, place: 'viewpoint' },
-    { id: 'rive', name: 'La Rive', x: 1200, z: 3000, altitude: 8, place: 'harbour' },
+    { id: 'village', name: tr('Village'), x: 0, z: 0, altitude: 0, place: 'village' },
+    { id: 'moulin', name: tr('Le Moulin'), x: 2400, z: -300, altitude: 15, place: 'mill' },
+    { id: 'sommet', name: tr('Sommet du col'), x: 3200, z: -4400, altitude: 372, place: 'summit' },
+    { id: 'lac', name: tr('Le Lac'), x: -500, z: -2800, altitude: 100, place: 'tarn' },
+    { id: 'belvedere', name: tr('Belvédère'), x: 1300, z: -1400, altitude: 110, place: 'viewpoint' },
+    { id: 'rive', name: tr('La Rive'), x: 1200, z: 3000, altitude: 8, place: 'harbour' },
     ...velodromeRoads.nodes,
     ...ARC_EN_CIEL_NODES,
     ...ALPE_NODES,
@@ -192,7 +192,7 @@ export const COL_DES_ERABLES_DEF: NetworkDef = {
   edges: [
     {
       id: 'vallee',
-      name: 'La Vallée',
+      name: tr('La Vallée'),
       from: 'village',
       to: 'moulin',
       plan: [[500, 60], [1100, -60], [1700, -300], [2150, -280]],
@@ -200,7 +200,7 @@ export const COL_DES_ERABLES_DEF: NetworkDef = {
     },
     {
       id: 'col',
-      name: 'Le Col',
+      name: tr('Le Col'),
       from: 'moulin',
       to: 'sommet',
       // Épingles : on monte en zigzag entre x ≈ 2300 et x ≈ 3100.
@@ -214,7 +214,7 @@ export const COL_DES_ERABLES_DEF: NetworkDef = {
     },
     {
       id: 'descente',
-      name: 'La Descente',
+      name: tr('La Descente'),
       from: 'sommet',
       to: 'lac',
       plan: [[2800, -4300], [2300, -3900], [1700, -3850], [1100, -3500], [500, -3400], [0, -3100]],
@@ -222,7 +222,7 @@ export const COL_DES_ERABLES_DEF: NetworkDef = {
     },
     {
       id: 'route-du-lac',
-      name: 'Route du Lac',
+      name: tr('Route du Lac'),
       from: 'lac',
       to: 'village',
       plan: [[-440, -2550], [-700, -2000], [-600, -1400], [-300, -800], [-150, -350]],
@@ -230,7 +230,7 @@ export const COL_DES_ERABLES_DEF: NetworkDef = {
     },
     {
       id: 'collines-est',
-      name: 'Les Collines',
+      name: tr('Les Collines'),
       from: 'moulin',
       to: 'belvedere',
       plan: [[2250, -440], [1950, -560], [1800, -900], [1500, -1050], [1380, -1250]],
@@ -238,7 +238,7 @@ export const COL_DES_ERABLES_DEF: NetworkDef = {
     },
     {
       id: 'collines-ouest',
-      name: 'Les Collines',
+      name: tr('Les Collines'),
       from: 'belvedere',
       to: 'lac',
       plan: [[1050, -1550], [700, -1600], [300, -2000], [0, -2200], [-250, -2650]],
@@ -246,7 +246,7 @@ export const COL_DES_ERABLES_DEF: NetworkDef = {
     },
     {
       id: 'pres',
-      name: 'Les Prés',
+      name: tr('Les Prés'),
       from: 'moulin',
       to: 'rive',
       plan: [[2330, -100], [2150, 500], [1900, 1200], [1750, 1900], [1450, 2500]],
@@ -254,7 +254,7 @@ export const COL_DES_ERABLES_DEF: NetworkDef = {
     },
     {
       id: 'canal',
-      name: 'Le Canal',
+      name: tr('Le Canal'),
       from: 'rive',
       to: 'village',
       plan: [[1000, 2600], [700, 2000], [350, 1300]],
@@ -262,7 +262,7 @@ export const COL_DES_ERABLES_DEF: NetworkDef = {
     },
     {
       id: 'mur',
-      name: 'Le Mur',
+      name: tr('Le Mur'),
       from: 'village',
       to: 'belvedere',
       plan: [[230, -260], [500, -520], [650, -950], [1000, -1100], [1200, -1300]],
@@ -270,7 +270,7 @@ export const COL_DES_ERABLES_DEF: NetworkDef = {
     },
     {
       id: 'allee-velodrome',
-      name: 'Allée du Vélodrome',
+      name: tr('Allée du Vélodrome'),
       from: 'moulin',
       to: velodrome.gateNodeId,
       // Vers l'est, puis droit sur la porte des coureurs : les 200 derniers mètres suivent l'axe de la rampe.

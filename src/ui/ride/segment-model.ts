@@ -54,7 +54,7 @@ export function bannerFor(progress: SegmentProgress | undefined, result?: Segmen
     const { segment } = progress.placed;
     // Un tour enchaîne sur le suivant : le temps du tour fini passe sur une ligne sous le nouveau chrono.
     const name = result && result.segment.id === segment.id ? tr('Précédent') : result?.segment.name;
-    const last = result ? [`${name} : ${formatEffort(result.durationMs)}${result.ranks?.day ? ` · ${ordinal(result.ranks.day)}` : ''}`] : [];
+    const last = result ? [tr('{label} : {value}', { label: name!, value: formatEffort(result.durationMs) }) + (result.ranks?.day ? ` · ${ordinal(result.ranks.day)}` : '')] : [];
     if (progress.elapsedMs < GO_MS) return { title: tr('C’est parti !'), lines: result ? last : [segment.name], tone: 'go' };
     const banner: SegmentBanner = { title: segment.name, lines: [formatEffort(progress.elapsedMs), tr('Arrivée dans {toEndM}', { toEndM: formatLength(rounded(progress.toEndM)) }), ...last], tone: 'running' };
     if (!ranking) return banner;

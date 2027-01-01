@@ -1,3 +1,4 @@
+import { tr } from '../../../../shared/i18n/tr';
 import { once } from '../counters';
 import type { ChallengeDef } from '../model';
 
@@ -6,8 +7,8 @@ export default {
   family: 'style',
   rarity: 'rare',
   order: 3,
-  riddle: 'Un nombre sans fin, une sortie qui en a une.',
-  condition: 'Arrêter une sortie entre 31,40 et 31,42 km.',
+  riddle: tr('Un nombre sans fin, une sortie qui en a une.'),
+  condition: tr('Arrêter une sortie entre 31,40 et 31,42 km.'),
   target: 1,
   atEnd: true,
   reward: 'maillot-pi',

@@ -78,7 +78,7 @@ export class GarageGearView {
       el.sub.textContent = r.name ?? LABEL[r.item].what;
       const text = r.state === 'connected' ? tr('Connecté') : r.state === 'connecting' ? tr('Connexion…') : tr('Ajouter');
       el.button.textContent = text;
-      el.button.setAttribute('aria-label', `${text} : ${LABEL[r.item].name}`);
+      el.button.setAttribute('aria-label', tr('{label} : {value}', { label: text, value: LABEL[r.item].name }));
       el.button.setAttribute('aria-disabled', String(r.state === 'connected' || r.state === 'connecting'));
     }
   }

@@ -37,7 +37,7 @@ export interface FriendRow {
 export function friendRows(rows: readonly { id: string; name: string; state: InviteState | 'sending' }[]): FriendRow[] {
   return rows.map(({ id, name, state }) => {
     const label = INVITE_WORD[state];
-    return { id, name, label, aria: state === 'ask' ? tr('Inviter {name}', { name }) : `${name} : ${label}`, disabled: state !== 'ask' };
+    return { id, name, label, aria: state === 'ask' ? tr('Inviter {name}', { name }) : tr('{label} : {value}', { label: name, value: label }), disabled: state !== 'ask' };
   });
 }
 

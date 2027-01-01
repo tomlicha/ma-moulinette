@@ -1,4 +1,4 @@
-import { locale, tr } from '../../shared/i18n/tr';
+import { locale, tr, trn } from '../../shared/i18n/tr';
 import type { ChallengeState } from '../../domain/progress/challenges/challenges';
 import { CHALLENGE_POINTS } from '../../domain/progress/challenges/model';
 import { GLASSES_NAME, type Glasses } from '../../domain/progress/wardrobe/glasses';
@@ -10,26 +10,26 @@ export { figureChoices } from '../shared/figure-choices';
 /** Ce que le vestiaire et le mur des défis écrivent et peignent (docs/design/defis.md). */
 
 const SLOT_LABEL: Record<Slot, string> = {
-  jersey: 'Maillot',
-  shorts: 'Cuissard',
-  helmet: 'Casque',
-  helmetmodel: 'Modèle de casque',
-  leather: 'Cuir',
-  glasses: 'Lunettes',
-  lens: 'Verres',
-  shoe: 'Chaussures',
-  sock: 'Chaussettes',
-  glove: 'Gants',
-  frame: 'Cadre',
-  tape: 'Guidoline',
-  saddle: 'Selle',
-  tyre: 'Pneus',
+  jersey: tr('Maillot'),
+  shorts: tr('Cuissard'),
+  helmet: tr('Casque'),
+  helmetmodel: tr('Modèle de casque'),
+  leather: tr('Cuir'),
+  glasses: tr('Lunettes'),
+  lens: tr('Verres'),
+  shoe: tr('Chaussures'),
+  sock: tr('Chaussettes'),
+  glove: tr('Gants'),
+  frame: tr('Cadre'),
+  tape: tr('Guidoline'),
+  saddle: tr('Selle'),
+  tyre: tr('Pneus'),
   wheels: tr('Roues'),
-  bike: 'Modèle',
-  frontwheel: 'Roue avant',
-  wheel: 'Roue arrière',
-  frontbottle: 'Bidon avant',
-  rearbottle: 'Bidon de selle',
+  bike: tr('Modèle|vestiaire'),
+  frontwheel: tr('Roue avant'),
+  wheel: tr('Roue arrière'),
+  frontbottle: tr('Bidon avant'),
+  rearbottle: tr('Bidon de selle'),
 };
 
 const hex = (color: number) => `#${color.toString(16).padStart(6, '0')}`;
@@ -77,11 +77,11 @@ export const ORIGIN_SWATCH: Record<Slot, string> = {
 };
 
 /** Le nom de l'origine d'un emplacement : sans gants, on roule mains nues ; les lunettes d'origine sont un grand écran ; sans choix, on roule sur le vélo de route. */
-export const originLabel = (slot: Slot): string => ORIGIN_NAME[slot] ?? 'Origine';
-const ORIGIN_NAME: Partial<Record<Slot, string>> = { helmetmodel: 'Casque aéro', leather: 'Noir', glove: 'Mains nues', glasses: GLASSES_NAME.shield, bike: 'Vélo de route', wheels: tr('D’origine'), frontwheel: 'À rayons', wheel: 'À rayons', frontbottle: 'Sans bidon', rearbottle: 'Sans bidon' };
+export const originLabel = (slot: Slot): string => ORIGIN_NAME[slot] ?? tr('Origine');
+const ORIGIN_NAME: Partial<Record<Slot, string>> = { helmetmodel: tr('Casque aéro'), leather: tr('Noir'), glove: tr('Mains nues'), glasses: GLASSES_NAME.shield, bike: tr('Vélo de route'), wheels: tr('D’origine'), frontwheel: tr('À rayons'), wheel: tr('À rayons'), frontbottle: tr('Sans bidon'), rearbottle: tr('Sans bidon') };
 
 /** Le nom d'un emplacement : le casque est une casquette en course à pied. */
-export const slotLabel = (slot: Slot, sport: WardrobeSport): string => (slot === 'helmet' && sport === 'run' ? 'Casquette' : SLOT_LABEL[slot]);
+export const slotLabel = (slot: Slot, sport: WardrobeSport): string => (slot === 'helmet' && sport === 'run' ? tr('Casquette') : SLOT_LABEL[slot]);
 
 /** Les emplacements du sport, avec le nombre de pièces qu'on possède pour chacun. */
 export function slotCounts(owned: readonly Piece[], sport: WardrobeSport): { slot: Slot; label: string; count: number }[] {
@@ -94,8 +94,8 @@ export function slotCounts(owned: readonly Piece[], sport: WardrobeSport): { slo
  * est son cuir (`shownSlot`) : des deux volets Couleur, un seul paraît.
  */
 const MERGED: readonly (readonly (readonly [Slot, string])[])[] = [
-  [['helmet', 'Couleur'], ['leather', 'Couleur'], ['helmetmodel', 'Modèle']],
-  [['glasses', 'Modèle'], ['lens', 'Verres']],
+  [['helmet', tr('Couleur')], ['leather', tr('Couleur')], ['helmetmodel', tr('Modèle|vestiaire')]],
+  [['glasses', tr('Modèle|vestiaire')], ['lens', tr('Verres')]],
 ];
 const mergedWith = (slot: Slot) => MERGED.find((parts) => parts.some(([s]) => s === slot));
 
@@ -137,7 +137,7 @@ export function buyButton(piece: Piece, balance: number, confirming: boolean): B
   return { id: piece.id, label: confirming ? tr('Confirmer l’achat') : tr('Acheter · {drops}', { drops: dropsLabel(price) }), enabled: true };
 }
 
-export const choicesLabel = (n: number) => (n > 1 ? `${n} pièces à choisir` : '1 pièce à choisir');
+export const choicesLabel = (n: number) => trn(n, '1 pièce à choisir', '{n} pièces à choisir');
 
 export interface ChallengeCard {
   id: string;
@@ -157,27 +157,27 @@ const dayText = (day: string) => new Date(`${day}T12:00:00`).toLocaleDateString(
 
 export function challengeCard(state: ChallengeState): ChallengeCard {
   const { challenge: c, value } = state;
-  const points = `${CHALLENGE_POINTS[c.rarity]} points`;
+  const points = trn(CHALLENGE_POINTS[c.rarity], '{n} point', '{n} points');
   if (state.unlockedBy) {
     const piece = pieceById(c.reward);
     return {
       id: c.id,
       kind: 'done',
       title: c.title,
-      line: `Réussi le ${dayText(state.unlockedBy.day)}`,
-      detail: [c.condition, `${piece?.name ?? 'Une pièce'} · ${points}`],
+      line: tr('Réussi le {day}', { day: dayText(state.unlockedBy.day) }),
+      detail: [c.condition, `${piece?.name ?? tr('Une pièce')} · ${points}`],
       ...(piece ? { swatch: swatchOf(piece) } : {}),
     };
   }
   const base = { id: c.id, title: '?', line: c.riddle };
-  if (!state.hinted) return { ...base, kind: 'hidden', detail: ['Récompense cachée', points] };
+  if (!state.hinted) return { ...base, kind: 'hidden', detail: [tr('Récompense cachée'), points] };
   const unit = c.family === 'mountain' ? ' m' : '';
   return {
     ...base,
     kind: 'hinted',
     progress: { share: value / c.target, label: `${number(Math.floor(value))} / ${number(c.target)}${unit}` },
-    detail: [c.hint!, 'Récompense cachée', points],
+    detail: [c.hint!, tr('Récompense cachée'), points],
   };
 }
 
-export const doneCount = (states: readonly ChallengeState[]) => `${states.filter((s) => s.done).length} sur ${states.length}`;
+export const doneCount = (states: readonly ChallengeState[]) => tr('{n} sur {total}', { n: states.filter((s) => s.done).length, total: states.length });

@@ -1,13 +1,14 @@
+import { tr } from '../../../../shared/i18n/tr';
 import { best } from '../counters';
 import type { ChallengeDef } from '../model';
 
 export default {
-  title: 'Plein vent',
+  title: tr('Plein vent'),
   family: 'style',
   rarity: 'common',
   order: 2,
-  riddle: 'Ce qui monte finit par redescendre, vite.',
-  condition: 'Atteindre 60 km/h.',
+  riddle: tr('Ce qui monte finit par redescendre, vite.'),
+  condition: tr('Atteindre 60 km/h.'),
   target: 60,
   reward: 'casque-profile',
   counter: () => best((s) => s.ride.maxSpeedKmh),

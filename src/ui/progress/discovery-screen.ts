@@ -1,3 +1,4 @@
+import { tr } from '../../shared/i18n/tr';
 import './progress.css';
 import './closet.css';
 import type { ChallengeState } from '../../domain/progress/challenges/challenges';
@@ -13,7 +14,7 @@ import { swatchOf } from './closet-model';
 // Gabarit statique : les noms et les nombres sont posés ensuite par textContent.
 const TEMPLATE = `
 <div class="dc" tabindex="-1" autofocus>
-  <p class="dc-over">Défi découvert</p>
+  <p class="dc-over">${tr('Défi découvert')}</p>
   <h2 id="dc-title" data-d="title"></h2>
   <p class="dc-condition" data-d="condition"></p>
   <div class="dc-reward">
@@ -21,7 +22,7 @@ const TEMPLATE = `
     <div><b data-d="piece"></b><strong data-d="points"></strong></div>
   </div>
   <div class="dc-actions">
-    <button type="button" data-d="wear">Le porter</button>
+    <button type="button" data-d="wear">${tr('Le porter')}</button>
     <button type="button" data-d="next"></button>
   </div>
 </div>`;
@@ -50,7 +51,7 @@ export function setupDiscoveryScreen(deps: { wear: (piece: Piece) => void }) {
       deps.wear(piece);
       next();
     };
-    el('next').textContent = queue.length ? 'Défi suivant' : 'Voir ma sortie';
+    el('next').textContent = queue.length ? tr('Défi suivant') : tr('Voir ma sortie');
   }
 
   el('next').addEventListener('click', next);

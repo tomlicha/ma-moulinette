@@ -16,8 +16,9 @@ toucher des cyclistes hors francophonie, à l'heure où l'application entre sur 
 
 - Traduire les nouveautés déjà publiées (choix de Tom) : hors français, le journal commence avec le support de la langue.
 - Les miles, les livres et les pieds : on reste en km, kg et mètres.
-- Traduire les noms propres (Col des Érables, Tremblant) et ce que les cyclistes écrivent (pseudos, noms de groupes et de
-  leurs séances).
+- Traduire les vrais noms de lieux (Alpe d’Huez, Montréal, Mont-Tremblant et leurs routes) et ce que les cyclistes
+  écrivent (pseudos, noms de groupes et de leurs séances). Les routes, parcours et segments inventés sont traduits
+  (choix de Tom) : « Col des Érables » devient « Maple Pass ».
 - Les textes de la fiche App Store, les journaux techniques et la documentation du dépôt.
 - D'autres langues. Le mécanisme ne doit pas les empêcher.
 

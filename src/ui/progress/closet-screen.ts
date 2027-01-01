@@ -46,20 +46,20 @@ const TEMPLATE = `
   <header class="cl-head">
     <button type="button" class="cl-pill" data-c="back"></button>
     <h2 id="cl-title" data-c="title"></h2>
-    <div class="cl-figure" role="group" aria-label="Personnage" data-c="figure"></div>
+    <div class="cl-figure" role="group" aria-label="${tr('Personnage')}" data-c="figure"></div>
     <div class="cl-tabs">
-      <button type="button" class="cl-pill" data-c="tabOutfit">Ta tenue</button>
+      <button type="button" class="cl-pill" data-c="tabOutfit">${tr('Ta tenue')}</button>
       <button type="button" class="cl-pill" data-c="tabChallenges"></button>
     </div>
   </header>
   <div class="cl-outfit" data-c="outfit">
-    <nav class="cl-slots" aria-label="Emplacements" data-c="slots"></nav>
-    <section class="cl-card cl-mirror" aria-label="Ton coureur">
+    <nav class="cl-slots" aria-label="${tr('Emplacements')}" data-c="slots"></nav>
+    <section class="cl-card cl-mirror" aria-label="${tr('Ton coureur')}">
       <b class="cl-level" data-c="level"></b>
       <div class="cl-stage" data-c="stage">
-        <p data-c="noStage" hidden>Ton coureur ne peut pas être dessiné sur cet appareil.</p>
-        <button type="button" class="cl-turn" data-c="turnLeft" aria-label="Tourner le coureur vers la gauche">‹</button>
-        <button type="button" class="cl-turn" data-c="turnRight" aria-label="Tourner le coureur vers la droite">›</button>
+        <p data-c="noStage" hidden>${tr('Ton coureur ne peut pas être dessiné sur cet appareil.')}</p>
+        <button type="button" class="cl-turn" data-c="turnLeft" aria-label="${tr('Tourner le coureur vers la gauche')}">‹</button>
+        <button type="button" class="cl-turn" data-c="turnRight" aria-label="${tr('Tourner le coureur vers la droite')}">›</button>
       </div>
       <button type="button" class="cl-shine" data-c="buy"></button>
       <button type="button" class="cl-shine" data-c="choose"></button>
@@ -68,12 +68,12 @@ const TEMPLATE = `
       <h3 id="cl-pieces-title" data-c="slotTitle"></h3>
       <div class="cl-parts" role="group" data-c="parts"></div>
       <div class="cl-grid" data-c="pieces"></div>
-      <div class="cl-pager" data-c="pager"><button type="button" data-c="prev" aria-label="Pièces précédentes">‹</button><span data-c="page"></span><button type="button" data-c="next" aria-label="Pièces suivantes">›</button></div>
-      <p class="cl-note">Une pièce à chaque niveau. Les défis en cachent d’autres.</p>
+      <div class="cl-pager" data-c="pager"><button type="button" data-c="prev" aria-label="${tr('Pièces précédentes')}">‹</button><span data-c="page"></span><button type="button" data-c="next" aria-label="${tr('Pièces suivantes')}">›</button></div>
+      <p class="cl-note">${tr('Une pièce à chaque niveau. Les défis en cachent d’autres.')}</p>
     </section>
   </div>
   <div class="cl-choice" data-c="choice">
-    <p>Une pièce au choix. Les deux autres reviendront.</p>
+    <p>${tr('Une pièce au choix. Les deux autres reviendront.')}</p>
     <div class="cl-offers" data-c="offers"></div>
     <p class="cl-note" data-c="after"></p>
   </div>
@@ -219,7 +219,7 @@ export function setupClosetScreen(deps: ClosetDeps) {
         b.dataset.piece = p?.id ?? 'origine';
         b.append(dot(p ? swatchOf(p) : ORIGIN_SWATCH[slot]), node('span', '', p?.name ?? originLabel(slot)));
         if (forSale) b.append(node('small', 'cl-price', dropsLabel(forSale.price!)));
-        else if (worn || p?.from === 'challenge') b.append(node('small', '', worn ? 'Porté' : 'Défi'));
+        else if (worn || p?.from === 'challenge') b.append(node('small', '', worn ? tr('Porté') : tr('Défi')));
         return b;
       }),
     );
@@ -262,13 +262,13 @@ export function setupClosetScreen(deps: ClosetDeps) {
           view = deps.content().pending ? 'choice' : 'outfit';
           render();
         });
-        take.textContent = 'Je la prends';
+        take.textContent = tr('Je la prends');
         take.dataset.piece = p.id;
         card.append(dot(swatchOf(p)), node('b', '', p.name), node('span', '', slotLabel(p.slot, deps.content().sport)), take);
         return card;
       }),
     );
-    el('after').textContent = pending.count > 1 ? `Encore ${choicesLabel(pending.count - 1)} après celle-ci.` : '';
+    el('after').textContent = pending.count > 1 ? tr('Encore {n} après celle-ci.', { n: choicesLabel(pending.count - 1) }) : '';
   }
 
   const cardNode = (card: ChallengeCard) => {
@@ -278,7 +278,7 @@ export function setupClosetScreen(deps: ClosetDeps) {
     });
     b.dataset.defi = card.id;
     b.setAttribute('aria-pressed', String(card.id === selected));
-    b.setAttribute('aria-label', card.kind === 'done' ? `${card.title}, ${card.line}` : `Défi caché : ${card.line}`);
+    b.setAttribute('aria-label', card.kind === 'done' ? `${card.title}, ${card.line}` : tr('Défi caché : {line}', { line: card.line }));
     if (card.swatch) b.append(dot(card.swatch));
     b.append(node('b', '', card.title), node('span', 'cl-line', card.line));
     if (card.progress) {
@@ -295,7 +295,7 @@ export function setupClosetScreen(deps: ClosetDeps) {
     const cards = c.challenges.map(challengeCard);
     selected ??= (cards.find((x) => x.kind === 'hinted') ?? cards[0])?.id;
     const summary = node('div', 'cl-summary');
-    summary.append(node('b', '', `${doneCount(c.challenges)} réussis`), node('span', '', 'Chacun donne des points et une pièce qu’on n’obtient pas autrement.'));
+    summary.append(node('b', '', tr('{count} réussis', { count: doneCount(c.challenges) })), node('span', '', tr('Chacun donne des points et une pièce qu’on n’obtient pas autrement.')));
     el('wall').replaceChildren(...cards.map(cardNode), summary);
     const card = cards.find((x) => x.id === selected);
     el('detail').replaceChildren(
@@ -307,9 +307,9 @@ export function setupClosetScreen(deps: ClosetDeps) {
     const c = deps.content();
     if (view === 'choice' && !c.pending) view = 'outfit';
     dialog.dataset.view = view;
-    el('title').textContent = view === 'choice' ? `Niveau ${c.pending!.level}` : view === 'outfit' ? 'Vestiaire' : 'Défis';
-    el('back').textContent = view === 'choice' ? '‹ Plus tard' : '‹ Progression';
-    el('tabChallenges').textContent = `Défis · ${doneCount(c.challenges)}`;
+    el('title').textContent = view === 'choice' ? tr('Niveau {level}', { level: c.pending!.level }) : view === 'outfit' ? tr('Vestiaire') : tr('Défis');
+    el('back').textContent = view === 'choice' ? tr('‹ Plus tard') : tr('‹ Progression');
+    el('tabChallenges').textContent = tr('Défis · {count}', { count: doneCount(c.challenges) });
     el('tabOutfit').setAttribute('aria-pressed', String(view === 'outfit'));
     el('tabChallenges').setAttribute('aria-pressed', String(view === 'challenges'));
     if (view === 'outfit') renderOutfit(c);

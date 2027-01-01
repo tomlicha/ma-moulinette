@@ -1,3 +1,4 @@
+import { tr } from '../../shared/i18n/tr';
 import { normalizedPower, trainingLoad } from '../sim/power-metrics';
 import { effortsOf, type EffortSample } from '../workout/efforts';
 import type { Workout } from '../workout/model';
@@ -188,7 +189,7 @@ export class RideTally {
   private summarize(t: Track): RideWorkout {
     const efforts = effortsOf(t.workout, t.ftpW, t.samples);
     return {
-      name: t.workout.name.slice(0, 200) || 'Séance',
+      name: t.workout.name.slice(0, 200) || tr('Séance'),
       ...(t.plannedDay ? { plannedDay: t.plannedDay } : {}),
       completed: t.completed,
       ...(efforts ? { efforts } : {}),
