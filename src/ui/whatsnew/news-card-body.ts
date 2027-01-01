@@ -1,3 +1,4 @@
+import { tr } from '../../shared/i18n/tr';
 import '@fontsource/barlow/500.css';
 import '@fontsource/barlow/600.css';
 import '@fontsource/barlow/700.css';
@@ -24,7 +25,7 @@ export const newsCardBody = (id: string, action = ''): string => `
     <p class="wn-hero-text" data-w="heroText"></p>${action}
   </section>
   <section class="wn-also" data-w="also" aria-labelledby="${id}-also-title">
-    <h3 id="${id}-also-title" class="wn-kicker">Et aussi</h3>
+    <h3 id="${id}-also-title" class="wn-kicker">${tr('Et aussi')}</h3>
     <ul data-w="alsoList"></ul>
   </section>`;
 
