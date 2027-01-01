@@ -144,7 +144,7 @@ const errMsg = (e: unknown) => (e instanceof Error ? e.message : String(e));
 /** Le résultat de Strava (s'il est servi) et celui des carnets, réunis en un seul pour le récapitulatif. */
 function combine(strava: StravaOutcome | undefined, platforms: PlatformResult[]): StravaOutcome {
   const say = (list: PlatformResult[]) =>
-    list.map(({ id, outcome }) => `${LOG_PLATFORM_LABEL[id]} : ${outcome.ok ? tr('envoyée') : outcome.message}`).join(' · ');
+    list.map(({ id, outcome }) => tr('{name} : {message}', { name: LOG_PLATFORM_LABEL[id], message: outcome.ok ? tr('envoyée') : outcome.message })).join(' · ');
   const retry = platforms.some(({ outcome }) => !outcome.ok && outcome.kept);
   if (!strava) {
     if (!platforms.length) return { ok: false, message: tr('aucune destination prête'), kept: false, login: false };

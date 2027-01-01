@@ -20,7 +20,7 @@ export function clickSummary(s: ShiftControllersState, bluetooth: boolean): Clic
   if (!bluetooth) return make('idle', tr('Vitesses par les boutons de la vue'), tr('Sans Bluetooth'), tr('Ce navigateur n’a pas le Bluetooth.'));
   if (s.connected) {
     const battery = s.battery === undefined ? '' : tr(' · pile {battery} %', { battery: s.battery });
-    const who = s.connected > 1 ? '2 manettes connectées' : tr('Click connecté');
+    const who = s.connected > 1 ? tr('2 manettes connectées') : tr('Click connecté');
     return make('live', `${who}${battery}`, s.battery === undefined ? tr('Connectée') : tr('Pile {battery} %', { battery: s.battery }), tr('Appuie sur + ou − pour l’essayer : le bouton s’allume.'));
   }
   if (s.connecting) return make('wait', tr('Recherche du Click…'), tr('Connexion…'), tr('Appuie sur un bouton de la manette pour la réveiller.'));
