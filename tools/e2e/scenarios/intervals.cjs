@@ -6,9 +6,14 @@
 // Worker est celle de src/server/intervals.test.ts. Sur téléphone, le bouton de l'éditeur est dans le menu « ⋯ ».
 const { openAccount, openComputer, openService, openPage, sleep, Steps, activeProfile } = require('../lib.cjs');
 
-const TODAY = (() => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; })();
+// Lu à chaque essai : le module reste chargé d'un essai à l'autre, et un jour pris au chargement serait celui d'hier après minuit.
+const today = () => {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+};
 
 module.exports = async function intervals({ browser, url }) {
+  const TODAY = today();
   const { page, errors: pageErrors } = await openPage(browser, { viewport: { width: 1280, height: 800 } }, url);
 
   const server = { configured: false, connected: false, authorize: false, logins: 0, sendError: undefined, calls: [], sent: [], disconnects: 0 };
