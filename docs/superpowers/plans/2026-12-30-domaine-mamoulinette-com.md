@@ -279,6 +279,6 @@ Après la bascule : `curl -sI` sur l'ancienne adresse (302), son `/sw.js` (200) 
 
 **Files:** Modify: `worker/front-door.ts`, `worker/front-door.test.ts`
 
-- [ ] **Step 1:** le test « toute page part vers le nouveau domaine » attend `301` → échec.
-- [ ] **Step 2:** `MOVE_STATUS = 301`.
-- [ ] **Step 3:** `npx vitest run worker/front-door.test.ts` → passe. Commit, PR.
+- [x] **Step 1:** le test « toute page part vers le nouveau domaine » attend `301` → échec.
+- [x] **Step 2:** `MOVE_STATUS = 301`.
+- [x] **Step 3:** `npx vitest run worker/front-door.test.ts` → passe. Commit, PR.
