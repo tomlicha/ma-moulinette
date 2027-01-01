@@ -7,3 +7,15 @@
 # Le service worker doit toujours être revérifié : c'est lui qui annonce une nouvelle version.
 /sw.js
   Cache-Control: no-cache
+
+# En-têtes de sécurité (tools/headers/headers.test.ts les vérifie). Les réponses /api/* du Worker n'en reçoivent pas.
+# La CSP complète est en observation : elle ne bloque rien, ce qu'elle refuserait part dans les rapports
+# (src/infra/telemetry/csp-violations.ts). L'appliquer : renommer l'en-tête quand les rapports restent vides.
+# Ses empreintes sont celles des scripts en ligne d'index.html et de offline.html : le test dit quand les recalculer.
+/*
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: strict-origin-when-cross-origin
+  Strict-Transport-Security: max-age=31536000
+  X-Frame-Options: DENY
+  Content-Security-Policy: frame-ancestors 'none'
+  Content-Security-Policy-Report-Only: default-src 'self'; script-src 'self' 'wasm-unsafe-eval' 'sha256-vbpNcqnjnj9rmmpn/H6Elx49qX14yH9IK+xZzo9Twwc=' 'sha256-6TPJR9t2Cjww4HTlOaN/7kshCZzKbfT+krYWyEsH0Dg='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://finalsurgelivestore.blob.core.windows.net; font-src 'self' data:; connect-src 'self' data: blob: https://ma-moulinette-logs.moulinette-ride.workers.dev; worker-src 'self' blob:; media-src 'self' data: blob:; object-src 'none'; base-uri 'self'; form-action 'self'

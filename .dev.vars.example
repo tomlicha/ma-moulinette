@@ -18,3 +18,5 @@ PUBLIC_ORIGIN=http://localhost:5173
 # GARMIN_CLIENT_ID=
 # GARMIN_CLIENT_SECRET=
 # GARMIN_ENCRYPTION_KEY=
+# Chiffrement des jetons Strava en base (facultatif en local) :
+# STRAVA_ENCRYPTION_KEY=

@@ -12,8 +12,8 @@ const NEW_HOST = new URL(NEW_ORIGIN).hostname;
 export const WWW_HOST = 'www.mamoulinette.com';
 /** L'ancienne adresse, comparée exactement : les aperçus de branche, sur le même sous-domaine, ne bougent pas. */
 export const OLD_HOST = 'ma-moulinette-ride.moulinette-ride.workers.dev';
-/** 302 tant qu'on peut revenir en arrière, puis 301 (les navigateurs le gardent en mémoire). */
-export const MOVE_STATUS: 301 | 302 = 302;
+/** Permanente depuis le 1er janvier 2027 : les navigateurs la gardent en mémoire. Le transfert de session reste en 302. */
+export const MOVE_STATUS = 301;
 /** Servi sur place à l'ancienne adresse : l'application encore en cache y lit les nouveautés avant de se mettre à jour. */
 const KEPT_ON_OLD = '/nouveautes.json';
 /** Preuve que l'ancienne adresse est à nous, pour Google Search Console (« Changement d'adresse ») : à garder. */
