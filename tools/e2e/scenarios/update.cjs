@@ -93,6 +93,40 @@ async function until(page, fn, arg, ms = PAGE_MS) {
   return false;
 }
 
+/**
+ * Note, dans la page rechargée, ce que le service worker annonce et quand : l'invitation a manqué sur un iPad puis un iPhone
+ * chargés à bloc, avec une version pourtant en attente, sans qu'on sache si l'application avait pu l'entendre. Posé avant
+ * l'application, il écoute comme elle (src/infra/offline/service-worker-port.ts) sans rien changer.
+ */
+function traceServiceWorker() {
+  const container = navigator.serviceWorker;
+  if (!container) return;
+  const log = (window.__sw = []);
+  const say = (what) => log.push(`${Math.round(performance.now())} ms ${what}`);
+  say(`début, contrôleur ${!!container.controller}`);
+  const register = container.register.bind(container);
+  container.register = (...args) => {
+    say('register');
+    return register(...args).then((reg) => {
+      const now = () => `installing=${reg.installing?.state} waiting=${reg.waiting?.state} contrôleur=${!!container.controller}`;
+      say(`inscrit : ${now()}`);
+      const followed = new WeakSet();
+      const follow = () => {
+        const worker = reg.installing;
+        if (!worker || followed.has(worker)) return;
+        followed.add(worker);
+        worker.addEventListener('statechange', () => say(`statechange ${worker.state} : ${now()}`));
+      };
+      reg.addEventListener('updatefound', () => {
+        say(`updatefound : ${now()}`);
+        follow();
+      });
+      follow();
+      return reg;
+    });
+  };
+}
+
 module.exports = async function update({ browser }) {
   const root = buildVersions();
   const state = { current: 'v1', assetRequests: 0 };
@@ -151,6 +185,7 @@ module.exports = async function update({ browser }) {
       const v1Cache = first.caches[0];
 
       // 2. la seconde est publiée, F5
+      await page.addInitScript(traceServiceWorker);
       state.current = 'v2';
       await page.reload({ waitUntil: 'load' });
       const waiting = await until(page, async () => !!(await navigator.serviceWorker.getRegistration())?.waiting);
@@ -187,7 +222,8 @@ module.exports = async function update({ browser }) {
           for (const name of await caches.keys()) urls.push(...(await (await caches.open(name)).keys()).map((r) => new URL(r.url).pathname));
           const chunk = urls.find((u) => /\/update-invite-[^/]+\.js$/.test(u));
           const imported = chunk ? await import(chunk).then(() => 'importé', (e) => String(e)) : 'absent du cache';
-          return { dialog: dialog.innerHTML.length, open: dialog.open, hash: location.hash, waiting: !!reg?.waiting, chip: !document.getElementById('home-update-chip').hidden, chunk, imported, sheets };
+          // `sw` avant la longue liste des fichiers : c'est ce qui dit si l'application a pu entendre la nouvelle version.
+          return { dialog: dialog.innerHTML.length, open: dialog.open, hash: location.hash, waiting: !!reg?.waiting, chip: !document.getElementById('home-update-chip').hidden, sw: window.__sw, chunk, imported, sheets };
         });
         steps.fail(tag(`pas de bouton « Plus tard » : ${JSON.stringify(state)} ; erreurs : ${errors.join(' | ') || 'aucune'}`));
         failures.push(...steps.failures);
