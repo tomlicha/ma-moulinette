@@ -6,6 +6,8 @@
  * Routes (sous `/api/integrations/intervals/`) : status, login, callback, disconnect, workouts, send, upload, zones.
  * Spécification : docs/integrations/intervals.md.
  */
+import { homePath } from './home';
+import { tr } from '../shared/i18n/tr';
 import { IntervalsConversionError, toIntervalsText } from '../domain/workout/intervals.ts';
 import { readWireWorkout } from '../domain/workout/wire.ts';
 import {
@@ -56,8 +58,8 @@ const challengeOf = async (verifier: string) => base64url(await crypto.subtle.di
 const closePage = (message: string, status: number, connected: boolean) =>
   new Response(
     `<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>intervals.icu</title><body style="font:16px system-ui;padding:2rem">` +
-      `<p>${message}</p><p><a href="/">Revenir à l’application</a></p>` +
-      `<script>window.opener&&window.opener.postMessage(${JSON.stringify(connected ? 'intervals-connected' : 'intervals-failed')},location.origin);${connected ? 'setTimeout(()=>window.opener?window.close():location.replace("/"),800)' : ''}</script>`,
+      `<p>${message}</p><p><a href="${homePath()}">${tr('Revenir à l’application')}</a></p>` +
+      `<script>window.opener&&window.opener.postMessage(${JSON.stringify(connected ? 'intervals-connected' : 'intervals-failed')},location.origin);${connected ? 'setTimeout(()=>window.opener?window.close():location.replace("${homePath()}"),800)' : ''}</script>`,
     { status, headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' } },
   );
 
@@ -111,10 +113,10 @@ export function createIntervals(accounts: Accounts, store: IntervalsStore, cfg: 
       response.headers.append('set-cookie', cookie(OAUTH_COOKIE, '', 0, ROOT));
       return response;
     };
-    if (!expected || !verifier || !safeEqual(url.searchParams.get('state') ?? '', expected)) return done('Connexion non terminée : la demande est expirée ou a été ouverte dans un autre navigateur. Reviens dans Ma Moulinette et recommence.', 400);
+    if (!expected || !verifier || !safeEqual(url.searchParams.get('state') ?? '', expected)) return done(tr('Connexion non terminée : la demande est expirée ou a été ouverte dans un autre navigateur. Reviens dans Ma Moulinette et recommence.'), 400);
     const code = url.searchParams.get('code');
-    if (url.searchParams.get('error') || !code) return done('Tu n’as pas autorisé Ma Moulinette à accéder à intervals.icu.', 400);
-    const failed = (status?: number) => done(`Connexion à intervals.icu impossible${status ? ` (code ${status})` : ''}. Réessaie dans un instant.`, 502);
+    if (url.searchParams.get('error') || !code) return done(tr('Tu n’as pas autorisé Ma Moulinette à accéder à intervals.icu.'), 400);
+    const failed = (status?: number) => done(tr('Connexion à intervals.icu impossible{n}. Réessaie dans un instant.', { n: status ? ` (code ${status})` : '' }), 502);
     try {
       const res = await f(TOKEN_URL, {
         method: 'POST',
@@ -128,13 +130,13 @@ export function createIntervals(accounts: Accounts, store: IntervalsStore, cfg: 
       const granted = typeof token.scope === 'string' ? token.scope.split(',').map((s) => s.trim()) : [];
       if (!SCOPES.every((s) => granted.includes(s))) {
         await new IntervalsClient({ credential: { accessToken: token.access_token }, fetch: f }).disconnectApp().catch(() => undefined);
-        return done('Ma Moulinette a besoin du calendrier et des activités : recommence en laissant les deux autorisations cochées.', 400);
+        return done(tr('Ma Moulinette a besoin du calendrier et des activités : recommence en laissant les deux autorisations cochées.'), 400);
       }
       await store.save(user.id, await seal(JSON.stringify({ accessToken: token.access_token }), secret!, SECRET_NAME));
     } catch {
       return failed();
     }
-    return done('intervals.icu est connecté. Cette fenêtre va se fermer.', 200, true);
+    return done(tr('intervals.icu est connecté. Cette fenêtre va se fermer.'), 200, true);
   }
 
   /** L'accès est oublié chez nous quoi qu'intervals.icu réponde ; lève s'il n'a pas été prévenu. Une ancienne clé d'API, elle, ne se révoque que chez eux. */
@@ -166,13 +168,13 @@ export function createIntervals(accounts: Accounts, store: IntervalsStore, cfg: 
     const errors: string[] = [];
     const diagnostics: WorkoutDiagnostic[] = [];
     for (const record of records) {
-      const name = typeof record.name === 'string' && record.name.trim() ? record.name.trim() : 'Séance sans nom';
+      const name = typeof record.name === 'string' && record.name.trim() ? record.name.trim() : tr('Séance sans nom');
       const key = record.id;
       const workoutKey = (typeof key === 'string' || typeof key === 'number') && String(key).trim() ? String(key) : undefined;
       const scheduledDate = typeof record.start_date_local === 'string' ? record.start_date_local.slice(0, 10) : undefined;
       const where = { name, ...(workoutKey ? { workoutKey } : {}), ...(scheduledDate ? { scheduledDate } : {}) };
       if (!workoutKey) {
-        errors.push('Une séance sans identifiant a été ignorée.');
+        errors.push(tr('Une séance sans identifiant a été ignorée.'));
         diagnostics.push({ ...where, status: 'error', reason: 'missing-workout-key', stepCount: 0 });
         continue;
       }
@@ -186,7 +188,7 @@ export function createIntervals(accounts: Accounts, store: IntervalsStore, cfg: 
         mappedWorkouts.push(mapIntervalsWorkout(record));
         diagnostics.push({ ...where, status: 'accepted', ...sport, stepCount: diagnostic.stepCount });
       } catch {
-        errors.push('Une séance n’a pas pu être lue.');
+        errors.push(tr('Une séance n’a pas pu être lue.'));
         diagnostics.push({ ...where, status: 'error', reason: 'mapping-failed', stepCount: 0 });
       }
     }
@@ -204,7 +206,7 @@ export function createIntervals(accounts: Accounts, store: IntervalsStore, cfg: 
     if (!validDate(body.date)) return json({ error: 'invalid_date' }, 400);
     let converted: ReturnType<typeof toIntervalsText>;
     try { converted = toIntervalsText(workout); }
-    catch (e) { return json({ error: 'cannot_convert', message: e instanceof IntervalsConversionError ? e.message : 'Séance non convertible.' }, 422); }
+    catch (e) { return json({ error: 'cannot_convert', message: e instanceof IntervalsConversionError ? e.message : tr('Séance non convertible.') }, 422); }
     const created = await client.createWorkout({ date: body.date, name: workout.name, description: converted.text });
     return json({ sent: true, ...(created.id ? { eventId: created.id } : {}), date: body.date, notes: converted.notes });
   }
@@ -223,7 +225,7 @@ export function createIntervals(accounts: Accounts, store: IntervalsStore, cfg: 
     const fit = new Uint8Array(await req.arrayBuffer());
     if (!fit.length) return json({ error: 'empty' }, 400);
     if (fit.length > MAX_FIT_BYTES) return json({ error: 'too_large' }, 413);
-    const name = (url.searchParams.get('name') ?? '').slice(0, 120) || 'Sortie Ma Moulinette';
+    const name = (url.searchParams.get('name') ?? '').slice(0, 120) || tr('Sortie Ma Moulinette');
     const externalId = (url.searchParams.get('externalId') ?? '').slice(0, 80) || `mamoulinette-${Date.now()}`;
     const result = await client.uploadActivity(fit, { name, externalId });
     return json({ created: result.created, ...(result.activityId ? { activityId: result.activityId, activityUrl: `${INTERVALS_SITE}/activities/${result.activityId}` } : {}) });
@@ -236,7 +238,7 @@ export function createIntervals(accounts: Accounts, store: IntervalsStore, cfg: 
     const user = await accounts.userOf(req);
     const action = url.pathname.slice(ROOT.length);
     // Pages ouvertes par le navigateur : un visiteur sans session y lit une phrase, pas du JSON.
-    if (!user && (action === 'login' || action === 'callback') && req.method === 'GET') return closePage('Ta session Ma Moulinette a expiré : reconnecte-toi, puis recommence.', 401, false);
+    if (!user && (action === 'login' || action === 'callback') && req.method === 'GET') return closePage(tr('Ta session Ma Moulinette a expiré : reconnecte-toi, puis recommence.'), 401, false);
     if (!user) return json({ error: 'not_signed_in' }, 401);
 
     if (action === 'status' && req.method === 'GET') {

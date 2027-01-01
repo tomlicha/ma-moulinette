@@ -1,3 +1,4 @@
+import { tr } from '../../../shared/i18n/tr';
 import type { StepKind, Target, Workout, WorkoutStep } from '../../../domain/workout/model.ts';
 import type { IntervalsRecord, MappedIntervalsWorkout } from './types.ts';
 
@@ -41,7 +42,7 @@ function readTarget(power: unknown, step: IntervalsRecord, warnings: string[]): 
     const hi = ZONE_MIDPOINT[Math.round(end) - 1];
     if (lo === undefined || hi === undefined) return null;
     kind = 'ftp'; from = lo; to = hi;
-    warnings.push('Une zone de puissance a été convertie en % de FTP (zones par défaut d’intervals.icu).');
+    warnings.push(tr('Une zone de puissance a été convertie en % de FTP (zones par défaut d’intervals.icu).'));
   } else return null;
   if (from === to) return { kind: base, target: { kind, from, to } };
   // Une plage sur un échauffement, un retour au calme ou une rampe est une rampe ; sur un palier, une bande de consigne.
@@ -52,7 +53,7 @@ function readTarget(power: unknown, step: IntervalsRecord, warnings: string[]): 
 function toLeaf(step: IntervalsRecord, warnings: string[]): Leaf | undefined {
   const durationS = num(step.duration) !== undefined && num(step.duration)! > 0 ? Math.round(num(step.duration)!) : undefined;
   if (durationS === undefined) {
-    if (num(step.distance) !== undefined) warnings.push('Une étape en distance a été ignorée : seule la durée est lue.');
+    if (num(step.distance) !== undefined) warnings.push(tr('Une étape en distance a été ignorée : seule la durée est lue.'));
     return undefined;
   }
   const read = readTarget(step.power, step, warnings);
@@ -62,18 +63,18 @@ function toLeaf(step: IntervalsRecord, warnings: string[]): Leaf | undefined {
   const leaf: Leaf = read
     ? { durationS, kind: read.kind, target: read.target, ...(read.targetRange ? { targetRange: true } : {}) }
     : { durationS, kind: 'free', target: { kind: 'free' } };
-  if (read === null) warnings.push('Une cible qui n’est pas une puissance (fréquence cardiaque, allure…) a été remplacée par un palier libre.');
+  if (read === null) warnings.push(tr('Une cible qui n’est pas une puissance (fréquence cardiaque, allure…) a été remplacée par un palier libre.'));
   if (cFrom !== undefined && cTo !== undefined) leaf.cadence = { from: cFrom, to: cTo };
   return leaf;
 }
 
 function expand(steps: unknown[], out: Leaf[], warnings: string[], depth = 0): void {
-  if (depth > 8) { warnings.push('Imbrication de répétitions trop profonde : séance tronquée.'); return; }
+  if (depth > 8) { warnings.push(tr('Imbrication de répétitions trop profonde : séance tronquée.')); return; }
   for (const step of steps) {
     if (!isRecord(step) || out.length >= MAX_STEPS) continue;
     if (Array.isArray(step.steps)) {
       const asked = Math.floor(num(step.reps) ?? 1);
-      if (asked > MAX_REPEAT) warnings.push(`Un groupe de ${asked} répétitions a été limité à ${MAX_REPEAT}.`);
+      if (asked > MAX_REPEAT) warnings.push(tr('Un groupe de {asked} répétitions a été limité à {MAX_REPEAT}.', { asked, MAX_REPEAT }));
       for (let i = 0; i < Math.min(Math.max(asked, 1), MAX_REPEAT); i += 1) expand(step.steps, out, warnings, depth + 1);
     } else {
       const leaf = toLeaf(step, warnings);
@@ -112,7 +113,7 @@ export function mapIntervalsWorkout(event: IntervalsRecord): MappedIntervalsWork
   }));
   const id = event.id;
   const day = text(event.start_date_local)?.slice(0, 10);
-  const workout: Workout = { name: text(event.name) ?? 'Séance intervals.icu', steps, messages: [], warnings };
+  const workout: Workout = { name: text(event.name) ?? tr('Séance intervals.icu'), steps, messages: [], warnings };
   return {
     workout,
     source: { provider: 'intervals', ...((typeof id === 'string' || typeof id === 'number') && String(id) ? { workoutKey: String(id) } : {}), ...(day ? { scheduledAt: day } : {}) },

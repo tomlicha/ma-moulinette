@@ -1,3 +1,4 @@
+import { tr } from '../../../shared/i18n/tr';
 import type {
   FinalSurgeClientOptions,
   FinalSurgeDateRange,
@@ -19,18 +20,18 @@ export class FinalSurgeHttpError extends Error {
 
 export class FinalSurgeAuthenticationError extends FinalSurgeHttpError {
   constructor() {
-    super('La session Final Surge a expiré ou n’est plus autorisée.', 401);
+    super(tr('La session Final Surge a expiré ou n’est plus autorisée.'), 401);
     this.name = 'FinalSurgeAuthenticationError';
   }
 }
 
 function assertIsoDate(value: string, field: string): void {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) {
-    throw new TypeError(`${field} doit être une date YYYY-MM-DD.`);
+    throw new TypeError(tr('{field} doit être une date YYYY-MM-DD.', { field }));
   }
   const parsed = new Date(`${value}T00:00:00Z`);
   if (Number.isNaN(parsed.getTime()) || parsed.toISOString().slice(0, 10) !== value) {
-    throw new TypeError(`${field} doit être une date YYYY-MM-DD valide.`);
+    throw new TypeError(tr('{field} doit être une date YYYY-MM-DD valide.', { field }));
   }
 }
 
@@ -104,7 +105,7 @@ export class FinalSurgeClient {
   async listWorkouts(range: FinalSurgeDateRange): Promise<FinalSurgeRecord[]> {
     assertIsoDate(range.startDate, 'startDate');
     assertIsoDate(range.endDate, 'endDate');
-    if (range.startDate > range.endDate) throw new RangeError('startDate doit précéder endDate.');
+    if (range.startDate > range.endDate) throw new RangeError(tr('startDate doit précéder endDate.'));
 
     const params = new URLSearchParams({
       scope: 'USER',
@@ -157,7 +158,7 @@ export class FinalSurgeClient {
       const limited = response.status === 429 || code === 429;
       const said = typeof payload?.error_description === 'string' ? payload.error_description : '';
       throw new FinalSurgeHttpError(
-        limited ? 'Final Surge limite les envois : réessaie plus tard.' : said || `Final Surge a répondu HTTP ${response.status}.`,
+        limited ? tr('Final Surge limite les envois : réessaie plus tard.') : said || tr('Final Surge a répondu HTTP {status}.', { status: response.status }),
         limited ? 429 : response.status,
       );
     }
@@ -179,19 +180,19 @@ export class FinalSurgeClient {
 
     if (response.status === 401) throw new FinalSurgeAuthenticationError();
     if (!response.ok) {
-      throw new FinalSurgeHttpError(`Final Surge a répondu HTTP ${response.status}.`, response.status);
+      throw new FinalSurgeHttpError(tr('Final Surge a répondu HTTP {status}.', { status: response.status }), response.status);
     }
 
     let payload: unknown;
     try {
       payload = await response.json();
     } catch {
-      throw new FinalSurgeHttpError('Réponse Final Surge non JSON.', response.status);
+      throw new FinalSurgeHttpError(tr('Réponse Final Surge non JSON.'), response.status);
     }
 
     const record = asRecord(payload);
     if (record?.success === false || record?.Success === false) {
-      const message = record.message ?? record.Message ?? 'Erreur retournée par Final Surge.';
+      const message = record.message ?? record.Message ?? tr('Erreur retournée par Final Surge.');
       throw new FinalSurgeHttpError(String(message), response.status);
     }
     return payload;

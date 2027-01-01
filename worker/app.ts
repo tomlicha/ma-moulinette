@@ -43,6 +43,7 @@ import { WORLDS } from '../src/domain/course/courses/worlds.ts';
 import { WORLD_PATH } from '../src/infra/net/world-client.ts';
 import type { AssetFetcher } from './assets-guard.ts';
 import { frontDoor, NEW_ORIGIN } from './front-door.ts';
+import { inRequestLanguage } from './language.ts';
 import { createD1AccountStore } from './account-store.ts';
 import { createD1FriendStore } from './friend-store.ts';
 import { createD1SyncStore } from './sync-store.ts';
@@ -123,78 +124,80 @@ function accountServices(env: Env, devLogin: boolean) {
   return { store, strava, accounts, intervals, nolio, garmin, erase, revocations };
 }
 
-export default {
-  async fetch(req: Request, env: Env, ctx: { waitUntil(work: Promise<unknown>): void }): Promise<Response> {
-    const url = new URL(req.url);
-    // Avant de construire les services de comptes : un fichier du site n'en a pas besoin.
-    const front = frontDoor(req, env.ASSETS, (visit) => createAccounts({ store: createD1AccountStore(env.DB) }).moveSession(visit, NEW_ORIGIN));
-    if (front) return front;
-    const { accounts, strava, intervals, nolio, garmin, erase, revocations } = accountServices(env, env.DEV_LOGIN === '1');
+async function answer(req: Request, env: Env, ctx: { waitUntil(work: Promise<unknown>): void }): Promise<Response> {
+  const url = new URL(req.url);
+  // Avant de construire les services de comptes : un fichier du site n'en a pas besoin.
+  const front = frontDoor(req, env.ASSETS, (visit) => createAccounts({ store: createD1AccountStore(env.DB) }).moveSession(visit, NEW_ORIGIN));
+  if (front) return front;
+  const { accounts, strava, intervals, nolio, garmin, erase, revocations } = accountServices(env, env.DEV_LOGIN === '1');
 
-    if (url.pathname === WORLD_PATH) {
-      if (req.headers.get('upgrade')?.toLowerCase() !== 'websocket') return new Response('websocket attendu', { status: 426 });
-      if (!accounts.sameOrigin(req)) return new Response('origine refusée', { status: 403 });
-      if (url.searchParams.get('v') !== String(PROTOCOL_VERSION) || url.searchParams.get('sig') !== String(SIGNATURE)) {
-        return refuse(CLOSE_OUTDATED, 'version');
-      }
-      const user = await accounts.resolveUser(req);
-      if (!user) return refuse(CLOSE_SIGNED_OUT, 'connexion requise');
-      if (!user.nameConfirmed) return refuse(CLOSE_NAME_PENDING, 'nom à valider');
-      // Le compte de démonstration n'entre pas dans la salle : personne ne le voit.
-      if (user.demo) return refuse(CLOSE_SIGNED_OUT, 'compte de démonstration');
-      const headers = new Headers(req.headers);
-      headers.set('x-mm-user-id', user.id);
-      headers.set('x-mm-user-name', encodeURIComponent(user.displayName));
-      const room = env.WORLD.get(env.WORLD.idFromName('col-des-erables'));
-      return room.fetch(new Request(req.url, { method: req.method, headers }));
+  if (url.pathname === WORLD_PATH) {
+    if (req.headers.get('upgrade')?.toLowerCase() !== 'websocket') return new Response('websocket attendu', { status: 426 });
+    if (!accounts.sameOrigin(req)) return new Response('origine refusée', { status: 403 });
+    if (url.searchParams.get('v') !== String(PROTOCOL_VERSION) || url.searchParams.get('sig') !== String(SIGNATURE)) {
+      return refuse(CLOSE_OUTDATED, 'version');
     }
+    const user = await accounts.resolveUser(req);
+    if (!user) return refuse(CLOSE_SIGNED_OUT, 'connexion requise');
+    if (!user.nameConfirmed) return refuse(CLOSE_NAME_PENDING, 'nom à valider');
+    // Le compte de démonstration n'entre pas dans la salle : personne ne le voit.
+    if (user.demo) return refuse(CLOSE_SIGNED_OUT, 'compte de démonstration');
+    const headers = new Headers(req.headers);
+    headers.set('x-mm-user-id', user.id);
+    headers.set('x-mm-user-name', encodeURIComponent(user.displayName));
+    const room = env.WORLD.get(env.WORLD.idFromName('col-des-erables'));
+    return room.fetch(new Request(req.url, { method: req.method, headers }));
+  }
 
-    const auth = await accounts.handle(req);
-    if (auth) return auth;
+  const auth = await accounts.handle(req);
+  if (auth) return auth;
 
-    const webhook = await createStravaWebhook({ secret: env.STRAVA_WEBHOOK_SECRET, revocations, defer: (work) => ctx.waitUntil(work) })(req);
-    if (webhook) return webhook;
+  const webhook = await createStravaWebhook({ secret: env.STRAVA_WEBHOOK_SECRET, revocations, defer: (work) => ctx.waitUntil(work) })(req);
+  if (webhook) return webhook;
 
-    const removal = await createAccountDeletion(accounts, erase)(req);
-    if (removal) return removal;
+  const removal = await createAccountDeletion(accounts, erase)(req);
+  if (removal) return removal;
 
-    const finalSurge = createFinalSurge(accounts, createD1FinalSurgeStore(env.DB), env.FINAL_SURGE_ENCRYPTION_KEY);
-    const finalSurgeResponse = await finalSurge(req);
-    if (finalSurgeResponse) return finalSurgeResponse;
+  const finalSurge = createFinalSurge(accounts, createD1FinalSurgeStore(env.DB), env.FINAL_SURGE_ENCRYPTION_KEY);
+  const finalSurgeResponse = await finalSurge(req);
+  if (finalSurgeResponse) return finalSurgeResponse;
 
-    const trainingPeaks = createTrainingPeaks(accounts, createD1TrainingPeaksStore(env.DB), env.TRAINING_PEAKS_ENCRYPTION_KEY);
-    const trainingPeaksResponse = await trainingPeaks(req);
-    if (trainingPeaksResponse) return trainingPeaksResponse;
+  const trainingPeaks = createTrainingPeaks(accounts, createD1TrainingPeaksStore(env.DB), env.TRAINING_PEAKS_ENCRYPTION_KEY);
+  const trainingPeaksResponse = await trainingPeaks(req);
+  if (trainingPeaksResponse) return trainingPeaksResponse;
 
-    const intervalsResponse = await intervals(req);
-    if (intervalsResponse) return intervalsResponse;
+  const intervalsResponse = await intervals(req);
+  if (intervalsResponse) return intervalsResponse;
 
-    const nolioResponse = await nolio(req);
-    if (nolioResponse) return nolioResponse;
+  const nolioResponse = await nolio(req);
+  if (nolioResponse) return nolioResponse;
 
-    const garminResponse = await garmin(req);
-    if (garminResponse) return garminResponse;
+  const garminResponse = await garmin(req);
+  if (garminResponse) return garminResponse;
 
-    const synced = await createSync(accounts, createD1SyncStore(env.DB))(req);
-    if (synced) return synced;
+  const synced = await createSync(accounts, createD1SyncStore(env.DB))(req);
+  if (synced) return synced;
 
-    const ridden = await createRides(accounts, createD1RideStore(env.DB))(req);
-    if (ridden) return ridden;
+  const ridden = await createRides(accounts, createD1RideStore(env.DB))(req);
+  if (ridden) return ridden;
 
-    const segments = await createSegments(accounts, createD1SegmentStore(env.DB))(req);
-    if (segments) return segments;
+  const segments = await createSegments(accounts, createD1SegmentStore(env.DB))(req);
+  if (segments) return segments;
 
-    const lastRide = await createLastRide(accounts, createD1LastRideStore(env.DB))(req);
-    if (lastRide) return lastRide;
+  const lastRide = await createLastRide(accounts, createD1LastRideStore(env.DB))(req);
+  if (lastRide) return lastRide;
 
-    const friends = await createFriends(accounts, createD1FriendStore(env.DB))(req);
-    if (friends) return friends;
+  const friends = await createFriends(accounts, createD1FriendStore(env.DB))(req);
+  if (friends) return friends;
 
-    const events = await createEvents(accounts, createD1EventStore(env.DB))(req);
-    if (events) return events;
+  const events = await createEvents(accounts, createD1EventStore(env.DB))(req);
+  if (events) return events;
 
-    return (await createUserStrava(accounts, strava)(req)) ?? new Response('not found', { status: 404 });
-  },
+  return (await createUserStrava(accounts, strava)(req)) ?? new Response('not found', { status: 404 });
+}
+
+export default {
+  fetch: (req: Request, env: Env, ctx: { waitUntil(work: Promise<unknown>): void }): Promise<Response> => inRequestLanguage(req, () => answer(req, env, ctx)),
 
   /** Passage de chaque nuit (déclencheur `crons` de wrangler.app.toml) : sessions expirées, accès Strava retirés. */
   async scheduled(_event: unknown, env: Env): Promise<void> {

@@ -3,6 +3,8 @@
 name = "ma-moulinette-ride"
 main = "worker/app.ts"
 compatibility_date = "2026-11-01"
+# `AsyncLocalStorage` : la langue de chaque requête (worker/language.ts).
+compatibility_flags = ["nodejs_als"]
 workers_dev = true
 preview_urls = true
 # Domaines de l'application (zone chez Cloudflare) : les enregistrements DNS et le certificat sont créés au déploiement.

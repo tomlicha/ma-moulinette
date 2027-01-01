@@ -5,6 +5,8 @@
  * Routes (sous `/api/integrations/nolio/`) : status, login, callback, disconnect, workouts, send, upload, webhook.
  * Spécification : docs/integrations/nolio.md.
  */
+import { homePath } from './home';
+import { tr } from '../shared/i18n/tr';
 import { NolioConversionError, toNolioWorkout } from '../domain/workout/nolio.ts';
 import { readWireWorkout } from '../domain/workout/wire.ts';
 import {
@@ -86,16 +88,16 @@ if (window.opener) {
   channel.onmessage = function (event) { if (event.data === message + ':ack') heard = true; };
   channel.postMessage(message);
   if (connected) setTimeout(function () {
-    if (!heard) return location.replace('/');
+    if (!heard) return location.replace('${homePath()}');
     window.close();
-    setTimeout(function () { document.querySelector('p').textContent = 'Nolio est connecté. Tu peux fermer cette fenêtre.'; }, 300);
+    setTimeout(function () { document.querySelector('p').textContent = ${JSON.stringify(tr('Nolio est connecté. Tu peux fermer cette fenêtre.'))}; }, 300);
   }, 800);
 }`;
 
 const closePage = (message: string, status: number, connected: boolean) =>
   new Response(
     `<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Nolio</title><body style="font:16px system-ui;padding:2rem">` +
-      `<p>${message}</p><p><a href="/">Revenir à l’application</a></p>` +
+      `<p>${message}</p><p><a href="${homePath()}">${tr('Revenir à l’application')}</a></p>` +
       `<script>${returnScript(connected ? 'nolio-connected' : 'nolio-failed', connected)}</script>`,
     { status, headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' } },
   );
@@ -149,11 +151,11 @@ export function createNolio(accounts: Accounts, store: NolioStore, cfg: NolioCon
     const res = await askToken({ grant_type: 'refresh_token', refresh_token: tokens.refreshToken });
     if (res.ok) {
       const next = tokensOf(await res.json() as TokenReply, tokens.refreshToken);
-      if (!next) throw new NolioHttpError('Réponse Nolio non reconnue', 502);
+      if (!next) throw new NolioHttpError(tr('Réponse Nolio non reconnue'), 502);
       await save(userId, next);
       return next;
     }
-    if (res.status !== 400 && res.status !== 401) throw new NolioHttpError(`Nolio a répondu HTTP ${res.status}`, res.status);
+    if (res.status !== 400 && res.status !== 401) throw new NolioHttpError(tr('Nolio a répondu HTTP {status}', { status: res.status }), res.status);
     // Une autre demande a pu renouveler le jeton entre-temps (le rafraîchissement peut ne servir qu'une fois).
     const stored = await load(userId);
     if (stored && stored.refreshToken !== tokens.refreshToken) return stored;
@@ -202,10 +204,10 @@ export function createNolio(accounts: Accounts, store: NolioStore, cfg: NolioCon
       response.headers.append('set-cookie', cookie(OAUTH_COOKIE, '', 0, ROOT));
       return response;
     };
-    if (!expected || !verifier || !safeEqual(url.searchParams.get('state') ?? '', expected)) return done('Connexion non terminée : la demande est expirée ou a été ouverte dans un autre navigateur. Reviens dans Ma Moulinette et recommence.', 400);
+    if (!expected || !verifier || !safeEqual(url.searchParams.get('state') ?? '', expected)) return done(tr('Connexion non terminée : la demande est expirée ou a été ouverte dans un autre navigateur. Reviens dans Ma Moulinette et recommence.'), 400);
     const code = url.searchParams.get('code');
-    if (url.searchParams.get('error') || !code) return done('Tu n’as pas autorisé Ma Moulinette à accéder à Nolio.', 400);
-    const failed = (status?: number) => done(`Connexion à Nolio impossible${status ? ` (code ${status})` : ''}. Réessaie dans un instant.`, 502);
+    if (url.searchParams.get('error') || !code) return done(tr('Tu n’as pas autorisé Ma Moulinette à accéder à Nolio.'), 400);
+    const failed = (status?: number) => done(tr('Connexion à Nolio impossible{n}. Réessaie dans un instant.', { n: status ? ` (code ${status})` : '' }), 502);
     try {
       const res = await askToken({ grant_type: 'authorization_code', code, redirect_uri: redirectUri(req), code_verifier: verifier });
       if (!res.ok) return failed(res.status);
@@ -216,7 +218,7 @@ export function createNolio(accounts: Accounts, store: NolioStore, cfg: NolioCon
       const granted = typeof reply.scope === 'string' ? reply.scope.split(/[ ,]+/) : undefined;
       if (granted && !SCOPES.every((s) => granted.includes(s))) {
         await revoke(tokens.accessToken).catch(() => undefined);
-        return done('Nolio n’a pas accordé à Ma Moulinette le calendrier et les sorties : la connexion est abandonnée.', 400);
+        return done(tr('Nolio n’a pas accordé à Ma Moulinette le calendrier et les sorties : la connexion est abandonnée.'), 400);
       }
       // Sans son identifiant chez Nolio, on ne saurait pas effacer ses données quand il retire l'accès : on abandonne.
       let nolioUserId: string;
@@ -230,7 +232,7 @@ export function createNolio(accounts: Accounts, store: NolioStore, cfg: NolioCon
     } catch {
       return failed();
     }
-    return done('Nolio est connecté. Cette fenêtre va se fermer.', 200, true);
+    return done(tr('Nolio est connecté. Cette fenêtre va se fermer.'), 200, true);
   }
 
   /** L'accès est oublié chez nous quoi que Nolio réponde ; lève s'il n'a pas été prévenu. */
@@ -264,13 +266,13 @@ export function createNolio(accounts: Accounts, store: NolioStore, cfg: NolioCon
     const diagnostics: WorkoutDiagnostic[] = [];
     let details = 0;
     for (const row of rows) {
-      const name = typeof row.name === 'string' && row.name.trim() ? row.name.trim() : 'Séance sans nom';
+      const name = typeof row.name === 'string' && row.name.trim() ? row.name.trim() : tr('Séance sans nom');
       const workoutKey = typeof row.id === 'string' && row.id ? row.id : undefined;
       const scheduledDate = typeof row.date_start === 'string' ? row.date_start.slice(0, 10) : undefined;
       const where = { name, ...(workoutKey ? { workoutKey } : {}), ...(scheduledDate ? { scheduledDate } : {}) };
       const reject = (reason: string, stepCount = 0) => diagnostics.push({ ...where, status: 'rejected', reason, stepCount });
       if (!workoutKey) {
-        errors.push('Une séance sans identifiant a été ignorée.');
+        errors.push(tr('Une séance sans identifiant a été ignorée.'));
         diagnostics.push({ ...where, status: 'error', reason: 'missing-workout-key', stepCount: 0 });
         continue;
       }
@@ -287,7 +289,7 @@ export function createNolio(accounts: Accounts, store: NolioStore, cfg: NolioCon
       } catch (error) {
         // Accès perdu ou quota atteint : inutile d'insister séance par séance.
         if (error instanceof NolioAuthenticationError || (error instanceof NolioHttpError && error.status === 429)) throw error;
-        errors.push('Une séance n’a pas pu être lue.');
+        errors.push(tr('Une séance n’a pas pu être lue.'));
         diagnostics.push({ ...where, status: 'error', reason: 'mapping-failed', stepCount: 0 });
       }
     }
@@ -300,7 +302,7 @@ export function createNolio(accounts: Accounts, store: NolioStore, cfg: NolioCon
 
   async function send(input: { date: string; name: string; description?: string; workout: unknown[]; notes: string[] }, client: NolioClient): Promise<Response> {
     const candidates = sendSports(await client.sports());
-    let refused: unknown = new NolioHttpError('Aucun sport vélo chez Nolio', 422);
+    let refused: unknown = new NolioHttpError(tr('Aucun sport vélo chez Nolio'), 422);
     // Nolio refuse un sport désactivé sur le profil : on passe au suivant (quatre essais au plus).
     for (const sport of candidates.slice(0, 4)) {
       try {
@@ -327,7 +329,7 @@ export function createNolio(accounts: Accounts, store: NolioStore, cfg: NolioCon
       const fit = new Uint8Array(await req.arrayBuffer());
       if (!fit.length) return json({ error: 'empty' }, 400);
       if (fit.length > MAX_FIT_BYTES) return json({ error: 'too_large' }, 413);
-      const name = (url.searchParams.get('name') ?? '').slice(0, 120) || 'Sortie Ma Moulinette';
+      const name = (url.searchParams.get('name') ?? '').slice(0, 120) || tr('Sortie Ma Moulinette');
       const externalId = (url.searchParams.get('externalId') ?? '').slice(0, 80) || `mamoulinette-${now()}`;
       return (client) => upload(userId, { fit, name, externalId }, client);
     }
@@ -343,7 +345,7 @@ export function createNolio(accounts: Accounts, store: NolioStore, cfg: NolioCon
     if (!validDate(date)) return json({ error: 'invalid_date' }, 400);
     let converted: ReturnType<typeof toNolioWorkout>;
     try { converted = toNolioWorkout(workout); }
-    catch (e) { return json({ error: 'cannot_convert', message: e instanceof NolioConversionError ? e.message : 'Séance non convertible.' }, 422); }
+    catch (e) { return json({ error: 'cannot_convert', message: e instanceof NolioConversionError ? e.message : tr('Séance non convertible.') }, 422); }
     return (client) => send({ date, name: workout.name, description: workout.description, workout: converted.workout, notes: converted.notes }, client);
   }
 
@@ -356,7 +358,7 @@ export function createNolio(accounts: Accounts, store: NolioStore, cfg: NolioCon
     const user = await accounts.userOf(req);
     const route = url.pathname.slice(ROOT.length);
     // Pages ouvertes par le navigateur : un visiteur sans session y lit une phrase, pas du JSON.
-    if (!user && (route === 'login' || route === 'callback') && req.method === 'GET') return closePage('Ta session Ma Moulinette a expiré : reconnecte-toi, puis recommence.', 401, false);
+    if (!user && (route === 'login' || route === 'callback') && req.method === 'GET') return closePage(tr('Ta session Ma Moulinette a expiré : reconnecte-toi, puis recommence.'), 401, false);
     if (!user) return json({ error: 'not_signed_in' }, 401);
 
     if (route === 'status' && req.method === 'GET') {
