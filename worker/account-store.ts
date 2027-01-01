@@ -1,5 +1,6 @@
 import type { Tokens } from '../src/infra/export/strava/api.ts';
 import type { AccountStore, FigureHint, Provider, User } from '../src/server/accounts.ts';
+import { seal, unseal } from '../src/server/credential-vault.ts';
 import type { D1Database } from './d1-store.ts';
 
 interface UserRow {
@@ -20,8 +21,23 @@ const toUser = (r: UserRow): User => ({ id: r.id, displayName: r.display_name, n
 
 const USER_COLUMNS = "u.id, u.display_name, u.name_confirmed, u.dev, u.pieces, EXISTS (SELECT 1 FROM identities d WHERE d.user_id = u.id AND d.provider = 'demo') AS demo";
 
-/** Comptes dans D1 (migration 0003). */
-export function createD1AccountStore(db: D1Database): AccountStore & { purgeSessions(now: number): Promise<void> } {
+const SECRET_NAME = 'STRAVA_ENCRYPTION_KEY';
+/** Le début d'une ligne chiffrée par le coffre (`{"iv":…,"data":…}`) ; le reste est en clair, écrit avant la clé. */
+const SEALED = '{"iv":';
+
+export interface D1AccountStore extends AccountStore {
+  purgeSessions(now: number): Promise<void>;
+  /** Chiffre les jetons Strava restés en clair (au plus `limit`) et rend leur nombre ; sans clé, rien. */
+  sealStravaTokens(limit: number): Promise<number>;
+}
+
+/**
+ * Comptes dans D1 (migration 0003). `tokenSecret` (secret STRAVA_ENCRYPTION_KEY du Worker) chiffre les jetons Strava ;
+ * sans lui (Worker local, aperçus), ils restent en clair. Une ligne chiffrée qu'on ne peut plus ouvrir lève une erreur
+ * au lieu de passer pour absente : le passage de nuit prendrait sinon le compte pour retiré et l'effacerait.
+ */
+export function createD1AccountStore(db: D1Database, opts: { tokenSecret?: string | undefined } = {}): D1AccountStore {
+  const { tokenSecret } = opts;
   const first = async <T>(sql: string, ...values: unknown[]) => (await db.prepare(sql).bind(...values).all<T>()).results[0];
   const GIFTS_SQL = "SELECT id, meet_pieces FROM users WHERE meet_pieces != ''";
   const toUserWithGifts = (r: UserRow | undefined, gifts: GiftRow[]): User | undefined =>
@@ -80,16 +96,37 @@ export function createD1AccountStore(db: D1Database): AccountStore & { purgeSess
       await db.prepare('DELETE FROM users WHERE id = ?').bind(userId).run();
     },
     async saveStravaTokens(userId, tokens: Tokens | undefined) {
-      if (!tokens) await db.prepare('DELETE FROM user_strava_tokens WHERE user_id = ?').bind(userId).run();
-      else
-        await db
-          .prepare('INSERT INTO user_strava_tokens (user_id, body) VALUES (?, ?) ON CONFLICT (user_id) DO UPDATE SET body = excluded.body')
-          .bind(userId, JSON.stringify(tokens))
-          .run();
+      if (!tokens) {
+        await db.prepare('DELETE FROM user_strava_tokens WHERE user_id = ?').bind(userId).run();
+        return;
+      }
+      const plain = JSON.stringify(tokens);
+      await db
+        .prepare('INSERT INTO user_strava_tokens (user_id, body) VALUES (?, ?) ON CONFLICT (user_id) DO UPDATE SET body = excluded.body')
+        .bind(userId, tokenSecret ? await seal(plain, tokenSecret, SECRET_NAME) : plain)
+        .run();
     },
     async loadStravaTokens(userId) {
       const r = await first<{ body: string }>('SELECT body FROM user_strava_tokens WHERE user_id = ?', userId);
-      return r ? (JSON.parse(r.body) as Tokens) : undefined;
+      if (!r) return undefined;
+      if (!r.body.startsWith(SEALED)) return JSON.parse(r.body) as Tokens;
+      if (!tokenSecret) throw new Error(`${SECRET_NAME} absent : les jetons Strava sont chiffrés.`);
+      return JSON.parse(await unseal(r.body, tokenSecret, SECRET_NAME)) as Tokens;
+    },
+    async sealStravaTokens(limit) {
+      if (!tokenSecret) return 0;
+      const { results } = await db
+        .prepare('SELECT user_id, body FROM user_strava_tokens WHERE substr(body, 1, ?) != ? LIMIT ?')
+        .bind(SEALED.length, SEALED, limit)
+        .all<{ user_id: string; body: string }>();
+      for (const { user_id, body } of results) {
+        // `AND body = ?` : des jetons rafraîchis entre-temps ne sont pas écrasés par les anciens.
+        await db
+          .prepare('UPDATE user_strava_tokens SET body = ? WHERE user_id = ? AND body = ?')
+          .bind(await seal(body, tokenSecret, SECRET_NAME), user_id, body)
+          .run();
+      }
+      return results.length;
     },
     async figureHint(userId) {
       return (await first<{ figure_hint: FigureHint | null }>('SELECT figure_hint FROM users WHERE id = ?', userId))?.figure_hint ?? null;
