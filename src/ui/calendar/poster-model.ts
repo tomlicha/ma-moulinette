@@ -1,4 +1,4 @@
-import { language, locale } from '../../shared/i18n/tr';
+import { language, locale, tr } from '../../shared/i18n/tr';
 import { localDay } from '../../domain/workout/plan-return';
 import type { GroupEvent } from '../../infra/net/events-protocol';
 import { durationText } from '../online/online-model';
@@ -20,7 +20,7 @@ export function sharePoster(e: GroupEvent, courseName: string): SharePoster {
   return {
     title: e.workout.name,
     when: `${date.charAt(0).toUpperCase()}${date.slice(1)} · ${timeText(e.startAt)}`,
-    details: { info: `${courseName} · ${durationText(e.durationS)}`, by: `Organisée par ${e.name}` },
+    details: { info: `${courseName} · ${durationText(e.durationS)}`, by: tr('Organisée par {name}', { name: e.name }) },
     fileName: `ma-moulinette-${localDay(e.startAt)}.png`,
   };
 }

@@ -1,4 +1,5 @@
 ﻿import { regionToWorld, type CourseDef, type EdgeDef, type Landmark, type NodeDef, type RealRegion } from '../network';
+import { tr } from '../../../shared/i18n/tr';
 import { ALPE_ALTITUDES, ALPE_PLAN_X, ALPE_PLAN_Z, undelta } from './alpe-dhuez-data';
 import { REAL_LANDMARKS } from './landmarks-data';
 import { placeLandmarks } from './real-landmarks';
@@ -107,9 +108,9 @@ export const ALPE_COURSE: CourseDef = {
   id: 'alpe-dhuez',
   name: 'Alpe d’Huez',
   emoji: '🏔️',
-  description: 'La vraie montée : 15 km et 21 virages du Bourg-d’Oisans à la station, puis la descente ou le téléphérique.',
-  tagline: 'Oisans · Été',
-  credit: 'Tracé © les contributeurs d’OpenStreetMap (ODbL) · relief IGN (Licence Ouverte).',
+  description: tr('La vraie montée : 15 km et 21 virages du Bourg-d’Oisans à la station, puis la descente ou le téléphérique.'),
+  tagline: tr('Oisans · Été'),
+  credit: tr('Tracé © les contributeurs d’OpenStreetMap (ODbL) · relief IGN (Licence Ouverte).'),
   guide: [D211_ID],
   back: true,
 };

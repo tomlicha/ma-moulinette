@@ -1,4 +1,5 @@
 /** Le calendrier, une fois chargé : les rendez-vous, le panneau « À venir » et la salle ouverte signalée à l'accueil (composition/calendar.ts). */
+import { tr } from '../shared/i18n/tr';
 import { EventsBook } from '../app/events-book';
 import { InviteFlow, type Guest } from '../app/invite-flow';
 import type { WallEntry } from '../app/ride-wall';
@@ -63,7 +64,7 @@ export function createCalendarKit(w: Wiring, changed: () => void): CalendarKit {
 
   const panel = setupCalendarPanel($<HTMLDialogElement>('calendar-panel'), {
     ride: (s) => {
-      if (w.workoutSession.running) return panel.notice('Une séance est déjà en cours.');
+      if (w.workoutSession.running) return panel.notice(tr('Une séance est déjà en cours.'));
       panel.close();
       w.devicesView.chooseSport(s.sport === 'run' ? 'run' : 'bike');
       w.pickWorkout(`lib:${s.id}`);
@@ -191,10 +192,10 @@ export function createCalendarKit(w: Wiring, changed: () => void): CalendarKit {
   };
 
   function enterBlock(startAt: number, freeRide?: true): string {
-    if (!w.trainerCtl.connected) return 'Connecte ton home trainer pour rouler avec d’autres.';
-    if (!freeRide && !w.trainerCtl.canErg) return 'Une séance de groupe pilote ton trainer en ERG : il doit savoir le faire.';
-    if (startAt <= Date.now() && (w.rideSession.active || w.runActive())) return 'Une sortie est en cours : termine-la avant de rejoindre la séance.';
-    if (w.world.status !== 'online') return 'Pas encore relié à la salle : réessaie dans un instant.';
+    if (!w.trainerCtl.connected) return tr('Connecte ton home trainer pour rouler avec d’autres.');
+    if (!freeRide && !w.trainerCtl.canErg) return tr('Une séance de groupe pilote ton trainer en ERG : il doit savoir le faire.');
+    if (startAt <= Date.now() && (w.rideSession.active || w.runActive())) return tr('Une sortie est en cours : termine-la avant de rejoindre la séance.');
+    if (w.world.status !== 'online') return tr('Pas encore relié à la salle : réessaie dans un instant.');
     return '';
   }
 
@@ -227,7 +228,7 @@ export function createCalendarKit(w: Wiring, changed: () => void): CalendarKit {
   function saveIcs(id: string): void {
     const e = eventOf(id);
     if (!e) return;
-    const ics = icsOf({ id: e.id, title: `Séance de groupe : ${e.workout.name}`, location: `${courseName(e.courseId)} · Ma Moulinette`, startAt: e.startAt, durationS: e.durationS, now: Date.now() });
+    const ics = icsOf({ id: e.id, title: tr('Séance de groupe : {name}', { name: e.workout.name }), location: `${courseName(e.courseId)} · Ma Moulinette`, startAt: e.startAt, durationS: e.durationS, now: Date.now() });
     const url = URL.createObjectURL(new Blob([ics], { type: 'text/calendar;charset=utf-8' }));
     Object.assign(document.createElement('a'), { href: url, download: 'ma-moulinette.ics' }).click();
     setTimeout(() => URL.revokeObjectURL(url), 60_000);
@@ -264,7 +265,7 @@ export function createCalendarKit(w: Wiring, changed: () => void): CalendarKit {
       now,
       today: localDay(now),
       courseName,
-      note: book.status === 'signed-out' ? 'Connecte-toi avec Strava pour programmer des séances de groupe et voir celles des autres.' : book.status === 'name' ? failureText('name') : '',
+      note: book.status === 'signed-out' ? tr('Connecte-toi avec Strava pour programmer des séances de groupe et voir celles des autres.') : book.status === 'name' ? failureText('name') : '',
       canPlan: book.canPlan,
     });
   }

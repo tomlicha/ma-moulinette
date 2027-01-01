@@ -1,3 +1,4 @@
+import { tr } from '../../../shared/i18n/tr';
 import { FLAT_END_M, regionToWorld, type CourseDef, type EdgeDef, type Landmark, type NodeDef, type RealRegion } from '../network';
 import { smoothAltitudes } from './alpe-dhuez';
 import { undelta } from './alpe-dhuez-data';
@@ -91,11 +92,11 @@ const start = (r: Road) => r.plan[0]!;
 const end = (r: Road) => r.plan[r.plan.length - 1]!;
 
 export const MONTREAL_NODES: NodeDef[] = [
-  node('montreal-arrivee', 'Ligne d’arrivée', start(R.parc), mean(first(R.parc), first(R.parcBas))),
+  node('montreal-arrivee', tr('Ligne d’arrivée'), start(R.parc), mean(first(R.parc), first(R.parcBas))),
   node('montreal-camillien', 'Côte Camillien-Houde', start(R.camillien), mean(last(R.parc), first(R.camillien), last(R.pagnuelo))),
   node('montreal-cote-des-neiges', 'Côte-des-Neiges', start(R.polytechnique), mean(last(R.camillien), first(R.polytechnique))),
   node('montreal-montpetit', 'Université de Montréal', start(R.pagnuelo), mean(last(R.polytechnique), first(R.pagnuelo))),
-  node('montreal-demi-tour', 'Avenue du Parc, demi-tour', end(R.parcBas), last(R.parcBas), ID.parcBas),
+  node('montreal-demi-tour', tr('Avenue du Parc, demi-tour'), end(R.parcBas), last(R.parcBas), ID.parcBas),
 ];
 const nodeAlt = (id: string) => MONTREAL_NODES.find((n) => n.id === id)!.altitude + MONTREAL_DATUM_M;
 
@@ -168,10 +169,10 @@ export const MONTREAL_COURSE: CourseDef = {
   name: 'GP de Montréal',
   emoji: '🏙️',
   description:
-    'Le circuit du Grand Prix Cycliste de Montréal autour du mont Royal : la côte Camillien-Houde, la Polytechnique, l’avenue Pagnuelo et l’arrivée en montée sur l’avenue du Parc. 12,6 km par tour.',
-  tagline: 'Mont Royal · Fin d’été',
-  winterTagline: 'Mont Royal · Hiver',
-  credit: 'Tracé © les contributeurs d’OpenStreetMap (ODbL) · relief Ressources naturelles Canada (Licence du gouvernement ouvert – Canada).',
+    tr('Le circuit du Grand Prix Cycliste de Montréal autour du mont Royal : la côte Camillien-Houde, la Polytechnique, l’avenue Pagnuelo et l’arrivée en montée sur l’avenue du Parc. 12,6 km par tour.'),
+  tagline: tr('Mont Royal · Fin d’été'),
+  winterTagline: tr('Mont Royal · Hiver'),
+  credit: tr('Tracé © les contributeurs d’OpenStreetMap (ODbL) · relief Ressources naturelles Canada (Licence du gouvernement ouvert – Canada).'),
   guide: [ID.parc, ID.camillien, ID.polytechnique, ID.pagnuelo, `-${ID.parc}`, ID.parcBas, `-${ID.parcBas}`],
 };
 

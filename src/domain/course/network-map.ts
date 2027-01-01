@@ -1,4 +1,4 @@
-import { locale } from '../../shared/i18n/tr';
+import { locale, tr } from '../../shared/i18n/tr';
 import { LabelPlacer, type LabelSpot } from './map-labels';
 import type { CourseDef, CourseLeg, Edge, Landmark, NodeDef, RoadNetwork, SiteModel } from './network';
 
@@ -347,7 +347,7 @@ export function renderCourseProfile(all: RoadNetwork, courseId: string, width = 
   const svg =
     `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${width} ${height}" width="${width}" height="${height}" font-family="${esc(FONT)}">` +
     `<text x="0" y="16" font-size="${n1(14 * fontScale)}" fill="${COLORS.muted}">${esc(
-      `${fr(g.lengthM / 1000)} km · +${fr(Math.round(g.climbM / 10) * 10, 0)} m de montée · pente max ${fr(g.maxGradePct)} %`,
+      tr('{km} km · +{climb} m de montée · pente max {grade} %', { km: fr(g.lengthM / 1000), climb: fr(Math.round(g.climbM / 10) * 10, 0), grade: fr(g.maxGradePct) }),
     )}</text>` +
     profileChart(g, range, 0, 32, width, PH, fontScale, network.landmarks) +
     '</svg>';
@@ -595,7 +595,7 @@ export function renderNetworkMap(all: RoadNetwork, opts: MapOptions = {}): Netwo
   for (const v of network.velodromes) {
     const q = to(v.def.x, v.def.z);
     const k = thin ? 1.7 : fs > 1 ? 1.25 * fs : 1;
-    const w = Math.max(36 * k, textWidth(`piste de 500 m · ${Math.round(v.def.altitude)} m`, T(13), 0.56) / 2);
+    const w = Math.max(36 * k, textWidth(tr('piste de 500 m · {altitude} m', { altitude: Math.round(v.def.altitude) }), T(13), 0.56) / 2);
     placer.block({ x0: q.x - w, y0: q.y - 22 * k, x1: q.x + w, y1: q.y + 30 * k + 34 * fs });
   }
   for (const e of lifts.filter((e) => !e.def.lift!.cable)) {
@@ -688,7 +688,7 @@ export function renderNetworkMap(all: RoadNetwork, opts: MapOptions = {}): Netwo
     if (labels !== 'none') {
       const y = q.y + 30 * k + 14 * fs;
       out.push(label(q.x, y, v.def.name, { size: T(16), weight: 800, anchor: 'middle' }));
-      out.push(label(q.x, y + 16 * fs, `piste de 500 m · ${Math.round(v.def.altitude)} m`, { size: T(13), weight: 500, fill: COLORS.muted, anchor: 'middle' }));
+      out.push(label(q.x, y + 16 * fs, tr('piste de 500 m · {altitude} m', { altitude: Math.round(v.def.altitude) }), { size: T(13), weight: 500, fill: COLORS.muted, anchor: 'middle' }));
     }
   }
 

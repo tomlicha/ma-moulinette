@@ -2,11 +2,12 @@
  * La balade de groupe (docs/design/groupe.md) : une sortie libre à plusieurs. Elle voyage comme une séance d'un seul bloc
  * libre marqué `freeRide`, de sorte que le rendez-vous, la salle et la salle d'attente la portent sans rien de plus.
  */
+import { tr } from '../../shared/i18n/tr';
 import type { Workout } from '../workout/model';
 
 /** Les durées proposées à la création, en s. */
 export const BALADE_DURATIONS_S = [1800, 3600, 5400, 7200] as const;
-export const BALADE_NAME = 'Balade libre';
+export const BALADE_NAME = tr('Balade libre');
 
 /** La valeur d'une balade dans la liste « Séance ». */
 export const baladeValue = (durationS: number) => `balade:${durationS}`;

@@ -1,3 +1,4 @@
+import { tr } from '../../shared/i18n/tr';
 import './wall.css';
 import { ICON_CLOSE } from '../whatsnew/whats-new-art';
 
@@ -56,18 +57,18 @@ export class WallView {
     host.hidden = true;
     for (const b of [this.title, this.closer, ...this.posters, ...this.arrows]) b.type = 'button';
     const word = make('b', 'wall-word');
-    word.textContent = 'Sorties';
+    word.textContent = tr('Sorties');
     this.title.append(word, this.subtitle);
-    this.title.setAttribute('aria-label', 'Sorties : voir tous les coureurs en ligne');
+    this.title.setAttribute('aria-label', tr('Sorties : voir tous les coureurs en ligne'));
     this.title.addEventListener('click', () => actions.everyone());
     this.closer.innerHTML = ICON_CLOSE;
-    this.closer.setAttribute('aria-label', 'Fermer le mur des sorties');
+    this.closer.setAttribute('aria-label', tr('Fermer le mur des sorties'));
     this.closer.addEventListener('click', () => actions.close());
     this.posters.forEach((b, i) => b.addEventListener('click', () => this.touch(i)));
     this.arrows.forEach((b, i) => {
       b.dataset.dir = i ? '1' : '-1';
       b.textContent = i ? '›' : '‹';
-      b.setAttribute('aria-label', i ? 'Sorties suivantes' : 'Sorties précédentes');
+      b.setAttribute('aria-label', i ? tr('Sorties suivantes') : tr('Sorties précédentes'));
       b.addEventListener('click', () => actions.step(i ? 1 : -1));
     });
     host.replaceChildren(this.title, this.closer, ...this.posters, ...this.arrows);
@@ -91,7 +92,7 @@ export class WallView {
       b.hidden = !p;
       if (!p) return;
       const ride = 'id' in p;
-      b.setAttribute('aria-label', ride ? p.label : 'preview' in p ? p.preview : 'Proposer une sortie');
+      b.setAttribute('aria-label', ride ? p.label : 'preview' in p ? p.preview : tr('Proposer une sortie'));
       b.dataset.kind = ride ? 'ride' : 'preview' in p ? 'preview' : 'propose';
       // L'aperçu se regarde : il ne se touche pas.
       b.tabIndex = 'preview' in p ? -1 : 0;
