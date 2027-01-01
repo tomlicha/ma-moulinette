@@ -1,3 +1,4 @@
+import { tr } from '../../shared/i18n/tr';
 import type { Recording, Sample } from '../../infra/export/recorder';
 import type { StravaOutcome, StravaReadiness } from '../../app/ride-export';
 import { targetWatts, type Workout } from '../../domain/workout/model';
@@ -56,7 +57,7 @@ export function showRecapDemo(host: HTMLElement, mode: string, workout: Workout,
   });
   recap.show({
     summary: run ? summarizeRun(rec, { thresholdPaceSPerKm: 300 }) : summarize(rec, { ftpW, ...(free ? {} : { workout }) }),
-    eyebrow: run ? 'Course terminée' : free ? 'Sortie terminée' : 'Séance terminée',
+    eyebrow: run ? tr('Course terminée') : free ? tr('Sortie terminée') : tr('Séance terminée'),
     title: free ? place : workout.name,
     place,
     startMs: rec.startMs,

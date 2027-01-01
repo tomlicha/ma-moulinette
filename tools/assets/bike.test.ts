@@ -1,7 +1,7 @@
 import { Ray, Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
 import { REGION } from '../../src/render/core/asset-contract.ts';
-import { BIKE_FIT, bakeBikeAo, calipers, cassette, crankset, frame, pedal, wheel } from './bike.ts';
+import { BIKE_FIT, bakeBikeAo, calipers, cassette, crankset, frame, pedal, rotor, wheel } from './bike.ts';
 import { sectionRadius } from './bike-monocoque.ts';
 import { MeshBuilder } from './mesh.ts';
 
@@ -85,6 +85,79 @@ describe('vélo : cotes d’un vrai vélo de route', () => {
     }
   });
 
+  it('cassette vue de la roue : le grand pignon est une couronne sur une araignée, ses fenêtres montrent les suivants', () => {
+    const b = new MeshBuilder();
+    cassette(b);
+    const face = Math.max(...vertices(b).map((v) => v.x));
+    // Enfoncement de la première face vue à `r` de l'axe, tout autour, en regardant depuis la roue (faces tournées vers nous).
+    const depths = (r: number) =>
+      Array.from({ length: 180 }, (_, i) => {
+        const a = ((i + 0.5) / 180) * Math.PI * 2;
+        const ray = new Ray(new Vector3(face + 0.01, r * Math.cos(a), r * Math.sin(a)), new Vector3(-1, 0, 0));
+        let nearest = Infinity;
+        for (let t = 0; t < b.indices.length; t += 3) {
+          const [p, q, s] = [0, 1, 2].map((k) => vertex(b, b.indices[t + k]!)) as [Vector3, Vector3, Vector3];
+          const hit = ray.intersectTriangle(p, q, s, true, new Vector3());
+          if (hit) nearest = Math.min(nearest, face - hit.x);
+        }
+        return nearest;
+      });
+    const windows = depths(0.04);
+    expect(windows.every(Number.isFinite), 'jamais à travers').toBe(true);
+    expect(windows.filter((d) => d < 0.001).length, 'les branches').toBeGreaterThan(25);
+    expect(windows.filter((d) => d > 0.005).length, 'les fenêtres').toBeGreaterThan(70);
+    expect(Math.max(...depths(0.064)), 'la couronne fait le tour').toBeLessThan(0.001);
+  });
+
+  /** La première face vue depuis le côté `side` en visant le point (y, z) : sa zone, ou rien si on voit à travers. */
+  const seen = (m: MeshBuilder, side: 1 | -1, y: number, z: number): number | undefined => {
+    const ray = new Ray(new Vector3(side * 0.3, y, z), new Vector3(-side, 0, 0));
+    let nearest = Infinity;
+    let region: number | undefined;
+    for (let t = 0; t < m.indices.length; t += 3) {
+      const [p, q, s] = [0, 1, 2].map((k) => vertex(m, m.indices[t + k]!)) as [Vector3, Vector3, Vector3];
+      const hit = ray.intersectTriangle(p, q, s, true, new Vector3());
+      if (hit && hit.distanceTo(ray.origin) < nearest) [nearest, region] = [hit.distanceTo(ray.origin), m.regions[m.indices[t]!]];
+    }
+    return region;
+  };
+  const around = (m: MeshBuilder, side: 1 | -1, r: number) =>
+    Array.from({ length: 180 }, (_, i) => {
+      const a = ((i + 0.5) / 180) * Math.PI * 2;
+      return seen(m, side, r * Math.cos(a), r * Math.sin(a));
+    });
+
+  it('disque de 160 mm en deux pièces : une piste d’acier clair sur une araignée noire ajourée', () => {
+    const b = new MeshBuilder();
+    rotor(b, false);
+    expect(Math.max(...vertices(b).map(radius))).toBeCloseTo(0.08, 3);
+    for (const side of [1, -1] as const) {
+      const track = around(b, side, 0.0775);
+      expect(track.filter((r) => r === REGION.chrome).length, 'piste claire tout autour').toBe(180);
+      const slots = around(b, side, 0.073).filter((r) => r === REGION.carbon).length;
+      expect(slots, 'lumières').toBeGreaterThan(30);
+      expect(slots).toBeLessThan(120);
+      const arms = around(b, side, 0.045);
+      expect(arms.filter((r) => r === REGION.carbon).length, 'branches').toBeGreaterThan(20);
+      expect(arms.filter((r) => r === undefined).length, 'jours entre les branches').toBeGreaterThan(90);
+    }
+    expect(b.triangleCount).toBeLessThan(1_200);
+  });
+
+  it('étrier en deux demi-coques qui enjambent le disque sans le traverser, vis apparentes', () => {
+    const b = new MeshBuilder();
+    calipers(b);
+    for (const [axle, rotorX] of [[FRONT_AXLE, 0.038], [REAR_AXLE, 0.055]] as const) {
+      const near = b.indices
+        .map((i) => ({ v: vertex(b, i), region: b.regions[i] }))
+        .filter(({ v }) => radius(v.clone().sub(axle)) < 0.105);
+      const inRotor = near.filter(({ v }) => radius(v.clone().sub(axle)) < 0.0805 && Math.abs(v.x - rotorX) < 0.0015);
+      expect(inRotor, 'rien dans le passage du disque').toEqual([]);
+      for (const side of [1, -1]) expect(near.some(({ v }) => side * (v.x - rotorX) > 0.009), 'une demi-coque de chaque côté').toBe(true);
+      expect(near.some(({ v, region }) => region === REGION.chrome && v.x - rotorX > 0.012), 'vis sur la face visible').toBe(true);
+    }
+  });
+
   it('un étrier à chaque disque', () => {
     const all = vertices(built);
     for (const [axle, rotorX] of [[FRONT_AXLE, 0.038], [REAR_AXLE, 0.055]] as const) {
@@ -103,8 +176,9 @@ describe('vélo : cotes d’un vrai vélo de route', () => {
       const ray = new Ray(p, new Vector3(1, 0.0013, 0.0007).normalize());
       return fork.filter(([a, b, c]) => ray.intersectTriangle(a, b, c, false, new Vector3())).length % 2 === 1;
     };
-    // Côté fourreau, plus loin du plan des roues que le corps de l'étrier (38 mm ± 12).
-    const end = vertices(strut).filter((v) => v.z > 0 && v.x > 0.051);
+    // La pièce qui va au fourreau, et son bout de ce côté : au-delà du corps de l'étrier.
+    const mount = new Vector3(0.057, FRONT_AXLE.y + 0.064, FRONT_AXLE.z - 0.036);
+    const end = shellNear(strut, mount).flat().filter((v) => v.distanceTo(mount) < 0.0085);
     expect(end.length, 'bout de la patte').toBeGreaterThan(8);
     expect(end.filter((v) => !inside(v))).toEqual([]);
   });
@@ -119,7 +193,7 @@ describe('vélo : cotes d’un vrai vélo de route', () => {
     const meshes = { frame: built, front: wheel(false), rear: wheel(true), cranks: crankset() };
     bakeBikeAo(meshes);
     for (const m of [meshes.frame, meshes.rear]) {
-      const metal = m.ao.filter((_, i) => m.regions[i] === REGION.chain || m.regions[i] === REGION.steel);
+      const metal = m.ao.filter((_, i) => m.regions[i] === REGION.chain || m.regions[i] === REGION.chrome);
       expect(metal.length).toBeGreaterThan(100);
       expect(Math.min(...metal)).toBeGreaterThanOrEqual(0.8);
     }

@@ -1,3 +1,4 @@
+import { tr } from '../shared/i18n/tr';
 import { WorkoutAveragePower } from '../app/workout-average-power';
 import { HudPresenter } from '../ui/ride/hud-presenter';
 import type { LeaderChevron } from '../ui/ride/leader-chevron';
@@ -92,7 +93,7 @@ export function composeHud(w: Wiring): void {
 
   w.rideViews.on('retrying', () => rideLoading.retry());
 
-  w.rideViews.on('rebuilding', () => rideLoading.retry('Changement de monde'));
+  w.rideViews.on('rebuilding', () => rideLoading.retry(tr('Changement de monde')));
 
   w.rideViews.on('unavailable', (e) => {
     rideLoading.unavailable();

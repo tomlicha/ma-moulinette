@@ -1,3 +1,4 @@
+import { tr } from '../../shared/i18n/tr';
 import './figure-choice.css';
 import type { Figure } from '../../shared/figure';
 import { figureChoices } from '../shared/figure-choices';
@@ -30,11 +31,11 @@ export function mountFigureChoice(host: HTMLElement, initial: Figure, suggested:
   let value = initial;
   host.className = 'figure-choice';
   const title = document.createElement('b');
-  title.textContent = 'Ton personnage';
+  title.textContent = tr('Ton personnage');
   const options = document.createElement('div');
   options.className = 'fc-options';
   options.setAttribute('role', 'group');
-  options.setAttribute('aria-label', 'Ton personnage');
+  options.setAttribute('aria-label', tr('Ton personnage'));
   const buttons = figureChoices(initial).map(({ figure, label, pressed }) => {
     const b = document.createElement('button');
     b.type = 'button';
@@ -52,7 +53,7 @@ export function mountFigureChoice(host: HTMLElement, initial: Figure, suggested:
   });
   options.append(...buttons);
   const note = document.createElement('small');
-  note.textContent = suggested ? 'Proposé d’après ton profil Strava. Il se change au vestiaire.' : 'Il se change au vestiaire.';
+  note.textContent = suggested ? tr('Proposé d’après ton profil Strava. Il se change au vestiaire.') : tr('Il se change au vestiaire.');
   host.replaceChildren(title, options, note);
   host.hidden = false;
   return {
@@ -74,17 +75,17 @@ export function askFigure(): { answer: Promise<Figure | undefined>; portrait: Fi
   dialog.innerHTML = `
     <form method="dialog" class="rider-card name-card">
       <div>
-        <span class="home-kicker">Ton personnage</span>
-        <h2 id="figure-title">Une cycliste au départ ?</h2>
+        <span class="home-kicker">${tr('Ton personnage')}</span>
+        <h2 id="figure-title">${tr('Une cycliste au départ ?')}</h2>
       </div>
       <div class="fc-pair">
-        <figure data-c="m"><figcaption>Le tien</figcaption></figure>
-        <figure data-c="f"><figcaption>Le nouveau</figcaption></figure>
+        <figure data-c="m"><figcaption>${tr('Le tien')}</figcaption></figure>
+        <figure data-c="f"><figcaption>${tr('Le nouveau')}</figcaption></figure>
       </div>
-      <p class="note">Proposé d’après ton profil Strava. Tu peux en changer à tout moment au vestiaire.</p>
+      <p class="note">${tr('Proposé d’après ton profil Strava. Tu peux en changer à tout moment au vestiaire.')}</p>
       <div class="row">
-        <button type="submit" class="secondary" value="m">Garder le mien</button>
-        <button type="submit" value="f" autofocus>Essayer</button>
+        <button type="submit" class="secondary" value="m">${tr('Garder le mien')}</button>
+        <button type="submit" value="f" autofocus>${tr('Essayer')}</button>
       </div>
     </form>`;
   for (const figure of ['m', 'f'] as const) dialog.querySelector(`[data-c="${figure}"]`)!.prepend(img(figure));

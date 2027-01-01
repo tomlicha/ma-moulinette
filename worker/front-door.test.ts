@@ -41,7 +41,7 @@ describe('ancienne adresse', () => {
   it('toute page part vers le nouveau domaine, chemin et paramètres compris, sans #ancre ajoutée (le navigateur garde la sienne)', async () => {
     for (const path of ['/', '/conditions', '/?renderer=webgl2', '/favicon.svg']) {
       const res = (await open(OLD + path))!;
-      expect(res.status).toBe(302);
+      expect(res.status).toBe(301);
       expect(res.headers.get('location')).toBe('https://mamoulinette.com' + path);
     }
   });
@@ -106,10 +106,10 @@ describe('ancienne adresse, cycliste connecté', () => {
     expect(res.headers.get('cache-control')).toBe('no-store');
   });
 
-  it('sans session, ou si la base ne répond pas, la redirection ordinaire', async () => {
-    for (const carry of [async () => undefined, async () => Promise.reject(new Error('D1'))]) {
+  it('sans session, la redirection permanente ; si la base ne répond pas, une temporaire', async () => {
+    for (const [status, carry] of [[301, async () => undefined], [302, async () => Promise.reject(new Error('D1'))]] as const) {
       const res = (await visit(`${OLD}/?x=1`, navigation, carry))!;
-      expect(res.status).toBe(302);
+      expect(res.status).toBe(status);
       expect(res.headers.get('location')).toBe('https://mamoulinette.com/?x=1');
     }
   });

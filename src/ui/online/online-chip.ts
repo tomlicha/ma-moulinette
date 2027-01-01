@@ -1,3 +1,4 @@
+import { tr } from '../../shared/i18n/tr';
 import './online-chip.css';
 
 /**
@@ -14,7 +15,7 @@ export function setupOnlineChip(button: HTMLButtonElement, onOpen: () => void) {
       if (others === undefined) return;
       count.textContent = others > 0 ? String(others) : '';
       button.dataset.live = String(others > 0);
-      button.setAttribute('aria-label', others > 0 ? `Rouler avec d’autres : ${others} en ligne` : 'Rouler avec d’autres : personne d’autre en ligne');
+      button.setAttribute('aria-label', others > 0 ? tr('Rouler avec d’autres : {others} en ligne', { others }) : tr('Rouler avec d’autres : personne d’autre en ligne'));
     },
   };
 }

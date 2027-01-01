@@ -519,7 +519,7 @@ export class RideExport extends TypedEmitter<{ changed: []; resumed: []; idle: [
     try {
       if (popup) popup.location.href = await strava.loginUrl();
       const out = await take();
-      if (!out) return fail('rien à envoyer', false);
+      if (!out) return fail(tr('rien à envoyer'), false);
       if (needsLogin && native) {
         await strava.nativeLogin();
         await this.refreshStrava();
