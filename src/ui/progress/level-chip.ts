@@ -1,3 +1,4 @@
+import { tr } from '../../shared/i18n/tr';
 import './progress.css';
 import type { Level } from '../../domain/progress/level';
 import { levelRing } from './level-ring';
@@ -38,9 +39,9 @@ export class LevelChip {
 
   show(level: Level): void {
     this.ring.innerHTML = levelRing(level, 11); // dessin issu de nos seuls nombres
-    this.name.textContent = `Niveau ${level.level}`;
+    this.name.textContent = tr('Niveau {level}', { level: level.level });
     this.next.textContent = toNext(level);
     this.badge.textContent = String(level.level);
-    this.chip.setAttribute('aria-label', `Ma progression : niveau ${level.level}, ${toNext(level)}`);
+    this.chip.setAttribute('aria-label', tr('Ma progression : niveau {level}, {next}', { level: level.level, next: toNext(level) }));
   }
 }

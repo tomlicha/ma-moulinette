@@ -1,3 +1,4 @@
+import { tr } from '../shared/i18n/tr';
 import type { NextStep } from '../domain/garage/next-step';
 import { nextStep } from '../domain/garage/next-step';
 import { WORLDS } from '../domain/course/courses/worlds';
@@ -38,7 +39,7 @@ export function composeTripBar(w: Wiring, classic: () => boolean, open: OpenSlot
       view.showStep(next);
       if (!next) return;
       const course = WORLDS.course(w.home.selectedCourseId())!;
-      view.show('course', { label: 'Parcours', value: course.name, detail: courseSummary(WORLDS.courseStats(course)) });
+      view.show('course', { label: tr('Parcours'), value: course.name, detail: courseSummary(WORLDS.courseStats(course)) });
       const wo = w.workoutSession.workout;
       const card = wo && workoutCard(w.homeWorkouts.choice, wo, scaleFor(wo.sport, w.readFtp(), w.settings.runPace()));
       view.show('workout', workoutSlot(card, !!w.planNotes().today, w.devicesView.sport === 'run'));

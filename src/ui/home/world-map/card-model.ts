@@ -1,3 +1,4 @@
+import { tr } from '../../../shared/i18n/tr';
 import type { CourseDef } from '../../../domain/course/network';
 import { fmt1 } from '../../ride/hud-model';
 import { courseSummary } from '../course-selection';
@@ -21,16 +22,16 @@ const TRACKS = new Set(['velodrome', 'stade']);
 export function courseCard(course: CourseDef, stats: { lengthM: number; climbM: number; maxGradePct: number }): CourseCard {
   const track = TRACKS.has(course.id);
   const base = { name: course.name, credit: course.credit, profile: !track };
-  const flat = { value: 'plat', label: 'relief' };
+  const flat = { value: tr('plat'), label: tr('relief') };
   if (track) {
     const lap = `${Math.round(stats.lengthM / 10) * 10} m`;
-    return { ...base, chips: [{ value: lap, label: 'le tour' }, flat], pinLine: `piste de ${lap}` };
+    return { ...base, chips: [{ value: lap, label: tr('le tour') }, flat], pinLine: tr('piste de {lap}', { lap }) };
   }
   const km = { value: fmt1(stats.lengthM / 1000), label: 'km' };
   // Le même seuil que « plat » dans `courseSummary`.
   const chips =
     stats.climbM >= 40
-      ? [km, { value: `+${Math.round(stats.climbM / 10) * 10}`, label: 'm montés' }, { value: `${Math.round(stats.maxGradePct)}\u00a0%`, label: 'pente max' }]
+      ? [km, { value: `+${Math.round(stats.climbM / 10) * 10}`, label: tr('m montés') }, { value: `${Math.round(stats.maxGradePct)}\u00a0%`, label: tr('pente max') }]
       : [km, flat];
   return { ...base, chips, pinLine: courseSummary(stats) };
 }

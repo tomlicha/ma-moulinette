@@ -1,3 +1,4 @@
+import { tr } from '../../../shared/i18n/tr';
 import { browserUa, noBluetoothStatus } from './bluetooth-support';
 import { Emitter } from '../emitter';
 import { errMsg } from '../../../shared/util/errors';
@@ -34,7 +35,7 @@ export function writeChar(c: BluetoothRemoteGATTCharacteristic, data: Uint8Array
  * erreur (« 2 » constaté) : on garde le code pour le journal, dans une phrase que le coureur comprend.
  */
 export function chooserFailure(e: unknown): string {
-  return typeof e === 'number' ? `le navigateur a refusé la recherche Bluetooth (code ${e})` : errMsg(e);
+  return typeof e === 'number' ? tr('le navigateur a refusé la recherche Bluetooth (code {e})', { e }) : errMsg(e);
 }
 
 type ValueListener = (this: BluetoothRemoteGATTCharacteristic, ev: Event) => void;
@@ -144,7 +145,7 @@ export abstract class GattDevice extends Emitter {
 
   protected gatt(): BluetoothRemoteGATTServer {
     const gatt = this.device?.gatt;
-    if (!gatt) throw new Error('Appareil sans serveur GATT');
+    if (!gatt) throw new Error(tr('Appareil sans serveur GATT'));
     return gatt;
   }
 
@@ -153,7 +154,7 @@ export abstract class GattDevice extends Emitter {
     const gatt = this.gatt();
     let timer: ReturnType<typeof setTimeout> | undefined;
     const timeout = new Promise<never>((_, reject) => {
-      timer = setTimeout(() => reject(new Error(`pas de réponse en ${Math.round(this.connectTimeoutMs / 1000)} s`)), this.connectTimeoutMs);
+      timer = setTimeout(() => reject(new Error(tr('pas de réponse en {n} s', { n: Math.round(this.connectTimeoutMs / 1000) }))), this.connectTimeoutMs);
     });
     try {
       return await Promise.race([gatt.connect(), timeout]);

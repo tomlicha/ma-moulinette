@@ -1,3 +1,4 @@
+import { tr } from '../../shared/i18n/tr';
 import { formatGap, type Nearby, type NearbyRiders } from '../../render/riders/others-model';
 import { riderColor } from './ride-map';
 
@@ -13,7 +14,7 @@ const dotColor = riderColor;
 /** « Aspiration 22 % » à partir de 3 % d'air épargné ; rien en dessous (une aspiration trop faible ne se sent pas). */
 export function draftText(draft: number): string {
   const pct = Math.round(draft * 100);
-  return pct >= 3 ? `Aspiration ${pct} %` : '';
+  return pct >= 3 ? tr('Aspiration {pct} %', { pct }) : '';
 }
 
 interface Row {
@@ -120,7 +121,7 @@ export class NearRiders {
       name.className = 'rn-name';
       gap.className = 'rn-gap';
       if (l === 'me') {
-        name.textContent = 'Toi';
+        name.textContent = tr('Toi');
         el.append(dot, name, gap);
         this.rows.push({ el, name, gap });
         return el;
@@ -129,7 +130,7 @@ export class NearRiders {
       const follow = document.createElement('button');
       follow.type = 'button';
       follow.className = 'rn-follow';
-      follow.title = 'Rejoindre et suivre';
+      follow.title = tr('Rejoindre et suivre');
       follow.setAttribute('aria-label', `Rejoindre et suivre ${l.name}`);
       follow.innerHTML = CATCH_UP_ICON; // gabarit statique, aucune donnée du joueur
       follow.dataset.off = l.followable === false ? '1' : '';

@@ -1,3 +1,4 @@
+import { tr } from '../../shared/i18n/tr';
 import { DEFAULT_HR_CEILINGS, HR_SCALE_ERROR, typedHrScale, type HrScale } from '../../domain/hr/hr-zones';
 import { formatPace, parsePace } from '../../domain/run/pace';
 import { paceRangeText, paceZoneRanges } from '../../domain/run/pace-zones';
@@ -35,27 +36,27 @@ export function createRunZonesScreen(intents: RunZonesIntents): RunZonesScreen {
   dialog.setAttribute('aria-labelledby', 'run-zones-title');
   dialog.innerHTML = `
     <form class="rider-card name-card run-zones-card" method="dialog">
-      <div class="run-zones-head"><span class="home-kicker">Course à pied</span><h2 id="run-zones-title">Zones de course</h2></div>
+      <div class="run-zones-head"><span class="home-kicker">${tr('Course à pied')}</span><h2 id="run-zones-title">${tr('Zones de course')}</h2></div>
       <div class="run-zones-cols">
-        <section aria-label="Zones d’allure">
-          <h3>Allure au seuil</h3>
+        <section aria-label="${tr('Zones d’allure')}">
+          <h3>${tr('Allure au seuil')}</h3>
           <div class="rider-stepper">
-            <button type="button" data-step="1" aria-label="Seuil plus lent">−</button>
-            <div class="rider-stepper-val"><input type="text" data-r="pace" inputmode="decimal" autocomplete="off" aria-label="Allure au seuil, minutes et secondes par kilomètre"><span>/km</span></div>
-            <button type="button" data-step="-1" aria-label="Seuil plus rapide">+</button>
+            <button type="button" data-step="1" aria-label="${tr('Seuil plus lent')}">−</button>
+            <div class="rider-stepper-val"><input type="text" data-r="pace" inputmode="decimal" autocomplete="off" aria-label="${tr('Allure au seuil, minutes et secondes par kilomètre')}"><span>${tr('/km')}</span></div>
+            <button type="button" data-step="-1" aria-label="${tr('Seuil plus rapide')}">+</button>
           </div>
           <ul class="rider-zones" data-r="paceZones"></ul>
         </section>
-        <section aria-label="Zones cardiaques">
-          <h3>Fréquence cardiaque</h3>
+        <section aria-label="${tr('Zones cardiaques')}">
+          <h3>${tr('Fréquence cardiaque')}</h3>
           <ul class="run-zones-heart" data-r="heart"></ul>
-          <button type="button" class="secondary" data-r="import">Importer…</button>
+          <button type="button" class="secondary" data-r="import">${tr('Importer…')}</button>
         </section>
       </div>
       <p class="note" data-r="error" role="alert"></p>
       <div class="row">
-        <button type="button" class="secondary" data-r="close">Annuler</button>
-        <button type="submit" data-r="save">Enregistrer</button>
+        <button type="button" class="secondary" data-r="close">${tr('Annuler')}</button>
+        <button type="submit" data-r="save">${tr('Enregistrer')}</button>
       </div>
     </form>`;
   document.body.append(dialog);
@@ -102,10 +103,10 @@ export function createRunZonesScreen(intents: RunZonesIntents): RunZonesScreen {
     q('heart').replaceChildren(
       ...Array.from({ length: count + 1 }, (_, i) => {
         const li = document.createElement('li');
-        const from = i === 0 ? '' : '<em data-from></em> à ';
+        const from = i === 0 ? '' : tr('<em data-from></em> à ');
         li.innerHTML = i < count
-          ? `<span>Z${i + 1}</span>${i === 0 ? 'jusqu’à ' : from}<input type="text" inputmode="numeric" maxlength="3" autocomplete="off" aria-label="Plafond de la zone ${i + 1}, en battements par minute"> bpm`
-          : `<span>Z${i + 1}</span><em data-from></em> bpm et plus`;
+          ? `<span>Z${i + 1}</span>${i === 0 ? tr('jusqu’à ') : from}<input type="text" inputmode="numeric" maxlength="3" autocomplete="off" aria-label="${tr('Plafond de la zone {zone}, en battements par minute', { zone: i + 1 })}"> bpm`
+          : `<span>Z${i + 1}</span><em data-from></em> ${tr('bpm et plus')}`;
         const input = li.querySelector('input');
         if (input) input.value = scale ? String(scale[i]) : '';
         return li;

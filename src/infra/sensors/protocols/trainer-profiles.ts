@@ -8,6 +8,8 @@
  * chiffre confirmé n'est pas plafonné.
  */
 
+import { tr } from '../../../shared/i18n/tr';
+
 /** Protocoles de pilotage, du standard au propriétaire. */
 export type ControlProtocol = 'ftms' | 'wahoo' | 'fec' | 'zwift';
 
@@ -108,7 +110,7 @@ const BRANDS: { brand: Exclude<Brand, 'autre'>; manufacturer: RegExp; name: RegE
   },
 ];
 
-const GENERIC: TrainerProfile = { id: 'generique', brand: 'autre', label: 'Home trainer', protocols: ['ftms', 'wahoo', 'fec'] };
+const GENERIC: TrainerProfile = { id: 'generique', brand: 'autre', label: tr('Home trainer'), protocols: ['ftms', 'wahoo', 'fec'] };
 
 /** Famille du trainer, d'après son nom Bluetooth et ses informations d'appareil. */
 export function identifyTrainer(name = '', info: DeviceInfo = {}): TrainerProfile {
@@ -127,10 +129,10 @@ export function protocolOrder(profile: TrainerProfile, forced?: ControlProtocol)
 }
 
 const UPDATER: Record<Brand, string> = {
-  wahoo: "l'app Wahoo",
-  tacx: "l'app Tacx Training",
-  elite: "l'app My E-Training d'Elite",
-  autre: "l'app du fabricant",
+  wahoo: tr("l'app Wahoo"),
+  tacx: tr("l'app Tacx Training"),
+  elite: tr("l'app My E-Training d'Elite"),
+  autre: tr("l'app du fabricant"),
 };
 
 /**
@@ -139,7 +141,7 @@ const UPDATER: Record<Brand, string> = {
  */
 export function firmwareAdvice(profile: TrainerProfile, info: DeviceInfo = {}): string {
   const fw = info.firmware ? ` (firmware ${info.firmware})` : '';
-  return `${profile.label}${fw} : aucun mode de pilotage trouvé, lecture seule. Mets à jour son firmware avec ${UPDATER[profile.brand]}, puis reconnecte-le.`;
+  return tr('{label}{fw} : aucun mode de pilotage trouvé, lecture seule. Mets à jour son firmware avec {n}, puis reconnecte-le.', { label: profile.label, fw, n: UPDATER[profile.brand] });
 }
 
 /**

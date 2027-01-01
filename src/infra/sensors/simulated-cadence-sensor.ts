@@ -1,8 +1,9 @@
+import { tr } from '../../shared/i18n/tr';
 import { Emitter } from './emitter';
 
 /** Capteur de cadence virtuel (développement, aperçus de branche, e2e) : 92 tr/min, distinct du trainer simulé. */
 export class SimulatedCadenceSensor extends Emitter {
-  readonly name = 'Capteur simulé';
+  readonly name = tr('Capteur simulé');
   private timer?: ReturnType<typeof setInterval>;
 
   async connect(): Promise<void> {

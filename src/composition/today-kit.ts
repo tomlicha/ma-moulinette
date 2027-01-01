@@ -1,3 +1,4 @@
+import { tr } from '../shared/i18n/tr';
 import { TodayChoice } from '../app/today-choice';
 import { localDay } from '../domain/workout/plan-return';
 import type { Sport } from '../domain/workout/model';
@@ -31,12 +32,12 @@ export function createTodayKit(w: Wiring, early: string | undefined) {
   /** Ce que le tableau et « Ta sortie » disent de l'agenda. */
   const notes = (): { today: boolean; next: string | undefined } => {
     const n = planNotes(w.library.list(), sport(), today(), w.homeWorkouts.choice);
-    return { today: n.today, next: n.next && `puis ${weekDate(n.next.day)} : ${n.next.name}` };
+    return { today: n.today, next: n.next && tr('puis {day} : {name}', { day: weekDate(n.next.day), name: n.next.name }) };
   };
   return {
     notes,
     /** Ce qui précède le nom de la séance sur « Ta sortie ». */
-    lead: () => (notes().today ? 'Prévu aujourd’hui : ' : 'avec '),
+    lead: () => (notes().today ? tr('Prévu aujourd’hui : ') : tr('avec ')),
     apply: () => choice.apply(sport()),
     keep: (value: string) => choice.keep(sport(), value),
     forget: (value: string) => choice.forget(value),

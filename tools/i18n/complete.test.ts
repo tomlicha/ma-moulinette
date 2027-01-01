@@ -1,7 +1,7 @@
-/** Aucun texte oublié : ceux du code pour les langues en cours de traduction, ceux des pages en plus pour les langues publiées. */
+/** Aucun texte oublié, dans le code comme dans la page, pour les langues en cours de traduction ou publiées. */
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { PUBLISHED, TRANSLATING } from '../../src/shared/i18n/lang.ts';
+import { TRANSLATING } from '../../src/shared/i18n/lang.ts';
 import { problems } from './check.ts';
 import { translateHtml } from './html.ts';
 import { keysIn } from './keys.ts';
@@ -24,7 +24,7 @@ describe('traductions', () => {
   it.each(TRANSLATING)('« %s » : rien ne manque, rien de trop', (lang) => {
     const path = `src/shared/i18n/${lang}.json`;
     const dict = existsSync(new URL(path, root)) ? (JSON.parse(read(path)) as Record<string, string>) : {};
-    expect(problems(dict, codeKeys, pageKeys, PUBLISHED.includes(lang))).toEqual([]);
+    expect(problems(dict, codeKeys, pageKeys)).toEqual([]);
   });
 
   // Ce qui prouve que rien n'échappe à la traduction de la page : une fois tout traduit, il ne reste aucun accent français.

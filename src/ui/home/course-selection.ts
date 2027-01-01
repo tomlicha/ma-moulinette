@@ -1,9 +1,10 @@
+import { tr } from '../../shared/i18n/tr';
 import type { CourseDef, NetworkDef, RoadNetwork } from '../../domain/course/network';
 import { fmt1 } from '../ride/hud-model';
 
 /** « Monde · Mont Royal · Hiver » : la ligne au-dessus du nom du parcours, sa saison (celle de l'hiver pendant la saison, s'il en a une). */
 export function courseKicker(course: CourseDef, world: Pick<NetworkDef, 'tagline' | 'name'>, winter: boolean): string {
-  return `Monde · ${(winter ? course.winterTagline : undefined) ?? course.tagline ?? world.tagline ?? world.name}`;
+  return tr('Monde · {name}', { name: (winter ? course.winterTagline : undefined) ?? course.tagline ?? world.tagline ?? world.name });
 }
 
 /** Les parcours proposés à ce sport : le stade ne se court qu'à pied. */
@@ -14,7 +15,7 @@ export function coursesFor(network: Pick<RoadNetwork, 'courses'>, sport: 'bike' 
 /** « 16,0 km · +370 m » : la longueur de la boucle et ce qu'elle monte. Un parcours plat n'affiche pas de montée. */
 export function courseSummary(stats: { lengthM: number; climbM: number }): string {
   const km = `${fmt1(stats.lengthM / 1000)} km`;
-  return stats.climbM >= 40 ? `${km} · +${Math.round(stats.climbM / 10) * 10} m` : `${km} · plat`;
+  return stats.climbM >= 40 ? `${km} · +${Math.round(stats.climbM / 10) * 10} m` : tr('{km} · plat', { km });
 }
 
 type Store = Pick<Storage, 'getItem' | 'setItem'>;

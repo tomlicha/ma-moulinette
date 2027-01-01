@@ -1,3 +1,4 @@
+import { tr } from '../../shared/i18n/tr';
 import { Emitter } from './emitter';
 import type { Measurement } from './types';
 
@@ -6,7 +7,7 @@ const STEP_S = 0.25;
 
 /** Tapis virtuel : développer et tester la course sans matériel. La bande rejoint la vitesse demandée en quelques secondes. */
 export class SimulatedTreadmill extends Emitter {
-  name = 'Tapis simulé';
+  name = tr('Tapis simulé');
   /** Comme un tapis qui mesure son inclinaison sans accepter de consigne. */
   readonly capabilities = { incline: true, inclineControl: false };
   private timer?: ReturnType<typeof setInterval>;

@@ -1,3 +1,4 @@
+import { tr } from '../../shared/i18n/tr';
 import { GattDevice } from './ble/gatt-device';
 import { decodeCyclingPower } from './protocols/decoders';
 import { decodeRsc, rscStatusSupported, stepCadence } from './protocols/running';
@@ -18,8 +19,8 @@ const FOOTPOD_NAME_PREFIXES = ['Stryd', 'STRYD', 'Polar', 'RunPod', 'Zwift Run',
  * l'étalonnage s'applique dans `RunSensors`.
  */
 export class Footpod extends GattDevice {
-  name = 'Capteur de foulée';
-  protected readonly fallbackName = 'Capteur de foulée';
+  name = tr('Capteur de foulée');
+  protected readonly fallbackName = tr('Capteur de foulée');
   /** Le capteur donne une puissance de course (Stryd). */
   hasPower = false;
 
@@ -40,7 +41,7 @@ export class Footpod extends GattDevice {
     try {
       rsc = await server.getPrimaryService(SERVICE.runningSpeedCadence);
     } catch {
-      throw new Error("ce n'est pas un capteur de foulée (pas de service Running Speed and Cadence)");
+      throw new Error(tr("ce n'est pas un capteur de foulée (pas de service Running Speed and Cadence)"));
     }
     let statusSupported = false;
     try {

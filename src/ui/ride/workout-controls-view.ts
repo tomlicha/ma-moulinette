@@ -1,9 +1,10 @@
+import { tr } from '../../shared/i18n/tr';
 import type { Workout } from '../../domain/workout/model';
 import { setBlocked, type BlockReason } from '../shared/blocked';
 import { byId } from '../shared/dom';
 import { formatDuration } from '../shared/duration';
 
-const NO_WORKOUT = "Aucune séance choisie : choisis-en une sur l'accueil.";
+const NO_WORKOUT = tr("Aucune séance choisie : choisis-en une sur l'accueil.");
 const fmtTime = (s: number) => formatDuration(Math.floor(s));
 const total = (w: Workout) => w.steps.reduce((t, s) => t + s.durationS, 0);
 
@@ -103,12 +104,12 @@ export class WorkoutControlsView {
   /** Règle ce qui est disponible : « Démarrer » avant la séance, les commandes de déroulement pendant. */
   render(m: WorkoutControlsModel): void {
     setBlocked(this.start, m.startReason);
-    for (const b of [this.pause, this.skip, this.stop, this.easier, this.harder]) setBlocked(b, m.running ? undefined : 'Démarre d’abord la séance.');
-    this.pause.textContent = m.paused ? 'Reprendre' : 'Pause';
+    for (const b of [this.pause, this.skip, this.stop, this.easier, this.harder]) setBlocked(b, m.running ? undefined : tr('Démarre d’abord la séance.'));
+    this.pause.textContent = m.paused ? tr('Reprendre') : tr('Pause');
     // Téléphone couché : les mêmes commandes, posées sur la vue (voir ui/ride/sortie.css).
     this.quick.hidden = !m.running;
     this.quickPause.setAttribute('aria-pressed', String(m.paused));
-    this.quickPause.setAttribute('aria-label', m.paused ? 'Reprendre' : 'Pause');
+    this.quickPause.setAttribute('aria-label', m.paused ? tr('Reprendre') : tr('Pause'));
     // Dans le menu de la sortie : « Démarrer » avant la séance, les commandes de déroulement pendant.
     this.start.hidden = m.running;
     for (const b of [this.pause, this.skip, this.stop]) b.hidden = !m.running;
@@ -117,6 +118,6 @@ export class WorkoutControlsView {
     const locked = !!m.locked && m.running;
     for (const b of [this.pause, this.skip]) b.hidden = !m.running || locked;
     for (const b of [this.quickPause, this.quickSkip]) b.hidden = locked;
-    this.stop.textContent = locked ? 'Quitter la séance de groupe' : this.stopLabel;
+    this.stop.textContent = locked ? tr('Quitter la séance de groupe') : this.stopLabel;
   }
 }

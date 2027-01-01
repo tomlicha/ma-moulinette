@@ -1,3 +1,4 @@
+import { tr } from '../../shared/i18n/tr';
 import type { WaitLine } from '../../app/garage-departure';
 import { byId } from '../shared/dom';
 
@@ -11,9 +12,9 @@ const NOTICE_MS = 5000;
 export function waitLineText(line: WaitLine): string | undefined {
   switch (line.kind) {
     case 'world':
-      return 'Le monde se prépare…';
+      return tr('Le monde se prépare…');
     case 'friend':
-      return `En attente de ${line.name}…`;
+      return tr('En attente de {name}…', { name: line.name });
     case 'notice':
       return line.text;
     case 'starting':

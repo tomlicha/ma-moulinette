@@ -1,3 +1,4 @@
+import { tr } from '../../shared/i18n/tr';
 import './device-chooser.css';
 import type { Candidate, Chooser } from '../../infra/sensors/ble/native-bluetooth';
 
@@ -22,12 +23,12 @@ export const openDeviceChooser: Chooser = (found) =>
     dialog.innerHTML = `
       <form method="dialog" class="rider-card chooser-card">
         <div>
-          <span class="home-kicker">Bluetooth</span>
-          <h2 id="chooser-title">Choisis ton appareil</h2>
+          <span class="home-kicker">${tr('Bluetooth')}</span>
+          <h2 id="chooser-title">${tr('Choisis ton appareil')}</h2>
         </div>
-        <p class="chooser-status" role="status">Recherche… Allume l’appareil et pédale quelques tours pour le réveiller.</p>
+        <p class="chooser-status" role="status">${tr('Recherche… Allume l’appareil et pédale quelques tours pour le réveiller.')}</p>
         <ul class="chooser-list" aria-labelledby="chooser-title"></ul>
-        <div class="row"><button type="submit" class="secondary" value="">Annuler</button></div>
+        <div class="row"><button type="submit" class="secondary" value="">${tr('Annuler')}</button></div>
       </form>`;
     document.body.append(dialog);
     const list = dialog.querySelector<HTMLUListElement>('.chooser-list')!;
@@ -41,8 +42,8 @@ export const openDeviceChooser: Chooser = (found) =>
         .map((c) => {
           const bars = signalBars(c.rssi);
           return `<li><button type="button" class="chooser-item" data-id="${esc(c.id)}">
-            <span class="chooser-name">${esc(c.name ?? 'Appareil sans nom')}</span>
-            <span class="chooser-signal" data-bars="${bars}" aria-label="signal ${bars} sur 3"><i></i><i></i><i></i></span>
+            <span class="chooser-name">${esc(c.name ?? tr('Appareil sans nom'))}</span>
+            <span class="chooser-signal" data-bars="${bars}" aria-label="${tr('signal {bars} sur 3', { bars })}"><i></i><i></i><i></i></span>
           </button></li>`;
         })
         .join('');

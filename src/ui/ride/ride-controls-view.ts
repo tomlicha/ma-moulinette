@@ -1,3 +1,4 @@
+import { tr } from '../../shared/i18n/tr';
 import type { ControlProtocol } from '../../infra/sensors/protocols/trainer-profiles';
 import type { TrainerCapabilities } from '../../infra/sensors/types';
 import { setBlocked, type BlockReason } from '../shared/blocked';
@@ -58,7 +59,7 @@ export class RideControlsView {
 
   /** Le bouton ERG dit ce qu'il fera au prochain appui. */
   showErgEngaged(engaged: boolean): void {
-    this.ergBtn.textContent = engaged ? "Désengager l'ERG" : "Engager l'ERG";
+    this.ergBtn.textContent = engaged ? tr("Désengager l'ERG") : tr("Engager l'ERG");
     this.ergBtn.classList.toggle('secondary', engaged);
   }
 
@@ -66,14 +67,14 @@ export class RideControlsView {
   showPending(pending: boolean): void {
     if (pending === this.pending) return;
     this.pending = pending;
-    this.rideBtn.textContent = pending ? 'Démarrer la séance' : 'Démarrer la sortie';
+    this.rideBtn.textContent = pending ? tr('Démarrer la séance') : tr('Démarrer la sortie');
   }
 
   /** Le bouton de la sortie dit ce qu'il fera au prochain appui ; en course à pied, il parle de course. */
   showRideActive(active: boolean, sport: 'bike' | 'run' = 'bike'): void {
-    const what = sport === 'run' ? 'la course' : 'la sortie';
+    const what = sport === 'run' ? tr('la course') : tr('la sortie');
     this.pending = false;
-    this.rideBtn.textContent = active ? `Arrêter ${what}` : `Démarrer ${what}`;
+    this.rideBtn.textContent = active ? tr('Arrêter {what}', { what }) : tr('Démarrer {what}', { what });
   }
 
   /** Ce qui empêche de démarrer, imposé par l'appelant (en course à pied, l'appareil qui manque n'est pas le trainer). */
@@ -91,30 +92,30 @@ export class RideControlsView {
     byId('cog-mode').textContent = !m.trainerConnected
       ? ''
       : m.capabilities?.virtualGears
-        ? 'Braquet géré par le trainer (protocole Zwift).'
+        ? tr('Braquet géré par le trainer (protocole Zwift).')
         : m.forcedProtocol === 'zwift'
-          ? 'Ce trainer ne répond pas au protocole Zwift : braquet simulé par la pente.'
-          : 'Braquet simulé par la pente. Avec le pilotage « Zwift » (puis reconnexion), le trainer le gère lui-même.';
+          ? tr('Ce trainer ne répond pas au protocole Zwift : braquet simulé par la pente.')
+          : tr('Braquet simulé par la pente. Avec le pilotage « Zwift » (puis reconnexion), le trainer le gère lui-même.');
     setBlocked(
       this.ergBtn,
       !m.trainerConnected
-        ? need('Connecte d’abord ton home trainer pour lui imposer une puissance.')
+        ? need(tr('Connecte d’abord ton home trainer pour lui imposer une puissance.'))
         : !m.capabilities?.targetPower
-          ? noCtl('mode ERG')
+          ? noCtl(tr('mode ERG'))
           : undefined,
     );
     setBlocked(
       this.simBtn,
       !m.trainerConnected
-        ? need('Connecte d’abord ton home trainer pour lui imposer une pente.')
+        ? need(tr('Connecte d’abord ton home trainer pour lui imposer une pente.'))
         : !m.capabilities?.simulation
-          ? noCtl('mode SIM')
+          ? noCtl(tr('mode SIM'))
           : m.rideActive
-            ? 'Pendant la sortie virtuelle, la pente vient du parcours. Arrête la sortie pour régler la pente à la main.'
+            ? tr('Pendant la sortie virtuelle, la pente vient du parcours. Arrête la sortie pour régler la pente à la main.')
             : undefined,
     );
     // La puissance seule suffit à rouler : la pente n'est envoyée que si le trainer sait la simuler.
-    const needPowerToRide = m.trainerConnected || m.rideActive ? undefined : need('La sortie avance avec la puissance de ton home trainer : connecte-le d’abord.');
+    const needPowerToRide = m.trainerConnected || m.rideActive ? undefined : need(tr('La sortie avance avec la puissance de ton home trainer : connecte-le d’abord.'));
     setBlocked(this.rideBtn, needPowerToRide);
     return needPowerToRide;
   }

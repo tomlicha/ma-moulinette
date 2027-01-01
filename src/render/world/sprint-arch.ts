@@ -1,3 +1,4 @@
+import { tr } from '../../shared/i18n/tr';
 import * as THREE from 'three/webgpu';
 import { attribute, exp, float, fract, mix, step, time, vec3 } from 'three/tsl';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
@@ -185,7 +186,7 @@ export function drawSprintBanner(ctx: CanvasRenderingContext2D, width: number, h
   ctx.fillText(name.replace(/^Sprint /, ''), width - 14, 47, width - 380);
   ctx.fillStyle = css(YELLOW);
   font(46, 700);
-  ctx.fillText(`DÉPART · ${figures}`, width - 14, 98, width - 380);
+  ctx.fillText(tr('DÉPART · {figures}', { figures }), width - 14, 98, width - 380);
 }
 
 /** La route à `backM` mètres avant la ligne, dans le repère de l'arche ; rien au-delà du début de la route. */

@@ -1,3 +1,4 @@
+import { tr } from '../shared/i18n/tr';
 import { boundedFactor, calibrationFactor, MIN_CALIBRATION_DISTANCE_M } from '../domain/run/calibration';
 import type { Recording } from '../infra/export/recorder';
 import type { SyncJournal } from '../infra/sync/journal';
@@ -39,14 +40,14 @@ export class RunCalibrator {
   apply(actualKm: number): CalibrationOutcome {
     const rec = this.d.recording.current();
     const measuredM = rec ? recordedDistanceM(rec) : 0;
-    if (!rec || !(measuredM >= MIN_CALIBRATION_DISTANCE_M)) return { ok: false, message: `Il faut au moins ${MIN_CALIBRATION_DISTANCE_M} m courus pour étalonner.` };
+    if (!rec || !(measuredM >= MIN_CALIBRATION_DISTANCE_M)) return { ok: false, message: tr('Il faut au moins {MIN_CALIBRATION_DISTANCE_M} m courus pour étalonner.', { MIN_CALIBRATION_DISTANCE_M }) };
     const ratio = calibrationFactor(actualKm * 1000, measuredM);
     if (ratio === undefined) {
-      return { ok: false, message: actualKm * 1000 < MIN_CALIBRATION_DISTANCE_M ? `La distance réelle doit faire au moins ${MIN_CALIBRATION_DISTANCE_M} m.` : 'L’écart dépasse 20 % : vérifie la distance saisie.' };
+      return { ok: false, message: actualKm * 1000 < MIN_CALIBRATION_DISTANCE_M ? tr('La distance réelle doit faire au moins {MIN_CALIBRATION_DISTANCE_M} m.', { MIN_CALIBRATION_DISTANCE_M }) : tr('L’écart dépasse 20 % : vérifie la distance saisie.') };
     }
     // La distance enregistrée porte déjà le coefficient du profil : le nouveau est le produit des deux.
     const factor = boundedFactor(this.d.settings.runCalibration() * ratio);
-    if (factor === undefined) return { ok: false, message: 'Le coefficient cumulé dépasse 20 % : vérifie la distance saisie.' };
+    if (factor === undefined) return { ok: false, message: tr('Le coefficient cumulé dépasse 20 % : vérifie la distance saisie.') };
     for (const s of rec.samples) {
       if (s.distanceM !== undefined) s.distanceM *= ratio;
       if (s.speedMs !== undefined) s.speedMs *= ratio;

@@ -1,3 +1,4 @@
+import { tr } from '../../shared/i18n/tr';
 import type { RiderInputsPort } from '../../app/rider-settings-sync';
 import { DEFAULT_RIDER } from '../../domain/sim/physics';
 import { normalizeFtp, normalizeMass } from '../../domain/sim/rider-limits';
@@ -46,7 +47,7 @@ export class RiderInputs implements RiderInputsPort {
   /** La masse se règle avant de démarrer la sortie, pas pendant. */
   lockMass(locked: boolean): void {
     this.massInput.readOnly = locked;
-    this.massInput.title = locked ? 'La masse se règle avant de démarrer la sortie.' : '';
+    this.massInput.title = locked ? tr('La masse se règle avant de démarrer la sortie.') : '';
   }
 
   setValue(id: SyncSetting, value: number | undefined): void {

@@ -1,3 +1,4 @@
+import { tr } from '../shared/i18n/tr';
 import { HeartRateZones } from '../app/heart-rate-zones';
 import { HR_SOURCE_NAME, type HrSource } from '../domain/hr/hr-zones';
 import { fetchHrZones, HR_AUTHORIZE_URL, type HrZonesResult } from '../infra/net/hr-zones';
@@ -5,10 +6,10 @@ import { createHrZonesDialog } from '../ui/devices/hr-zones-view';
 import type { Wiring } from './wiring';
 
 const WHY: Record<Extract<HrZonesResult, { ok: false }>['reason'], string> = {
-  authorize: 'Il faut d’abord autoriser la lecture de tes zones.',
-  signin: 'Connecte-toi d’abord avec Strava, depuis l’accueil.',
-  empty: 'Aucune zone cardiaque trouvée : règle-les d’abord sur la plateforme.',
-  unavailable: 'Import impossible pour l’instant : réessaie dans un moment.',
+  authorize: tr('Il faut d’abord autoriser la lecture de tes zones.'),
+  signin: tr('Connecte-toi d’abord avec Strava, depuis l’accueil.'),
+  empty: tr('Aucune zone cardiaque trouvée : règle-les d’abord sur la plateforme.'),
+  unavailable: tr('Import impossible pour l’instant : réessaie dans un moment.'),
 };
 /** Messages des fenêtres d'autorisation qui disent que l'accès est donné. */
 const CONNECTED: Record<string, HrSource> = { 'intervals-connected': 'intervals', 'strava-connected': 'strava' };
@@ -34,7 +35,7 @@ export function createHeartRate(w: Wiring): HeartRate {
     authorize: (source) => {
       awaited = source;
       const popup = window.open(HR_AUTHORIZE_URL[source], `${source}-zones`, 'popup,width=520,height=720');
-      dialog.say(popup ? `Termine la connexion dans la fenêtre ${HR_SOURCE_NAME[source]}.` : 'Fenêtre bloquée par le navigateur : autorise-les, puis réessaie.', source);
+      dialog.say(popup ? tr('Termine la connexion dans la fenêtre {n}.', { n: HR_SOURCE_NAME[source] }) : tr('Fenêtre bloquée par le navigateur : autorise-les, puis réessaie.'), source);
     },
     clear: () => {
       zones.clear();
@@ -45,11 +46,11 @@ export function createHeartRate(w: Wiring): HeartRate {
 
   async function run(source: HrSource) {
     dialog.busy(true);
-    dialog.say(`Lecture de tes zones chez ${HR_SOURCE_NAME[source]}…`);
+    dialog.say(tr('Lecture de tes zones chez {n}…', { n: HR_SOURCE_NAME[source] }));
     const result = await zones.import(source);
     dialog.busy(false);
     dialog.show(zones.current());
-    if (result.ok) dialog.say(source === 'strava' ? 'Importées. Strava n’a qu’un jeu de zones : il vaut pour la course et le vélo. Elles sont relues tant que ton compte est relié.' : 'Importées.');
+    if (result.ok) dialog.say(source === 'strava' ? tr('Importées. Strava n’a qu’un jeu de zones : il vaut pour la course et le vélo. Elles sont relues tant que ton compte est relié.') : tr('Importées.'));
     else dialog.say(WHY[result.reason], result.reason === 'authorize' ? source : undefined);
   }
 
