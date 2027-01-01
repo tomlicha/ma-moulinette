@@ -143,7 +143,8 @@ export function calipers(b: MeshBuilder) {
   };
   // Devant : derrière le fourreau gauche. Derrière : sur la base gauche.
   const behindFork = STEER_UP.clone().multiplyScalar(0.85).addScaledVector(STEER_FWD, -0.52);
-  caliper(FRONT_AXLE, FRONT_ROTOR_X, behindFork, V(0.056, FRONT_AXLE.y + 0.068, FRONT_AXLE.z - 0.022));
+  // La patte finit au cœur du fourreau : arrêtée sur son bord, son bout rond ressortait.
+  caliper(FRONT_AXLE, FRONT_ROTOR_X, behindFork, V(0.057, FRONT_AXLE.y + 0.064, FRONT_AXLE.z - 0.036));
   caliper(REAR_AXLE, REAR_ROTOR_X, V(0, 0.36, 0.93), V(0.064, REAR_AXLE.y - 0.006, REAR_AXLE.z + 0.068));
 }
 

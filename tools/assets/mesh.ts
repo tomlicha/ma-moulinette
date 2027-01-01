@@ -351,8 +351,9 @@ export class MeshBuilder {
         for (let j = 0; j < cols; j++) {
           const a = base + 1 + j;
           const b = base + 1 + ((j + 1) % cols);
-          if (sign < 0) this.indices.push(base, b, a);
-          else this.indices.push(base, a, b);
+          // Même sens que les bouts `pole` : le produit vectoriel des sommets regarde du même côté que la normale.
+          if (sign < 0) this.indices.push(base, a, b);
+          else this.indices.push(base, b, a);
         }
       }
     }
