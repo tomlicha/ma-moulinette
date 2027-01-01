@@ -18,6 +18,12 @@ export interface RideWorkout {
   efforts?: { held: number; total: number };
 }
 
+/** Un passage d'un segment chronométré mené au bout (docs/design/segments.md). */
+export interface RideSegment {
+  id: string;
+  ms: number;
+}
+
 export interface RideEntry {
   v: typeof RIDE_ENTRY_VERSION;
   id: string;
@@ -53,6 +59,8 @@ export interface RideEntry {
   /** Routes parcourues de bout en bout, dans l'ordre : « > » dans leur sens de définition, « < » à contresens, puis leur id. */
   roads: string[];
   workouts: RideWorkout[];
+  /** Temps des segments menés au bout, dans l'ordre (absent : aucun). */
+  segments?: RideSegment[];
   /** Roulée, au moins en partie, avec le trainer simulé : elle ne compte pour rien. */
   simulated: boolean;
 }
@@ -61,6 +69,9 @@ export const RIDE_LIMITS = {
   roads: 1500,
   companions: 64,
   workouts: 8,
+  segments: 400,
+  /** Temps admis d'un segment, en ms : d'une seconde à douze heures (comme `segments/upload.ts`). */
+  segmentMs: { min: 1000, max: 43_200_000 },
   /** Taille d'une entrée écrite en JSON, au plus. */
   entryChars: 120_000,
   /** Puissance admise, en W : au-delà, c’est un capteur qui déraille. */
@@ -91,6 +102,9 @@ function checkWorkout(raw: unknown): RideWorkout | undefined {
   };
 }
 
+export const isRideSegment = (raw: unknown): raw is RideSegment =>
+  isObject(raw) && typeof raw.id === 'string' && ID.test(raw.id) && isNum(raw.ms, RIDE_LIMITS.segmentMs.min, RIDE_LIMITS.segmentMs.max);
+
 /** L'entrée telle qu'on la garde (champs connus seulement), ou `undefined` si elle est invalide. */
 export function checkRideEntry(raw: unknown): RideEntry | undefined {
   if (!isObject(raw) || raw.v !== RIDE_ENTRY_VERSION) return undefined;
@@ -115,6 +129,8 @@ export function checkRideEntry(raw: unknown): RideEntry | undefined {
   if (!Array.isArray(workouts) || workouts.length > RIDE_LIMITS.workouts) return undefined;
   const companions = raw.companions;
   if (companions !== undefined && (!Array.isArray(companions) || companions.length > RIDE_LIMITS.companions || !companions.every((c) => typeof c === 'string' && ID.test(c)))) return undefined;
+  const segments = raw.segments;
+  if (segments !== undefined && (!Array.isArray(segments) || segments.length > RIDE_LIMITS.segments || !segments.every(isRideSegment))) return undefined;
   const checked = workouts.map(checkWorkout);
   if (checked.includes(undefined)) return undefined;
   const num = (k: string) => raw[k] as number;
@@ -144,6 +160,7 @@ export function checkRideEntry(raw: unknown): RideEntry | undefined {
     courseId,
     roads: roads as string[],
     workouts: checked as RideWorkout[],
+    ...(segments?.length ? { segments: (segments as RideSegment[]).map(({ id, ms }) => ({ id, ms })) } : {}),
     simulated,
   };
   return JSON.stringify(entry).length <= RIDE_LIMITS.entryChars ? entry : undefined;

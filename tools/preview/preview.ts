@@ -6,7 +6,7 @@
  *   `shot=close` : un coureur en gros plan ; `shot=chase` : vue de poursuite comme en jeu.
  * - `yaw` (degrés) et `zoom` pour `shot=close`, `crank` (degrés) pour figer le pédalier, `spin=1` pour animer.
  * - `vise=x,y,z` (avec `yaw=0`) : gros plan d'un point du vélo, vu à `tour` degrés, à `dist` m.
- * - `velo=tri` : tous les coureurs sur le vélo de triathlon, couchés sur les prolongateurs ; `bare=1` : le vélo seul.
+ * - `velo=tri|classic` : tous les coureurs sur le vélo de triathlon (couchés sur les prolongateurs) ou sur La Classique ; `bare=1` : le vélo seul.
  * - `shot=marie` : Marie dans le vrai décor, vue de près (`yaw`, `zoom`) ; `shot=richard` : Richard et son escalier (`t` : secondes d'animation avant la capture) ; `shot=marie-chase` : vue de poursuite à son approche.
  * - `noel=1` : le décor de Noël aux carrefours ; `hiver=1` : le décor d'hiver.
  * - `shot=ride` : vue de poursuite sur le réseau, à `d` m du départ (défaut 0). `route=col,descente` force les choix de
@@ -27,6 +27,7 @@ import * as THREE from 'three/webgpu';
 import { ambianceFor, type Mood } from '../../src/render/core/ambiance';
 import { loadBike, loadRiderAssets, loadRunnerAvatar } from '../../src/render/core/assets';
 import { Runner } from '../../src/render/riders/runner';
+import { BIKE_MODELS, type BikeModel } from '../../src/domain/progress/wardrobe/bike-model';
 import type { Figure } from '../../src/shared/figure';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
@@ -107,7 +108,8 @@ if (!inWorld) scene.add(sun);
 
 const figs = params.get('fig') ?? 'm';
 const figureOf = (i: number): Figure => (figs[Math.min(i, figs.length - 1)] === 'f' ? 'f' : 'm');
-const bikeModel = params.get('velo') === 'tri' ? 'tri' : 'road';
+const velo = params.get('velo');
+const bikeModel: BikeModel = (BIKE_MODELS as readonly string[]).includes(velo ?? '') ? (velo as BikeModel) : 'road';
 /** Les options du vélo de triathlon : `disc` (roue pleine), `bta` (bidon entre les prolongateurs), `selle` (bidon de selle). */
 const options: Kit = { batons: params.has('batons'), disc: params.has('disc'), frontBottle: params.has('bta'), rearBottle: params.has('selle') };
 const assets = { ...(await loadRiderAssets()), bike: await loadBike(bikeModel) };

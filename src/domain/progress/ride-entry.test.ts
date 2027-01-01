@@ -44,3 +44,15 @@ describe('contrôle d’une entrée du carnet', () => {
     expect(checkRideEntry({ ...rideFixture(1), companions: 'u1' })).toBeUndefined();
   });
 });
+
+describe('temps de segment', () => {
+  it('garde les temps de segment, et refuse un temps ou un id impossible', () => {
+    const ok = rideFixture(1, { segments: [{ id: 'alpe-dhuez-21', ms: 3_600_000 }] });
+    expect(checkRideEntry(ok)?.segments).toEqual(ok.segments);
+    for (const bad of [{ id: 'x y', ms: 5000 }, { id: 'a', ms: 999 }, { id: 'a', ms: 43_200_001 }])
+      expect(checkRideEntry(rideFixture(1, { segments: [bad] }))).toBeUndefined();
+    const many = Array.from({ length: RIDE_LIMITS.segments + 1 }, () => ({ id: 'a', ms: 5000 }));
+    expect(checkRideEntry(rideFixture(1, { segments: many }))).toBeUndefined();
+    expect(checkRideEntry(rideFixture(1))).not.toHaveProperty('segments');
+  });
+});

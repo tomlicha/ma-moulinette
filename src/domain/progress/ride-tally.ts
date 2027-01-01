@@ -1,7 +1,7 @@
 import { normalizedPower, trainingLoad } from '../sim/power-metrics';
 import { effortsOf, type EffortSample } from '../workout/efforts';
 import type { Workout } from '../workout/model';
-import { BEST_WINDOWS, RIDE_ENTRY_VERSION, RIDE_LIMITS, type BestPower, type RideEntry, type RideWorkout } from './ride-entry';
+import { BEST_WINDOWS, isRideSegment, RIDE_ENTRY_VERSION, RIDE_LIMITS, type BestPower, type RideEntry, type RideSegment, type RideWorkout } from './ride-entry';
 
 /** Une seconde de sortie, telle que le carnet la lit. */
 export interface TallySecond {
@@ -73,6 +73,7 @@ export class RideTally {
   /** Trajet déplacé depuis la dernière seconde comptée. */
   private moved = false;
   private readonly tracks: Track[] = [];
+  private readonly segments: RideSegment[] = [];
   private current: Track | undefined;
   private target: { targetW: number | undefined; stepIndex: number } | undefined;
 
@@ -131,6 +132,12 @@ export class RideTally {
     if (this.current && this.target) this.current.samples.push({ powerW, ...this.target });
   }
 
+  /** Un segment vient d'être mené au bout. Un temps que le carnet refuserait est écarté : il ne doit pas perdre la sortie. */
+  segmentDone(id: string, ms: number): void {
+    const done = { id, ms: Math.round(ms) };
+    if (this.segments.length < RIDE_LIMITS.segments && isRideSegment(done)) this.segments.push(done);
+  }
+
   workoutStarted(workout: Workout, ftpW: number, plannedDay?: string): void {
     this.target = undefined;
     this.current = undefined;
@@ -173,6 +180,7 @@ export class RideTally {
       ...(this.companions.size ? { companions: [...this.companions].sort() } : {}),
       roads: [...this.roads],
       workouts: this.tracks.map((t) => this.summarize(t)),
+      ...(this.segments.length ? { segments: [...this.segments] } : {}),
       simulated: this.simulated,
     };
   }

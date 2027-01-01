@@ -23,7 +23,7 @@ export class GarageWardrobeView {
 
   render(s: DressState): void {
     const p = wardrobePanel(s);
-    this.heading.kicker.textContent = s.mode === 'choice' && p.offers ? tr('Ta tenue') : p.level;
+    this.heading.kicker.textContent = s.mode === 'choice' && p.offers ? tr('Ta tenue') : `${p.level} · ${p.balance}`;
     this.heading.title.textContent = p.title;
     const toggles = el('div', 'gw-toggles');
     toggles.append(
@@ -73,11 +73,12 @@ export class GarageWardrobeView {
     const grid = el('div', 'gw-grid');
     grid.setAttribute('aria-label', p.slotTitle);
     for (const piece of p.pieces) {
-      const b = button('gw-tile gw-piece', () => this.signals.wear(p.slot, piece.id));
+      const b = button(`gw-tile gw-piece${piece.price ? ' gw-sale' : ''}${piece.trying ? ' gw-trying' : ''}`, () => (piece.price ? this.signals.shop(piece.id!) : this.signals.wear(p.slot, piece.id)));
       b.dataset.piece = piece.id ?? 'origine';
       b.setAttribute('aria-pressed', String(piece.worn));
       b.append(this.art(piece.art, p.slot, piece.paints, s), el('span', 'gw-name', piece.name));
       if (piece.badge === tr('Défi')) b.append(el('small', 'gw-defi', tr('Défi')));
+      if (piece.price) b.append(el('small', 'gw-price', piece.price));
       if (piece.worn) b.append(el('i', 'gw-check'));
       grid.append(b);
     }
@@ -93,7 +94,14 @@ export class GarageWardrobeView {
       next.disabled = p.pager.page >= p.pager.pages - 1;
       foot.append(prev, el('span', 'gw-page', `${p.pager.page + 1} / ${p.pager.pages}`), next);
     }
-    if (p.choose) {
+    if (p.buy) {
+      const { id, label, enabled } = p.buy;
+      const buy = button('gw-shine', () => this.signals.buy(id));
+      buy.textContent = label;
+      buy.disabled = !enabled;
+      buy.dataset.c = 'buy';
+      foot.append(buy);
+    } else if (p.choose) {
       const choose = button('gw-shine', () => this.signals.choice());
       choose.textContent = p.choose;
       choose.dataset.c = 'choose';

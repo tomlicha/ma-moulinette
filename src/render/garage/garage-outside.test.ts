@@ -221,7 +221,7 @@ describe('le vélo de triathlon d’un ami', () => {
     const lea = { slot: 1, name: 'Léa', riding: true, outfit: { bike: 'velo-triathlon' } };
     outside.setFriends([lea]);
     expect(mounted.at(-1)).toBe('route');
-    void outside.setTriBike(tri);
+    void outside.setKitBike('tri', tri);
     expect(mounted.at(-1)).toBe('tri');
     outside.setFriends([{ slot: 2, name: 'Marc', riding: true }]);
     expect(mounted.at(-1)).toBe('route');
@@ -282,7 +282,7 @@ describe('compilés avant de paraître, derrière la porte', () => {
     const { outside, bodies, waiting, tri } = slow();
     outside.setRiders({ bike: new THREE.Group(), avatar: new THREE.Group() } as never);
     outside.setFriends([lea]);
-    void outside.setTriBike(tri);
+    void outside.setKitBike('tri', tri);
     const sample = bodies[3]!;
     expect(waiting).toHaveLength(1);
     expect([sample.disc.visible, sample.mesh.receiveShadow, sample.group.parent]).toEqual([true, false, null]);
@@ -298,7 +298,7 @@ describe('compilés avant de paraître, derrière la porte', () => {
   it('arrivé avant le modèle des amis, le vélo de triathlon se compile avec lui', async () => {
     const { outside, bodies, waiting, tri } = slow();
     outside.setFriends([lea]);
-    void outside.setTriBike(tri);
+    void outside.setKitBike('tri', tri);
     expect(waiting).toHaveLength(0);
     outside.setRiders({ bike: new THREE.Group(), avatar: new THREE.Group() } as never);
     expect(waiting).toHaveLength(1);
@@ -322,7 +322,7 @@ describe('compilés avant de paraître, derrière la porte', () => {
     const { outside, bodies, waiting, tri } = slow();
     outside.setRiders({ bike: new THREE.Group(), avatar: new THREE.Group() } as never);
     outside.setFriends([lea]);
-    void outside.setTriBike(tri);
+    void outside.setKitBike('tri', tri);
     void outside.setRunners(new THREE.Group());
     outside.dispose();
     waiting.forEach((done) => done());
@@ -340,7 +340,7 @@ describe('compilés avant de paraître, derrière la porte', () => {
     };
     const outside = new GarageOutside(make, body, () => Promise.resolve());
     outside.setFriends([lea]);
-    const failed = expect(outside.setTriBike(Object.assign(new THREE.Group(), { name: 'tri' }))).rejects.toThrow('modèle incomplet');
+    const failed = expect(outside.setKitBike('tri', Object.assign(new THREE.Group(), { name: 'tri' }))).rejects.toThrow('modèle incomplet');
     expect(() => outside.setRiders({ bike: new THREE.Group(), avatar: new THREE.Group() } as never)).not.toThrow();
     await failed;
     expect(outside.state()).toEqual([{ slot: 1, shown: 'bike' }]);

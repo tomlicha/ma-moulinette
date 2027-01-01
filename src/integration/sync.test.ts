@@ -11,6 +11,7 @@ import { migrateLegacyKeys } from '../infra/storage/legacy-storage';
 import { createSyncClient, type SyncSource } from '../infra/sync/client';
 import { SyncJournal } from '../infra/sync/journal';
 import { WhatsNewMarks } from '../app/whats-new-marks';
+import { WardrobeKeeper } from '../app/wardrobe-keeper';
 import { blockSource, workoutSource } from '../infra/sync/sources';
 
 const ORIGIN = 'https://moulinette.example';
@@ -303,6 +304,67 @@ describe('synchronisation entre appareils', () => {
     a.setFtp(230, 1000);
     await a.client.now();
     expect(srv.calls()).toBe(0);
+  });
+});
+
+/** Un appareil qui ne synchronise que son vestiaire, à l'heure qu'on lui donne. */
+function closet(srv: ReturnType<typeof server>, clock: () => number) {
+  let cookie: string | undefined;
+  const store = new MemStore();
+  const journal = new SyncJournal(store, clock);
+  const keeper = new WardrobeKeeper(store, journal);
+  const client = createSyncClient({ journal, sources: [keeper], log: () => {}, fetch: srv.fetchFor(() => cookie), debounceMs: 60_000 });
+  return {
+    keeper,
+    client,
+    async signIn(user: { id: string; cookie: string }) {
+      cookie = user.cookie;
+      await signInPage(client, journal, srv.fetchFor(() => cookie));
+    },
+  };
+}
+
+describe('vestiaire entre appareils : un achat ne se perd pas', () => {
+  const bought = { 'velo-classique': 1500 };
+  const clockFrom = (start: number) => {
+    let t = start;
+    return () => (t += 10);
+  };
+
+  it('un vestiaire plus récent sans l’achat (appareil pas encore à jour) ne l’efface pas du compte', async () => {
+    const srv = server();
+    const tom = await srv.login('Tom');
+    const pc = closet(srv, clockFrom(1_000));
+    pc.keeper.save({ choices: { 2: 'jersey-corail' }, outfit: { bike: 'velo-classique' }, bought });
+    await pc.signIn(tom);
+    // Une tablette neuve, utilisée d'abord sans compte, puis connectée : son vestiaire est plus récent et ne sait rien.
+    const tablet = closet(srv, clockFrom(5_000));
+    tablet.keeper.save({ choices: {}, outfit: { jersey: 'jersey-corail' } });
+    await tablet.signIn(tom);
+
+    expect(tablet.keeper.current().bought).toEqual(bought);
+    expect(tablet.keeper.current().outfit).toEqual({ jersey: 'jersey-corail' }); // sa tenue, plus récente, gagne
+    expect(tablet.keeper.current().choices).toEqual({ 2: 'jersey-corail' });
+    const phone = closet(srv, clockFrom(9_000));
+    await phone.signIn(tom); // le PC n'a pas été rouvert
+    expect(phone.keeper.current().bought).toEqual(bought);
+  });
+
+  it('un achat envoyé après un vestiaire plus récent rejoint le compte', async () => {
+    const srv = server();
+    const tom = await srv.login('Tom');
+    const tablet = closet(srv, clockFrom(5_000));
+    tablet.keeper.save({ choices: {}, outfit: { jersey: 'jersey-corail' } });
+    await tablet.signIn(tom);
+    const pc = closet(srv, clockFrom(1_000)); // acheté hors ligne, avant
+    pc.keeper.save({ choices: {}, outfit: {}, bought });
+    await pc.signIn(tom);
+
+    expect(pc.keeper.current().bought).toEqual(bought);
+    const phone = closet(srv, clockFrom(9_000));
+    await phone.signIn(tom);
+    expect(phone.keeper.current().bought).toEqual(bought);
+    expect(phone.keeper.current().outfit).toEqual({ jersey: 'jersey-corail' });
   });
 });
 

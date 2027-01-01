@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { rideFixture } from '../../domain/progress/ride-fixture';
 import { scoreRides } from '../../domain/progress/score';
-import { duration, gainLines, highlightText, levelTitle, rideLine, toNext } from './progress-text';
+import { dropsEarned, duration, gainLines, highlightText, levelTitle, rideLine, toNext } from './progress-text';
 
 const names = (id: string) => (id === 'col' ? 'Col des Érables' : undefined);
 
@@ -38,5 +38,13 @@ describe('mots de la progression', () => {
     expect(rideLine(free!, names).title).toBe('Col des Érables');
     expect(rideLine(free!, names).detail).toMatch(/30 min · 21,3 km$/);
     expect(rideLine(workout!, names).title).toBe('Seuil');
+  });
+});
+
+describe('les gouttes du récapitulatif', () => {
+  it('« +42 gouttes », et rien pour zéro', () => {
+    expect(dropsEarned(42)).toBe('+42 gouttes');
+    expect(dropsEarned(1)).toBe('+1 goutte');
+    expect(dropsEarned(0)).toBeUndefined();
   });
 });

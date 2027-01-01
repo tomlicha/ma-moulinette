@@ -2,12 +2,14 @@
  * Données du coureur gardées avec son compte (`POST /api/sync`) : réglages, séances, « Mes blocs ».
  * Un seul aller-retour fait tout : la page envoie ses modifications et la dernière révision reçue, le serveur garde
  * chaque modification plus récente que la sienne et rend ce qui a changé depuis. Protocole : src/infra/sync/protocol.ts.
+ * Seule exception : le vestiaire est complété avant d'être gardé, pour qu'un achat ne se perde pas (keep-wardrobe-gains.ts).
  *
  * Révisions : chaque écriture reçoit la révision suivante du compte (1, 2, 3…). Une page qui a reçu jusqu'à la
  * révision N n'a donc qu'à demander « depuis N » pour apprendre ce que ses autres appareils ont fait.
  */
 import { checkItem, keyOf, SYNC_LIMITS, SYNC_PATH, type SyncItem, type SyncResponse } from '../infra/sync/protocol';
 import type { User } from './accounts';
+import { keepWardrobeGains } from './keep-wardrobe-gains';
 
 export interface SyncRow extends SyncItem {
   rev: number;
@@ -83,7 +85,8 @@ export function createSync(accounts: Accounts, store: SyncStore, now: () => numb
           }
         }
       }
-      sent.push(item);
+      const wardrobe = item.kind === 'setting' && item.id === 'wardrobe';
+      sent.push(wardrobe ? keepWardrobeGains(item, await store.get(user.id, item.kind, item.id)) : item);
     }
     await store.putMany(user.id, sent);
 

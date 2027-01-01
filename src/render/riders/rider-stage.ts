@@ -1,5 +1,6 @@
 import * as THREE from 'three/webgpu';
 import type { WardrobeSport } from '../../domain/progress/wardrobe/pieces';
+import { bikeBuildOf } from '../../domain/progress/wardrobe/bike-model';
 import { showBikeOptions } from '../core/bike-options';
 import type { Kit } from '../core/region-material';
 import { createRenderer } from '../core/renderer';
@@ -28,7 +29,7 @@ export async function createRiderStage(canvas: HTMLCanvasElement, kit: Kit = {},
   let rider = first;
   let shown = figure;
   /** Le personnage et le vélo demandés en dernier : une copie arrivée après un autre choix est jetée. */
-  let wanted = `${figure}:${kit.bike ?? 'road'}`;
+  let wanted = `${figure}:${bikeBuildOf(kit)}`;
   let disposed = false;
   renderer.setClearColor(0xffffff, 0);
 
@@ -74,7 +75,7 @@ export async function createRiderStage(canvas: HTMLCanvasElement, kit: Kit = {},
 
   /** Met à la place un coureur neuf (autre personnage ou autre vélo), au même angle ; l'ancien reste montré d'ici là. */
   async function swap(next: Figure, worn: Kit): Promise<void> {
-    const key = `${next}:${worn.bike ?? 'road'}`;
+    const key = `${next}:${bikeBuildOf(worn)}`;
     if (key === wanted) return;
     const previous = wanted;
     wanted = key;

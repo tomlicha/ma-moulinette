@@ -72,7 +72,7 @@ describe('la chaussette : une forme générique, sans chaussure', () => {
 describe('la guidoline : sur tout le guidon', () => {
   it('la guidoline, le cintre, la potence et les cocottes, gardés dans la boîte du poste de pilotage', () => {
     const f = framingOf('tape', 'bike');
-    expect([...f.regions].sort()).toEqual(['carbon', 'rubber', 'tape']);
+    expect([...f.regions].sort()).toEqual(['carbon', 'chrome', 'gum', 'rubber', 'tape']); // gum et chrome : cocottes et leviers de La Classique
     expect(f.within!.min[1]).toBeGreaterThan(0.68); // au-dessus de la roue avant
     expect(f.within!.min[2]).toBeGreaterThan(0.38); // devant le tube de direction
   });

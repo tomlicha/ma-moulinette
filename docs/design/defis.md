@@ -85,6 +85,7 @@ Ils ne compteront qu'à partir du jour où leur champ entrera au carnet.
 - Les niveaux atteints sans avoir choisi attendent : rien ne se perd.
 - Chaque défi donne une pièce introuvable autrement.
 - Une pièce choisie est portée aussitôt ; on peut toujours revenir à la tenue d'origine.
+- **La boutique** (31 décembre 2026, [spec](../superpowers/specs/2026-12-31-boutique-design.md)) : des pièces qu'on achète avec des gouttes, après les pièces possédées de leur emplacement. Elles s'essaient avant l'achat, qui se fait en deux touchers. La Classique (vélo acier, emplacement « Modèle ») et les Carbone profondes (emplacement « Roues ») ; les roues ne vont pas avec le vélo de triathlon, le dernier mis l'emporte.
 
 ### Pièces provisoires
 
