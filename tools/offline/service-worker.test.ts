@@ -45,7 +45,7 @@ type Stored = string | { body: string; type: string };
 /** `net` : réponses du réseau qui diffèrent du cas normal (un script qui répond, la page pour « / »). */
 type NetworkAnswer = { body: string; type: string; ok?: boolean };
 
-function runWorker(precache: string[], version = 'v2', shellHtml?: string, net: Record<string, NetworkAnswer> = {}) {
+function runWorker(precache: string[], version = 'v2', shellHtml?: string, net: Record<string, NetworkAnswer> = {}, installed = true) {
   const stores = new Map<string, Map<string, Stored>>();
   const network: string[] = [];
   const skipped: boolean[] = [];
@@ -80,6 +80,7 @@ function runWorker(precache: string[], version = 'v2', shellHtml?: string, net: 
   const listeners: Record<string, (e: unknown) => void> = {};
   const self = {
     location: { origin: 'https://app.test' },
+    registration: { active: installed ? {} : null },
     clients: { claim: async () => {}, matchAll: async () => [] },
     skipWaiting: () => void skipped.push(true),
     addEventListener: (type: string, fn: (e: unknown) => void) => (listeners[type] = fn),
@@ -217,5 +218,23 @@ describe('sw.js : page cassée par un déploiement', () => {
     w.stores.set('ma-moulinette-app-v1', new Map([['/', '<script src="/assets/index-gone.js"></script>']]));
     await w.lifecycle('install');
     expect(w.skipped).toEqual([true]);
+  });
+
+  // Une installation coupée (application fermée pendant le téléchargement) laisse un cache à moitié rempli : le prendre pour
+  // la version en service rechargeait la page d'elle-même, sans jamais montrer « Mettre à jour ».
+  it('attend la demande de la page quand seul un reste d’installation coupée est incomplet', async () => {
+    const page = '<script src="/assets/index-new.js"></script>';
+    const w = runWorker(['/', '/assets/index-new.js'], 'v3', page);
+    w.stores.set('ma-moulinette-app-v1', new Map([['/', '<script src="/assets/a.js"></script>'], ['/assets/a.js', 'x']]));
+    w.stores.set('ma-moulinette-app-v2', new Map([['/assets/b.js', 'x']]));
+    await w.lifecycle('install');
+    expect(w.skipped).toEqual([]);
+  });
+
+  it('ne force rien à la première installation, même après une tentative coupée', async () => {
+    const w = runWorker(['/', '/assets/index-new.js'], 'v2', '<script src="/assets/index-new.js"></script>', {}, false);
+    w.stores.set('ma-moulinette-app-v1', new Map());
+    await w.lifecycle('install');
+    expect(w.skipped).toEqual([]);
   });
 });
