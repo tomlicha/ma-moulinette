@@ -77,3 +77,18 @@ describe('accueil', () => {
     expect(marked).toContain('id="home-guides"');
   });
 });
+
+describe('ce que Google reprend du site', () => {
+  it('l’avertissement des conditions reste à l’écran, hors des extraits et de l’aperçu IA', () => {
+    const quiet = all(read('public/conditions.html'), /<div data-nosnippet>([\s\S]*?)<\/div>/g).join(' ');
+    expect(quiet).toContain('résistance de ton home trainer');
+    expect(quiet).not.toContain('brusque');
+  });
+
+  it('/favicon.ico est une icône, en 32 et 48 px', () => {
+    const ico = readFileSync(url('public/favicon.ico'));
+    expect([...ico.subarray(0, 4)]).toEqual([0, 0, 1, 0]);
+    const sizes = Array.from({ length: ico.readUInt16LE(4) }, (_, i) => ico[6 + 16 * i]);
+    expect(sizes).toEqual([32, 48]);
+  });
+});
