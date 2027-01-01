@@ -1,7 +1,7 @@
-import { Vector3 } from 'three';
+import { Ray, Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
 import { REGION } from '../../src/render/core/asset-contract.ts';
-import { BIKE_FIT, bakeBikeAo, cassette, crankset, frame, pedal, wheel } from './bike.ts';
+import { BIKE_FIT, bakeBikeAo, calipers, cassette, crankset, frame, pedal, wheel } from './bike.ts';
 import { sectionRadius } from './bike-monocoque.ts';
 import { MeshBuilder } from './mesh.ts';
 
@@ -29,6 +29,27 @@ function pieces(m: MeshBuilder): Vector3[][] {
     out.get(r)!.push(v);
   });
   return [...out.values()];
+}
+
+/** Les triangles de la coque fermée d’un seul tenant la plus proche de `p` (sommets confondus soudés). */
+function shellNear(m: MeshBuilder, p: Vector3): [Vector3, Vector3, Vector3][] {
+  const ids = new Map<string, number>();
+  const id = vertices(m).map((v) => {
+    const key = v.toArray().map((c) => Math.round(c * 1e5)).join();
+    if (!ids.has(key)) ids.set(key, ids.size);
+    return ids.get(key)!;
+  });
+  const parent = Array.from({ length: ids.size }, (_, i) => i);
+  const root = (i: number): number => (parent[i] === i ? i : (parent[i] = root(parent[i]!)));
+  const triangles = Array.from({ length: m.indices.length / 3 }, (_, t) => [0, 1, 2].map((k) => m.indices[t * 3 + k]!) as [number, number, number]);
+  for (const [a, b, c] of triangles) {
+    parent[root(id[b]!)] = root(id[a]!);
+    parent[root(id[c]!)] = root(id[a]!);
+  }
+  let nearest = 0;
+  for (let i = 1; i < id.length; i++) if (vertex(m, i).distanceTo(p) < vertex(m, nearest).distanceTo(p)) nearest = i;
+  const wanted = root(id[nearest]!);
+  return triangles.filter(([a]) => root(id[a]!) === wanted).map((t) => t.map((i) => vertex(m, i)) as [Vector3, Vector3, Vector3]);
 }
 
 describe('vélo : cotes d’un vrai vélo de route', () => {
@@ -71,6 +92,21 @@ describe('vélo : cotes d’un vrai vélo de route', () => {
       const caliper = all.filter((v) => Math.abs(v.x - rotorX) < 0.006 && radius(v.clone().sub(axle)) > 0.062 && radius(v.clone().sub(axle)) < 0.084);
       expect(caliper.length, 'étrier').toBeGreaterThan(20);
     }
+  });
+
+  it('la patte de l’étrier avant finit dans le fourreau : son bout ne dépasse pas', () => {
+    const fork = shellNear(built, FRONT_AXLE);
+    const strut = new MeshBuilder();
+    calipers(strut);
+    // Dedans : un rayon parti du point traverse la coque (fermée) un nombre impair de fois.
+    const inside = (p: Vector3) => {
+      const ray = new Ray(p, new Vector3(1, 0.0013, 0.0007).normalize());
+      return fork.filter(([a, b, c]) => ray.intersectTriangle(a, b, c, false, new Vector3())).length % 2 === 1;
+    };
+    // Côté fourreau, plus loin du plan des roues que le corps de l'étrier (38 mm ± 12).
+    const end = vertices(strut).filter((v) => v.z > 0 && v.x > 0.051);
+    expect(end.length, 'bout de la patte').toBeGreaterThan(8);
+    expect(end.filter((v) => !inside(v))).toEqual([]);
   });
 
   it('aucun câble ni gaine apparents : le seul caoutchouc du cadre est celui des cocottes', () => {
