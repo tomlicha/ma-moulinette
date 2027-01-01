@@ -12,7 +12,7 @@ export function createRideLogKit(w: Wiring) {
   let massKg = 75;
   // Les chronos des segments (docs/design/segments.md) suivent le carnet : demandés d'ici, ils ne pèsent pas sur le lancement.
   void import('./segments-kit')
-    .then(({ createSegmentsKit }) => createSegmentsKit(w, { id: () => keeper.rideId, massKg: () => massKg, counts: () => !simulated() }))
+    .then(({ createSegmentsKit }) => createSegmentsKit(w, { id: () => keeper.rideId, massKg: () => massKg, counts: () => !simulated(), done: (id, ms) => keeper.segmentDone(id, ms) }))
     .catch((e: unknown) => w.log(`segments indisponibles : ${e instanceof Error ? e.message : String(e)}`));
   const rides = new RideLog(w.prefs, w.log);
   const client = createRidesClient({ rides, log: w.log });

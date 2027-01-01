@@ -124,6 +124,10 @@ export const REGION = {
   /** Les aplats fluo de la coque des années 80-90 : ils gardent leurs couleurs. */
   fluoPink: 42,
   fluoYellow: 43,
+  /** Flancs beiges des pneus à l'ancienne : ils gardent leur couleur. */
+  gum: 44,
+  /** Métal chromé et poli du vélo à l'ancienne : clair sans carte d'environnement. */
+  chrome: 45,
 } as const;
 
 export type RegionName = keyof typeof REGION;
@@ -179,6 +183,8 @@ export const DEFAULT_FINISH: Record<RegionName, Finish> = {
   carbon: f(0x15171a, 0.35),
   alloy: f(0xb9bec6, 0.3, 0.9),
   rubber: f(0x141518, 0.85),
+  gum: f(0xc9a06a, 0.8),
+  chrome: f(0xe6e9ee, 0.22, 0.35),
   tape: f(0x16181d, 0.8),
   saddle: f(0x16181d, 0.55),
   decal: f(0xf4f4f0, 0.35),

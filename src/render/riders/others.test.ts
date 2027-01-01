@@ -334,7 +334,7 @@ describe('OthersLayer : le vélo choisi', () => {
     return bike;
   };
   const tri = (slot: number, outfit: Record<string, string> = {}): RemoteRiderView => ({ ...remote(slot, 'm'), outfit: { bike: 'velo-triathlon', ...outfit } });
-  const make = (loadBike: () => Promise<THREE.Group>) =>
+  const make = (loadBike: (build?: string) => Promise<THREE.Group>) =>
     new OthersLayer(riderAssets('homme'), flat, -1.6, undefined, () => Promise.reject(new Error('complet seulement')), undefined, undefined, loadBike);
   const onTri = (l: OthersLayer) => l.group.children.map((g) => has(g, 'contre-la-montre'));
 
@@ -364,6 +364,24 @@ describe('OthersLayer : le vélo choisi', () => {
     layer.place(0.016, [tri(1)], self);
     expect(asked).toBe(1);
     expect(onTri(layer)).toEqual([false]);
+  });
+
+  it('La Classique : la route le temps du chargement, puis elle ; hors ligne, la route reste', async () => {
+    const asked: string[] = [];
+    const classic = { ...remote(1, 'm'), outfit: { bike: 'velo-classique' } };
+    const layer = make((build) => (asked.push(build!), Promise.resolve(triBike())));
+    layer.place(0.016, [classic], self);
+    expect(onTri(layer)).toEqual([false]);
+    await settle();
+    layer.place(0.016, [classic], self);
+    expect(onTri(layer)).toEqual([true]);
+    expect(asked).toEqual(['classic']);
+
+    const offline = make(() => Promise.reject(new Error('hors ligne')));
+    offline.place(0.016, [classic], self);
+    await settle();
+    offline.place(0.016, [classic], self);
+    expect(onTri(offline)).toEqual([false]);
   });
 
   describe('compilé avant de paraître', () => {

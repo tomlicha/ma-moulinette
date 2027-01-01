@@ -34,6 +34,8 @@ export function createMemoryAccountStore(now: () => number = () => Date.now()): 
       users.set(user.id, user);
       created.set(user.id, now());
       identities.set(`${provider}:${subject}`, user.id);
+      // Comme en base : le compte de démonstration se reconnaît à son moyen de connexion.
+      if (provider === 'demo') users.set(user.id, { ...user, demo: true });
       return { ...user };
     },
     async setDisplayName(userId, displayName) {

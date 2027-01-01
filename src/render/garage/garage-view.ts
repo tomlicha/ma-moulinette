@@ -2,7 +2,7 @@ import * as THREE from 'three/webgpu';
 import type { GarageFrame } from '../../domain/garage/director';
 import type { WardrobeSport } from '../../domain/progress/wardrobe/pieces';
 import { centerOf, cornersOf, OBJECTS, SPOTS, VISITOR_PLACES, WALL_POSTERS, wallPlaces, type Box, type GarageItem, type GarageObject, SCREEN_FACE } from '../../domain/garage/layout';
-import type { BikeModel } from '../../domain/progress/wardrobe/bike-model';
+import { bikeBuildOf, type BikeBuild } from '../../domain/progress/wardrobe/bike-model';
 import { loadGarageAssets, loadGarageAvatar, loadGarageBike, loadGarageFriendAvatar, loadGarageRunnerAvatar } from '../core/assets';
 import { showBikeOptions } from '../core/bike-options';
 import type { Figure as Character } from '../../shared/figure';
@@ -92,8 +92,8 @@ export class GarageView {
   /** Le vélo en route (poussé, monté) : prêt et caché dès la construction. */
   private rideBike!: DetachedBike;
   /** Les modèles de vélo chargés (celui de route dès le départ), celui de la tenue, et son chargement. */
-  private readonly bikes: Map<BikeModel, THREE.Group>;
-  private wantedBike: BikeModel = 'road';
+  private readonly bikes: Map<BikeBuild, THREE.Group>;
+  private wantedBike: BikeBuild = 'road';
   private bikeLoad: Promise<void> = Promise.resolve();
   private readonly boards = new Map<string, BoardPage>();
   /** La séance peinte sur la texture du tableau. */
@@ -107,8 +107,9 @@ export class GarageView {
   private glow = 0;
   private readonly outside: GarageOutside;
   private friendRunner?: Promise<void>;
-  private friendTri?: Promise<void>;
-  private friendTriSource?: THREE.Group;
+  /** Les montures des amis autres que la route : en cours de chargement ou là, et leurs modèles à détruire. */
+  private readonly friendBikes = new Map<BikeBuild, Promise<void>>();
+  private readonly friendBikeSources: THREE.Group[] = [];
   private friendRunnerSource?: THREE.Group;
   /** Un dessin d'ami est prêt à paraître : la scène est à redessiner. */
   onChange?: () => void;
@@ -212,7 +213,7 @@ export class GarageView {
    * il est en place (à redessiner).
    */
   private wearBike(kit: Kit): Promise<void> {
-    const model = kit.bike ?? 'road';
+    const model = bikeBuildOf(kit);
     this.showOptions();
     if (model === this.wantedBike) return this.bikeLoad;
     const previous = this.wantedBike;
@@ -450,7 +451,9 @@ export class GarageView {
   setFriends(friends: readonly OutsideFriend[]): Promise<unknown> {
     this.outside.setFriends(friends);
     const prints = this.outside.prints;
-    const bikes = friends.some((f) => f.sport !== 'run' && paintsOf(f.outfit ?? {}).bike === 'tri') ? this.loadFriendTri() : undefined;
+    const builds = new Set(friends.filter((f) => f.sport !== 'run').map((f) => bikeBuildOf(paintsOf(f.outfit ?? {}))));
+    builds.delete('road');
+    const bikes = Promise.all([...builds].map((build) => this.loadFriendBike(build)));
     if (!friends.some((f) => f.sport === 'run')) return Promise.all([prints, bikes]);
     this.friendRunner ??= loadGarageRunnerAvatar()
       .then(async (avatar) => {
@@ -467,18 +470,23 @@ export class GarageView {
     return Promise.all([prints, bikes, this.friendRunner]);
   }
 
-  /** Le vélo de triathlon des amis : une copie à eux, chargée au premier qui l'a choisi, détruite avec le garage. */
-  private loadFriendTri(): Promise<void> {
-    return (this.friendTri ??= loadGarageBike('tri')
-      .then((bike) => {
-        if (this.disposed) return disposeTree(bike);
-        this.friendTriSource = bike;
-        return this.outside.setTriBike(bike);
-      })
-      .catch((e: unknown) => {
-        this.friendTri = undefined; // le prochain habillage réessaie
-        console.warn('garage : vélo des amis indisponible', e);
-      }));
+  /** Une monture des amis : une copie à eux, chargée au premier qui l'a choisie, détruite avec le garage. */
+  private loadFriendBike(build: BikeBuild): Promise<void> {
+    let loading = this.friendBikes.get(build);
+    if (!loading) {
+      loading = loadGarageBike(build)
+        .then((bike) => {
+          if (this.disposed) return disposeTree(bike);
+          this.friendBikeSources.push(bike);
+          return this.outside.setKitBike(build, bike);
+        })
+        .catch((e: unknown) => {
+          this.friendBikes.delete(build); // le prochain habillage réessaie
+          console.warn('garage : vélo des amis indisponible', e);
+        });
+      this.friendBikes.set(build, loading);
+    }
+    return loading;
   }
 
   /** Compile un coureur d'ami ou son dessin avant qu'il paraisse. En rendu logiciel, rien n'est compilé d'avance (`warm`). */
@@ -815,7 +823,7 @@ export class GarageView {
     for (const model of this.bikes.values()) disposeTree(model);
     if (this.friendAvatar) disposeTree(this.friendAvatar);
     if (this.friendRunnerSource) disposeTree(this.friendRunnerSource);
-    if (this.friendTriSource) disposeTree(this.friendTriSource);
+    for (const bike of this.friendBikeSources) disposeTree(bike);
     disposeTree(this.avatar);
     if (this.runnerSource) disposeTree(this.runnerSource);
     this.scene.clear();

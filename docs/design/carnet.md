@@ -29,6 +29,7 @@ Format : [`src/domain/progress/ride-entry.ts`](../../src/domain/progress/ride-en
 | Montagnes, distances | `distanceM`, `climbM`, `movingS`, `pedalingS`, `workKj`, `maxSpeedKmh` |
 | Parcours bouclés, tours, lieux | `courseId`, `roads` (routes parcourues de bout en bout, dans l'ordre, avec leur sens) |
 | Séances | `workouts` (nom, jour prévu, menée au bout, blocs tenus) |
+| Records sur segment (gouttes) | `segments` (segments menés au bout et leur temps, dans l'ordre) |
 | Façon de rouler, à plusieurs | `spinS` (au-dessus de 100 tr/min), `togetherS` (groupe ou suivi) |
 
 Ni fréquence cardiaque, ni trace seconde par seconde. Les défis qui demandent davantage (puissance constante, montée finie plus fort, abri donné à un autre) ajouteront leur champ, et ne compteront qu'à partir de là.

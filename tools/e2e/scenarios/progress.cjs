@@ -50,7 +50,8 @@ module.exports = async function progress({ browser, url }) {
         // À midi quel que soit le fuseau (pas de « L'aube » surprise), avec la montée qui passe le mont Royal (3 × 60 m avant).
         // Un jour ordinaire aussi (ORDINARY_DAYS).
         const day = ride.day.replace(/\d\d-\d\d$/, (d) => ordinary[d] ?? d);
-        kept = JSON.stringify({ ...ride, day, simulated: false, startMinute: 720, climbM: ride.climbM + 100 });
+        // Dix minutes de plus à pédaler : la sortie, trop courte sinon, rapporte des gouttes au récapitulatif.
+        kept = JSON.stringify({ ...ride, day, simulated: false, startMinute: 720, climbM: ride.climbM + 100, movingS: ride.movingS + 600, pedalingS: ride.pedalingS + 600 });
       }
       set.call(this, key, kept);
     };
@@ -146,6 +147,7 @@ module.exports = async function progress({ browser, url }) {
         riderPanel: document.getElementById('garage-rider')?.hasAttribute('data-open') ?? false,
         recap: !!recap,
         points: shown(column) ? q('[data-p="points"]').textContent : null,
+        drops: shown(column) ? q('[data-p="drops"]').textContent : null,
         gains: shown(column) ? q('[data-p="gains"]').children.length : null,
         feats: shown(column) ? [...q('[data-p="feats"]').children].filter(shown).length : null,
         gainsShown: shown(column) ? shown(q('[data-p="gains"]')) : null,
@@ -233,14 +235,18 @@ module.exports = async function progress({ browser, url }) {
         };
       };
     });
-  /** Relève le bandeau dans la page, 600 ms après son apparition : il ne reste que 6 s, qu'un aller-retour du test peut dépasser sur un poste chargé. */
+  /** Relève le bandeau dans la page, 600 ms après son apparition : il ne reste que 6 s, qu'un aller-retour du test peut dépasser sur un poste chargé.
+   * Sur un poste chargé, son entrée (il descend de 14 px) peut ne pas être finie à 600 ms : on attend la fin de l'animation. */
   const watchBanner = () =>
     page.evaluate(() => {
       const el = document.querySelector('#hud .hud-challenge');
       const observer = new MutationObserver(() => {
         if (el.hidden) return;
         observer.disconnect();
-        setTimeout(() => (window.__bannerSeen = window.__measureBanner()), 600);
+        setTimeout(async () => {
+          await Promise.all(el.getAnimations().map((a) => a.finished.catch(() => {})));
+          window.__bannerSeen = window.__measureBanner();
+        }, 600);
       });
       observer.observe(el, { attributes: true, attributeFilter: ['hidden'] });
     });
@@ -395,7 +401,7 @@ module.exports = async function progress({ browser, url }) {
   await press('dialog.progress-screen [data-p="outfit"]');
   await page.waitForSelector('dialog.closet-screen[open]', { timeout: FROZEN_MS });
   await sleep(1500);
-  await closet.mark('vestiaire', { open: true, view: 'outfit', slots: 16, pieces: inGarage ? 3 : 2, toChoose: inGarage ? '' : /à choisir/, outside: '' });
+  await closet.mark('vestiaire', { open: true, view: 'outfit', slots: 17, pieces: inGarage ? 3 : 2, toChoose: inGarage ? '' : /à choisir/, outside: '' });
   await capture('vestiaire');
   // Le coureur tourne : aux flèches à l'écran, au clavier, et en glissant le pointeur enfoncé (le doigt réel se vérifie sur l'appareil).
   await press('dialog.closet-screen [data-c="turnRight"]');
@@ -489,7 +495,7 @@ module.exports = async function progress({ browser, url }) {
   await closet.mark('retour avant le vélo', { open: false });
   await pickSport('bike');
   await openOutfit();
-  await closet.mark('tenue du vélo retrouvée', { open: true, view: 'outfit', slots: 16, slotTitle: 'Maillot', worn: 'jersey-corail', runWorn: 'jersey-corail', outside: '' });
+  await closet.mark('tenue du vélo retrouvée', { open: true, view: 'outfit', slots: 17, slotTitle: 'Maillot', worn: 'jersey-corail', runWorn: 'jersey-corail', outside: '' });
 
   // Le mur des défis : tous cachés, aucun défi réussi par ces sorties.
   await press('dialog.closet-screen [data-c="tabChallenges"]');
@@ -539,6 +545,7 @@ module.exports = async function progress({ browser, url }) {
   const end = await steps.mark('récapitulatif : les points de la sortie', {
     recap: true,
     points: /^\+\d/,
+    drops: /^\+\d+ gouttes?$/,
     gains: (n) => n > 0,
     feats: (n) => n > 0,
     recapClipped: '',
