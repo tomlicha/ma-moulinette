@@ -426,6 +426,10 @@ Code : [`src/server/strava-webhook.ts`](../src/server/strava-webhook.ts) (adress
   1. `npx wrangler secret put STRAVA_WEBHOOK_SECRET -c wrangler.app.toml` (16 caractères au moins, lettres et chiffres) ;
   2. avec `STRAVA_CLIENT_ID`, `STRAVA_CLIENT_SECRET` et le même `STRAVA_WEBHOOK_SECRET` dans l'environnement : `node tools/strava-webhook.mjs create https://<adresse de l'application>` (un seul abonnement par application ; `view`, `delete <numéro>`).
 
+#### Jetons en base
+
+Les jetons Strava de chaque coureur sont chiffrés avant D1 (AES-GCM, `src/server/credential-vault.ts`) dès que le secret `STRAVA_ENCRYPTION_KEY` est posé : `npx wrangler secret put STRAVA_ENCRYPTION_KEY -c wrangler.app.toml` (32 caractères au moins, au hasard ; en garder une copie hors de Cloudflare). Le passage de nuit chiffre ceux écrits avant. **Une fois posé, ne plus le changer ni le retirer**, et ne pas revenir à une version du Worker d'avant le chiffrement : les jetons ne se liraient plus, chaque coureur devrait se reconnecter à Strava.
+
 Sources : [premiers pas](https://developers.strava.com/docs/getting-started/) · [quotas et revue](https://developers.strava.com/docs/rate-limits/) · [règles de marque](https://developers.strava.com/guidelines/) · [API Agreement](https://www.strava.com/legal/api) · [API Policy](https://www.strava.com/legal/api_policy) · [annonce du 1er juin 2026](https://communityhub.strava.com/insider-journal-9/an-update-to-our-developer-program-13428) · [FAQ de l'API](https://communityhub.strava.com/developers-knowledge-base-14/strava-api-faq-12906)
 
 ### Final Surge
