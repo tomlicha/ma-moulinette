@@ -179,14 +179,14 @@ export class Treadmill extends GattDevice {
     await writeChar(cp, encodeTargetInclination(target));
   }
 
-  protected onLinkLost(): void {
+  protected override onLinkLost(): void {
     clearInterval(this.poll);
     this.poll = undefined;
     this.controlPoint = undefined;
     this.controlGranted = false;
   }
 
-  async disconnect(): Promise<void> {
+  override async disconnect(): Promise<void> {
     clearInterval(this.poll);
     this.poll = undefined;
     await super.disconnect();
