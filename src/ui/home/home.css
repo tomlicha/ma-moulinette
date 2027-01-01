@@ -333,6 +333,7 @@ button.home-ride[data-act=wait] { cursor: progress; opacity: .7; }
 :where(:root:not([data-home=classic])) button.gw-tile[aria-pressed='true'] { border-color: var(--accent); background: radial-gradient(circle at 50% 38%, #fff 0, #FFF4E6 75%); }
 :where(:root:not([data-home=classic])) .gw-tile .gw-art { flex: 1; min-height: 0; width: 100%; }
 :where(:root:not([data-home=classic])) .gw-art { display: block; }
+:where(:root:not([data-home=classic])) button.gw-tile.gw-back { justify-content: center; text-align: center; }
 :where(:root:not([data-home=classic])) .gw-art :is(svg, img) { display: block; width: 100%; height: 100%; object-fit: contain; }
 :where(:root:not([data-home=classic])) .gw-wait { border-radius: 10px; background: linear-gradient(100deg, #0000 30%, #fff9 50%, #0000 70%) 0 / 250% 100%; animation: gw-wait 1.2s linear infinite; }
 @keyframes gw-wait { to { background-position: -150% 0; } }

@@ -10,6 +10,8 @@ export interface DressState {
   mode: 'outfit' | 'choice';
   slot: Slot;
   page: number;
+  /** La case « Casque chrono » est ouverte : la grille ne montre que les casques de chrono. */
+  group: boolean;
   /** La pièce offerte, ou à vendre, qu'il porte à l'essai. */
   trying: string | undefined;
   /** « Acheter » a été touché une fois : le deuxième toucher achète. */
@@ -21,6 +23,8 @@ export interface WardrobeSignals {
   slot(slot: Slot): void;
   wear(slot: Slot, pieceId: string | undefined): void;
   page(delta: -1 | 1): void;
+  /** Ouvrir ou refermer la case des casques de chrono. */
+  group(open: boolean): void;
   /** Ouvrir le choix de la pièce d'un niveau. */
   choice(): void;
   tryOn(pieceId: string): void;
