@@ -1,3 +1,4 @@
+import { tr } from '../../shared/i18n/tr';
 import { Encoder, Profile, type Mesg } from '@garmin/fitsdk';
 import { recordedClimbM } from '../../domain/sim/climb-counter';
 import type { Pause, Recording, Sample } from './recorder';
@@ -159,7 +160,7 @@ function summaryFields(sum: Summary) {
  * en fait alors une « Virtual Run »).
  */
 export function encodeActivity(rec: Recording): Uint8Array {
-  if (!rec.samples.length) throw new RangeError('Enregistrement vide : rien à encoder');
+  if (!rec.samples.length) throw new RangeError(tr('Enregistrement vide : rien à encoder'));
   const run = rec.sport === 'run';
 
   const enc = new Encoder();
