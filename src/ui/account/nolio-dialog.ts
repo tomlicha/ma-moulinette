@@ -1,3 +1,4 @@
+import { tr } from '../../shared/i18n/tr';
 import { disconnectNolio, nolioLoginUrl, nolioStatus } from '../../infra/net/nolio';
 import { setupPlatformDialog, type PlatformDialogOptions } from './platform-dialog';
 
@@ -7,15 +8,15 @@ export function setupNolioDialog(options: PlatformDialogOptions & { forgetWorkou
     id: 'nolio',
     name: 'Nolio',
     logo: 'nolio',
-    intro: 'Tes séances vélo des 14 prochains jours arrivent dans Ma Moulinette, sans doublons. Tu peux aussi envoyer une séance de l’éditeur à ton calendrier Nolio, et déposer une sortie terminée dans ton carnet.',
-    help: 'Tu autorises Ma Moulinette sur le site de Nolio : ton mot de passe ne passe jamais par ici.',
-    disconnectNote: 'La déconnexion retire de Ma Moulinette les séances importées de Nolio.',
+    intro: tr('Tes séances vélo des 14 prochains jours arrivent dans Ma Moulinette, sans doublons. Tu peux aussi envoyer une séance de l’éditeur à ton calendrier Nolio, et déposer une sortie terminée dans ton carnet.'),
+    help: tr('Tu autorises Ma Moulinette sur le site de Nolio : ton mot de passe ne passe jamais par ici.'),
+    disconnectNote: tr('La déconnexion retire de Ma Moulinette les séances importées de Nolio.'),
     status: nolioStatus,
     loginUrl: nolioLoginUrl,
     disconnect: disconnectNolio,
     onDisconnected: () => {
       const removed = options.forgetWorkouts();
-      return removed ? `${removed} séance(s) importée(s) retirée(s).` : undefined;
+      return removed ? tr('{removed} séance(s) importée(s) retirée(s).', { removed }) : undefined;
     },
   }, options);
 }

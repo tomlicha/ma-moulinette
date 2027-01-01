@@ -1,3 +1,4 @@
+import { tr } from '../../shared/i18n/tr';
 import { disconnectGarmin, garminLoginUrl, garminStatus, type GarminStatus } from '../../infra/net/garmin';
 import { announceConnection } from './integration-events';
 
@@ -12,20 +13,20 @@ export function setupGarminDialog(options: { log: (message: string) => void }): 
   dialog.setAttribute('aria-labelledby', 'garmin-title');
   dialog.innerHTML = `
     <form class="rider-card name-card final-surge-card garmin-card">
-      <div class="fs-dialog-brand"><img class="garmin-tile" src="/garmin/garmin-connect-tile.png" alt="" width="48" height="48"><span><span class="home-kicker">Séances vers ta montre</span><h2 id="garmin-title">Garmin Connect™</h2></span></div>
-      <p class="note">Envoie une séance de l’éditeur dans ton calendrier Garmin Connect : elle arrive sur ta montre ou ton compteur à sa prochaine synchronisation. Ma Moulinette ne lit rien de ton compte Garmin.</p>
-      <p class="note">Tes sorties terminées ne peuvent pas être envoyées à Garmin Connect : Garmin ne l’accepte pas. Exporte le fichier FIT depuis l’écran de fin de sortie.</p>
+      <div class="fs-dialog-brand"><img class="garmin-tile" src="/garmin/garmin-connect-tile.png" alt="" width="48" height="48"><span><span class="home-kicker">${tr('Séances vers ta montre')}</span><h2 id="garmin-title">Garmin Connect™</h2></span></div>
+      <p class="note">${tr('Envoie une séance de l’éditeur dans ton calendrier Garmin Connect : elle arrive sur ta montre ou ton compteur à sa prochaine synchronisation. Ma Moulinette ne lit rien de ton compte Garmin.')}</p>
+      <p class="note">${tr('Tes sorties terminées ne peuvent pas être envoyées à Garmin Connect : Garmin ne l’accepte pas. Exporte le fichier FIT depuis l’écran de fin de sortie.')}</p>
       <div class="garmin-out">
-        <button type="button" class="fs-connect-button" data-act="connect"><img class="garmin-tile garmin-button-tile" src="/garmin/garmin-connect-tile.png" alt="" aria-hidden="true" width="24" height="24"><span>Connecter Garmin Connect</span></button>
+        <button type="button" class="fs-connect-button" data-act="connect"><img class="garmin-tile garmin-button-tile" src="/garmin/garmin-connect-tile.png" alt="" aria-hidden="true" width="24" height="24"><span>${tr('Connecter Garmin Connect')}</span></button>
       </div>
       <div class="garmin-in" hidden>
-        <p class="note">Compte Garmin Connect connecté. Dans l’éditeur, « Envoyer à Garmin » place la séance ouverte dans ton calendrier.</p>
-        <p class="note garmin-permission" role="alert" hidden>Garmin n’a pas autorisé l’import de séances. Reconnecte ton compte et laisse l’autorisation des séances activée.</p>
-        <button type="button" class="secondary" data-act="reconnect" hidden>Reconnecter</button>
-        <button type="button" class="secondary" data-act="disconnect">Déconnecter Garmin Connect</button>
+        <p class="note">${tr('Compte Garmin Connect connecté. Dans l’éditeur, « Envoyer à Garmin » place la séance ouverte dans ton calendrier.')}</p>
+        <p class="note garmin-permission" role="alert" hidden>${tr('Garmin n’a pas autorisé l’import de séances. Reconnecte ton compte et laisse l’autorisation des séances activée.')}</p>
+        <button type="button" class="secondary" data-act="reconnect" hidden>${tr('Reconnecter')}</button>
+        <button type="button" class="secondary" data-act="disconnect">${tr('Déconnecter Garmin Connect')}</button>
       </div>
       <p class="note fs-status" role="status" aria-live="polite"></p>
-      <div class="row"><button type="button" class="secondary" data-act="close">Fermer</button></div>
+      <div class="row"><button type="button" class="secondary" data-act="close">${tr('Fermer')}</button></div>
     </form>`;
   document.body.append(dialog);
   const out = dialog.querySelector<HTMLElement>('.garmin-out')!;
@@ -42,19 +43,19 @@ export function setupGarminDialog(options: { log: (message: string) => void }): 
     permission.hidden = !state.connected || state.canSend;
     reconnect.hidden = !state.connected || state.canSend;
     connect.disabled = !state.configured;
-    if (!state.configured) say('Garmin Connect n’est pas encore activé sur ce serveur.');
+    if (!state.configured) say(tr('Garmin Connect n’est pas encore activé sur ce serveur.'));
     announceConnection('garmin', state.connected);
   }
   async function refresh() {
     try { show(await garminStatus()); }
-    catch { show({ configured: true, connected: false, canSend: false }); say('Garmin Connect est indisponible pour l’instant.'); }
+    catch { show({ configured: true, connected: false, canSend: false }); say(tr('Garmin Connect est indisponible pour l’instant.')); }
   }
 
   /** Ouvre la connexion chez Garmin dans une fenêtre, à ouvrir dans le geste du toucher (sinon le navigateur la bloque). */
   function login() {
     const popup = window.open(garminLoginUrl(), 'garmin-login', 'popup,width=520,height=720');
     if (!popup) { window.location.assign(garminLoginUrl()); return; }
-    say('Termine la connexion dans la fenêtre Garmin.');
+    say(tr('Termine la connexion dans la fenêtre Garmin.'));
     const timer = window.setInterval(() => {
       if (!popup.closed) return;
       window.clearInterval(timer);
@@ -63,8 +64,8 @@ export function setupGarminDialog(options: { log: (message: string) => void }): 
   }
   window.addEventListener('message', (event) => {
     if (event.origin !== window.location.origin) return;
-    if (event.data === 'garmin-connected') { say('Garmin Connect est connecté.'); options.log('Garmin : compte connecté'); void refresh(); }
-    if (event.data === 'garmin-failed') say('La connexion à Garmin Connect n’a pas abouti.');
+    if (event.data === 'garmin-connected') { say(tr('Garmin Connect est connecté.')); options.log('Garmin : compte connecté'); void refresh(); }
+    if (event.data === 'garmin-failed') say(tr('La connexion à Garmin Connect n’a pas abouti.'));
   });
 
   dialog.addEventListener('click', async (event) => {
@@ -79,9 +80,9 @@ export function setupGarminDialog(options: { log: (message: string) => void }): 
         const result = await disconnectGarmin();
         options.log('Garmin : compte déconnecté');
         await refresh();
-        say(result.notified ? 'Compte Garmin Connect déconnecté.' : 'Déconnecté ici ; Garmin n’a pas pu être prévenu : retire l’accès dans les réglages de ton compte Garmin Connect.');
+        say(result.notified ? tr('Compte Garmin Connect déconnecté.') : tr('Déconnecté ici ; Garmin n’a pas pu être prévenu : retire l’accès dans les réglages de ton compte Garmin Connect.'));
       } catch (error) {
-        say(error instanceof Error ? error.message : 'Déconnexion impossible.');
+        say(error instanceof Error ? error.message : tr('Déconnexion impossible.'));
       } finally {
         button.disabled = false;
       }
