@@ -1,3 +1,4 @@
+import { decimalMark } from '../../shared/i18n/tr';
 import type { EditorSession } from '../../app/editor-session';
 import type { WorkoutStats } from '../../domain/workout/blocks';
 import type { Zone } from '../../domain/workout/profile';
@@ -15,7 +16,7 @@ function delta(now: number, before: number | undefined, digits = 0, unit = '') {
   if (before === undefined) return '';
   const d = +(now - before).toFixed(digits);
   if (d === 0) return '';
-  return `${d > 0 ? '+' : '−'}${Math.abs(d).toFixed(digits).replace('.', ',')}${unit}`;
+  return `${d > 0 ? '+' : '−'}${decimalMark(Math.abs(d).toFixed(digits))}${unit}`;
 }
 
 /** Le résumé de la séance (durée, puissance moyenne, intensité, charge) et le temps passé dans chaque zone, avec les écarts à la version enregistrée. */
@@ -40,7 +41,7 @@ export class WorkoutSummary {
             cell('Allure moy.', sc.value(s.avgW / sc.ref), `${Math.round((s.avgW / sc.ref) * 100)} % ${sc.ofRef} (${sc.refLabel})`),
           ]
         : [cell('Moyenne', sc.value(s.avgW / sc.ref), `${Math.round((s.avgW / sc.ref) * 100)} % de ta FTP (${sc.ref} W)`, delta(s.avgW, session.baseStats?.avgW))]),
-      cell('Intensité', s.intensity.toFixed(2).replace('.', ','), sc.sport === 'run' ? '1,00 = courir à l’allure au seuil' : '1,00 = tenir sa FTP', delta(s.intensity, session.baseStats?.intensity, 2), intensityWord(s.intensity)),
+      cell('Intensité', decimalMark(s.intensity.toFixed(2)), sc.sport === 'run' ? '1,00 = courir à l’allure au seuil' : '1,00 = tenir sa FTP', delta(s.intensity, session.baseStats?.intensity, 2), intensityWord(s.intensity)),
       cell('Charge', String(s.load), sc.sport === 'run' ? '1 h à l’allure au seuil = 100' : '1 h à la FTP = 100', delta(s.load, session.baseStats?.load)),
     );
   }

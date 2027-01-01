@@ -1,3 +1,4 @@
+import { decimalMark } from '../../shared/i18n/tr';
 import * as THREE from 'three/webgpu';
 import { type Steps } from '../../shared/util/background';
 import { attribute, cos, float, fract, instancedBufferAttribute, mod, positionGeometry, positionLocal, sin, smoothstep, time, vec3 } from 'three/tsl';
@@ -534,7 +535,7 @@ export function* buildFestivitiesSteps(ctx: FeteContext): Steps<Fete> {
       ctx2.fillText(String(laps), W / 2, 190);
       ctx2.fillStyle = '#9fb3c8';
       ctx2.font = font(40);
-      ctx2.fillText(`${(laps * 0.49975).toFixed(1).replace('.', ',')} km sur la piste`, W / 2, 284);
+      ctx2.fillText(`${decimalMark((laps * 0.49975).toFixed(1))} km sur la piste`, W / 2, 284);
     } else {
       const t = 5 * 3600 + 38 * 60 + 12 + Math.floor(clock);
       const hms = `${Math.floor(t / 3600)}:${String(Math.floor(t / 60) % 60).padStart(2, '0')}:${String(t % 60).padStart(2, '0')}`;

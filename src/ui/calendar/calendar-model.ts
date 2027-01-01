@@ -1,3 +1,4 @@
+import { locale } from '../../shared/i18n/tr';
 import { baladeFromValue } from '../../domain/group/balade';
 import { localDay } from '../../domain/workout/plan-return';
 import { weekDate } from '../../domain/workout/today-choice';
@@ -20,7 +21,7 @@ export function dayLabel(day: string, today: string): string {
   const tomorrow = noonOf(today);
   tomorrow.setDate(tomorrow.getDate() + 1);
   if (day === localDay(tomorrow.getTime())) return 'Demain';
-  return capital(noonOf(day).toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' }));
+  return capital(noonOf(day).toLocaleDateString(locale(), { weekday: 'long', day: 'numeric', month: 'long' }));
 }
 
 export function timeText(ms: number): string {

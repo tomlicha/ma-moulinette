@@ -1,3 +1,4 @@
+import { decimalMark } from '../../shared/i18n/tr';
 import type { CourseDef, RoadNetwork } from '../../domain/course/network';
 import { courseArt } from './home-course-art';
 import { CourseSelection, courseSummary } from './course-selection';
@@ -30,7 +31,7 @@ interface Options {
 function thumbLine(network: RoadNetwork, c: CourseDef): string {
   const stats = network.courseStats(c);
   if (c.id === 'stade') return `${Math.round(stats.lengthM)} m le tour`;
-  if (c.id === 'velodrome') return `${(stats.lengthM / 1000).toFixed(1).replace('.', ',')} km le tour`;
+  if (c.id === 'velodrome') return `${decimalMark((stats.lengthM / 1000).toFixed(1))} km le tour`;
   return courseSummary(stats);
 }
 

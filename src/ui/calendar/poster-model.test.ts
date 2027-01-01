@@ -20,4 +20,15 @@ describe('les mots de l’image à partager', () => {
   it('le premier du mois s’écrit « 1er »', () => {
     expect(sharePoster(event(new Date(2027, 0, 1, 18, 0).getTime()), 'Col').when).toBe('Vendredi 1er janvier · 18:00');
   });
+
+  it('« 1er » reste français : une page anglaise écrit la date à sa façon', () => {
+    globalThis.__mmLang = { lang: 'en', dict: {} };
+    try {
+      const when = sharePoster(event(new Date(2027, 0, 1, 18, 0).getTime()), 'Col').when;
+      expect(when).toContain('1 January');
+      expect(when).not.toContain('1er');
+    } finally {
+      globalThis.__mmLang = undefined;
+    }
+  });
 });

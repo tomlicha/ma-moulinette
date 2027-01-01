@@ -1,3 +1,4 @@
+import { decimalMark } from '../../shared/i18n/tr';
 import * as THREE from 'three/webgpu';
 import { steepness, type Steepness, type SteepnessTone } from '../../domain/course/steepness';
 
@@ -29,7 +30,7 @@ const INK = '#151b26';
 const FAMILY = '"Barlow Condensed", "Arial Narrow", "Segoe UI", system-ui, sans-serif';
 
 export function gradeSignText(gradePct: number, lengthM: number): { pct: string; length: string } {
-  return { pct: String(Math.round(Math.abs(gradePct))), length: `${(lengthM / 1000).toFixed(1).replace('.', ',')} km` };
+  return { pct: String(Math.round(Math.abs(gradePct))), length: `${decimalMark((lengthM / 1000).toFixed(1))} km` };
 }
 
 /** Le contour de la stèle, centré : tête en demi-cercle, coins du bas arrondis. */

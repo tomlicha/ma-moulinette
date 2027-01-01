@@ -1,3 +1,4 @@
+import { locale } from '../../shared/i18n/tr';
 import type { ChallengeState } from '../../domain/progress/challenges/challenges';
 import { CHALLENGE_POINTS } from '../../domain/progress/challenges/model';
 import { GLASSES_NAME, type Glasses } from '../../domain/progress/wardrobe/glasses';
@@ -134,7 +135,7 @@ export interface ChallengeCard {
   swatch?: string;
 }
 
-const dayText = (day: string) => new Date(`${day}T12:00:00`).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', year: 'numeric' });
+const dayText = (day: string) => new Date(`${day}T12:00:00`).toLocaleDateString(locale(), { day: 'numeric', month: 'short', year: 'numeric' });
 
 export function challengeCard(state: ChallengeState): ChallengeCard {
   const { challenge: c, value } = state;

@@ -1,3 +1,4 @@
+import { decimalMark } from '../../shared/i18n/tr';
 import type { GearState } from '../../app/virtual-gearbox';
 import { VIRTUAL_GEARS } from '../../domain/sim/virtual-gears';
 
@@ -44,7 +45,7 @@ export class GearsView {
     const index = state.gear - 1;
     el.shifter.hidden = !state.enabled;
     el.out.textContent = String(state.gear);
-    el.out.title = `Vitesse ${state.gear} sur ${VIRTUAL_GEARS.length}, braquet ${state.virtualRatio.toFixed(2).replace('.', ',')}`;
+    el.out.title = `Vitesse ${state.gear} sur ${VIRTUAL_GEARS.length}, braquet ${decimalMark(state.virtualRatio.toFixed(2))}`;
     el.down.disabled = index === 0;
     el.up.disabled = index === VIRTUAL_GEARS.length - 1;
   }
