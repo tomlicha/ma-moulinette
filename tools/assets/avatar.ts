@@ -166,7 +166,6 @@ export function legTube(pose: Pose, s: 'l' | 'r', mirror: 1 | -1, kneeSlim = 0):
       if (ss < band) return REGION.shorts;
       if (ss < shortsEnd) return REGION.shortsBand;
       if (ss < sockTop) return REGION.skin;
-      if (ss > sockTop + 0.018 && ss < sockTop + 0.026) return REGION.jerseyAccent;
       return REGION.sock;
     },
     // Près du genou, l'abscisse sur l'axe saute d'un segment à l'autre derrière le pli : on la mesure le long du genou.

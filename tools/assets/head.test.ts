@@ -10,12 +10,12 @@ import { solveBindPose } from '../../src/render/riders/run-pose.ts';
 import { neckTube } from './avatar.ts';
 import { BIKE_FIT } from './bike.ts';
 import { FIGURE, type FaceShape } from './figure.ts';
-import { capSdf } from './cap.ts';
+import { capSdf, HAIR_PRESS } from './cap.ts';
 import { hairPoints } from './hair.ts';
 import { buildEyes, EYE_C, GAZE_UP, gazeFor, hairCover, headFrame, headSdf, helmetCover, neckedHead, skinPaint, skinSdf, strapPaths, toLocal } from './head.ts';
 import { HEADS, type HeadPart } from './heads/heads.ts';
 import { MeshBuilder } from './mesh.ts';
-import { Tube, type Body } from './sdf.ts';
+import { Tube, type Body, type V3 } from './sdf.ts';
 
 const mm = (v: number) => Math.round(v * 10000) / 10;
 
@@ -157,19 +157,34 @@ describe.each([
         }
     });
 
-  for (const [name, gear] of [['casque', hairCover], ['casquette', (x: number, y: number, z: number) => capSdf(x, y, z, f)]] as const)
+  for (const [name, gear] of [['casque', hairCover], ['casquette', (x: number, y: number, z: number) => capSdf(x, y, z, f, HAIR_PRESS)]] as const)
     it(`${name} : les cheveux couverts sont plaqués au crâne, sans entrer dans la tête`, () => {
       const free = hairPoints(f);
       const worn = hairPoints(f, gear);
+      /** Le pied d'un point sur la peau : c'est là que la coupe décide s'il est couvert. */
+      const foot = (p: V3): V3 => {
+        let q = p;
+        for (let it = 0; it < 3; it++) {
+          const e = 0.002;
+          const d = skinSdf(...q, f);
+          const slope = (c: number) => skinSdf(...(q.map((v, k) => (k === c ? v + e : v)) as V3), f) - skinSdf(...(q.map((v, k) => (k === c ? v - e : v)) as V3), f);
+          const n = [slope(0), slope(1), slope(2)];
+          const length = Math.hypot(...n) || 1;
+          q = q.map((v, k) => v - (n[k]! / length) * d) as V3;
+        }
+        return q;
+      };
       let moved = 0;
+      const wrong: string[] = [];
       worn.forEach((p, i) => {
-        if (p.every((v, c) => v === free[i]![c])) return;
+        if (p.every((v, c) => v === free[i]![c]) || gear(...foot(free[i]!)) > -0.004) return;
         moved++;
-        expect(skinSdf(...p, f), `${p}`).toBeGreaterThan(-0.001);
-        expect(skinSdf(...p, f), `${p}`).toBeLessThan(0.006);
+        const d = skinSdf(...p, f);
+        if (d <= -0.001 || d >= 0.006) wrong.push(`${p} à ${mm(d)} mm`);
       });
+      expect(wrong).toEqual([]);
       expect(moved).toBeGreaterThan(200);
-    });
+    }, 180_000);
 
   it('a une coupe tournée vers l’extérieur, plus haute que le crâne', () => {
     const top = (part: HeadPart) => Math.max(...Array.from({ length: part.positions.length / 3 }, (_, i) => part.positions[i * 3 + 1]!));

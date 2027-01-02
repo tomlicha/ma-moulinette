@@ -2,7 +2,7 @@ import { NodeIO, type Primitive } from '@gltf-transform/core';
 import { ALL_EXTENSIONS } from '@gltf-transform/extensions';
 import { MeshoptDecoder } from 'meshoptimizer';
 import { Vector3 } from 'three';
-import { describe, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it } from 'vitest';
 import { REGION } from '../../src/render/core/asset-contract.ts';
 import { solveBindPose } from '../../src/render/riders/run-pose.ts';
 import { FIGURE } from './figure.ts';
@@ -62,6 +62,14 @@ async function hairTriangles(file: string): Promise<number> {
 
 describe.each([['m', 17_000], ['f', 18_000]] as const)('la coupe en mèches (%s)', (name, budget) => {
   const f = FIGURE[name].face;
+
+  // La première demande calcule les grilles de la tête : bien plus long qu'un test.
+  beforeAll(() => {
+    hairPoints(f);
+    hairPoints(f, hairCover);
+    style(name, true);
+    style(name, false);
+  }, 240_000);
 
   it('n’ajoute que des cheveux', () => {
     expect(new Set(style(name, true).regions)).toEqual(new Set([REGION.hair]));

@@ -281,7 +281,7 @@ function ponytail(b: MeshBuilder, tie: V3[], { vert, ribbon, rand, jit }: Brush)
     phase: rand() * 6,
     tone: 0.72 + 0.62 * rand(),
   }));
-  for (let i = 0; i < 340; i++) {
+  for (let i = 0; i < 320; i++) {
     const c = clumps[i % CLUMPS]!;
     const da = jit(0.34);
     const dd = jit(0.17);
