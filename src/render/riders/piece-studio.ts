@@ -10,6 +10,7 @@ import { createRenderer } from '../core/renderer';
 import { loadHelmet } from '../core/helmet-assets';
 import { preloadLogo } from './chest-logo';
 import { sockGeometry } from './generic-sock';
+import { sockColours } from '../../domain/progress/wardrobe/sock-colours';
 import { shotPose, sphereOf, type Framing } from './piece-framing';
 import { loadPosedFigure, type PosedFigure } from './posed-figure';
 
@@ -27,7 +28,7 @@ export class PieceStudio {
   /** Un personnage par sport et par vélo, chargé à la première photo qui le demande. */
   private readonly posed = new Map<string, Promise<PosedFigure>>();
   private queue: Promise<unknown> = Promise.resolve();
-  private sock?: THREE.Mesh<THREE.BufferGeometry, THREE.MeshStandardMaterial>;
+  private sock?: THREE.Mesh<THREE.BufferGeometry, THREE.MeshStandardMaterial[]>;
   /** Libéré : les photos encore en file échouent au lieu de rendre sur un moteur détruit. */
   private disposed = false;
 
@@ -131,13 +132,19 @@ export class PieceStudio {
     if (!this.sock) {
       const geometry = sockGeometry();
       geometry.computeBoundingSphere();
-      this.sock = new THREE.Mesh(geometry, new THREE.MeshStandardMaterial({ side: THREE.DoubleSide }));
+      // Une matière par groupe : la couleur de la tenue, le ton qui tranche, le ton en retrait.
+      this.sock = new THREE.Mesh(geometry, [0, 1, 2].map(() => new THREE.MeshStandardMaterial({ side: THREE.DoubleSide })));
       this.scene.add(this.sock);
     }
     const finish = finishesOf(kit)[REGION[framing.regions[0]!]]!;
-    this.sock.material.color.set(finish.color);
-    this.sock.material.roughness = finish.roughness;
-    this.sock.material.metalness = finish.metalness;
+    const colour = new THREE.Color(finish.color).getHex();
+    const { accent, shade } = sockColours(colour);
+    [colour, accent, shade].forEach((hex, i) => {
+      const material = this.sock!.material[i]!;
+      material.color.setHex(hex);
+      material.roughness = finish.roughness;
+      material.metalness = finish.metalness;
+    });
     this.solo(this.sock);
     return this.sock.geometry.boundingSphere!.clone();
   }

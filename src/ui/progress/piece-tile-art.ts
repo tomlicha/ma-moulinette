@@ -1,6 +1,6 @@
 import type { Paint, PaintZone, Paints, Piece, Slot } from '../../domain/progress/wardrobe/pieces';
 import { hex, shade } from './climb-color';
-import { CLIMB_WINDOWS, GLASSES_ART, LEATHER_COLOUR, leatherArt, pursuitArt, retroArt, VISOR_ART } from './piece-art';
+import { CLIMB_WINDOWS, GLASSES_ART, LEATHER_COLOUR, leatherArt, pursuitArt, retroArt, sockArt, VISOR_ART } from './piece-art';
 import { shoeShape } from './piece-art-shoe';
 
 /**
@@ -147,11 +147,9 @@ function draw(slot: Slot, zone: (z: PaintZone) => string, piece: Piece | undefin
     case 'shoe':
       return `<g stroke-width=".8">${shoeShape(zone('shoe'))}</g>`;
     case 'sock': {
-      const s = zone('sock');
-      return [
-        `<path d="M18 5 L32 5 L31 27 L19 40 Q10 45 7 38 Q6 33 12 30 L19 24 Z" fill="${s}"/>`,
-        `<path d="M18.1 5 L31.9 5 L31.7 10 L18.3 10 Z" fill="${DARK}" fill-opacity=".3" stroke="none"/>`,
-      ].join('');
+      // Le métal garde son reflet sur la maille ; les deux tons viennent de la couleur de la pièce.
+      const colour = hex((piece?.paint.sock ?? ORIGIN.sock).color);
+      return sockArt(colour).replace(`fill="${colour}"`, `fill="${zone('sock')}"`);
     }
     case 'glove':
       return `<path d="M14 44 L14 28 L7 21 Q8 16 13 18 L17 22 L17 8 Q20 4 23 8 L23 19 L24 6 Q27 3 30 6 L30 19 L31 9 Q34 6 37 9 L36 30 L33 44 Z" fill="${zone('glove')}"/>`;
