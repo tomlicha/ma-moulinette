@@ -44,7 +44,8 @@ import { clipCanvas, type ScreenRect } from './core/canvas-clip';
 import { DrawPacer } from './core/draw-pacer';
 import { minPixelRatioFor, pixelRatioFor, type Quality } from './core/quality';
 import { compileOverlapped } from './core/pipeline-compiler';
-import { boundsSteps, compileLatentLots, compileNearbyLots, compileRest, compileUnseen } from './core/precompile';
+import { boundsSteps, compileLatentLots, compileNearbyLots, compileRest, compileUnseen, type Compiler } from './core/precompile';
+import { GpuTaskQueue } from './core/gpu-task-queue';
 import { overFrames } from './core/over-frames';
 import { renderInChunks } from './core/first-render';
 import { renderWithSingleMatrixPass } from './core/single-matrix-pass';
@@ -194,6 +195,10 @@ export class RideView {
   private lost?: GpuLoss;
   /** Reste du relief et du décor, complété en tâche de fond après la première image ; arrêté avec la vue. */
   private readonly fill = new Background();
+  /** Les compilations WebGPU en vol : le moteur ne peut être détruit avant leur résolution. */
+  private readonly gpuTasks = new GpuTaskQueue();
+  /** Interface suivie par toutes les précompilations de cette vue. */
+  private readonly compiler: Compiler = { compileAsync: (object, camera, scene) => this.compileGpu(object, camera, scene) };
 
   private readonly camera = new THREE.PerspectiveCamera(58, 16 / 9, 0.3, CAMERA_FAR_M);
   private readonly layout: WorldLayout;
@@ -390,7 +395,7 @@ export class RideView {
     world.placeCabins(view.p); // sinon les cabines, encore toutes visibles, se prépareraient de l'autre bout du monde
     await background.run(boundsSteps(scene)); // les sphères englobantes que `compileAsync` calculerait d'un bloc
     const compiled = (e: ProgressEvent) => progress(0.6 + (0.3 * e.loaded) / Math.max(1, e.total), tr('Lumières et matériaux'));
-    await compileOverlapped(renderer, () => renderer.compileAsync(scene, view.camera, null, compiled)).catch((e: unknown) => console.warn('rendu 3D : précompilation des shaders impossible', e));
+    await compileOverlapped(renderer, () => view.compileGpu(scene, view.camera, null, compiled)).catch((e: unknown) => console.warn('rendu 3D : précompilation des shaders impossible', e));
     performance.mark('ride:compile');
     if (lostEarly) {
       view.dispose();
@@ -607,6 +612,12 @@ export class RideView {
     this.pacer.invalidate(); // la route se redessine tout de suite
   }
 
+  /** Une compilation suivie jusqu'à sa fin : `dispose()` attend toutes celles déjà parties au GPU. */
+  private compileGpu(object: THREE.Object3D, camera: THREE.Camera, scene: THREE.Scene | null, onProgress?: (event: ProgressEvent) => void): Promise<unknown> {
+    if (this.disposed) return Promise.resolve();
+    return this.gpuTasks.track(() => this.renderer.compileAsync(object, camera, scene, onProgress));
+  }
+
   /** Compile un autre coureur, ou son écusson, avant qu'il paraisse (`compileUnseen` : même caché ou hors du champ). */
   private prepare(object: THREE.Object3D): Promise<unknown> {
     return this.disposed || this.lost ? Promise.resolve() : compileUnseen(this.renderer, object, this.camera, this.scene);
@@ -618,13 +629,13 @@ export class RideView {
     // D'abord les lots des premières secondes de route (350 m : une trentaine de secondes à 45 km/h) : le premier dessin d'un
     // lot fige l'image 40 ms sur un téléphone, et préparer le reste du monde dure plus de dix secondes. Pixel 9, Col, Noël +
     // hiver, 45 km/h : 15 à 21 images de plus de 100 ms sur 40 s avant, 3 à 6 après.
-    await compileNearbyLots(this.renderer, this.scene, this.camera, alive, { reach: FIRST_LOTS_REACH_M, untilIdle: true });
-    await compileRest(this.renderer, this.scene, this.camera, alive);
+    await compileNearbyLots(this.compiler, this.scene, this.camera, alive, { reach: FIRST_LOTS_REACH_M, untilIdle: true });
+    await compileRest(this.compiler, this.scene, this.camera, alive);
     performance.mark('ride:rest');
     // Les lots du décor proche, vides à cet endroit du monde, que le lancement n'a pas préparés.
-    await compileLatentLots(this.renderer, this.scene, this.camera, alive);
+    await compileLatentLots(this.compiler, this.scene, this.camera, alive);
     // Puis, tant que la vue vit, les lots d'instances (le décor de Noël) devant le cycliste, un à la fois.
-    await compileNearbyLots(this.renderer, this.scene, this.camera, alive);
+    await compileNearbyLots(this.compiler, this.scene, this.camera, alive);
   }
 
   /**
@@ -772,7 +783,9 @@ export class RideView {
     this.onLeader?.(undefined);
     releaseGroundWear();
     removeEventListener('resize', this.onWindowResize);
-    void this.renderer.dispose();
+    this.gpuTasks.close(() => {
+      void this.renderer.dispose();
+    });
   }
 
   private size = { w: 0, h: 0 };
