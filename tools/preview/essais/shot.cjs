@@ -12,6 +12,6 @@ const fs = require('fs');
   try { await page.waitForFunction(() => document.title === 'ready', null, { timeout: 90000 }); await page.waitForTimeout(800);
     const labels = process.env.LABELS ? process.env.LABELS.split('|') : [];
     await page.evaluate(([labels, h]) => labels.forEach((t, i) => { const d = document.createElement('div'); d.textContent = t; d.style.cssText = `position:fixed;left:16px;top:${i * h + 12}px;font:600 20px system-ui,sans-serif;color:#14202e`; document.body.append(d); }), [labels, +h / (labels.length || 1)]);
-    await page.screenshot({ path: out }); }
+    await page.screenshot({ timeout: 180000, path: out }); }
   finally { console.log(errors.slice(0, 5).join('\n')); await browser.close(); }
 })();

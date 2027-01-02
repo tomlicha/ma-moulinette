@@ -1,5 +1,5 @@
 /** Essai (jetable) : tête debout + trois coiffes. */
-import { CatmullRomCurve3, TubeGeometry, Vector3, SphereGeometry, CylinderGeometry, type BufferGeometry } from 'three';
+import { Mesh, MeshBasicMaterial, DoubleSide, BufferGeometry as Geo, Float32BufferAttribute, Raycaster, Vector2, ShapeUtils, CatmullRomCurve3, TubeGeometry, Vector3, SphereGeometry, CylinderGeometry, type BufferGeometry } from 'three';
 import { REGION } from '../../../src/render/core/asset-contract.ts';
 import { solveBindPose } from '../../../src/render/riders/run-pose.ts';
 import { bakeAo } from '../../assets/ao.ts';
@@ -146,6 +146,7 @@ export function runningCap(b: MeshBuilder) {
     const hole = (i + (j % 2)) % 2 ? -0.16 : -0.02;
     return mesh * hole;
   } });
+  logoSurfaceEnd = b.indices.length;
   // Coutures des six panneaux.
   for (const phi of [0, 1.05, 2.09, -1.05, -2.09]) {
     const i = nearestI(phi);
@@ -180,6 +181,8 @@ export function runningCap(b: MeshBuilder) {
   brim(b, { half: 0.9, length: 0.07, droop: 0.014, bend: 0.035, region: REGION.helmet, edge: REGION.helmet, baseLift: 0.0005 });
 }
 
+/** Fin des triangles qui portent le logo, quand le reste de la coiffe passe devant. */
+let logoSurfaceEnd: number | undefined;
 /* ---------- 2. Visière ---------- */
 export function visor(b: MeshBuilder) {
   const NV = 8, H = 0.027;
@@ -194,6 +197,7 @@ export function visor(b: MeshBuilder) {
     return add(C, d, reach(C, d) + 0.0062 + lift + 0.0022 * Math.sin(Math.PI * v));
   };
   grid(b, is, vs, (i, v) => W(band(i, v, 0)), (_i, v) => (v > 0.35 && v < 0.65 ? REGION.helmetAlt : REGION.helmet), { outward: 'radial', center: W(C) });
+  logoSurfaceEnd = b.indices.length;
   for (const v of [0, 1]) tube(b, Array.from({ length: NP / 2 }, (_, k) => band(k * 2, v, 0)), 0.002, REGION.helmet, true);
   // Serrage derrière.
   tube(b, Array.from({ length: 9 }, (_, k) => band(nearestI(Math.PI) - 8 + k * 2, 0.5, 0.0025)), 0.0062, REGION.helmetLiner, false, 0.5);
@@ -238,6 +242,7 @@ export function bob(b: MeshBuilder) {
   };
   grid(b, phis2, vs, (p, v) => W(side(p, v)), () => REGION.helmet, { outward: 'radial', center: W([0, 0.06, CZ]),
     paint: (p, v) => (Math.abs(Math.sin(p * 2)) < 0.03 && v < 0.64 ? -0.1 : 0) });
+  logoSurfaceEnd = b.indices.length;
   // Galon et couture du dessus.
   const hb = Array.from({ length: 5 }, (_, j) => (j / 4) * 0.13 + 0.02);
   grid(b, phis2, hb, (p, v) => W(side(p, v, 0.0014)), () => REGION.helmetAlt, { outward: 'radial', center: W([0, 0.06, CZ]) });
@@ -271,6 +276,88 @@ export function bob(b: MeshBuilder) {
 }
 void CylinderGeometry;
 
+/* ---------- Notre logo : l'écusson de l'application (public/favicon.svg), en pièce cousue sur le devant ---------- */
+type P2 = [number, number];
+/** Le carré arrondi du logo, dans son repère de 100 × 100. */
+const badge: P2[] = (() => {
+  const r = 22, out: P2[] = [];
+  for (const [cx, cy, a0] of [[78, 22, -90], [78, 78, 0], [22, 78, 90], [22, 22, 180]] as const)
+    for (let k = 0; k <= 8; k++) {
+      const a = ((a0 + (k * 90) / 8) * Math.PI) / 180;
+      out.push([cx + r * Math.cos(a), cy + r * Math.sin(a)]);
+    }
+  return out;
+})();
+/* Les couleurs du logo passent, dans cet essai, par des zones libres sur une tête (voir la planche). */
+const LAYERS: { region: number; shapes: P2[][] }[] = [
+  { region: REGION.sole, shapes: [badge] },
+  { region: REGION.fluoPink, shapes: [[[13, 76], [34, 27], [34, 52], [28, 76]], [[50, 54], [66, 27], [66, 52], [50, 74]]] },
+  { region: REGION.fluoYellow, shapes: [[[34, 27], [50, 54], [50, 74], [34, 52]], [[66, 27], [87, 76], [72, 76], [66, 52]]] },
+  { region: REGION.runFoam, shapes: [[[34, 27], [40.5, 38], [34, 36], [28.8, 39]], [[66, 27], [71.2, 39], [66, 36], [59.5, 38]]] },
+];
+function logo(b: MeshBuilder, from: number, o: { y: number; size: number }) {
+  const g = new Geo();
+  g.setAttribute('position', new Float32BufferAttribute(b.positions, 3));
+  g.setIndex(b.indices.slice(from, logoSurfaceEnd));
+  const surface = new Mesh(g, new MeshBasicMaterial({ side: DoubleSide }));
+  const ray = new Raycaster();
+  const toward = new Vector3(...W([0, 0, 0])).sub(new Vector3(...W([0, 0, 1]))).normalize();
+  const hit = (x: number, y: number) => {
+    ray.set(new Vector3(...W([x, y, 0.4])), toward);
+    const p = ray.intersectObject(surface)[0]?.point;
+    if (!p) throw new Error(`logo hors de la toile : x=${x.toFixed(4)} y=${y.toFixed(4)}`);
+    return p;
+  };
+  /** Le point du logo (repère 100 × 100) posé sur la toile, décollé de `lift`. Vu de face, x du dessin va vers la gauche de la tête. */
+  const place = (u: number, v: number, lift: number) => {
+    const x = ((u - 50) / 100) * o.size, y = o.y - ((v - 50) / 100) * o.size, d = 0.0005;
+    const p = hit(x, y);
+    const n = hit(x + d, y).sub(hit(x - d, y)).cross(hit(x, y + d).sub(hit(x, y - d))).normalize();
+    if (n.dot(toward) > 0) n.negate();
+    return { p: p.clone().addScaledVector(n, lift), n };
+  };
+  LAYERS.forEach(({ region, shapes }, layer) => {
+    for (const shape of shapes) {
+      const contour = shape.map(([u, v]) => new Vector2(u, v));
+      for (const tri of ShapeUtils.triangulateShape(contour, [])) {
+        const [a, c, d] = tri.map((i) => contour[i]!) as [Vector2, Vector2, Vector2];
+        // Découpé fin, pour suivre le galbe.
+        const N = Math.max(1, Math.ceil(Math.max(a.distanceTo(c), c.distanceTo(d), d.distanceTo(a)) / 4));
+        const verts = [], is: number[] = [], at: number[][] = [];
+        for (let i = 0; i <= N; i++) {
+          at.push([]);
+          for (let j = 0; j <= N - i; j++) {
+            const q = a.clone().addScaledVector(c.clone().sub(a), i / N).addScaledVector(d.clone().sub(a), j / N);
+            const { p, n } = place(q.x, q.y, 0.002 + layer * 0.00035);
+            at[i]!.push(verts.length);
+            verts.push({ p, n, region, skin, paint: [0, 0, 0] as V });
+          }
+        }
+        const face3 = (i0: number, i1: number, i2: number) => {
+          const [p0, p1, p2] = [verts[i0]!, verts[i1]!, verts[i2]!];
+          const out = p1.p.clone().sub(p0.p).cross(p2.p.clone().sub(p0.p)).dot(p0.n) > 0;
+          is.push(i0, out ? i1 : i2, out ? i2 : i1);
+        };
+        for (let i = 0; i < N; i++)
+          for (let j = 0; j < N - i; j++) {
+            face3(at[i]![j]!, at[i + 1]![j]!, at[i]![j + 1]!);
+            if (j < N - i - 1) face3(at[i + 1]![j]!, at[i + 1]![j + 1]!, at[i]![j + 1]!);
+          }
+        b.addMesh(verts, is);
+      }
+    }
+  });
+  // Le tour de la pièce, cousu.
+  const edge = badge.map(([u, v]) => place(u, v, 0.0018).p);
+  const rim = new TubeGeometry(new CatmullRomCurve3(edge, true), 160, 0.0007, 6, true);
+  geo(b, rim, REGION.runFoam, (p) => p.clone(), 1, -0.04);
+}
+const LOGO: Record<string, { y: number; size: number } | undefined> = {
+  casquette: { y: 0.08, size: 0.036 },
+  visiere: { y: 0.0622, size: 0.018 },
+  bob: { y: 0.093, size: 0.033 },
+};
+
 /* ---------- Assemblage ---------- */
 const smax = (x: number, y: number) => Math.max(x, y);
 const gears: Record<string, ((x: number, y: number, z: number) => number) | undefined> = {
@@ -292,7 +379,12 @@ for (const arg of process.argv.slice(2)) {
   if (name === 'ancienne') await buildHead(b, pose, neck, 0, { cap: true, face: fc, hair });
   else if (name === 'sans') await buildHead(b, pose, neck, 0, { bare: true, face: fc, hair });
   else await buildHead(b, pose, neck, 0, { gear: gears[name], face: fc, hair });
-  if (name !== 'ancienne' && name !== 'sans') models[name as keyof typeof models](b);
+  if (name !== 'ancienne' && name !== 'sans') {
+    const from = b.indices.length;
+    logoSurfaceEnd = undefined;
+    models[name as keyof typeof models](b);
+    logo(b, from, LOGO[name]!);
+  }
   bakeAo({ mesh: b }, [{ mesh: b }], { radius: 0.06, cell: 0.004, strength: 0.6 });
   const w = new GlbWriter();
   const scene = w.doc.createScene('tete');
