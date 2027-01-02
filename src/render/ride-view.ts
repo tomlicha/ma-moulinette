@@ -1018,6 +1018,8 @@ export class RideView {
       // Écrit sur le canevas (au dixième) : les scénarios de bout en bout le lisent.
       const rocking = this.rider.swayAmount.toFixed(1);
       if (this.canvas.dataset.sway !== rocking) this.canvas.dataset.sway = rocking;
+      const upright = this.rider.standAmount.toFixed(1);
+      if (this.canvas.dataset.standing !== upright) this.canvas.dataset.standing = upright;
     }
     this.gates.update(dt, this.dist);
     const leaderSlot = this.leaderSource();

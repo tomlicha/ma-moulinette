@@ -270,6 +270,22 @@ module.exports = async function app({ browser, url }) {
   const rocking = await swayIs(true);
   const why = rocking ? '' : await seen();
   await steps.mark('en pédalant, le bassin se balance', () => (rocking ? undefined : `data-sway reste sous 0,5 (${why})`));
+  // Un pic de puissance (ERG à 600 W, bien au-delà de 140 % de la FTP) : le cycliste se met en danseuse, puis se rassoit.
+  const standingIs = (up) =>
+    page
+      .waitForFunction((up) => Number(document.querySelector('canvas[data-standing]')?.dataset.standing) === (up ? 1 : 0), up, { timeout: 180_000 })
+      .then(() => true, () => false);
+  await page.evaluate(() => {
+    const e = document.getElementById('erg');
+    e.value = '600';
+    e.dispatchEvent(new Event('change'));
+  });
+  await click('erg-send');
+  const stood = await standingIs(true);
+  await steps.mark('sur un sprint, le cycliste est en danseuse', () => (stood ? undefined : 'data-standing n’atteint pas 1'));
+  await click('erg-send'); // relâche l'ERG : la puissance retombe
+  const sat = await standingIs(false);
+  await steps.mark('le sprint fini, il se rassoit', () => (sat ? undefined : 'data-standing ne revient pas à 0'));
   await stopPedalling(true);
   const level = await swayIs(false);
   await steps.mark('en roue libre, le bassin est d’aplomb', () => (level ? undefined : 'data-sway ne revient pas à 0'));
