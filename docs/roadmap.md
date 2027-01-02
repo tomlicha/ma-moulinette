@@ -44,7 +44,7 @@ Le détail, fonction par fonction, est dans le [catalogue des nouveautés](../sr
 - **Capteurs et zones** : capteur de cadence, cardio relayé par le trainer, équilibre gauche / droite, zones cardiaques et zones de course.
 - **Services reliés** : [TrainingPeaks](integrations/trainingpeaks.md) (non officiel), [Garmin Connect](integrations/garmin.md) (envoi des séances), [intervals.icu](integrations/intervals.md), [Nolio](integrations/nolio.md) (jamais essayé sur un vrai compte).
 - **Site** : [mamoulinette.com](deploiement-domaine.md), pages guides, en-têtes de sécurité, jetons Strava chiffrables en base ([integrations](integrations.md)).
-- **Langues** : anglais, allemand et espagnol préparés, aucune langue publiée ([une fiche par langue](langues/README.md)).
+- **Langues** : l'application et le serveur sont traduits en anglais, l'allemand et l'espagnol sont préparés ; aucune langue publiée ([une fiche par langue](langues/README.md)).
 
 ## Performances de la vue 3D
 

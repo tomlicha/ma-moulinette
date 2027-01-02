@@ -123,7 +123,7 @@ Au garage, le réseau est souvent faible : l'application se lance depuis le navi
 
 ### Langues
 
-Le français est la langue source : tout texte que le cycliste lit passe par `tr` ou `trn` ([`src/shared/i18n/tr.ts`](src/shared/i18n/tr.ts)), avec sa traduction dans `src/shared/i18n/en.json` ; `tools/i18n/complete.test.ts` échoue s'il en manque une. **Aucune autre langue n'est encore publiée** (`PUBLISHED` dans [`lang.ts`](src/shared/i18n/lang.ts)) : l'anglais sortira d'abord, puis l'allemand et l'espagnol, dont les dictionnaires et les pages sont déjà préparés. Pour essayer une langue non publiée : `MM_LANGUES=en npm run build` (ou `de`, `es`). Une fiche par langue : [docs/langues/](docs/langues/README.md).
+Le français est la langue source : tout texte que le cycliste lit passe par `tr` ou `trn` ([`src/shared/i18n/tr.ts`](src/shared/i18n/tr.ts)), avec sa traduction dans `src/shared/i18n/en.json` ; `tools/i18n/complete.test.ts` échoue s'il en manque une. **Aucune autre langue n'est encore publiée** (`PUBLISHED` dans [`lang.ts`](src/shared/i18n/lang.ts)) : l'anglais sortira d'abord, puis l'allemand et l'espagnol, dont les dictionnaires et les pages sont déjà préparés. Hors français, la page annonce sa langue par le cookie `mm_lang` et le Worker répond dans cette langue (anglais seulement pour l'instant, [`worker/language.ts`](worker/language.ts)). Pour essayer une langue non publiée : `MM_LANGUES=en npm run build` (ou `de`, `es`). Une fiche par langue : [docs/langues/](docs/langues/README.md).
 
 ### Journaux d'erreurs à distance
 

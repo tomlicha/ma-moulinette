@@ -6,7 +6,7 @@ Sort après l'anglais (lot 4). État commun et étapes de publication : [les lan
 |---|---|
 | Adresse prévue | `/de/` |
 | Formats | `de-DE`, virgule décimale, rangs « 1. » ; km et kg |
-| Dictionnaire | [`de.json`](../../src/shared/i18n/de.json), environ 2 150 textes (traduits depuis l'anglais, PR #438 comprise) |
+| Dictionnaire | [`de.json`](../../src/shared/i18n/de.json), environ 2 150 textes (traduits depuis l'anglais) |
 | Essai | `MM_LANGUES=de npm run build` |
 
 ## Traduit
@@ -21,8 +21,10 @@ Sort après l'anglais (lot 4). État commun et étapes de publication : [les lan
 
 ## Reste, propre à l'allemand
 
-- **Compléter le dictionnaire** : la CI ne vérifie pas encore sa complétude, les textes ajoutés après lui s'accumulent.
-  Au moment de publier, ajouter `de` à `TRANSLATING` et traduire ce qui manque.
+- **Compléter le dictionnaire** : il lui manque une dizaine de textes présents en anglais (liste des coureurs en ligne,
+  casques de chrono). La CI ne vérifie pas encore sa complétude : au moment de publier, ajouter `de` à `TRANSLATING` et
+  traduire ce qui manque.
+- **Messages du serveur** : ajouter `de` aux `DICTIONARIES` de [`worker/language.ts`](../../worker/language.ts).
 - Mise en page : l'allemand est long ; « Einstellungen » est très juste dans l'en-tête sur téléphone.
 - Relecture par un germanophone.
 - Vérifier les noms de menus de Strava dans les textes.
