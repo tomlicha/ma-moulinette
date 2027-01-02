@@ -100,7 +100,8 @@ type Crown = ReturnType<typeof crownOf>;
 
 /** La visière : un arc de demi-angle `half` qui avance de `length`, tombe (`droop`) et se cintre (`bend`). */
 function brim(b: MeshBuilder, skin: Skin, map: (p: Vector3) => Vector3, crown: Crown) {
-  const o = { half: 0.9, length: 0.07, droop: 0.014, bend: 0.035, baseLift: 0.0005 };
+  // `bend` retenu : plus cintrée, ses coins descendaient sur les branches des lunettes, qui la traversaient.
+  const o = { half: 0.9, length: 0.07, droop: 0.014, bend: 0.022, baseLift: 0.0005 };
   const NS = 40;
   const NT = 10;
   const inner = (s: number): V3 => {
@@ -144,12 +145,12 @@ export function runningCap(b: MeshBuilder, F: Frame, f: FaceShape = FIGURE.m.fac
   grid(b, skin, is, js, (i, j) => world(crown.point(i, j)), () => REGION.helmet, {
     outward: 'radial',
     center: world(C),
-    // Les flancs en maille ajourée : un ton plus sombre, piqueté.
+    // Les flancs en maille ajourée : un ton plus sombre, en fines côtes.
     paint: (i, j) => {
       const a = Math.abs(((((i % NP) + NP) % NP) / NP) * 2 * Math.PI - Math.PI);
       const v = j / NE;
       const mesh = smooth(1.08, 1.14, a) * smooth(2.25, 2.19, a) * smooth(0.1, 0.14, v) * smooth(0.7, 0.64, v);
-      return mesh * ((i + (j % 2)) % 2 ? -0.16 : -0.02);
+      return mesh * (i % 2 ? -0.16 : -0.02);
     },
   });
   const cloth = { from, to: b.triangleCount };

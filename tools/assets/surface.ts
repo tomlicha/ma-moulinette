@@ -44,10 +44,12 @@ export function grid(b: MeshBuilder, skin: Skin, us: number[], vs: number[], at:
       return du.cross(dv);
     }),
   );
-  // Les pôles (rangée réduite à un point) prennent la normale de la rangée voisine.
+  // Là où une rangée ou une colonne se réduit à un point (sommet d'une calotte, coins d'une visière), la normale vient
+  // de la voisine : laissée nulle, la face se dessinait noire.
+  const flat = (n: Vector3) => n.lengthSq() < 1e-16;
   N.forEach((row, j) =>
     row.forEach((n, i) => {
-      if (n.lengthSq() < 1e-16) n.copy(N[j === 0 ? 1 : j - 1]![i]!);
+      if (flat(n)) n.copy([row[i + 1], row[i - 1], N[j + 1]?.[i], N[j - 1]?.[i]].find((other) => other && !flat(other))!);
       n.normalize();
     }),
   );

@@ -43,6 +43,11 @@ describe.each([['homme', FIGURE.m.face], ['femme', FIGURE.f.face]] as const)('la
     }
   });
 
+  it('a partout une normale : sans elle, la face se dessine noire', () => {
+    const without = [...new Set(b.indices)].filter((v) => Math.abs(new Vector3().fromArray(b.normals, v * 3).length() - 1) > 1e-3);
+    expect(without).toEqual([]);
+  });
+
   it('n’entre pas dans la tête', () => {
     const inside = [...new Set(b.indices)].map((v) => local(new Vector3().fromArray(b.positions, v * 3))).filter((p) => skinSdf(...p, face) < -0.001);
     expect(inside).toEqual([]);

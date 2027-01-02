@@ -165,7 +165,7 @@ export function hairstyle(b: MeshBuilder, F: Frame, f: FaceShape, gear: Sdf | un
       idx.push(a, c, c + 1, a, c + 1, a + 1);
     }
   b.addMesh(verts, idx);
-  if (tie.length) core(b, lineOf(tie), vert, paintFor(mul(colour, 0.75)));
+  if (tie.length) core(b, lineOf(tie), vert, paintFor(mul(colour, 0.95)));
   const strands = b.triangleCount;
 
   /** Une mèche : un ruban qui suit `path`, arrondi par ses normales, effilé. `fade` fond sa racine dans la peau. */
