@@ -95,9 +95,9 @@ export type HandShape = 'hood' | 'relaxed';
  */
 export const HAND_MESH = {
   hood: {
-    ahead: v3(0.0556, 0.7307, 0.6805),
-    back: v3(0.9897, 0.0499, -0.1344),
-    across: v3(0.1321, -0.6809, 0.7204),
+    ahead: v3(0.0783, 0.9926, 0.0932),
+    back: v3(0.9514, -0.0464, -0.3045),
+    across: v3(0.298, -0.1125, 0.9479),
     grip: { centre: v3(0.103, -0.035, 0.005), axis: v3(-0.64, 0.032, 0.768) },
   },
   relaxed: {
@@ -279,15 +279,15 @@ export const STANDING: Stance = { ...still(SEATED), lift: 0.04, reach: 0.97, pel
 const dirAt = (angle: number) => v3(0, Math.sin(angle), Math.cos(angle));
 const LEFT = v3(1, 0, 0);
 
-/** Vers où vont les phalanges sur une cocotte : la main un peu plongeante. */
-export const HOOD_DIR: V3 = v3(0, Math.sin(-0.225), Math.cos(-0.225));
+/** Vers où vont les phalanges sur une cocotte : dans le prolongement de l'avant-bras, qui descend d'une vingtaine de degrés. */
+export const HOOD_DIR: V3 = v3(0, Math.sin(-0.35), Math.cos(-0.35));
 
 /**
- * Prise des cocottes : poignet en arrière, au-dessus et en dehors du point d'appui, la main un peu plongeante. La paume
- * se pose derrière le bec et les doigts passent sous la cocotte (la main est modelée pour, `tools/assets/hand.ts`).
+ * Prise des cocottes, comme un coureur assis : le poignet droit, dans le prolongement de l'avant-bras, la paume posée
+ * sur la cocotte derrière le bec et les doigts refermés devant (la main est modelée pour, `tools/assets/hand.ts`).
  */
 function handTargets(hood: V3, side: 1 | -1): { wrist: V3; knuckle: V3 } {
-  const wrist = offset(hood, [v3(side, 0, 0), 0.027], [v3(0, 1, 0), 0.039], [v3(0, 0, 1), -0.0445]);
+  const wrist = offset(hood, [v3(side, 0, 0), 0.024], [v3(0, 1, 0), 0.026], [v3(0, 0, 1), -0.035]);
   return { wrist, knuckle: offset(wrist, [HOOD_DIR, 0.1]) };
 }
 
