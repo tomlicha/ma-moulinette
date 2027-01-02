@@ -509,11 +509,11 @@ module.exports = async function garage({ browser, url }) {
   if (!shoes) await page.locator('#home-sport [data-sport="bike"]').click();
 
   // La penderie : le vestiaire dans le garage. Il reste devant elle, face à la caméra ; le panneau, sans voile ni défilement.
-  // Sans la scène (garage « failed »), l'ancien écran du vestiaire s'ouvre à la place.
+  // Sans la scène (garage « failed »), le même panneau s'ouvre sur son écran à part.
   await tap('wardrobe');
   if (!ready) {
-    await waitFor(() => !!document.querySelector('dialog.closet-screen[open]'));
-    await steps.mark('penderie sans scène : ancien écran', { dialog: /closet-screen/ });
+    await waitFor(() => !!document.querySelector('dialog.wardrobe-screen[open]'));
+    await steps.mark('penderie sans scène : « Ta tenue » à part', { dialog: /wardrobe-screen/ });
     await page.keyboard.press('Escape');
     await sleep(400);
   } else {

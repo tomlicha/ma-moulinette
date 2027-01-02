@@ -120,7 +120,7 @@ La caméra recule au plan du garage, le personnage retourne s'adosser au mur. La
 
 ### Sans garage
 
-En ancien menu, sur un appareil qui ne dessine pas la 3D, ou garage en échec (`data-garage='failed'`) : la Progression ouvre l'**écran actuel** du vestiaire et du mur des défis, inchangé. Le repli des objets en rangée de boutons gagne « Penderie » et « Vitrine » et ouvre ce même écran.
+En ancien menu, sur un appareil qui ne dessine pas la 3D, ou garage en échec (`data-garage='failed'`) : la Progression ouvre « Ta tenue » **avec le même panneau qu'au garage** sur un écran à part (le coureur à gauche ; `ui/progress/wardrobe-screen.ts`, revu le 2 janvier 2027 à la demande de Tom : un seul menu) et l'écran du mur des défis. Le repli des objets en rangée de boutons gagne « Penderie » et « Vitrine » et ouvre ce même écran.
 
 ## Mouvements réduits et appareil qui peine
 
@@ -136,7 +136,7 @@ Comme le reste du garage : pas de trajet, la caméra **coupe** au lieu de glisse
 - **Panneaux** (`ui/home/garage-panels.ts`) : `locker` devient deux panneaux de matériel (vélo, course) et s'ajoutent `wardrobe` et, en PR 2, `showcase` ; les Vues réutilisent `closet-model.ts` et `GarageLockerView`.
 - **Progression** (`composition/progress-kit.ts`) : `openCloset` passe par le garage quand il est affiché, sinon l'écran actuel ; `w.challenges.open` de même.
 - **Penderie et vitrine** : maillages simples à facettes, fusionnés avec la pièce (`mergeStatic`) sauf ce qui change (maillots, trophées) ; mesures avant / après avec le skill `scenes-animees` (garage-bench et `tools/perf/garage-page.cjs`), résultat dans `docs/performance.md`.
-- **Le miroir du vestiaire** (`render/riders/rider-stage.ts`) ne sert plus qu'à l'écran de secours.
+- **Le miroir du vestiaire** (`render/riders/rider-stage.ts`) ne sert plus qu'à « Ta tenue » sans le garage.
 
 ## Tests
 

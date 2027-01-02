@@ -58,22 +58,22 @@ module.exports = async function boutique({ browser, url }) {
   const steps = new Steps((label) =>
     page.evaluate((label) => {
       const vis = (el) => !!el && el.checkVisibility() && el.getBoundingClientRect().width > 0;
-      const closet = document.querySelector('dialog.closet-screen[open]');
-      const body = document.getElementById('garage-wardrobe-body');
-      const root = closet ?? body;
+      const screen = document.querySelector('dialog.wardrobe-screen[open]');
+      const root = screen ?? document.getElementById('garage-wardrobe');
+      const body = root.querySelector('.gw-body');
       const buy = root.querySelector('[data-c="buy"]');
       const saved = JSON.parse(localStorage.getItem('mamoulinette.wardrobe') ?? '{"outfit":{}}');
-      const pieces = [...root.querySelectorAll(closet ? '.cl-piece' : '.gw-piece')].filter(vis);
+      const pieces = [...root.querySelectorAll('.gw-piece')].filter(vis);
       return {
         label,
-        balance: (closet ? closet.querySelector('[data-c="drops"]') : document.getElementById('garage-wardrobe-drops'))?.textContent ?? '',
-        balanceShown: vis(closet ? closet.querySelector('.drops-balance') : document.getElementById('garage-wardrobe-drops')),
+        balance: root.querySelector('.drops-balance')?.textContent ?? '',
+        balanceShown: vis(root.querySelector('.drops-balance')),
         pieces: pieces.map((e) => e.dataset.piece).join(','),
-        prices: pieces.map((e) => e.querySelector('.gw-price, .cl-price')?.textContent ?? '').join(','),
+        prices: pieces.map((e) => e.querySelector('.gw-price')?.textContent ?? '').join(','),
         buy: vis(buy) ? buy.textContent : '',
         buyDisabled: vis(buy) ? buy.disabled : null,
         inside: vis(buy) ? buy.getBoundingClientRect().bottom <= innerHeight + 1 && buy.getBoundingClientRect().right <= innerWidth + 1 : true,
-        fits: closet ? true : body.scrollHeight <= body.clientHeight + 1,
+        fits: body.scrollHeight <= body.clientHeight + 1,
         photos: [...root.querySelectorAll('.gw-art')].every((a) => !a.classList.contains('gw-wait')),
         outfit: Object.entries(saved.outfit).sort().map(([k, v]) => `${k}:${v}`).join(','),
         bought: Object.entries(saved.bought ?? {}).sort().map(([k, v]) => `${k}:${v}`).join(','),
@@ -81,18 +81,22 @@ module.exports = async function boutique({ browser, url }) {
     }, label),
   );
   const settled = async () => {
-    await waitFor(() => [...document.querySelectorAll('#garage-wardrobe .gw-art')].every((a) => !a.classList.contains('gw-wait')));
+    await waitFor(() => [...document.querySelectorAll('#garage-wardrobe .gw-art, dialog.wardrobe-screen[open] .gw-art')].every((a) => !a.classList.contains('gw-wait')));
     await sleep(600);
   };
 
-  /** Essai, achat en deux touchers et roues hors de portée, au garage (`gw`) ou dans « Ta tenue » (`cl`). */
-  async function shop(prefix, root, wait) {
+  const bikeGroup = async (root) => {
+    await press(`${root} .gw-switch[aria-label="Partie"] button[data-key="bike"]`);
+    await settled();
+  };
+  /** Essai, achat en deux touchers et roues hors de portée, au garage (`garage`) ou sans lui (`ecran`). */
+  async function shop(name, root, wait) {
     const slot = async (id) => {
-      await press(`${root} .${prefix}-slot[data-slot="${id}"]`);
+      await press(`${root} .gw-slot[data-slot="${id}"]`);
       await wait();
     };
     const piece = async (id) => {
-      await press(`${root} .${prefix}-piece[data-piece="${id}"]`);
+      await press(`${root} .gw-piece[data-piece="${id}"]`);
       await wait();
     };
     const buy = async () => {
@@ -103,16 +107,16 @@ module.exports = async function boutique({ browser, url }) {
     await steps.markWhen('La Classique à vendre', { balance: /^1\s700 gouttes$/, balanceShown: true, pieces: `origine,velo-triathlon,${CLASSIC}`, prices: /^,,1\s500 gouttes$/, buy: '', fits: true });
     await piece(CLASSIC);
     await steps.markWhen('essayer ne garde rien', { buy: /^Acheter · 1\s500 gouttes$/, buyDisabled: false, inside: true, outfit: '', bought: '' });
-    await shot(`${prefix}-essai`);
+    await shot(`${name}-essai`);
     await buy();
     await steps.markWhen('« Acheter » arme sans rien acheter', { buy: 'Confirmer l’achat', outfit: '', bought: '' });
     await buy();
     await steps.markWhen('La Classique achetée et portée', { balance: /^200 gouttes$/, balanceShown: true, buy: '', outfit: `bike:${CLASSIC}`, bought: `${CLASSIC}:1500`, prices: ',,' });
-    await shot(`${prefix}-achete`);
+    await shot(`${name}-achete`);
     await slot('wheels');
     await piece(WHEELS);
     await steps.markWhen('les roues sont hors de portée', { buy: /^Il manque 600 gouttes$/, buyDisabled: true, inside: true, outfit: `bike:${CLASSIC}`, fits: true });
-    await shot(`${prefix}-roues`);
+    await shot(`${name}-roues`);
   }
 
   // Personne ne les porte : ni le vélo ni les roues ne sont chargés au lancement.
@@ -126,23 +130,23 @@ module.exports = async function boutique({ browser, url }) {
     await press('#home-rider-open');
     await page.waitForSelector('dialog.progress-screen[open]');
     await press('dialog.progress-screen [data-p="outfit"]');
-    await page.waitForSelector('dialog.closet-screen[open]');
+    await page.waitForSelector('dialog.wardrobe-screen[open]');
     await sleep(800);
+    await bikeGroup('dialog.wardrobe-screen');
   };
 
   if (inGarage) {
     await page.locator('[data-spot="wardrobe"]').click();
     await waitFor(() => document.getElementById('garage-wardrobe').hasAttribute('data-open') && document.getElementById('garage-wardrobe').getAnimations().length === 0);
-    await press('#garage-wardrobe .gw-switch[aria-label="Partie"] button[data-key="bike"]');
-    await settled();
-    await shop('gw', '#garage-wardrobe', settled);
+    await bikeGroup('#garage-wardrobe');
+    await shop('garage', '#garage-wardrobe', settled);
     for (const m of ['bike-classic', 'wheels-deep']) if (!models.includes(m)) steps.fail(`le modèle ${m} n’a pas été chargé à l’essai`);
     await page.keyboard.press('Escape');
     await sleep(1000);
   } else {
     console.log('  garage sans scène : la boutique se vérifie dans « Ta tenue »');
     await openCloset();
-    await shop('cl', 'dialog.closet-screen', () => sleep(500));
+    await shop('ecran', 'dialog.wardrobe-screen', settled);
   }
 
   // L'achat et la tenue tiennent après un rechargement.
@@ -150,11 +154,12 @@ module.exports = async function boutique({ browser, url }) {
   await page.waitForFunction(() => document.documentElement.dataset.home === 'classic' || document.querySelector('[data-view="accueil"] .home')?.dataset.garage, null, { timeout: 60_000 });
   await sleep(800);
   await openCloset();
-  await press('dialog.closet-screen [data-slot="wheels"]');
-  await press(`dialog.closet-screen .cl-piece[data-piece="${WHEELS}"]`);
+  await press('dialog.wardrobe-screen .gw-slot[data-slot="wheels"]');
+  await settled();
+  await press(`dialog.wardrobe-screen .gw-piece[data-piece="${WHEELS}"]`);
   await steps.markWhen('« Ta tenue » après rechargement', { balance: /^200 gouttes$/, balanceShown: true, buy: /^Il manque 600 gouttes$/, buyDisabled: true, inside: true, outfit: `bike:${CLASSIC}`, bought: `${CLASSIC}:1500` });
   await shot('tenue');
-  await press('dialog.closet-screen [data-c="back"]');
+  await press('dialog.wardrobe-screen [data-w="close"]');
   await press('dialog.progress-screen [data-p="back"]');
   if (inGarage) await press('#home-style-chip');
 

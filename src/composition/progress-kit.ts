@@ -18,6 +18,7 @@ import type { Figure } from '../shared/figure';
 import { RideLog } from '../infra/storage/ride-log';
 import { setupChallengeBanner } from '../ui/progress/challenge-banner';
 import { setupClosetScreen, type ClosetContent } from '../ui/progress/closet-screen';
+import { composeWardrobeScreen } from './wardrobe-screen-kit';
 import { setupDiscoveryScreen } from '../ui/progress/discovery-screen';
 import { LevelBar } from '../ui/progress/level-bar';
 import { setupLevelParty } from '../ui/progress/level-party';
@@ -61,6 +62,9 @@ export function createProgressKit(w: Wiring) {
     };
   }
 
+  /** L'écran qui remplace le garage absent : « Ta tenue » ou les défis. */
+  const openScreen = (tab: 'outfit' | 'challenges') => (tab === 'outfit' ? wardrobeScreen.open() : closet.show());
+
   const take = (level: number, pieceId: string) => w.wardrobe.save(choose(w.wardrobe.current(), level, closetContent().level.level, pieceId, sport()));
 
   const access = {
@@ -71,19 +75,12 @@ export function createProgressKit(w: Wiring) {
     buy: (pieceId: string) => w.wardrobe.save(buy(w.wardrobe.current(), pieceId, gouttes())),
     chooseFigure: (figure: Figure) => w.wardrobe.save(withFigure(w.wardrobe.current(), figure)),
   };
+  // « Ta tenue » sans le garage (ancien menu, pas de 3D) : le même panneau qu'au garage, sur son écran.
+  const wardrobeScreen = composeWardrobeScreen(access, (s) => w.devicesView.chooseSport(s));
   const closet = setupClosetScreen({
-    ...access,
+    content: access.content,
     // « Ta tenue » des défis : au garage, la Progression ouverte dessous se ferme aussi.
-    openOutfit: () => {
-      if (!w.openGarageWardrobe?.()) return false;
-      screen.hide();
-      return true;
-    },
-    async stage(canvas, outfit, forSport, figure) {
-      const { createRiderStage } = await import('../render/riders/rider-stage');
-      const stage = await createRiderStage(canvas, paintsOf(outfit), forSport, figure);
-      return { paint: (next) => stage.paint(paintsOf(next)), turn: (degrees) => stage.turn(degrees), setFigure: (f) => stage.setFigure(f), dispose: () => stage.dispose() };
-    },
+    openOutfit: () => (w.openGarageWardrobe?.() ? screen.hide() : wardrobeScreen.open()),
   });
   const discovery = setupDiscoveryScreen({ wear: (piece) => w.wardrobe.save(wear(w.wardrobe.current(), rewards(), piece.slot, piece.id, sport())) });
 
@@ -125,7 +122,10 @@ export function createProgressKit(w: Wiring) {
   const screen = setupProgressScreen({
     openRider: () => (w.openGarageRider?.() ? screen.hide() : w.riderProfile.open()),
     // « Ta fiche », « Vestiaire » et « Défis » : au garage s'il est là (penderie, vitrine), la Progression se ferme ; sinon l'ancien écran.
-    openCloset: (tab) => ((tab === 'outfit' ? w.openGarageWardrobe?.() : w.openGarageShowcase?.()) ? screen.hide() : closet.show(tab)),
+    openCloset(tab) {
+      if (tab === 'outfit' ? w.openGarageWardrobe?.() : w.openGarageShowcase?.()) screen.hide();
+      else openScreen(tab);
+    },
     choose(level, pieceId) {
       take(level, pieceId);
       refresh();
@@ -154,11 +154,12 @@ export function createProgressKit(w: Wiring) {
     chip.show(levelAt(p.scored.at(-1)?.total ?? 0));
     if (screen.open) screen.show(content(p));
     closet.refresh();
+    wardrobeScreen.refresh();
   }
   refresh();
   // La vitrine du garage : déclarée d'ici, rien de plus au lancement ; le garage déjà là la remplit aussitôt. Sans garage, l'écran des défis.
-  w.challenges = { states: () => progression().challenges, open: () => closet.show('challenges') };
-  w.closet = { ...access, openScreen: closet.show };
+  w.challenges = { states: () => progression().challenges, open: () => closet.show() };
+  w.closet = { ...access, openScreen };
   w.progressChanged();
 
   return {
