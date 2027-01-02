@@ -71,7 +71,7 @@ function build(d: Design): MeshBuilder {
     grid(b, ts, [0, 0.5, 0.86, 1], (t, u) => {
       const p = mid(t, 0, side);
       return new Vector3(p.x, d.yb(t) + (u === 1 ? p.y - d.yb(t) : u === 0.86 ? 0.0012 : 0), p.z * (u === 1 ? 1 : u === 0.86 ? 0.94 : u));
-    }, (t) => ((t > 0.3 && t < 0.5) || t < 0.07 ? REGION.runFoam : REGION.sole), { outward: [0, -1, 0] });
+    }, (t, u) => (t < 0.045 && u < 0.8 ? REGION.runFoam : REGION.sole), { outward: [0, -1, 0] });
     // Lèvre du dessus, jusqu'à la tige.
     grid(b, ts, [0, 0.35, 1], (t, u) => {
       const p = mid(t, 1, side);
@@ -175,6 +175,13 @@ function mark(b: MeshBuilder, s: Shoe, line: [number, number, number][], region:
     }, () => region, { outward: [0, 0.4, side], paint: () => paint });
 }
 
+/** Le creux des capsules : un contour arrondi (superellipse), de 0 sur le bord à 1 au fond. */
+const hollow = (t: number, k: number) => {
+  const r = (Math.abs((t - 0.677) / 0.135) ** 3 + Math.abs((k - 0.36) / 0.34) ** 3) ** (1 / 3);
+  // Entre les deux capsules, une cloison de mousse reste en place.
+  return sm(1, 0.72, r) * (1 - 0.75 * sm(0.016, 0.004, Math.abs(t - 0.678)));
+};
+
 /* ---------- Fusée : mousse très haute, talon en aile, fenêtre à l'avant ---------- */
 const rocket: Design = {
   t0: -0.085,
@@ -185,16 +192,15 @@ const rocket: Design = {
   wt: curve1([[-0.085, 0.022], [-0.03, 0.046], [0.04, 0.056], [0.15, 0.058], [0.4, 0.048], [0.66, 0.064], [0.83, 0.062], [0.93, 0.053], [1, 0.04]]),
   wu: curve1([[0, 0.045], [0.08, 0.05], [0.25, 0.049], [0.45, 0.046], [0.66, 0.058], [0.83, 0.057], [0.93, 0.049], [1, 0.035]]),
   bulge: curve1([[-0.085, 0], [0.1, 0.004], [0.3, -0.004], [0.5, 0.002], [0.9, 0.003]]),
-  cuts: () => [0.06, 0.66],
-  midRegion: (t, k) => (t > 0.547 && t < 0.803 && k > 0.06 && k < 0.66 ? REGION.sole : REGION.runFoam),
+  cuts: () => [],
+  midRegion: () => REGION.runFoam,
   inset: (t, k) => {
-    const window = 0.013 * sm(0.54, 0.556, t) * sm(0.81, 0.794, t) * sm(0.69, 0.63, k) * sm(0.03, 0.09, k);
     // Une arête en biais sur le talon, comme une mousse moulée.
     const crease = 0.0045 * sm(0.05, 0, Math.abs(k - (0.28 + 1.35 * (0.3 - t)))) * sm(0.42, 0.3, t);
-    return window + crease;
+    return 0.011 * hollow(t, k) + crease;
   },
-  midPaint: (_t, k) => -0.025 * (1 - k),
-  // Maille tricotée : un grain fin, plus clair sur l'avant, ajouré.
+  // Le creux des capsules reste en mousse, à peine ombré.
+  midPaint: (t, k) => -0.025 * (1 - k) - 0.16 * hollow(t, k),
   upperPaint: (t, k) => 0.05 * Math.sin(t * 420) * Math.sin(k * 120) + 0.22 * sm(0.55, 0.9, t) * sm(0.1, 0.6, k) - 0.05 * sm(0.14, 0.02, k),
   collar: { radius: 0.0048, region: REGION.runUpper },
   lace: REGION.runFoam,
@@ -215,7 +221,6 @@ const rocket: Design = {
           tube(b, ring, 0.0007, REGION.fluoYellow, { paint: -0.45 });
         }
       }
-      tube(b, [0.09, 0.35, 0.64].map((k) => s.mid(0.678, k, side, 0.005)), 0.0026, REGION.runFoam);
     }
     // Notre éclair, du talon vers la pointe.
     mark(b, s, [[0.15, 0.82, 0.018], [0.47, 0.34, 0.095], [0.445, 0.53, 0.072], [0.88, 0.12, 0.006]], REGION.jerseyAlt);
