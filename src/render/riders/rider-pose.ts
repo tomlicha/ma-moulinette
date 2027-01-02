@@ -222,9 +222,8 @@ export const elbowPole = (side: 1 | -1): V3 => v3(side * ELBOW_OUT, -0.5, -0.8);
  * Attitude du coureur. Assis, le bassin se balance sous la taille à chaque coup de pédale : la hanche qui pousse descend
  * et avance, le bassin se déporte un peu de son côté, et bascule vers l'avant quand une pédale arrive en haut (la hanche
  * fléchit davantage). Le mouvement remonte comme une vague : les épaules penchent un peu après lui vers la jambe qui
- * pousse, puis la tête, qui reste droite et pique légèrement à chaque coup de pédale ; le bas du dos reste calme. En
- * danseuse, le bassin se lève de la selle, les bras se tendent et le bassin bascule vers la jambe qui pousse, les
- * épaules compensant un peu en sens inverse. Le modèle se lie au squelette sans balancier ({@link SEATED_STILL}).
+ * pousse, puis la tête, qui reste droite et pique légèrement à chaque coup de pédale ; le bas du dos reste calme. La
+ * danseuse est tout autre : voir {@link Dance}. Le modèle se lie au squelette sans balancier ({@link SEATED_STILL}).
  */
 export interface Stance {
   /** Hauteur dont le bassin quitte la selle, en m. */
@@ -247,10 +246,44 @@ export interface Stance {
   headNod: number;
   /** Retard des épaules sur le bassin, en radians de pédalier ; la tête a le double. */
   lag: number;
+  /** La danseuse ; absente, le coureur est assis. */
+  dance?: Dance;
+}
+
+/**
+ * La danseuse, comme on la voit en course : le vélo se couche sous le coureur, à l'opposé de la jambe qui pousse, tandis
+ * que lui reste à peu près d'aplomb. Les mains et les pieds suivent le vélo, les bras et les jambes absorbent la
+ * différence. Le bassin, sorti de la selle et avancé au-dessus du pédalier, tombe sur la pédale à chaque coup et remonte
+ * au passage des points morts (Wilkinson et al., 2020 : le poids du corps ajoute à la poussée). La pose se calcule dans
+ * le repère du monde puis se ramène dans celui du vélo couché de {@link bikeLean}.
+ */
+export interface Dance {
+  /** Inclinaison du vélo au plus fort, en radians. */
+  lean: number;
+  /** Avancée du bassin par rapport à sa place assise, en m (la hauteur est `lift`). */
+  forward: number;
+  /** Montée et descente du bassin, en m, deux fois par tour. */
+  bob: number;
+  /** Déport du bassin et des épaules du côté qui pousse, en m. */
+  shift: number;
+  shoulderShift: number;
+  /** Bassin : la hanche qui descend avec sa pédale (roulis) et celle qui avance (lacet), en radians. */
+  roll: number;
+  yaw: number;
+  /** Les épaules contrent le bassin : roulis et lacet, en radians. */
+  shoulderRoll: number;
+  shoulderYaw: number;
+  /** Le buste plonge avec chaque coup de pédale, en radians. */
+  pitch: number;
+  /** Coudes écartés : les bras tirent sur le cintre. */
+  elbowOut: number;
+  /** Pointe du pied plus basse qu'assis, en radians. */
+  toe: number;
 }
 /** La même attitude, sans aucun balancement. */
 function still(stance: Stance): Stance {
-  return { ...stance, pelvisRock: 0, pelvisTwist: 0, pelvisTilt: 0, pelvisShift: 0, chestRock: 0, chestTwist: 0, chestShift: 0, headSway: 0, headNod: 0 };
+  const dance = stance.dance && { ...stance.dance, lean: 0, bob: 0, shift: 0, shoulderShift: 0, roll: 0, yaw: 0, shoulderRoll: 0, shoulderYaw: 0, pitch: 0 };
+  return { ...stance, pelvisRock: 0, pelvisTwist: 0, pelvisTilt: 0, pelvisShift: 0, chestRock: 0, chestTwist: 0, chestShift: 0, headSway: 0, headNod: 0, ...(dance ? { dance } : {}) };
 }
 
 /**
@@ -274,7 +307,38 @@ export const SEATED: Stance = {
 };
 /** Assis, immobile : en roue libre ou pied à terre. C'est aussi la pose où le modèle est lié. */
 export const SEATED_STILL: Stance = still(SEATED);
-export const STANDING: Stance = { ...still(SEATED), lift: 0.04, reach: 0.97, pelvisRock: 2.25 * DEG, pelvisTwist: 2.5 * DEG, chestRock: -3 * DEG, lag: 0 };
+export const STANDING = {
+  ...still(SEATED),
+  lift: 0.06,
+  reach: 0.89,
+  headNod: 1.5 * DEG,
+  lag: 20 * DEG,
+  dance: {
+    lean: 8 * DEG,
+    forward: 0.15,
+    bob: 0.018,
+    shift: 0.018,
+    shoulderShift: 0.008,
+    roll: 6 * DEG,
+    yaw: 5 * DEG,
+    shoulderRoll: 3 * DEG,
+    shoulderYaw: 3 * DEG,
+    pitch: 2 * DEG,
+    elbowOut: 0.28,
+    toe: 0.16,
+  },
+} satisfies Stance;
+/** La danseuse sans mouvement : le bassin levé au-dessus du pédalier, le vélo droit. */
+export const STANDING_STILL: Stance = still(STANDING);
+
+/** Le vélo se couche un peu après la mi-descente de la pédale, comme le bras finit de tirer. */
+const LEAN_LAG = 10 * DEG;
+/** Angle de pédalier où le vélo est au plus couché, la jambe gauche en poussée ; un demi-tour plus loin, la droite. */
+export const LEAN_PEAK = Math.PI / 2 + LEAN_LAG;
+/** +1 au plus fort de la poussée gauche, -1 de la droite. */
+const pushing = (crank: number) => Math.sin(crank - LEAN_LAG);
+/** Inclinaison du vélo en danseuse (`rotation.z`, radians) : à gauche on pousse (positif), le haut du vélo part à droite. */
+export const bikeLean = (crank: number, dance: Dance = STANDING.dance) => dance.lean * pushing(crank);
 
 const dirAt = (angle: number) => v3(0, Math.sin(angle), Math.cos(angle));
 const LEFT = v3(1, 0, 0);
@@ -302,7 +366,12 @@ export function turnedHand(shape: HandShape, side: 1 | -1, dir: V3): { y: V3; x:
   return handBone(shape, side, palmOf('hood', side, aimBasis(dir, LEFT)));
 }
 
+/** De la position du monde à celle du repère du vélo couché de `lean` (autour de la ligne des pneus au sol). */
+const onBike = (v: V3, lean: number): V3 => rolledAndTurned(v, -lean, 0);
+
 interface Torso {
+  /** Inclinaison du vélo sous le coureur, en radians : les points du torse sont déjà ramenés dans son repère. */
+  lean: number;
   root: V3;
   lumbar: V3;
   thorax: V3;
@@ -319,12 +388,52 @@ function rolledAndTurned(v: V3, roll: number, yaw: number): V3 {
   return v3(x * Math.cos(yaw) + v.z * Math.sin(yaw), y, v.z * Math.cos(yaw) - x * Math.sin(yaw));
 }
 
+/** Le torse en danseuse : calculé d'aplomb, dans le monde, puis ramené dans le repère du vélo couché. */
+function danceTorso(fit: BikeFit, body: Body, angle: number, stance: Stance, dance: Dance, crank: number): Torso {
+  const push = pushing(crank);
+  const lagged = pushing(crank - stance.lag);
+  // Au plus haut au début de la poussée, au plus bas après : le corps tombe sur la pédale.
+  const twice = Math.sin(2 * crank);
+  const lean = bikeLean(crank, dance);
+  const angled = angle + dance.pitch * Math.cos(2 * crank);
+  const seat = offset(
+    fit.saddle,
+    [v3(0, 1, 0), body.hipAboveSaddle + stance.lift + dance.bob * twice],
+    [v3(0, 0, 1), body.hipAheadOfSaddle + dance.forward],
+  );
+  const waist = offset(seat, [dirAt(angled + PELVIS_EXTRA), body.pelvis], [LEFT, dance.shift * push]);
+  const upright = aimBasis(dirAt(angled + PELVIS_EXTRA), LEFT);
+  // La hanche suit sa pédale : la gauche est haute un peu après le point mort haut, basse un peu après celui du bas.
+  const hips = Math.cos(crank - 2 * LEAN_LAG);
+  const turned = (v: V3) => rolledAndTurned(v, dance.roll * hips, dance.yaw * Math.cos(crank));
+  const pelvis: Basis = { x: turned(upright.x), y: turned(upright.y), z: turned(upright.z) };
+  const root = offset(waist, [pelvis.y, -body.pelvis]);
+  const thorax = offset(waist, [dirAt(angled + SPINE_EXTRA), body.spine]);
+  const neckAt = offset(thorax, [dirAt(angled + CHEST_EXTRA), body.chest], [LEFT, (dance.shoulderShift - dance.shift) * lagged]);
+  const spineDir = normalize(sub(thorax, waist));
+  const chestDir = normalize(sub(neckAt, thorax));
+  const chestLeft = rolledAndTurned(LEFT, -dance.shoulderRoll * Math.cos(crank - stance.lag), -dance.shoulderYaw * Math.cos(crank - stance.lag));
+  const b = (v: V3) => onBike(v, lean);
+  const basis = (m: Basis): Basis => ({ x: b(m.x), y: b(m.y), z: b(m.z) });
+  return {
+    lean,
+    root: b(root),
+    lumbar: b(waist),
+    thorax: b(thorax),
+    neckBase: b(offset(thorax, [chestDir, body.chest])),
+    pelvis: basis(pelvis),
+    spine: basis(aimBasis(spineDir, LEFT)),
+    chest: basis(aimBasis(chestDir, chestLeft)),
+  };
+}
+
 /**
  * `crank` : angle de pédalier. `rock` vaut -1 quand la pédale gauche est en bas, 1 quand elle est en haut. Le bassin
  * tourne autour de la taille (le bas du dos), comme un balancier : le bas du dos ne suit presque pas ; les épaules ont
  * leur propre balancement, en retard sur le bassin.
  */
 function torso(fit: BikeFit, body: Body, angle: number, stance: Stance, crank = Math.PI / 2): Torso {
+  if (stance.dance) return danceTorso(fit, body, angle, stance, stance.dance, crank);
   const rock = Math.cos(crank);
   const wave = Math.cos(crank - stance.lag);
   const seat = offset(fit.saddle, [v3(0, 1, 0), body.hipAboveSaddle + stance.lift], [v3(0, 0, 1), body.hipAheadOfSaddle]);
@@ -343,6 +452,7 @@ function torso(fit: BikeFit, body: Body, angle: number, stance: Stance, crank = 
   const chestDir = normalize(sub(neckAt, thorax));
   const neckBase = offset(thorax, [chestDir, body.chest]);
   return {
+    lean: 0,
     root,
     lumbar,
     thorax,
@@ -446,7 +556,8 @@ function armOf(fit: BikeFit, stance: Stance, body: Body, sh: V3, side: 1 | -1): 
     return { elbow, hand: { wrist, knuckle: offset(wrist, [y, body.hand]) }, left: x };
   }
   const hand = handTargets(side === 1 ? fit.hoodL : fit.hoodR, side);
-  const elbow = twoBone(sh, hand.wrist, body.upperArm, body.forearm, elbowPole(side));
+  const pole = stance.dance ? v3(side * stance.dance.elbowOut, -0.5, -0.8) : elbowPole(side);
+  const elbow = twoBone(sh, hand.wrist, body.upperArm, body.forearm, pole);
   if (shape === 'hood') return { elbow, hand, left: LEFT };
   // Une autre forme de main se tourne comme celle du cycliste sur sa cocotte.
   const { x, y } = turnedHand(shape, side, sub(hand.knuckle, hand.wrist));
@@ -460,22 +571,24 @@ function armOf(fit: BikeFit, stance: Stance, body: Body, sh: V3, side: 1 | -1): 
 export function solvePose(fit: BikeFit, crank: number, torsoAngle: number, body: Body = DEFAULT_BODY, stance: Stance = SEATED): Pose {
   // La jambe gauche est en haut à 0 : la hanche gauche est alors levée et en retrait, elle descend et avance en poussant.
   const t = torso(fit, body, torsoAngle, stance, crank);
+  /** Une direction tenue dans le monde (le regard, le cou), dans le repère du vélo. */
+  const held = (v: V3) => onBike(v, t.lean);
   // La tête part après les épaules. Elle plonge au plus fort de chaque coup de pédale, donc deux fois par tour.
   const late = crank - 2 * stance.lag;
   const aside = -stance.headSway * Math.cos(late);
-  const neckDir = normalize(offset(dirAt(NECK_ANGLE), [LEFT, aside / body.neck]));
+  const neckDir = held(normalize(offset(dirAt(NECK_ANGLE), [LEFT, aside / body.neck])));
   const headBase = offset(t.neckBase, [neckDir, body.neck]);
-  const headTop = offset(headBase, [dirAt(HEAD_ANGLE - stance.headNod * Math.sin(late) ** 2), body.head]);
+  const headTop = offset(headBase, [held(dirAt(HEAD_ANGLE - stance.headNod * Math.sin(late) ** 2)), body.head]);
 
   const joints = { root: t.root, lumbar: t.lumbar, thorax: t.thorax, neckBase: t.neckBase, headBase, headTop } as Record<Joint, V3>;
   const bases = { pelvis: t.pelvis, spine: t.spine, chest: t.chest } as Record<BoneName, Basis>;
-  bases.neck = aimBasis(neckDir, LEFT);
-  bases.head = aimBasis(sub(headTop, headBase), LEFT);
+  bases.neck = aimBasis(neckDir, held(LEFT));
+  bases.head = aimBasis(sub(headTop, headBase), held(LEFT));
 
   for (const [s, side, phase] of [['l', 1, 0], ['r', -1, Math.PI]] as const) {
     // Jambe : pédale, avant-pied, cheville, puis genou par cinématique inverse, plié vers l'avant.
     const a = crank + phase;
-    const pitch = footPitch(a);
+    const pitch = footPitch(a) + (stance.dance?.toe ?? 0);
     const fwd = v3(0, -Math.sin(pitch), Math.cos(pitch));
     const up = v3(0, Math.cos(pitch), Math.sin(pitch));
     const pedal = offset(fit.bb, [LEFT, side * fit.pedalHalfWidth], [v3(0, 1, 0), fit.crankLength * Math.cos(a)], [v3(0, 0, 1), fit.crankLength * Math.sin(a)]);

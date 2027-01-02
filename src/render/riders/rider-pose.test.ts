@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { SEATED, SEATED_STILL, solvePose, solveTorsoAngle, v3, type BikeFit } from './rider-pose';
+import { bikeLean, DEFAULT_BODY, SEATED, SEATED_STILL, solvePose, solveTorsoAngle, STANDING, STANDING_STILL, v3, type BikeFit, type V3 } from './rider-pose';
 
 const FIT: BikeFit = { saddle: v3(0, 0.9666, -0.266), hoodL: v3(0.205, 0.892, 0.588), hoodR: v3(-0.205, 0.892, 0.588), bb: v3(0, 0.27, 0), crankLength: 0.1765, pedalHalfWidth: 0.104 };
 const torso = solveTorsoAngle(FIT);
@@ -145,5 +145,88 @@ describe('le balancier du bassin sur la selle', () => {
 
   it('sans balancier, ni le bassin ni le haut du corps ne bougent', () => {
     for (const name of ['root', 'hip_l', 'shoulder_l', 'neckBase', 'headTop'] as const) expect(still(1)[name], name).toEqual(still(4)[name]);
+  });
+});
+
+describe('la danseuse', () => {
+  const upright = solveTorsoAngle(FIT, undefined, STANDING);
+  const dance = (crank: number) => solvePose(FIT, crank, upright, undefined, STANDING).joints;
+  const round = Array.from({ length: 72 }, (_, i) => (i / 72) * Math.PI * 2);
+  /** Un point du repère du vélo, remis dans le monde : le vélo est couché de `bikeLean` autour de la ligne des pneus. */
+  const world = (p: V3, crank: number): V3 => {
+    const a = bikeLean(crank);
+    return v3(p.x * Math.cos(a) - p.y * Math.sin(a), p.x * Math.sin(a) + p.y * Math.cos(a), p.z);
+  };
+  const apart = (p: V3, q: V3) => Math.hypot(p.x - q.x, p.y - q.y, p.z - q.z);
+  const span = (f: (crank: number) => number) => Math.max(...round.map(f)) - Math.min(...round.map(f));
+  const [pushLeft, pushRight] = [Math.PI / 2, (3 * Math.PI) / 2];
+
+  it('le vélo se couche à l’opposé de la jambe qui pousse', () => {
+    // +x est la gauche du coureur : jambe gauche en poussée, le haut du vélo part à droite.
+    expect(world(v3(0, 1, 0), pushLeft).x).toBeLessThan(-0.1);
+    expect(world(v3(0, 1, 0), pushRight).x).toBeGreaterThan(0.1);
+  });
+
+  it('le coureur reste à peu près d’aplomb pendant que le vélo se couche sous lui', () => {
+    const across = (c: number) => world(dance(c).neckBase, c).x;
+    expect(span(across)).toBeLessThan(0.05);
+    // La selle, elle, voyage : trois fois plus que les épaules.
+    expect(span((c) => world(FIT.saddle, c).x)).toBeGreaterThan(3 * span(across));
+  });
+
+  it('le bassin quitte la selle, avance au-dessus du pédalier et passe du côté qui pousse', () => {
+    for (const c of round) {
+      const root = world(dance(c).root, c);
+      const sat = solvePose(FIT, c, torso, undefined, SEATED_STILL).joints.root;
+      expect(root.y - sat.y).toBeGreaterThan(0.03);
+      expect(root.z - sat.z).toBeGreaterThan(0.12);
+    }
+    expect(world(dance(pushLeft).root, pushLeft).x).toBeGreaterThan(0.01);
+    expect(world(dance(pushRight).root, pushRight).x).toBeLessThan(-0.01);
+  });
+
+  it('le corps tombe sur la pédale à chaque coup et remonte, deux fois par tour', () => {
+    const height = (c: number) => world(dance(c).root, c).y;
+    expect(span(height)).toBeGreaterThan(0.025);
+    const lows = round.filter((c) => height(c) < height(c - Math.PI / 36) && height(c) <= height(c + Math.PI / 36));
+    expect(lows).toHaveLength(2);
+    // Au plus bas après la mi-descente, dans la poussée.
+    for (const low of lows) expect((low % Math.PI) / Math.PI).toBeGreaterThan(0.5);
+  });
+
+  it('les pieds suivent les pédales et les mains les cocottes, sans jambe ni bras trop tendus', () => {
+    for (const c of round) {
+      const [j, ref] = [dance(c), solvePose(FIT, c, upright, undefined, STANDING_STILL).joints];
+      expect(j.ball_l).toEqual(ref.ball_l);
+      expect(j.wrist_r).toEqual(ref.wrist_r);
+      for (const s of ['l', 'r'] as const) {
+        expect(apart(j[`hip_${s}`], j[`ankle_${s}`]), 'jambe').toBeLessThan(DEFAULT_BODY.thigh + DEFAULT_BODY.shin - 0.01);
+        expect(apart(j[`shoulder_${s}`], j[`wrist_${s}`]), 'bras').toBeLessThan(DEFAULT_BODY.upperArm + DEFAULT_BODY.forearm + 0.002);
+      }
+    }
+  });
+
+  it('le bras du côté qui pousse se plie, l’autre s’allonge', () => {
+    const reach = (c: number, s: 'l' | 'r') => apart(dance(c)[`shoulder_${s}`], dance(c)[`wrist_${s}`]);
+    expect(reach(pushLeft, 'r') - reach(pushLeft, 'l')).toBeGreaterThan(0.04);
+    expect(reach(pushRight, 'l') - reach(pushRight, 'r')).toBeGreaterThan(0.04);
+  });
+
+  it('les cuisses ne traversent pas la selle, qui passe derrière elles', () => {
+    const nose = v3(0, FIT.saddle.y, FIT.saddle.z + 0.13);
+    for (const c of round) {
+      const j = dance(c);
+      for (const s of ['l', 'r'] as const) {
+        const [a, b] = [j[`hip_${s}`], j[`knee_${s}`]];
+        const ab = v3(b.x - a.x, b.y - a.y, b.z - a.z);
+        const t = Math.max(0, Math.min(1, ((nose.x - a.x) * ab.x + (nose.y - a.y) * ab.y + (nose.z - a.z) * ab.z) / (ab.x ** 2 + ab.y ** 2 + ab.z ** 2)));
+        // Rayon de la cuisse, de la hanche (9 cm) au genou (5,5 cm). Le bec peut la frôler, comme en vrai : 5 mm au plus.
+        expect(apart(nose, v3(a.x + ab.x * t, a.y + ab.y * t, a.z + ab.z * t))).toBeGreaterThan(0.085 - 0.035 * t);
+      }
+    }
+  });
+
+  it('sans mouvement, le vélo est droit et le bassin au milieu', () => {
+    for (const c of round) expect(solvePose(FIT, c, upright, undefined, STANDING_STILL).joints.root.x).toBeCloseTo(0, 9);
   });
 });

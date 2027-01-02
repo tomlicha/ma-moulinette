@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { chaseStart, FOV_BASE, fovFor, LOOK_FOLLOW, lookHeight, pelvisSway, SEATED_STATE, standingStep, swayVariation, type StandingInput, type StandingState } from './ride-feel';
+import { chaseStart, FOV_BASE, fovFor, LOOK_FOLLOW, lookHeight, pelvisSway, SEATED_STATE, standingStep, strokeVariation, swayVariation, type StandingInput, type StandingState } from './ride-feel';
 
 describe('fovFor', () => {
   it('vaut le champ de base à plat et à vitesse tranquille', () => {
@@ -76,6 +76,25 @@ describe('swayVariation', () => {
     for (let i = 1; i < values.length; i++) expect(Math.abs(values[i]! - values[i - 1]!)).toBeLessThan(0.02);
     const other = minute(2.4);
     expect(Math.max(...values.map((v, i) => Math.abs(v - other[i]!)))).toBeGreaterThan(0.1);
+  });
+});
+
+describe('strokeVariation', () => {
+  const peaks = (seed: number) => Array.from({ length: 200 }, (_, i) => strokeVariation(i, seed, 0.65));
+
+  it('donne à chaque coup de pédale sa propre ampleur, entre le plancher et le plein', () => {
+    const values = peaks(0);
+    expect(Math.min(...values)).toBeGreaterThanOrEqual(0.65);
+    expect(Math.max(...values)).toBeLessThanOrEqual(1);
+    expect(Math.max(...values) - Math.min(...values)).toBeGreaterThan(0.25);
+    const changed = values.filter((v, i) => i > 0 && Math.abs(v - values[i - 1]!) > 0.03);
+    expect(changed.length).toBeGreaterThan(120);
+  });
+
+  it('passe en douceur d’un coup au suivant, pareil à chaque fois, et autrement d’un coureur à l’autre', () => {
+    for (let x = 0; x < 20; x += 0.02) expect(Math.abs(strokeVariation(x + 0.02, 0, 0.65) - strokeVariation(x, 0, 0.65))).toBeLessThan(0.02);
+    expect(peaks(0)).toEqual(peaks(0));
+    expect(peaks(1)).not.toEqual(peaks(0));
   });
 });
 
