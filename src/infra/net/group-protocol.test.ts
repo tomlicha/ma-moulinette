@@ -112,3 +112,11 @@ it('une invitation à une balade le dit', () => {
   expect(parseServerMessage({ ...invite, freeRide: true })).toStrictEqual({ ...invite, freeRide: true });
   expect(parseServerMessage(invite)).toStrictEqual(invite);
 });
+
+it('garde qui a ouvert un groupe, de quoi le nommer dans la langue du lecteur', () => {
+  const summary = { id: 'g1', name: 'Séance de Léa', by: 'Léa', workoutName: 'Sweet spot', courseId: 'col', t0: 1, durationS: 1500, count: 1 };
+  expect(parseServerMessage({ type: 'who', riders: [], groups: [summary], total: 0 })).toMatchObject({ groups: [{ by: 'Léa' }] });
+  const workout = { name: 'Sweet spot', steps: [{ kind: 'steady', durationS: 60, target: { kind: 'ftp', from: 0.9, to: 0.9 } }], messages: [], warnings: [] };
+  const group = { id: 'g1', name: 'Séance de Léa', by: 'Léa', workout, courseId: 'col', t0: 1, members: [], ftpW: 250, massKg: 75, leader: 1, routes: [] };
+  expect(parseServerMessage({ type: 'groupState', group })).toMatchObject({ group: { by: 'Léa' } });
+});

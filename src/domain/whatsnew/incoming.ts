@@ -1,3 +1,4 @@
+import { language } from '../../shared/i18n/tr';
 import type { EntryArt, EntryIcon, EntryKind, WhatsNewEntry } from './entries';
 import { newestId, selectForCard } from './unseen';
 
@@ -19,7 +20,11 @@ const isText = (v: unknown): v is string => typeof v === 'string' && v.length > 
 /** Une entrée venue du réseau, réduite à ce qui s'affiche ; `undefined` si elle est mal formée. */
 function parse(raw: unknown): WhatsNewEntry | undefined {
   if (typeof raw !== 'object' || raw === null) return undefined;
-  const { id, kind, title, text, icon, art, featured } = raw as Record<string, unknown>;
+  const { id, kind, icon, art, featured, i18n, ...french } = raw as Record<string, unknown>;
+  // La nouveauté est annoncée par la page d'avant : ses traductions voyagent avec elle (tools/news/).
+  const local = (i18n as Record<string, { title?: unknown; text?: unknown } | undefined> | undefined)?.[language()];
+  const title = isText(local?.title) ? local.title : french.title;
+  const text = isText(local?.text) ? local.text : french.text;
   if (!isText(id) || !isText(title) || !isText(text) || !isText(icon)) return undefined;
   const k: EntryKind = kind === 'new' ? 'new' : 'improved';
   return { id, kind: k, title, text, icon: icon as EntryIcon, ...(isText(art) && { art: art as EntryArt }), featured: featured === true };

@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { Workout } from '../domain/workout/model';
 import type { GroupState } from '../infra/net/group-protocol';
 import { baladeWorkout } from '../domain/group/balade';
@@ -540,4 +540,27 @@ it('une invitation à une balade le dit', () => {
   session.on('invite', invite);
   session.handle({ type: 'groupInvite', id: 'g9', name: 'Léa', workoutName: 'Balade libre', t0: 5, freeRide: true });
   expect(invite).toHaveBeenCalledWith({ id: 'g9', name: 'Léa', workoutName: 'Balade libre', t0: 5, freeRide: true });
+});
+
+describe('GroupSession : le nom d’un groupe', () => {
+  afterEach(() => {
+    globalThis.__mmLang = undefined;
+  });
+
+  it('se dit dans la langue du lecteur, d’après qui l’a ouvert', () => {
+    globalThis.__mmLang = { lang: 'de', dict: { 'Séance de {name}': 'Training von {name}', 'Balade de {name}': 'Ausfahrt von {name}' } };
+    const { session, state } = setup(0, 1);
+    const summary = { id: 'g2', name: 'Balade de Tom', by: 'Tom', workoutName: 'x', courseId: 'col', t0: 1, durationS: 60, count: 1, freeRide: true as const };
+    session.handle({ type: 'who', riders: [], groups: [summary], total: 0 });
+    expect(session.online.groups[0]!.name).toBe('Ausfahrt von Tom');
+    session.handle({ type: 'groupState', group: state({ by: 'Léa' }) });
+    expect(session.group!.name).toBe('Training von Léa');
+  });
+
+  it('reste celui du serveur quand il ne dit pas qui l’a ouvert', () => {
+    globalThis.__mmLang = { lang: 'de', dict: { 'Séance de {name}': 'Training von {name}' } };
+    const { session, state } = setup(0, 1);
+    session.handle({ type: 'groupState', group: state() });
+    expect(session.group!.name).toBe('Séance de Léa');
+  });
 });

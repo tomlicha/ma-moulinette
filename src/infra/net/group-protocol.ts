@@ -88,6 +88,8 @@ export interface GroupMember {
 export interface GroupSummary {
   id: string;
   name: string;
+  /** Qui l'a ouvert : chacun nomme alors le groupe dans sa langue (domain/group/group-title.ts). */
+  by?: string;
   workoutName: string;
   courseId: string;
   /** Départ, en ms sur l'horloge du serveur. */
@@ -102,6 +104,8 @@ export interface GroupSummary {
 export interface GroupState {
   id: string;
   name: string;
+  /** Qui l'a ouvert (voir `GroupSummary.by`). */
+  by?: string;
   workout: Workout;
   courseId: string;
   t0: number;
@@ -287,7 +291,7 @@ const readSummary = (x: Record<string, unknown>): GroupSummary | undefined =>
   isFiniteNumber(x.t0) &&
   isFiniteNumber(x.durationS) &&
   isFiniteNumber(x.count)
-    ? { id: x.id, name: x.name, workoutName: x.workoutName, courseId: x.courseId, t0: x.t0, durationS: x.durationS, count: x.count, ...(x.freeRide === true && { freeRide: true as const }) }
+    ? { id: x.id, name: x.name, ...(typeof x.by === 'string' && { by: x.by }), workoutName: x.workoutName, courseId: x.courseId, t0: x.t0, durationS: x.durationS, count: x.count, ...(x.freeRide === true && { freeRide: true as const }) }
     : undefined;
 
 /** Lit un message du serveur sur le suivi ou les groupes ; `undefined` pour tout autre message. */
@@ -334,7 +338,7 @@ export function parseServerMessage(m: Record<string, unknown>): ServerGroupMessa
       const routes = readRoutes(g.routes);
       if (!workout || !members || !routes || !isSlot(g.leader)) return undefined;
       if (!inRange(g.ftpW, GROUP_FTP_RANGE_W) || !inRange(g.massKg, GROUP_MASS_RANGE_KG)) return undefined;
-      return { type: 'groupState', group: { id: g.id, name: g.name, workout, courseId: g.courseId, t0: g.t0, members, ftpW: g.ftpW, massKg: g.massKg, leader: g.leader, routes, ...(isEventId(g.eventId) && { eventId: g.eventId }) } };
+      return { type: 'groupState', group: { id: g.id, name: g.name, ...(typeof g.by === 'string' && { by: g.by }), workout, courseId: g.courseId, t0: g.t0, members, ftpW: g.ftpW, massKg: g.massKg, leader: g.leader, routes, ...(isEventId(g.eventId) && { eventId: g.eventId }) } };
     }
     case 'groupMembers': {
       const members = readMembers(m.members);

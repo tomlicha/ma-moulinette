@@ -111,7 +111,7 @@ describe('Room : séances de groupe', () => {
     const { conns, slots, send, now } = setup();
     send(0, { type: 'groupCreate', workout, courseId: 'col', startInS: 300, ftpW: 250, massKg: 75 });
     const state = conns[0]!.last('groupState')!.group;
-    expect(state).toMatchObject({ id: 'g1', name: 'Séance de Tom', courseId: 'col', t0: now() + 300_000, members: [{ slot: slots[0], name: 'Tom' }] });
+    expect(state).toMatchObject({ id: 'g1', name: 'Séance de Tom', by: 'Tom', courseId: 'col', t0: now() + 300_000, members: [{ slot: slots[0], name: 'Tom' }] });
     expect(state.workout.name).toBe('Sweet spot');
   });
 
@@ -181,7 +181,7 @@ describe('Room : séances de groupe', () => {
     send(1, { type: 'who' });
     const groups = conns[1]!.last('who')!.groups;
     expect(groups.map((g: { workoutName: string }) => g.workoutName)).toEqual(['Rampe', 'Sweet spot']);
-    expect(groups[0]).toMatchObject({ id: 'g2', name: 'Séance de Émile', courseId: 'rive', count: 1, durationS: 1500 });
+    expect(groups[0]).toMatchObject({ id: 'g2', name: 'Séance de Émile', by: 'Émile', courseId: 'rive', count: 1, durationS: 1500 });
   });
 
   it('ferme un groupe dont la séance est finie depuis plus de dix minutes, et prévient ses membres', () => {
