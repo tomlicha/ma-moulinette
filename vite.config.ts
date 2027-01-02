@@ -135,6 +135,8 @@ export default defineConfig(({ mode }) => ({
     // Le monde entier (l'Alpe comprise) se construit et se contrôle en quelques secondes : sur une machine chargée, les
     // 5 s par défaut ne suffisent plus.
     testTimeout: 20_000,
+    // Le relief des régions réelles, lu sur disque (le navigateur le télécharge).
+    setupFiles: ['./tools/test-setup-terrain.ts'],
     coverage: {
       provider: 'v8',
       include: ['src/**/*.ts', 'worker/**/*.ts'],

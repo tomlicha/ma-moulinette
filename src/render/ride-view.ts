@@ -31,6 +31,7 @@ import { releaseGroundWear } from './world/ground-wear';
 import { bakedVariant, loadBakedWorld, startFileName, type BakedWorld } from './world/baked-world';
 import { TextureBakeJob } from './world/texture-bake-job';
 import { buildWorldSteps, CAMERA_FAR_M, WORLD_HIGH, WORLD_LOW, type World } from './world/world';
+import { loadRealTerrain } from './world/real-terrain';
 import { ASPHALT_LIFT_M, DEFAULT_RELIEF, forwardOf, ROAD_HALF, sideOf, WorldLayout } from './world/world-layout';
 import { IntervalGates } from './world/interval-gate';
 import { SurroundingsProbe } from './world/surroundings';
@@ -336,12 +337,14 @@ export class RideView {
     // Les textures du sol (bruit, usure de la route et du pré) se calculent dans un worker pendant le plan du monde : 2,4 s de moins sur la page d'un Pixel 9.
     const textures = new TextureBakeJob({ scale: (quality === 'high' ? WORLD_HIGH : WORLD_LOW).wearScale, roadWidthM: 2 * ROAD_HALF });
     // Le moteur et les modèles arrivent pendant que le monde se construit.
+    const terrain = loadRealTerrain(); // téléchargé en même temps que le moteur et les modèles
     const ready = Promise.all([
       createRenderer(canvas, opts.forceWebGL).then((r) => (performance.mark('ride:gpu'), r)),
       // Les deux personnages : le cycliste d'origine (les autres coureurs, Richard), la cycliste (Marie), et l'un d'eux est le joueur.
       Promise.all([loadRiderAssets('m'), loadRiderAssets('f')]).then((a) => (performance.mark('ride:assets'), a)),
     ]);
     ready.catch(() => {}); // une erreur est relevée plus bas ; pas de rejet orphelin si la construction échoue d'abord
+    await terrain; // le monde se construit d'après le relief mesuré
     const layout = await background.run(WorldLayout.build(journey.world, opts.relief ?? DEFAULT_RELIEF));
     performance.mark('ride:layout');
     await textures.settled;
