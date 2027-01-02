@@ -237,7 +237,7 @@ export const HOLD_BONES = ['spine', 'chest', 'neck', 'head', ...ARM_BONES] as co
 /** Où est le poignet quand la main tient une cocotte : un peu en arrière et au-dessus du point d'appui. */
 export const gripAt = (hood: V3): V3 => hoodWrist(hood);
 /** Vers où vont les doigts quand il tient le vélo, à côté de lui. */
-const HOLD_DIR = v3(0, -0.2, 1);
+const HOLD_DIR = v3(0, -0.55, 1);
 
 /** Penché sur le vélo pour le tenir : le buste basculé vers l'avant depuis les lombaires, en rad. */
 const HOLD_BEND = 0.5;
