@@ -530,6 +530,8 @@ module.exports = async function garage({ browser, url }) {
     await steps.mark('gants portés', { worn: /gants-gris/, wardrobeFits: true });
     // Les chaussettes : présentées par leur dessin, comme en boutique, sans photo du modèle.
     await page.locator('#garage-wardrobe .gw-slot[data-slot="sock"]').click();
+    // Les icônes d'emplacement se rephotographient avec la tenue (les gants viennent de changer) : on les attend toutes.
+    await waitFor(() => [...document.querySelectorAll('#garage-wardrobe .gw-art')].every((a) => !a.classList.contains('gw-wait')), undefined, 60_000);
     await page.waitForFunction(() => [...document.querySelectorAll('#garage-wardrobe .gw-piece .gw-art')].every((a) => a.querySelector(':scope > svg')), null, { timeout: 30_000 });
     await steps.mark('vestiaire : les chaussettes', { slotOn: 'sock', tiles: 'origine,chaussettes-vertes', tilesDone: true, wardrobeFits: true });
     await screenshot(page, path.join(ROOT, '.e2e', `garage-${activeProfile()?.name ?? 'desktop'}-chaussettes.png`));
