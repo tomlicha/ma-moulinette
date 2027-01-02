@@ -19,9 +19,17 @@ Tout retour de Tom sur l'apparence (reproche, préférence, « j'aime ») devien
 
 - **E1. Tient de près.** L'objet se regarde au garage en gros plan : un rendu correct de loin ne suffit pas.
 
+### Objets du réel
+
+- **R1. Partir de photos de vrais produits**, plusieurs et sous plusieurs angles, et reprendre les détails qui les font reconnaître (un bidon : gorge, bouchon vissé, tétine). Sans marque ni logo imité.
+- **R2. Un équipement spécialisé a sa forme propre.** Un bidon aéro n'est pas un bidon rond posé ailleurs : étudier sa silhouette, son montage et son usage (paille, trappe de remplissage) avant de modéliser. Le réservoir aéro validé : un profil d'aile posé entre les prolongateurs, avec trappe et paille.
+- **R3. Tout est tenu.** Rien ne flotte ni ne s'enfonce : un bidon a son porte-bidon, qui a son attache ; vérifier le jeu avec le tube.
+
 ## Journal des retours
 
 | Date | Retour de Tom | Règles |
 |---|---|---|
 | 2027-01-02 | « La peinture du vélo aux jonctions semble étrange » (raccords de La Classique) | J1 à J4, E1 |
 | 2027-01-02 | « Assure-toi d'avoir des standards de qualité des designs, que tu suivras et mettras à jour avec mes retours » | ce fichier |
+| 2027-01-02 | « Le design des bidons n'est pas réaliste, prends de meilleures références ; les bidons aéro du vélo de triathlon sont très spécifiques, étudie-les bien » | R1 à R3 |
+| 2027-01-02 | « Réservoir validé » (le réservoir aéro entre les prolongateurs) | R2 |

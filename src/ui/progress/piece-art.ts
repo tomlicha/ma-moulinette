@@ -88,8 +88,9 @@ const SHAPE: Record<Exclude<Slot, 'shoe' | 'glasses'>, string> = {
   wheels: '<circle cx="24" cy="24" r="18" fill="none" stroke="#14171a" stroke-width="3.5"/><circle cx="24" cy="24" r="13" fill="none" stroke="#22262d" stroke-width="7"/><path d="M24 11 A13 13 0 0 1 37 24" fill="none" stroke="#f4f4f0" stroke-width="2.4"/><path d="M24 14.5 L24 33.5 M15.8 19.3 L32.2 28.7 M15.8 28.7 L32.2 19.3" fill="none" stroke="#14171a" stroke-width="1.2"/><circle cx="24" cy="24" r="3" fill="#14171a"/>',
   frontwheel: '<circle cx="24" cy="24" r="19"/><circle cx="24" cy="24" r="14" fill="#f8f3eb" stroke="none"/><path d="M24 24 L24 9 M24 24 L11 31.5 M24 24 L37 31.5" fill="none" stroke="#14171a" stroke-width="5"/><circle cx="24" cy="24" r="3" fill="#14171a"/>',
   wheel: '<circle cx="24" cy="24" r="19"/><circle cx="24" cy="24" r="3" fill="#14171a"/><path d="M24 8 A16 16 0 0 1 40 24 M24 40 A16 16 0 0 1 8 24" fill="none" stroke="#14171a" stroke-width="3"/>',
-  frontbottle: '<path d="M9 20 Q9 17 12 17 L31 17 L35 20 L39 20 L39 28 L35 28 L31 31 L12 31 Q9 31 9 28 Z M16 31 L18 40 M28 31 L26 40"/><path d="M19 17 L19 31" fill="none"/>',
-  rearbottle: '<path d="M13 34 Q10 31 13 28 L27 14 L33 14 L36 11 L40 15 L37 18 L37 24 L23 38 Q20 41 17 38 Z"/><path d="M20 21 L30 31 M26 36 L30 43" fill="none"/>',
+  // Le réservoir aéro : nez rond devant, queue fine, paille ; le bidon de selle : debout, penché vers l'arrière.
+  frontbottle: '<path d="M5 30 Q16 23 30 22 Q43 22 44 29 Q43 38 28 39 Q17 38 5 30 Z M35 23 Q37 10 27 9" /><path d="M9 30 Q24 28 42 31 M19 39 L18 43 M33 39 L34 43" fill="none"/>',
+  rearbottle: '<g transform="rotate(-35 24 24)"><path d="M17 44 Q16 44 16 41 L16 27 Q19 25 16 22 L16 18 Q16 15 19 14 L19 10 L22 10 L22 7 L21 7 L21 4 L27 4 L27 7 L26 7 L26 10 L29 10 L29 14 Q32 15 32 18 L32 22 Q29 25 32 27 L32 41 Q32 44 31 44 Z"/><path d="M19 14 L29 14 M13 40 L35 40 M13 40 L13 29 M35 40 L35 29" fill="none"/></g>',
 };
 
 /** Les pièces dessinées au trait : le trait prend leur couleur, pas un contour sombre. */

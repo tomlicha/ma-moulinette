@@ -2,7 +2,7 @@ import * as THREE from 'three/webgpu';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { BENCH, centerOf, DESK, OBJECTS, ROOM, WALL_POSTERS, type Box } from '../../domain/garage/layout';
 import { buildDesk } from './garage-desk';
-import { box, cylinder, forgetMaterials, mat, paintedPlane } from './garage-parts';
+import { bidon, box, cylinder, forgetMaterials, mat, paintedPlane } from './garage-parts';
 import { showcasePiece } from './showcase-pieces';
 import { recordsTier } from './garage-records';
 import { placeBoxes, placeFaces, SHOWCASE_COLS, SHOWCASE_FRAME, type Showcase } from '../../domain/garage/showcase';
@@ -420,7 +420,7 @@ export function buildGarageRoom(canvases: { board: HTMLCanvasElement; blankBoard
   box(1.1, 0.03, 0.3, C.wood, bx0, 0.17, bz0, root);
   for (const sx of [-1, 1]) for (const sz of [-1, 1]) box(0.06, 0.43, 0.06, C.woodDark, bx0 + sx * 0.52, 0.215, bz0 + sz * 0.13, root);
   box(0.46, 0.09, 0.28, C.towel, bx0 - 0.26, 0.535, bz0, root);
-  cylinder(0.045, 0.22, C.bottle, root).position.set(bx0 + 0.36, 0.6, bz0);
+  bidon(0.24, C.bottle, C.darker, bx0 + 0.36, 0.49, bz0, root);
   const [plantX, plantZ] = [-0.55, -1.76];
   cylinder(0.11, 0.2, C.pot, root, 8).position.set(plantX, 0.1, plantZ);
   for (const [dx3, y, r] of [[0, 0.32, 0.13], [-0.07, 0.43, 0.09], [0.07, 0.47, 0.08]] as const) {
@@ -440,7 +440,7 @@ export function buildGarageRoom(canvases: { board: HTMLCanvasElement; blankBoard
   helmet.scale.set(1, 0.8, 1.25);
   helmet.castShadow = true;
   root.add(helmet);
-  cylinder(0.035, 0.2, C.bottle, root).position.set(lx + 0.1, lh + 0.1, lz - 0.22);
+  bidon(0.22, C.bottle, C.darker, lx + 0.1, lh, lz - 0.22, root);
 
   // La porte du garage : un rideau à cinq lames, son rouleau, son encadrement d'acier. Il s'enroule en haut.
   const slatH = doorH / 5;

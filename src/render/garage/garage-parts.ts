@@ -1,4 +1,5 @@
 import * as THREE from 'three/webgpu';
+import { bidonGeometries } from '../core/bidon-geometry';
 
 /** Les volumes simples à facettes dont le décor du garage est fait (garage-room.ts, garage-desk.ts). */
 
@@ -28,6 +29,13 @@ export function box(w: number, h: number, d: number, color: number, x: number, y
 
 export function cylinder(r: number, h: number, color: number, parent: THREE.Object3D, seg = 12): THREE.Mesh {
   return solid(new THREE.CylinderGeometry(r, r, h, seg), color, parent);
+}
+
+/** Un bidon de vélo posé debout, son fond en `(x, y, z)` : le corps à sa couleur, le bouchon et la tétine sombres. */
+export function bidon(height: number, color: number, capColor: number, x: number, y: number, z: number, parent: THREE.Object3D) {
+  const { body, cap } = bidonGeometries(height);
+  solid(body, color, parent).position.set(x, y, z);
+  solid(cap, capColor, parent).position.set(x, y, z);
 }
 
 /** Une plaque aux coins arrondis de rayon `r`, dans le plan x y, épaisse de `d` selon z, centrée. */

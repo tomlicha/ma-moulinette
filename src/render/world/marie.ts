@@ -1,4 +1,5 @@
 import * as THREE from 'three/webgpu';
+import { bidonGeometries } from '../core/bidon-geometry';
 import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js';
 import { BIKE_NODE } from '../core/asset-contract';
 import type { RiderAssets } from '../core/assets';
@@ -40,6 +41,19 @@ function shadowed<T extends THREE.Mesh>(m: T): T {
   m.castShadow = true;
   m.receiveShadow = true;
   return m;
+}
+
+/** Un bidon de vélo posé debout dans l'herbe : corps et bouchon sombre. */
+function standingBidon(at: THREE.Vector3): THREE.Mesh[] {
+  const { body, cap } = bidonGeometries(0.23);
+  return [
+    [body, material(COLORS.bottle, 0.5)] as const,
+    [cap, material(COLORS.tyre, 0.6)] as const,
+  ].map(([geometry, mat]) => {
+    const m = shadowed(new THREE.Mesh(geometry, mat));
+    m.position.copy(at);
+    return m;
+  });
 }
 
 /** Cylindre tendu entre deux points. */
@@ -181,8 +195,7 @@ export function buildMarie(layout: WorldLayout, assets: RiderAssets, edge: Edge,
     limb(v(-0.4, 0.012, zM + 0.1), v(-0.42, 0.012, zM + 0.3), 0.008, material(COLORS.lever, 0.5)), // démonte-pneus
     limb(v(-0.34, 0.012, zM + 0.14), v(-0.37, 0.012, zM + 0.34), 0.008, material(COLORS.lever, 0.5)),
     tube,
-    limb(v(-1.1, 0.02, zM + 0.8), v(-1.1, 0.2, zM + 0.8), 0.035, material(COLORS.bottle, 0.5)), // bidon
-    limb(v(-1.1, 0.2, zM + 0.8), v(-1.1, 0.235, zM + 0.8), 0.016, material(COLORS.tyre, 0.6)),
+    ...standingBidon(v(-1.1, 0.02, zM + 0.8)),
     buildSign(zM),
   );
 
