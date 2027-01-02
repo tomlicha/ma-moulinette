@@ -3,7 +3,7 @@
 Référence permanente de la **synchronisation des séances et du profil** d'un même utilisateur entre ses appareils (ordinateur, téléphone, tablette). Statut : **spécification, rien n'est codé**. Toute évolution part de ce fichier et le met à jour.
 
 - Situation de départ (16 novembre 2026) : tout vit dans le `localStorage` de chaque navigateur (voir « Inventaire des données »). Aucun compte ; le Worker Cloudflare et sa base D1 ne servent qu'à la passerelle Strava, avec un seul propriétaire (`OWNER_KEY`, table `strava_tokens` à une ligne).
-- Code à toucher : [`src/domain/workout/library.ts`](../../src/domain/workout/library.ts), [`src/domain/workout/block-library.ts`](../../src/domain/workout/block-library.ts), [`src/main.ts`](../../src/main.ts) (FTP, masse), [`src/ui/ride/gears.ts`](../../src/ui/ride/gears.ts), [`worker/app.ts`](../../worker/app.ts), une migration D1 (`worker/migrations/0003_sync.sql`).
+- Code à toucher : [`src/domain/workout/library.ts`](../../src/domain/workout/library.ts), [`src/domain/workout/block-library.ts`](../../src/domain/workout/block-library.ts), [`src/main.ts`](../../src/main.ts) (FTP, masse), `src/ui/ride/gears.ts` (disparu depuis), [`worker/app.ts`](../../worker/app.ts), une migration D1 (`worker/migrations/0003_sync.sql`).
 - Voir aussi : [analyse-technique.md](../analyse-technique.md) (cible : comptes OIDC, PostgreSQL), [seances.md](seances.md), [recap.md](recap.md).
 
 ## Ce que « garantir » veut dire

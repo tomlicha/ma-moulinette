@@ -3,7 +3,7 @@
 Référence permanente du HUD affiché par-dessus la vue 3D (écran **Sortie**, voir [sortie.md](sortie.md) pour l'écran lui-même). Toute évolution du HUD part de ce fichier et le met à jour.
 
 - Code : [`src/ui/ride/hud.ts`](../../src/ui/ride/hud.ts) (affichage), [`src/ui/ride/hud.css`](../../src/ui/ride/hud.css) (style), [`src/ui/ride/hud-model.ts`](../../src/ui/ride/hud-model.ts) (calculs purs, testés).
-- Branchement : `renderHud()` dans [`src/main.ts`](../../src/main.ts), rafraîchi à 4 Hz tant que l'écran Sortie est affiché.
+- Branchement : [`src/composition/hud.ts`](../../src/composition/hud.ts) construit `HudPresenter` ([`hud-presenter.ts`](../../src/ui/ride/hud-presenter.ts)), qui rafraîchit toutes les 125 ms tant que l'écran Sortie est affiché.
 - Planches de travail (claude.ai) : [trois propositions](https://claude.ai/artifact/749sgeL3BqXciEr1dpn4q2), [lisibilité](https://claude.ai/artifact/BwzRiDrk5v9ZZM63hjqmaK), [paliers à venir](https://claude.ai/artifact/7NTViEqa8FnhgmXXgDvoif). Direction graphique d'origine : [Direction graphique](https://claude.ai/artifact/XsuzQxwA5WEKoyn8Jxu4nP), planches Main, Erg et Style.
 
 ## Décisions
