@@ -93,6 +93,57 @@ async function until(page, fn, arg, ms = PAGE_MS) {
   return false;
 }
 
+/**
+ * Note, dans la page rechargée, ce que le service worker annonce et quand : l'invitation a manqué sur un iPad puis un iPhone
+ * chargés à bloc, avec une version pourtant en attente, sans qu'on sache si l'application avait pu l'entendre. Posé avant
+ * l'application, il écoute comme elle (src/infra/offline/service-worker-port.ts) sans rien changer.
+ */
+function traceServiceWorker() {
+  const container = navigator.serviceWorker;
+  if (!container) return;
+  const log = (window.__sw = []);
+  const say = (what) => log.push(`${Math.round(performance.now())} ms ${what}`);
+  say(`début, contrôleur ${!!container.controller}`);
+  const register = container.register.bind(container);
+  container.register = (...args) => {
+    say('register');
+    return register(...args).then((reg) => {
+      const now = () => `installing=${reg.installing?.state} waiting=${reg.waiting?.state} contrôleur=${!!container.controller}`;
+      say(`inscrit : ${now()}`);
+      window.__reg = reg; // l'objet que l'application a en main
+      const followed = new WeakSet();
+      const follow = () => {
+        const worker = reg.installing;
+        if (!worker || followed.has(worker)) return;
+        followed.add(worker);
+        worker.addEventListener('statechange', () => say(`statechange ${worker.state} : ${now()}`));
+      };
+      reg.addEventListener('updatefound', () => {
+        say(`updatefound : ${now()}`);
+        follow();
+      });
+      follow();
+      return reg;
+    });
+  };
+}
+
+/**
+ * Ce que la page sait quand l'invitation manque. `chip` dit si l'application a entendu la version qui attend, `blocking` ce
+ * qui l'empêcherait de l'interrompre ; `sw`, avant la longue liste des fichiers, ce que le service worker a annoncé.
+ */
+async function pageState() {
+  const dialog = document.getElementById('update-invite');
+  const reg = await navigator.serviceWorker.getRegistration();
+  const blocking = [...document.querySelectorAll('dialog[open], #rotate-hint:not([hidden]), #install-hint:not([hidden])')].map((el) => el.id);
+  const sheets = [...document.querySelectorAll('link[rel=stylesheet], link[rel=modulepreload]')].map((l) => `${l.getAttribute('href')}${l.rel === 'stylesheet' && !l.sheet ? ' (non chargée)' : ''}`);
+  const urls = [];
+  for (const name of await caches.keys()) urls.push(...(await (await caches.open(name)).keys()).map((r) => new URL(r.url).pathname));
+  const chunk = urls.find((u) => /\/update-invite-[^/]+\.js$/.test(u));
+  const imported = chunk ? await import(chunk).then(() => 'importé', (e) => String(e)) : 'absent du cache';
+  return { dialog: dialog.innerHTML.length, open: dialog.open, hash: location.hash, waiting: !!reg?.waiting, chip: !document.getElementById('home-update-chip').hidden, blocking, sw: window.__sw, atStart: window.__reg && { same: window.__reg === reg, waiting: !!window.__reg.waiting, installing: !!window.__reg.installing }, chunk, imported, sheets };
+}
+
 module.exports = async function update({ browser }) {
   const root = buildVersions();
   const state = { current: 'v1', assetRequests: 0 };
@@ -151,6 +202,7 @@ module.exports = async function update({ browser }) {
       const v1Cache = first.caches[0];
 
       // 2. la seconde est publiée, F5
+      await page.addInitScript(traceServiceWorker);
       state.current = 'v2';
       await page.reload({ waitUntil: 'load' });
       const waiting = await until(page, async () => !!(await navigator.serviceWorker.getRegistration())?.waiting);
@@ -179,16 +231,7 @@ module.exports = async function update({ browser }) {
       // Sans bouton, le clic ne dirait que « introuvable » : on rend ce que la page sait, avec ses erreurs.
       const later = page.locator('#update-invite button', { hasText: 'Plus tard' });
       if (!(await later.count())) {
-        const state = await page.evaluate(async () => {
-          const dialog = document.getElementById('update-invite');
-          const reg = await navigator.serviceWorker.getRegistration();
-          const sheets = [...document.querySelectorAll('link[rel=stylesheet], link[rel=modulepreload]')].map((l) => `${l.getAttribute('href')}${l.rel === 'stylesheet' && !l.sheet ? ' (non chargée)' : ''}`);
-          const urls = [];
-          for (const name of await caches.keys()) urls.push(...(await (await caches.open(name)).keys()).map((r) => new URL(r.url).pathname));
-          const chunk = urls.find((u) => /\/update-invite-[^/]+\.js$/.test(u));
-          const imported = chunk ? await import(chunk).then(() => 'importé', (e) => String(e)) : 'absent du cache';
-          return { dialog: dialog.innerHTML.length, open: dialog.open, hash: location.hash, waiting: !!reg?.waiting, chip: !document.getElementById('home-update-chip').hidden, chunk, imported, sheets };
-        });
+        const state = await page.evaluate(pageState);
         steps.fail(tag(`pas de bouton « Plus tard » : ${JSON.stringify(state)} ; erreurs : ${errors.join(' | ') || 'aucune'}`));
         failures.push(...steps.failures);
         trace[mode] = { steps: steps.list };
@@ -262,9 +305,10 @@ module.exports = async function update({ browser }) {
     state.current = 'v1';
     const { page, errors } = await openPage(browser, {}, url);
     await until(page, () => !!navigator.serviceWorker.controller);
+    await page.addInitScript(traceServiceWorker);
     state.current = 'v3';
     await page.reload({ waitUntil: 'load' });
-    if (!(await until(page, () => document.getElementById('update-invite').open))) failures.push('sans nouveauté : l’invitation ne s’ouvre pas');
+    if (!(await until(page, () => document.getElementById('update-invite').open))) failures.push(`sans nouveauté : l’invitation ne s’ouvre pas : ${JSON.stringify(await page.evaluate(pageState))}`);
     else {
       const plain = await page.evaluate(async () => {
         const dialog = document.getElementById('update-invite');

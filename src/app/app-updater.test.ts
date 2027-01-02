@@ -6,6 +6,7 @@ function setup(opts: { checkFails?: boolean; purgeFails?: boolean } = {}) {
   let waiting = () => {};
   let takeover = () => {};
   const calls: string[] = [];
+  let looks = 0;
   const port: UpdatePort = {
     onWaiting: (fn) => (waiting = fn),
     onTakeover: (fn) => (takeover = fn),
@@ -13,6 +14,7 @@ function setup(opts: { checkFails?: boolean; purgeFails?: boolean } = {}) {
       calls.push('check');
       if (opts.checkFails) throw new Error('hors ligne');
     },
+    look: async () => void looks++,
     activate: () => void calls.push('activate'),
     purge: async () => {
       calls.push('purge');
@@ -35,6 +37,7 @@ function setup(opts: { checkFails?: boolean; purgeFails?: boolean } = {}) {
     states,
     timers,
     waiting: () => waiting(),
+    looks: () => looks,
     takeover: () => takeover(),
     advance: (ms: number) => (now += ms),
     flush: () => new Promise((r) => setTimeout(r, 0)),
@@ -51,6 +54,17 @@ describe('AppUpdater', () => {
     t.waiting();
     expect(t.updater.state).toBe('ready');
     expect(t.states).toEqual(['ready']);
+  });
+
+  it('relit l’inscription après la recherche, puis encore un moment, même sans réseau', async () => {
+    for (const checkFails of [false, true]) {
+      const t = setup({ checkFails });
+      t.updater.start();
+      await t.flush();
+      expect(t.looks()).toBe(1);
+      for (const timer of t.timers) timer();
+      expect(t.looks()).toBeGreaterThan(1);
+    }
   });
 
   it('apply : active la version en attente, puis recharge dès que le relais est pris', () => {

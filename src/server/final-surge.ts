@@ -1,3 +1,4 @@
+import { tr } from '../shared/i18n/tr';
 import { FinalSurgeAuthenticationError, FinalSurgeClient, diagnoseFinalSurgeWorkout, mapFinalSurgeWorkout, type FinalSurgeRecord } from '../infra/integrations/final-surge/index.ts';
 import type { User } from './accounts.ts';
 import { seal as sealCredentials, unseal as unsealCredentials } from './credential-vault.ts';
@@ -21,12 +22,12 @@ async function login(credentials: FinalSurgeCredentials, f: typeof fetch): Promi
     method: 'POST', headers: { 'content-type': 'application/json', Authorization: '' },
     body: JSON.stringify({ email: credentials.email, password: credentials.password, deviceManufacturer: '', deviceModel: 'ma-moulinette', deviceOperatingSystem: 'web', deviceUniqueIdentifier: '' }),
   });
-  if (!response.ok) throw new Error(`Connexion Final Surge refusée (HTTP ${response.status}).`);
+  if (!response.ok) throw new Error(tr('Connexion Final Surge refusée (HTTP {status}).', { status: response.status }));
   const payload = await response.json() as Record<string, unknown>;
   const data = (payload.data && typeof payload.data === 'object' ? payload.data : payload) as Record<string, unknown>;
   const token = data.token ?? data.accessToken ?? data.access_token;
   const userKey = data.user_key ?? data.key ?? data.userKey ?? data.userkey ?? data.UserKey;
-  if (payload.success === false || typeof token !== 'string' || (typeof userKey !== 'string' && typeof userKey !== 'number')) throw new Error('Réponse de connexion Final Surge non reconnue.');
+  if (payload.success === false || typeof token !== 'string' || (typeof userKey !== 'string' && typeof userKey !== 'number')) throw new Error(tr('Réponse de connexion Final Surge non reconnue.'));
   return { token, userKey: String(userKey) };
 }
 function validDate(v: unknown): v is string {
@@ -87,11 +88,11 @@ export function createFinalSurge(accounts: Accounts, store: FinalSurgeStore, sec
         for (const summary of summaries) {
           const key = summary.WorkoutKey ?? summary.workoutKey ?? summary.workout_key ?? summary.WorkoutId ?? summary.Key ?? summary.key ?? summary.Id ?? summary.id;
           const nameValue = summary.Title ?? summary.title ?? summary.Name ?? summary.name;
-          const name = typeof nameValue === 'string' && nameValue.trim() ? nameValue.trim() : 'Séance sans nom';
+          const name = typeof nameValue === 'string' && nameValue.trim() ? nameValue.trim() : tr('Séance sans nom');
           const dateValue = summary.WorkoutDay ?? summary.workoutDay ?? summary.Date ?? summary.date ?? summary.ScheduledDate;
           const scheduledDate = typeof dateValue === 'string' ? dateValue.slice(0, 10) : undefined;
           if ((typeof key !== 'string' && typeof key !== 'number') || !String(key).trim()) {
-            errors.push('Une séance sans identifiant a été ignorée.');
+            errors.push(tr('Une séance sans identifiant a été ignorée.'));
             diagnostics.push({ name, ...(scheduledDate ? { scheduledDate } : {}), status: 'error', reason: 'missing-workout-key', stepCount: 0 });
             continue;
           }
@@ -117,7 +118,7 @@ export function createFinalSurge(accounts: Accounts, store: FinalSurgeStore, sec
                 stepCount: diagnostic.stepCount,
               });
             } else {
-              errors.push(`${mapped.workout.name} : structure d'intervalles vélo illisible.`);
+              errors.push(tr('{name} : structure d\'intervalles vélo illisible.', { name: mapped.workout.name }));
               diagnostics.push({
                 name, workoutKey, ...(scheduledDate ? { scheduledDate } : {}),
                 status: 'rejected', reason: 'mapper-produced-no-steps',
@@ -126,7 +127,7 @@ export function createFinalSurge(accounts: Accounts, store: FinalSurgeStore, sec
               });
             }
           } catch {
-            errors.push('Une séance n’a pas pu être lue.');
+            errors.push(tr('Une séance n’a pas pu être lue.'));
             diagnostics.push({ name, workoutKey, ...(scheduledDate ? { scheduledDate } : {}), status: 'error', reason: 'builder-fetch-failed', stepCount: 0 });
           }
         }

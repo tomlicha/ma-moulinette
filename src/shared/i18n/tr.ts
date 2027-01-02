@@ -12,7 +12,13 @@ declare global {
 
 const LOCALES: Readonly<Record<Lang, string>> = { fr: 'fr-FR', en: 'en-GB', de: 'de-DE', es: 'es-ES' };
 
-export const language = (): Lang => globalThis.__mmLang?.lang ?? 'fr';
+/** D'où vient la langue : la page ; sur le Worker, qui en sert plusieurs à la fois, la requête en cours (worker/language.ts). */
+let current = (): typeof globalThis.__mmLang => globalThis.__mmLang;
+export function languageFrom(source: () => typeof globalThis.__mmLang): void {
+  current = source;
+}
+
+export const language = (): Lang => current()?.lang ?? 'fr';
 /** Pour `Intl` et `toLocale…` : dates, heures, nombres. */
 export const locale = (): string => LOCALES[language()];
 
@@ -22,7 +28,7 @@ export const locale = (): string => LOCALES[language()];
  * les deux entrées du dictionnaire et ne s'affiche jamais.
  */
 export function tr(text: string, values?: Readonly<Record<string, string | number>>): string {
-  const out = globalThis.__mmLang?.dict[text] ?? text.split('|', 1)[0]!;
+  const out = current()?.dict[text] ?? text.split('|', 1)[0]!;
   return values ? out.replace(/\{(\w+)\}/g, (hole, name: string) => String(values[name] ?? hole)) : out;
 }
 

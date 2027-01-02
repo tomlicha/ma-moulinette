@@ -77,7 +77,8 @@ Aucune langue n'est proposée tant qu'elle n'est pas complète : on ne montre ja
 
 1. **Mécanique** : `tr`, chargement, formats, build de `/en/`, test de complétude. Rien de visible.
 2. **Anglais, écran par écran** (plusieurs PR) : le français ne bouge pas.
-3. **Sortie de l'anglais** : `/en/`, proposition, réglage, guides et pages légales, nouveautés.
+3. **Sortie de l'anglais** : `/en/`, proposition, réglage, guides et pages légales (la page Confidentialité et ses
+   traductions disent le cookie de langue `mm_lang`), nouveautés.
 4. **Allemand et espagnol** : traductions, pages, sortie.
 
 ## Vérification

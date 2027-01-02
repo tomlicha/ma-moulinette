@@ -1,3 +1,4 @@
+import { tr } from '../../../shared/i18n/tr';
 import {
   authorizeUrl,
   exchangeCode,
@@ -213,7 +214,7 @@ export function createStravaRelay(opts: RelayOptions) {
     }
 
     if (route === 'login' && (req.method === 'GET' || req.method === 'POST')) {
-      if (!cfg) return closePage('Strava n’est pas configuré : renseigner STRAVA_CLIENT_ID et STRAVA_CLIENT_SECRET (.env.local en local, secrets du Worker en ligne).', false, 503);
+      if (!cfg) return closePage(tr('Strava n’est pas configuré : renseigner STRAVA_CLIENT_ID et STRAVA_CLIENT_SECRET (.env.local en local, secrets du Worker en ligne).'), false, 503);
       const redirect = `${url.origin}${PREFIX}callback`;
       // POST : la clé voyage en en-tête, jamais dans une adresse ; la réponse est l'adresse Strava à ouvrir.
       if (req.method === 'POST') {
@@ -221,22 +222,22 @@ export function createStravaRelay(opts: RelayOptions) {
         if (!authorized(req)) return json({ error: 'locked' }, 403);
         return json({ url: authorizeUrl(cfg.clientId, redirect, await newState()) });
       }
-      if (ownerKey) return closePage('Accès verrouillé : connecter Strava depuis l’application.', false, 403);
+      if (ownerKey) return closePage(tr('Accès verrouillé : connecter Strava depuis l’application.'), false, 403);
       return Response.redirect(authorizeUrl(cfg.clientId, redirect, await newState()), 302);
     }
 
     if (route === 'callback' && req.method === 'GET') {
-      if (!cfg) return closePage('Strava n’est pas configuré.', false, 503);
+      if (!cfg) return closePage(tr('Strava n’est pas configuré.'), false, 503);
       const state = url.searchParams.get('state') ?? '';
-      if (!(await checkState(state))) return closePage('Connexion refusée : état inconnu ou expiré. Relancer depuis la page.', false, 400);
+      if (!(await checkState(state))) return closePage(tr('Connexion refusée : état inconnu ou expiré. Relancer depuis la page.'), false, 400);
       const code = url.searchParams.get('code');
-      if (url.searchParams.get('error') || !code) return closePage('Connexion Strava annulée.', false, 400);
+      if (url.searchParams.get('error') || !code) return closePage(tr('Connexion Strava annulée.'), false, 400);
       try {
         await opts.store.save(await exchangeCode(cfg, code, f));
       } catch (e) {
-        return closePage(`Échange de jeton impossible : ${e instanceof Error ? e.message : e}`, false, 502);
+        return closePage(tr('Échange de jeton impossible : {e}', { e: String(e instanceof Error ? e.message : e) }), false, 502);
       }
-      return closePage('Strava est connecté. Cette fenêtre va se fermer.', true);
+      return closePage(tr('Strava est connecté. Cette fenêtre va se fermer.'), true);
     }
 
     if (route === 'upload' && req.method === 'POST') return upload(req);

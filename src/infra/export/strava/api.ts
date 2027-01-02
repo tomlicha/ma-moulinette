@@ -1,3 +1,4 @@
+import { tr } from '../../../shared/i18n/tr';
 /**
  * Client minimal de l'API Strava (v3) : OAuth 2 et dépôt de fichiers FIT.
  * Tout passe par un `fetch` injecté : aucun appel réseau implicite, testable sans réseau.
@@ -66,7 +67,7 @@ const sexOf = (v: unknown): 'M' | 'F' | undefined => (v === 'M' || v === 'F' ? v
 async function tokenRequest(cfg: ClientConfig, params: Record<string, string>, f: Fetch): Promise<Tokens> {
   const body = new URLSearchParams({ client_id: cfg.clientId, client_secret: cfg.clientSecret, ...params });
   const res = await f(`${STRAVA_OAUTH}/token`, { method: 'POST', body });
-  if (!res.ok) throw new StravaError(`Strava a refusé l'échange de jeton (HTTP ${res.status})`, res.status);
+  if (!res.ok) throw new StravaError(tr('Strava a refusé l\'échange de jeton (HTTP {status})', { status: res.status }), res.status);
   const j = (await res.json()) as TokenResponse;
   const name = [j.athlete?.firstname, j.athlete?.lastname].filter(Boolean).join(' ');
   return {
@@ -84,7 +85,7 @@ async function tokenRequest(cfg: ClientConfig, params: Record<string, string>, f
 /** Le sexe du profil Strava (`GET /athlete`, résumé lisible avec toute autorisation) ; `undefined` s'il n'est pas dit. */
 export async function fetchAthleteSex(accessToken: string, f: Fetch): Promise<'M' | 'F' | undefined> {
   const res = await f(`${STRAVA_API}/athlete`, { headers: { Authorization: `Bearer ${accessToken}` } });
-  if (!res.ok) throw new StravaError(`Strava n'a pas rendu le profil (HTTP ${res.status})`, res.status);
+  if (!res.ok) throw new StravaError(tr('Strava n\'a pas rendu le profil (HTTP {status})', { status: res.status }), res.status);
   return sexOf(((await res.json()) as { sex?: unknown }).sex);
 }
 
@@ -105,7 +106,7 @@ export async function revokeToken(cfg: ClientConfig, refreshToken: string, f: Fe
     headers: { Authorization: `Basic ${btoa(`${cfg.clientId}:${cfg.clientSecret}`)}` },
     body: new URLSearchParams({ token: refreshToken, token_type_hint: 'refresh_token' }),
   });
-  if (!res.ok) throw new StravaError(`Strava a refusé le retrait de l'accès (HTTP ${res.status})`, res.status);
+  if (!res.ok) throw new StravaError(tr('Strava a refusé le retrait de l\'accès (HTTP {status})', { status: res.status }), res.status);
 }
 
 export interface UploadStatus {
@@ -159,9 +160,9 @@ export async function uploadFit(accessToken: string, fit: Uint8Array, meta: Uplo
     headers: { Authorization: `Bearer ${accessToken}` },
     body: form,
   });
-  if (res.status === 401) throw new StravaError('Jeton Strava refusé', 401);
+  if (res.status === 401) throw new StravaError(tr('Jeton Strava refusé'), 401);
   const j = (await res.json().catch(() => ({}))) as UploadResponse;
-  if (!res.ok && !j.error) throw new StravaError(`Dépôt refusé (HTTP ${res.status})`, res.status);
+  if (!res.ok && !j.error) throw new StravaError(tr('Dépôt refusé (HTTP {status})', { status: res.status }), res.status);
   return toStatus(j);
 }
 
@@ -169,8 +170,8 @@ export async function uploadStatus(accessToken: string, id: string, f: Fetch): P
   const res = await f(`${STRAVA_API}/uploads/${encodeURIComponent(id)}`, {
     headers: { Authorization: `Bearer ${accessToken}` },
   });
-  if (res.status === 401) throw new StravaError('Jeton Strava refusé', 401);
-  if (!res.ok) throw new StravaError(`Suivi du dépôt impossible (HTTP ${res.status})`, res.status);
+  if (res.status === 401) throw new StravaError(tr('Jeton Strava refusé'), 401);
+  if (!res.ok) throw new StravaError(tr('Suivi du dépôt impossible (HTTP {status})', { status: res.status }), res.status);
   return toStatus((await res.json()) as UploadResponse);
 }
 
@@ -193,6 +194,6 @@ export async function waitForUpload(
 /** Les zones du coureur (cardiaques et de puissance), telles que Strava les rend. Demande `profile:read_all`. */
 export async function athleteZones(accessToken: string, f: Fetch): Promise<unknown> {
   const res = await f(`${STRAVA_API}/athlete/zones`, { headers: { Authorization: `Bearer ${accessToken}` } });
-  if (!res.ok) throw new StravaError(`Zones refusées (HTTP ${res.status})`, res.status);
+  if (!res.ok) throw new StravaError(tr('Zones refusées (HTTP {status})', { status: res.status }), res.status);
   return res.json();
 }

@@ -1,3 +1,4 @@
+import { tr } from '../../../shared/i18n/tr';
 import type { TrainingPeaksActivityUpload, TrainingPeaksClientOptions, TrainingPeaksDateRange, TrainingPeaksRecord, TrainingPeaksSession } from './types.ts';
 
 const API = 'https://tpapi.trainingpeaks.com';
@@ -11,17 +12,17 @@ export class TrainingPeaksHttpError extends Error {
 }
 
 export class TrainingPeaksAuthenticationError extends TrainingPeaksHttpError {
-  constructor(message = 'La session TrainingPeaks a expiré ou n’est plus autorisée.') {
+  constructor(message = tr('La session TrainingPeaks a expiré ou n’est plus autorisée.')) {
     super(message, 401);
     this.name = 'TrainingPeaksAuthenticationError';
   }
 }
 
 function assertIsoDate(value: string, field: string): void {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) throw new TypeError(`${field} doit être une date AAAA-MM-JJ.`);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) throw new TypeError(tr('{field} doit être une date AAAA-MM-JJ.', { field }));
   const parsed = new Date(`${value}T00:00:00Z`);
   if (Number.isNaN(parsed.getTime()) || parsed.toISOString().slice(0, 10) !== value) {
-    throw new TypeError(`${field} doit être une date AAAA-MM-JJ valide.`);
+    throw new TypeError(tr('{field} doit être une date AAAA-MM-JJ valide.', { field }));
   }
 }
 
@@ -62,14 +63,14 @@ export class TrainingPeaksClient {
     const cookie = { Cookie: `${AUTH_COOKIE}=${this.options.authCookie}` };
     const tokenPayload = await this.get('/users/v3/token', cookie);
     const token = findField(tokenPayload, ['access_token', 'accessToken']);
-    if (typeof token !== 'string' || !token) throw new TrainingPeaksHttpError('Réponse de jeton TrainingPeaks non reconnue.', 200);
+    if (typeof token !== 'string' || !token) throw new TrainingPeaksHttpError(tr('Réponse de jeton TrainingPeaks non reconnue.'), 200);
     const userPayload = await this.get('/users/v3/user', { Authorization: `Bearer ${token}` });
     // Réponse réelle : `user.athletes[0].athleteId` ; `user.personId` en repli (même valeur pour un athlète non coaché).
     const athletes = asRecord(userPayload)?.user && asRecord(asRecord(userPayload)!.user)?.athletes;
     const first = Array.isArray(athletes) ? asRecord(athletes[0]) : undefined;
     const athleteId = first?.athleteId ?? findField(userPayload, ['personId', 'athleteId']);
     if ((typeof athleteId !== 'number' && typeof athleteId !== 'string') || !String(athleteId).trim()) {
-      throw new TrainingPeaksHttpError('Identifiant d’athlète TrainingPeaks introuvable.', 200);
+      throw new TrainingPeaksHttpError(tr('Identifiant d’athlète TrainingPeaks introuvable.'), 200);
     }
     this.session = { token, athleteId: String(athleteId) };
     return this.session;
@@ -79,7 +80,7 @@ export class TrainingPeaksClient {
   async listWorkouts(range: TrainingPeaksDateRange): Promise<TrainingPeaksRecord[]> {
     assertIsoDate(range.startDate, 'startDate');
     assertIsoDate(range.endDate, 'endDate');
-    if (range.startDate > range.endDate) throw new RangeError('startDate doit précéder endDate.');
+    if (range.startDate > range.endDate) throw new RangeError(tr('startDate doit précéder endDate.'));
     const { token, athleteId } = await this.getSession();
     const payload = await this.get(
       `/fitness/v6/athletes/${encodeURIComponent(athleteId)}/workouts/${range.startDate}/${range.endDate}`,
@@ -113,7 +114,7 @@ export class TrainingPeaksClient {
       // Un refus (fichier déjà déposé, format…) arrive en texte ou en JSON : le message est gardé, court, pour le cycliste.
       const text = (await response.text().catch(() => '')).replace(/\s+/g, ' ').trim();
       const message = /^[[{]/.test(text) ? String(findField(safeJson(text), ['message', 'Message', 'error']) ?? '') : text;
-      throw new TrainingPeaksHttpError(message.slice(0, 200) || `TrainingPeaks a répondu HTTP ${response.status}.`, response.status);
+      throw new TrainingPeaksHttpError(message.slice(0, 200) || tr('TrainingPeaks a répondu HTTP {status}.', { status: response.status }), response.status);
     }
     const payload: unknown = await response.json().catch(() => undefined);
     return { workoutIds: uploadedIds(payload) };
@@ -122,11 +123,11 @@ export class TrainingPeaksClient {
   private async get(path: string, headers: Record<string, string>): Promise<unknown> {
     const response = await this.fetchImpl(`${this.baseUrl}${path}`, { method: 'GET', headers: { Accept: 'application/json', ...headers } });
     if (response.status === 401 || response.status === 403) throw new TrainingPeaksAuthenticationError();
-    if (!response.ok) throw new TrainingPeaksHttpError(`TrainingPeaks a répondu HTTP ${response.status}.`, response.status);
+    if (!response.ok) throw new TrainingPeaksHttpError(tr('TrainingPeaks a répondu HTTP {status}.', { status: response.status }), response.status);
     try {
       return await response.json();
     } catch {
-      throw new TrainingPeaksHttpError('Réponse TrainingPeaks non JSON.', response.status);
+      throw new TrainingPeaksHttpError(tr('Réponse TrainingPeaks non JSON.'), response.status);
     }
   }
 }

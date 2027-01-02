@@ -13,12 +13,18 @@ class Target {
 }
 
 function setup(opts: { controller: boolean; waiting?: boolean }) {
-  const container = Object.assign(new Target(), { controller: opts.controller ? {} : null });
+  const container = Object.assign(new Target(), {
+    controller: opts.controller ? {} : null,
+    // Ce que le navigateur sait de l'inscription au moment où on le lui demande ; par défaut, l'objet déjà en main.
+    fresh: null as object | null,
+    getRegistration: async (): Promise<object> => container.fresh ?? registration,
+  });
   const worker = Object.assign(new Target(), { state: 'installing' });
   const sent: unknown[] = [];
   const registration = Object.assign(new Target(), {
     waiting: opts.waiting ? { postMessage: (m: unknown) => void sent.push(m) } : null,
     installing: worker as typeof worker | null,
+    active: opts.controller ? {} : (null as object | null),
     unregistered: false,
     update: async () => {},
     unregister: async () => {
@@ -88,6 +94,32 @@ describe('browserUpdatePort', () => {
     t.container.controller = {};
     t.worker.state = 'installed';
     t.worker.dispatch('statechange');
+    expect(waiting).toBe(0);
+  });
+
+  // WebKit : la version s'est installée sans que l'objet de l'inscription reçoive `updatefound` ; seule une relecture la montre.
+  it('relit l’inscription : annonce une version en attente dont aucun évènement n’a parlé, et peut l’activer', async () => {
+    const t = setup({ controller: true });
+    t.registration.installing = null;
+    let waiting = 0;
+    t.port.onWaiting(() => waiting++);
+    await t.port.look();
+    expect(waiting).toBe(0);
+    t.container.fresh = { active: {}, waiting: { postMessage: (m: unknown) => void t.sent.push(m) } };
+    await t.port.look();
+    expect(waiting).toBe(1);
+    t.port.activate();
+    expect(t.sent).toEqual(['skip-waiting']);
+  });
+
+  it('en relisant, ne prend pas la première installation pour une mise à jour', async () => {
+    const t = setup({ controller: true });
+    t.registration.installing = null;
+    let waiting = 0;
+    t.port.onWaiting(() => waiting++);
+    // WebKit donne déjà un contrôleur à la page alors que la toute première version n'est pas encore active.
+    t.container.fresh = { active: null, waiting: {} };
+    await t.port.look();
     expect(waiting).toBe(0);
   });
 

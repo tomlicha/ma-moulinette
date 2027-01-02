@@ -1,3 +1,4 @@
+import { tr } from '../shared/i18n/tr';
 import {
   TrainingPeaksAuthenticationError, TrainingPeaksClient, diagnoseTrainingPeaksWorkout, loginTrainingPeaks, mapTrainingPeaksWorkout,
   type MappedTrainingPeaksWorkout,
@@ -82,13 +83,13 @@ export function createTrainingPeaks(accounts: Accounts, store: TrainingPeaksStor
         const errors: string[] = [];
         const diagnostics: WorkoutDiagnostic[] = [];
         for (const record of records) {
-          const name = typeof record.title === 'string' && record.title.trim() ? record.title.trim() : 'Séance sans nom';
+          const name = typeof record.title === 'string' && record.title.trim() ? record.title.trim() : tr('Séance sans nom');
           const key = record.workoutId;
           const workoutKey = (typeof key === 'string' || typeof key === 'number') && String(key).trim() ? String(key) : undefined;
           const scheduledDate = typeof record.workoutDay === 'string' ? record.workoutDay.slice(0, 10) : undefined;
           const where = { name, ...(workoutKey ? { workoutKey } : {}), ...(scheduledDate ? { scheduledDate } : {}) };
           if (!workoutKey) {
-            errors.push('Une séance sans identifiant a été ignorée.');
+            errors.push(tr('Une séance sans identifiant a été ignorée.'));
             diagnostics.push({ ...where, status: 'error', reason: 'missing-workout-key', stepCount: 0 });
             continue;
           }
@@ -104,11 +105,11 @@ export function createTrainingPeaks(accounts: Accounts, store: TrainingPeaksStor
               workouts.push(mapped);
               diagnostics.push({ ...where, status: 'accepted', ...sport, stepCount: diagnostic.stepCount });
             } else {
-              errors.push(`${mapped.workout.name} : structure d'intervalles vélo illisible.`);
+              errors.push(tr('{name} : structure d\'intervalles vélo illisible.', { name: mapped.workout.name }));
               diagnostics.push({ ...where, status: 'rejected', reason: 'mapper-produced-no-steps', ...sport, stepCount: diagnostic.stepCount });
             }
           } catch {
-            errors.push('Une séance n’a pas pu être lue.');
+            errors.push(tr('Une séance n’a pas pu être lue.'));
             diagnostics.push({ ...where, status: 'error', reason: 'mapping-failed', stepCount: 0 });
           }
         }

@@ -1,3 +1,4 @@
+import { tr } from '../../../shared/i18n/tr';
 import type { StepKind, Target, Workout, WorkoutStep } from '../../../domain/workout/model.ts';
 import type { MappedTrainingPeaksWorkout, TrainingPeaksMapperOptions, TrainingPeaksRecord } from './types.ts';
 
@@ -68,20 +69,20 @@ function toLeaf(step: RecordLike): Leaf {
 
 /** Déplie les groupes (`steps` + longueur en répétitions) en étapes individuelles, dans l'ordre de la séance. */
 function expand(items: unknown[], out: Leaf[], warnings: string[], limits: Required<TrainingPeaksMapperOptions>, depth = 0): void {
-  if (depth > 8) { warnings.push('Imbrication de répétitions trop profonde : séance tronquée.'); return; }
+  if (depth > 8) { warnings.push(tr('Imbrication de répétitions trop profonde : séance tronquée.')); return; }
   for (const item of items) {
     if (!isRecord(item) || out.length >= limits.maxSteps) continue;
     if (Array.isArray(item.steps)) {
       const length = isRecord(item.length) ? item.length : undefined;
       const asked = length && (text(length.unit) ?? '').toLowerCase() === 'repetition' ? Math.floor(num(length.value) ?? 1) : 1;
       const repeats = Math.min(Math.max(asked, 1), limits.maxRepeatCount);
-      if (asked > limits.maxRepeatCount) warnings.push(`Un groupe de ${asked} répétitions a été limité à ${limits.maxRepeatCount}.`);
+      if (asked > limits.maxRepeatCount) warnings.push(tr('Un groupe de {asked} répétitions a été limité à {maxRepeatCount}.', { asked, maxRepeatCount: limits.maxRepeatCount }));
       for (let i = 0; i < repeats; i += 1) expand(item.steps, out, warnings, limits, depth + 1);
     } else {
       out.push(toLeaf(item));
     }
   }
-  if (out.length >= limits.maxSteps) warnings.push(`Séance limitée à ${limits.maxSteps} étapes.`);
+  if (out.length >= limits.maxSteps) warnings.push(tr('Séance limitée à {maxSteps} étapes.', { maxSteps: limits.maxSteps }));
 }
 
 export interface TrainingPeaksWorkoutDiagnostic {
@@ -119,16 +120,16 @@ export function mapTrainingPeaksWorkout(record: TrainingPeaksRecord, options: Tr
   const structure = readStructure(record);
   const leaves: Leaf[] = [];
   if (structure) expand(structure.items, leaves, warnings, limits);
-  else warnings.push('Structure TrainingPeaks absente ou non reconnue.');
+  else warnings.push(tr('Structure TrainingPeaks absente ou non reconnue.'));
 
   const percent = structure ? POWER_PERCENT_METRICS.includes(structure.metric) : false;
   const watts = structure ? POWER_WATT_METRICS.includes(structure.metric) : false;
-  if (structure && !percent && !watts) warnings.push('Cibles TrainingPeaks non exprimées en puissance : consignes laissées libres.');
+  if (structure && !percent && !watts) warnings.push(tr('Cibles TrainingPeaks non exprimées en puissance : consignes laissées libres.'));
 
   const steps: WorkoutStep[] = [];
   leaves.forEach((leaf, index) => {
     if (leaf.durationS === undefined) {
-      warnings.push(`Étape ${index + 1} : durée non chronométrée (distance ou ouverte), étape ignorée.`);
+      warnings.push(tr('Étape {n} : durée non chronométrée (distance ou ouverte), étape ignorée.', { n: index + 1 }));
       return;
     }
     const kind: StepKind = KIND[leaf.intensityClass.replace(/[ _-]/g, '')] ?? 'steady';
@@ -140,12 +141,12 @@ export function mapTrainingPeaksWorkout(record: TrainingPeaksRecord, options: Tr
       // Une plage sur un palier est une bande de consigne ; sur un échauffement ou un retour au calme, c'est une rampe.
       targetRange = leaf.low !== leaf.high && kind === 'steady';
     } else if (percent || watts) {
-      warnings.push(`Étape ${index + 1} : cible de puissance TrainingPeaks absente ou illisible, consigne laissée libre.`);
+      warnings.push(tr('Étape {n} : cible de puissance TrainingPeaks absente ou illisible, consigne laissée libre.', { n: index + 1 }));
     }
     steps.push({ kind, durationS: leaf.durationS, target, ...(targetRange ? { targetRange } : {}) });
   });
 
-  const name = text(record.title) ?? 'Séance TrainingPeaks';
+  const name = text(record.title) ?? tr('Séance TrainingPeaks');
   const description = text(record.description);
   const workout: Workout = { name, ...(description ? { description } : {}), steps, messages: [], warnings: [...new Set(warnings)] };
   const key = text(record.workoutId);

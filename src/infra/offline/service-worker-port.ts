@@ -6,6 +6,11 @@ export interface UpdatePort {
   onTakeover(fn: () => void): void;
   /** Cherche une nouvelle version sur le serveur (échoue sans réseau). */
   check(): Promise<void>;
+  /**
+   * Relit l'inscription et appelle la fonction de `onWaiting` si une version attend. WebKit installe parfois une version sans
+   * que l'objet de l'inscription, obtenu pendant le lancement, reçoive `updatefound` : aucun évènement ne la signalera.
+   */
+  look(): Promise<void>;
   /** Demande à la version qui attend de s'activer tout de suite. */
   activate(): void;
   /** Désinscrit le service worker et vide les caches de l'application : le prochain chargement vient du réseau. */
@@ -17,8 +22,12 @@ const APP_CACHE_PREFIX = 'ma-moulinette-app-';
 
 /** Le service worker du navigateur, au service de `AppUpdater`. */
 export function browserUpdatePort(container: ServiceWorkerContainer, registration: ServiceWorkerRegistration, cacheStorage: CacheStorage): UpdatePort {
+  let announce: () => void = () => {};
+  /** La version vue en relisant, pour le cas où l'objet en main ne la porte pas. */
+  let seen: ServiceWorker | null = null;
   return {
     onWaiting(fn) {
+      announce = fn;
       if (registration.waiting && container.controller) fn();
       const followed = new WeakSet<ServiceWorker>();
       const follow = () => {
@@ -42,8 +51,15 @@ export function browserUpdatePort(container: ServiceWorkerContainer, registratio
     async check() {
       await registration.update();
     },
+    async look() {
+      const current = (await container.getRegistration()) ?? registration;
+      // Une version active en plus de celle qui attend : la toute première installation n'est pas une mise à jour.
+      if (!current.waiting || !current.active || !container.controller) return;
+      seen = current.waiting;
+      announce();
+    },
     activate() {
-      registration.waiting?.postMessage('skip-waiting');
+      (registration.waiting ?? seen)?.postMessage('skip-waiting');
     },
     async purge() {
       await registration.unregister();

@@ -1,5 +1,6 @@
 import { LogView } from '../ui/devices/log-view';
 import { Moulinette, isNativeShell } from '../infra/native/shell';
+import { announceLanguage } from '../infra/net/language';
 import { SensorHub } from '../infra/sensors/hub';
 import { Gate } from '../shared/util/gate';
 import { SettingsStore } from '../app/settings-store';
@@ -18,6 +19,7 @@ import type { LogLevel } from '../shared/util/log';
 import type { Wiring } from './wiring';
 
 export function composePlatform(w: Wiring): void {
+  announceLanguage(document); // le serveur répond dans la langue de la page
   w.log = log;
   w.garageGate = new Gate();
 
