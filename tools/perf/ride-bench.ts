@@ -11,7 +11,8 @@
  * gros dessins sur la puce graphique, voir `gpu-passes.ts`), `ablate` (ce que coûte
  * chaque partie du monde, masquée tour à tour, au lieu de la mesure ordinaire), `draws` (appels de dessin, triangles et
  * instances d'une image par partie du monde et par passe, et tampons renvoyés au GPU), `hitches` (pour chaque image de
- * plus de 100 ms pendant `seconds`, les fonctions du moteur où le temps est passé).
+ * plus de 100 ms pendant `seconds`, les fonctions du moteur où le temps est passé, et les objets dont l'état de nœuds s'est
+ * construit pendant l'image, c'est-à-dire dessinés pour la première fois : `built`, avec leur nom, leurs sommets et ms).
  */
 import * as THREE from 'three/webgpu';
 import { Journey } from '../../src/domain/sim/journey';
@@ -323,9 +324,25 @@ if (params.has('hitches')) {
     }
   };
   wrap('backend', r.backend);
+  // Les objets dont l'état de nœuds se construit pendant l'image (premier dessin) : ce qu'ils sont, pour les images lentes.
+  const built: string[] = [];
+  const nodes = r._nodes as unknown as { getForRender: (o: { object: { name?: string; type?: string; count?: number; userData?: Record<string, unknown>; parent?: { name?: string } | null; geometry?: { attributes?: { position?: { count: number } } } } }) => unknown };
+  const getForRender = nodes.getForRender;
+  nodes.getForRender = function (this: unknown, o) {
+    const t = performance.now();
+    try {
+      return getForRender.call(this, o);
+    } finally {
+      const ms = performance.now() - t;
+      if (ms > 2) {
+        const ob = o.object;
+        built.push(`${ob.type}${ob.name ? ' ' + ob.name : ''}${ob.parent?.name ? ' < ' + ob.parent.name : ''} ${ob.geometry?.attributes?.position?.count ?? '?'}v${ob.count !== undefined ? " ×" + ob.count : ""} latent=${ob.userData?.latentLot ? 1 : 0} ${ms.toFixed(0)}ms`);
+      }
+    }
+  };
   for (const k of ['_nodes', '_pipelines', '_textures', '_bindings', '_geometries', '_objects', '_renderLists']) wrap(k.slice(1), r[k]);
   const hitchMs = Number(params.get('hitches')) > 1 ? Number(params.get('hitches')) : 100;
-  const hitches: { ms: number; at: string; top: string[] }[] = [];
+  const hitches: { ms: number; at: string; top: string[]; built: string[] }[] = [];
   blocking.length = 0;
   const t0h = performance.now();
   let last = performance.now();
@@ -336,8 +353,9 @@ if (params.has('hitches')) {
       last = now;
       if (dt > hitchMs) {
         const top = [...acc.entries()].sort((a, b) => b[1] - a[1]).slice(0, 8).map(([k, v]) => `${k} ${Math.round(v)}`);
-        hitches.push({ ms: Math.round(dt), at: `${((now - t0h) / 1000).toFixed(1)} s, ${Math.round(d)} m`, top });
+        hitches.push({ ms: Math.round(dt), at: `${((now - t0h) / 1000).toFixed(1)} s, ${Math.round(d)} m`, top, built: built.slice(0, 8) });
       }
+      built.length = 0;
       acc.clear();
       ride(Math.min(dt, 100) / 1000);
       if (now < end) requestAnimationFrame(step);
