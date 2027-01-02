@@ -1,4 +1,5 @@
 import { sockAccent } from '../../domain/progress/wardrobe/sock-colours';
+import { sockDesign, type SockDesign } from '../../domain/progress/wardrobe/sock-design';
 import { hex, shade } from './climb-color';
 
 /**
@@ -7,12 +8,7 @@ import { hex, shade } from './climb-color';
  * de produits (repère de 1200 × 1536, ramené aux 48 unités des autres dessins) ; le motif est le nôtre.
  */
 
-export type SockDesign = 'wordmark' | 'band' | 'aero';
-
-/** Comme chez une marque, chaque modèle a son motif : le nom sur la jambe pour les unies, un bandeau ou le pied aéro pour les autres. */
-const DESIGNS: Readonly<Record<string, SockDesign>> = { 'chaussettes-erable': 'band', 'chaussettes-edelweiss': 'band', 'chaussettes-vertes': 'aero' };
-
-export const sockDesign = (pieceId?: string): SockDesign => DESIGNS[pieceId ?? ''] ?? 'wordmark';
+export { sockDesign };
 
 const OUTLINE =
   'M75 88C85 72 200 68 320 70C450 74 560 96 598 122C592 170 580 200 570 232C540 360 505 520 478 650C466 712 468 760 486 815C505 875 550 925 610 980C700 1065 790 1150 880 1215C945 1262 1010 1276 1065 1290C1140 1310 1188 1345 1186 1380C1184 1418 1140 1432 1080 1445C980 1464 820 1470 720 1468C650 1466 610 1455 560 1420C495 1370 440 1325 370 1295C280 1260 170 1232 95 1208C40 1188 14 1145 15 1098C17 1040 45 975 70 900C95 825 100 760 101 650C102 450 92 250 75 88Z';

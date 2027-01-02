@@ -1,3 +1,4 @@
+import { sockDesign } from './sock-design';
 import { PIECES, pieceById, RECORD_CHOICE, RECORD_PAINTS, RECORD_PIECE, RECORD_SLOT, SLOTS, sportFor, type Paints, type Piece, type Slot, type WardrobeSport } from './pieces';
 import type { JerseyKind } from '../../segments/jerseys';
 import { wearingOnSegment, type Wardrobe } from './saved';
@@ -136,6 +137,8 @@ export function paintsOf(outfit: Wardrobe['outfit']): Paints {
     const id = outfit[slot];
     const piece = id === undefined ? undefined : pieceById(id);
     if (piece?.slot === slot) paints = { ...paints, ...piece.paint, ...piece.shape, ...(piece.logo ? { logo: piece.logo } : {}) };
+    // Le personnage porte le motif que montre la case ; le nom à la verticale est celui qu'il a sans rien dire.
+    if (piece?.slot === 'sock' && sockDesign(piece.id) !== 'wordmark') paints = { ...paints, sockDesign: sockDesign(piece.id) };
   }
   // Le maillot d'un record recouvre le haut, écusson et dessin de combinaison compris ; le bas reste.
   const record = RECORD_PAINTS[(outfit as Record<string, string | undefined>)[RECORD_SLOT] ?? ''];

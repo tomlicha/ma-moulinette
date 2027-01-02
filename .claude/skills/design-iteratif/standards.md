@@ -23,6 +23,7 @@ Tout retour de Tom sur l'apparence (reproche, préférence, « j'aime ») devien
 - **E4. La couleur d'une pièce est la sienne.** Ses tons secondaires (talon, bandes, liseré) se tirent de sa seule couleur ou du blanc, jamais de la palette d'une autre pièce : le cycliste porte la chaussette qu'il veut avec le maillot qu'il veut.
 - **E5. Une pièce se montre comme en boutique.** La case présente l'article comme une marque de vélo le vend (chaussette : seule, de profil sur un pied fantôme, jambe haute et fine, revers plat), avec un motif graphique étudié chez les marques (nom vertical, bandeau, jambe aéro à pied contrasté) sous notre nom et notre marque, jamais les leurs. Avant de dessiner, regarder les photos de produits de plusieurs marques. Quand le reproche porte sur la **présentation**, ne pas refaire l'objet porté par le personnage.
 - **E6. Un dessin net vaut mieux qu'un 3D approximatif.** Pour une pièce que le modèle du personnage n'a pas, préférer un dessin (SVG) au contour relevé à une forme 3D générée.
+- **E7. Ce que la case montre, le personnage le porte.** Un motif dessiné au vestiaire (bandeau, nom, marque) se retrouve sur l’avatar, mêmes tons : changer l’un, c’est vérifier l’autre **côte à côte**.
 
 ### Objets du réel
 
@@ -60,3 +61,4 @@ Tout retour de Tom sur l'apparence (reproche, préférence, « j'aime ») devien
 | 2027-01-02 | « En course, l'icône du garage ne fonctionne pas » (casquette grosse comme un point) | D4 |
 | 2027-01-02 | « Le design des bidons n'est pas réaliste, prends de meilleures références ; les bidons aéro du vélo de triathlon sont très spécifiques, étudie-les bien » | R1 à R3 |
 | 2027-01-02 | « Réservoir validé » (le réservoir aéro entre les prolongateurs) | R2 |
+| 2027-01-02 | « Le design vestiaire ne matche pas le design sur l’avatar » (chaussettes érable) | E7 |

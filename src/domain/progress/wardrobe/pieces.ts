@@ -8,6 +8,7 @@ import { tr } from '../../../shared/i18n/tr';
 import type { BikeModel, WheelModel } from './bike-model';
 import type { Glasses } from './glasses';
 import type { HelmetModel } from './helmet-model';
+import type { SockDesign } from './sock-design';
 import type { JerseyKind } from '../../segments/jerseys';
 import { RECORD_CHOICE } from './saved';
 
@@ -52,6 +53,8 @@ export type Logo = 'crest' | 'tri-france' | 'tri-dynamos';
 export interface Shape {
   glasses?: Glasses;
   helmetModel?: HelmetModel;
+  /** Absent : le nom à la verticale. */
+  sockDesign?: SockDesign;
   bike?: BikeModel;
   wheels?: WheelModel;
   batons?: boolean;

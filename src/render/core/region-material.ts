@@ -1,6 +1,8 @@
 import * as THREE from 'three/webgpu';
 import { abs, atan, attribute, float, fract, fwidth, int, length, mix, normalGeometry, normalView, normalWorld, positionGeometry, positionLocal, positionViewDirection, reflectVector, select, smoothstep, uniform, uniformArray, vec2, vec3, vec4 } from 'three/tsl';
 import type { Logo, Shape } from '../../domain/progress/wardrobe/pieces';
+import { sockAccent } from '../../domain/progress/wardrobe/sock-colours';
+import { SOCK_DESIGNS, sockNode } from './sock-print';
 import { DEFAULT_FINISH, GLASSES_REGIONS, REGION, REGION_NAMES, type Finish, type RegionName } from './asset-contract';
 
 /**
@@ -187,6 +189,9 @@ export class RegionMaterial extends THREE.MeshStandardNodeMaterial {
   private readonly regionSkin: number[];
   private readonly regionDotted: number[];
   private readonly dotColor = uniform(new THREE.Color());
+  /** Le ton qui tranche sur la chaussette et le rang de son motif. */
+  private readonly sockInk = uniform(new THREE.Color());
+  private readonly sockPrint = uniform(0);
   /** Prévenu à chaque repeinte (avec les zones seules dessinées, le cas échéant) : l'écusson du maillot suit la tenue (`ChestLogo`). */
   onPaint?: (kit: Kit, only?: readonly RegionName[]) => void;
   /** Prévenu à chaque repeinte : la coque d'un autre modèle de casque suit la tenue (`HelmetSwap`). */
@@ -214,8 +219,14 @@ export class RegionMaterial extends THREE.MeshStandardNodeMaterial {
     fleshOf(kit).forEach((s, i) => (this.regionSkin[i] = s));
     dottedOf(kit).forEach((s, i) => (this.regionDotted[i] = s));
     if (kit.dots !== undefined) this.dotColor.value.set(kit.dots);
+    this.dressSocks(kit);
     this.onPaint?.(kit, only);
     this.onShape?.(kit);
+  }
+
+  private dressSocks(kit: Kit): void {
+    this.sockInk.value.set(sockAccent(finishesOf(kit)[REGION.sock]!.color));
+    this.sockPrint.value = SOCK_DESIGNS.indexOf(kit.sockDesign ?? 'wordmark');
   }
 
   /** Habille `model` : sa casquette, s'il en porte une, reste en tissu quelle que soit la tenue. */
@@ -245,6 +256,7 @@ export class RegionMaterial extends THREE.MeshStandardNodeMaterial {
     this.regionSkin = fleshOf(kit);
     this.regionDotted = dottedOf(kit);
     if (kit.dots !== undefined) this.dotColor.value.set(kit.dots);
+    this.dressSocks(kit);
     const region = int(attribute('_region', 'float').add(0.5));
     // Les lunettes qu'on ne porte pas : leurs sommets sont repliés sur un point (ni dessin, ni ombre portée).
     type PositionNode = NonNullable<THREE.MeshStandardNodeMaterial['positionNode']>;
@@ -256,7 +268,9 @@ export class RegionMaterial extends THREE.MeshStandardNodeMaterial {
     const plain = colors.element(region) as unknown as ReturnType<typeof vec3>;
     const onDots = uniformArray(this.regionDotted, 'float').element(region) as unknown as ReturnType<typeof float>;
     const dotted = dotsNode().mul(onDots);
-    const base = mix(plain, this.dotColor as unknown as ReturnType<typeof vec3>, dotted);
+    const onSock = uniformArray(REGION_NAMES.map((n) => (n === 'sock' ? 1 : 0)), 'float').element(region) as unknown as ReturnType<typeof float>;
+    const socked = sockNode(plain, this.sockInk as unknown as ReturnType<typeof vec3>, this.sockPrint as unknown as ReturnType<typeof float>);
+    const base = mix(mix(plain, socked, onSock), this.dotColor as unknown as ReturnType<typeof vec3>, dotted);
     const ao = attribute('_ao', 'float');
     // Peinture (tools/assets/mesh.ts, `paint`) : lèvres, sourcils, joues, iris, mèches. Un écart relatif à la couleur de
     // la zone : à zéro, la zone garde la sienne.
