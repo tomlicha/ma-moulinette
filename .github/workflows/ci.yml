@@ -17,7 +17,8 @@ permissions:
 jobs:
   build-test:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    # Couverture puis tests des outils : 14 min et plus sur une machine lente (relevé de 15 à 20 le 2 janvier 2027).
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
