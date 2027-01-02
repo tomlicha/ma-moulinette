@@ -77,7 +77,9 @@ export function framingOf(slot: Slot, sport: WardrobeSport, helmetModel?: Kit['h
   const { figure, ...own } = OWN[slot];
   // La queue pointue du casque de 1989 ne se voit que de profil.
   const view = own.regions === HELMET && helmetModel === 'tt89' ? ([1, 0.3, 0.2] as const) : own.view;
-  return { ...own, view, figure: figure === 'sport' ? sport : figure, logo: slot === 'jersey' };
+  // À pied, `liner` est la doublure des chaussures : la casquette s'y photographiait en pied, grosse comme un point.
+  const regions = own.regions === HELMET && sport === 'run' ? own.regions.filter((r) => r !== 'liner') : own.regions;
+  return { ...own, regions, view, figure: figure === 'sport' ? sport : figure, logo: slot === 'jersey' };
 }
 
 /**

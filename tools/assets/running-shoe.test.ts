@@ -1,6 +1,7 @@
 import { Matrix4, Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
-import { REGION } from '../../src/render/core/asset-contract.ts';
+import { REGION, REGION_NAMES } from '../../src/render/core/asset-contract.ts';
+import { framingOf } from '../../src/render/riders/piece-framing.ts';
 import { OUTSOLE, SHOE_LENGTH, shoeBottom, shoeFoam } from '../../src/shared/running-shoe.ts';
 import { MeshBuilder } from './mesh.ts';
 import { addRunningShoe, shoePair } from './running-shoe.ts';
@@ -13,6 +14,11 @@ const one = () => {
 };
 
 describe('chaussure de running', () => {
+  it('aucune de ses zones n’entre dans la photo de la casquette', () => {
+    const cap = framingOf('helmet', 'run').regions;
+    expect([...new Set(one().regions)].map((r) => REGION_NAMES[r]!).filter((r) => cap.includes(r))).toEqual([]);
+  });
+
   it('semelle au sol, talon plus épais que l’avant, pointe relevée', () => {
     const ps = points(one());
     expect(Math.min(...ps.map((p) => p.y))).toBeCloseTo(0, 3);
