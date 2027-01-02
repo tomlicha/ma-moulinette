@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { createStravaRelay, CSRF_HEADER, type TokenStore } from './relay';
 import type { Tokens } from './api';
 
@@ -347,5 +347,39 @@ describe('relais Strava verrouillé par une clé (site public)', () => {
     expect(mem.get()).toMatchObject({ accessToken: 'acc-new' });
     const [exp, sig] = state.split('.');
     expect((await relay(get(`/api/strava/callback?code=abc&state=${Number(exp) + 99999}.${sig}`)))!.status).toBe(400);
+  });
+});
+
+describe('relais Strava, pannes internes', () => {
+  const broken = () => {
+    throw new Error('secret interne : table strava_tokens');
+  };
+  const quiet = () => vi.spyOn(console, 'error').mockImplementation(() => {});
+
+  it('ne renvoie jamais au coureur le message d’une erreur interne', async () => {
+    const log = quiet();
+    const upload = setup({ tokens: valid, strava: { 'POST /api/v3/uploads': broken } });
+    const zones = setup({ tokens: valid, strava: { 'GET /api/v3/athlete/zones': broken } });
+    const login = setup({ strava: { 'POST /oauth/token': broken } });
+    const state = new URL((await login.relay(get('/api/strava/login')))!.headers.get('location')!).searchParams.get('state')!;
+
+    for (const res of [
+      (await upload.relay(post('/api/strava/upload')))!,
+      (await zones.relay(get('/api/strava/zones')))!,
+      (await login.relay(get(`/api/strava/callback?code=abc&state=${state}`)))!,
+    ]) {
+      const body = await res.text();
+      expect(res.status).toBe(502);
+      expect(body).not.toContain('strava_tokens');
+      expect(body).toContain('Strava injoignable');
+    }
+    // La cause reste lisible dans le journal du serveur.
+    expect(log).toHaveBeenCalledTimes(3);
+    log.mockRestore();
+  });
+
+  it('garde nos propres messages Strava, qui disent quoi faire', async () => {
+    const { relay } = setup({ tokens: valid, strava: { 'POST /api/v3/uploads': () => new Response('{}', { status: 500 }) } });
+    expect(await (await relay(post('/api/strava/upload')))!.json()).toEqual({ error: 'strava', message: 'Dépôt refusé (HTTP 500)' });
   });
 });

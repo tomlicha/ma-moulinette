@@ -1,4 +1,5 @@
 import { tr } from '../../shared/i18n/tr';
+import { removeAll } from '../../shared/util/remove-all';
 import { WorkoutParseError, type Target, type Workout, type WorkoutMessage, type WorkoutStep } from './model';
 
 /**
@@ -35,7 +36,7 @@ interface Block {
 }
 
 export function parseZwo(xml: string): Workout {
-  const clean = xml.replace(/<!--[\s\S]*?-->/g, '');
+  const clean = removeAll(xml, /<!--[\s\S]*?-->/g);
   const body = clean.match(/<workout\b[^>]*>([\s\S]*?)<\/workout\s*>/i);
   if (!body) throw new WorkoutParseError(tr('Fichier .zwo sans élément <workout>'));
 

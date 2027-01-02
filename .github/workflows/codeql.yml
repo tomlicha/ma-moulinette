@@ -60,6 +60,7 @@ jobs:
         with:
           languages: ${{ matrix.language }}
           build-mode: ${{ matrix.build-mode }}
+          config-file: ./.github/codeql/codeql-config.yml
 
       # Une seule architecture, sans cache de compilation ni pilote intégré : CodeQL doit voir passer chaque fichier Swift.
       - if: matrix.language == 'swift'

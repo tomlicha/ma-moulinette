@@ -19,6 +19,11 @@ const sample = (name: string) => SAMPLES[name]!;
 describe('lecture .zwo', () => {
   const w = parseZwo(sample('decouverte.zwo'));
 
+  it('retire aussi le commentaire que le retrait d’un autre fait apparaître', () => {
+    const v = parseZwo('<workout_file><workout><!<!-- a -->-- <SteadyState Duration="60" Power="2"/> --><SteadyState Duration="30" Power="0.5"/></workout></workout_file>');
+    expect(totalDurationS(v)).toBe(30);
+  });
+
   it('lit le nom, la description et décode les entités', () => {
     expect(w.name).toBe('Découverte & seuil');
     expect(w.description).toMatch(/23 min/);

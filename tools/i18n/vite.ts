@@ -9,6 +9,7 @@ import type { Plugin } from 'vite';
 import { addressOf, LANGS, PUBLISHED, type Lang } from '../../src/shared/i18n/lang.ts';
 import { pageAddress, PAGES, type Page } from '../../src/shared/i18n/pages.ts';
 import type { Dictionary } from '../../src/shared/i18n/tr.ts';
+import { removeAll } from '../../src/shared/util/remove-all.ts';
 import { translateHtml } from './html.ts';
 
 interface Asset {
@@ -22,7 +23,7 @@ const OG_LOCALES: Readonly<Record<Lang, string>> = { fr: 'fr_CA', en: 'en_GB', d
 const dictionary = (lang: Lang): Dictionary => JSON.parse(readFileSync(new URL(`../../src/shared/i18n/${lang}.json`, import.meta.url), 'utf8')) as Dictionary;
 const dictionaryScript = (lang: Lang, dict: Dictionary): string => `window.__mmLang=${JSON.stringify({ lang, dict })};`;
 
-const plain = (html: string) => html.replace(/<[^>]*>/g, '').replace(/\s+/g, ' ').trim();
+const plain = (html: string) => removeAll(html, /<[^>]*>/g).replace(/\s+/g, ' ').trim();
 const metaContent = (html: string, name: string) => new RegExp(`<meta\\s+name="${name}"\\s+content="([^"]*)"`).exec(html)?.[1]?.replaceAll('&quot;', '"');
 
 /**
