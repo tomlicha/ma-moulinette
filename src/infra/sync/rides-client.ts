@@ -58,6 +58,7 @@ export function createRidesClient(o: RidesClientDeps) {
         again = false;
         return now();
       }
+      return undefined;
     });
     return running;
   }

@@ -27,15 +27,13 @@ Tom veut une meilleure façon de gérer les sorties de groupe : **des affiches, 
 ## Au repos
 
 - Jusqu'à trois affiches sont accrochées au mur de droite, les prochaines sorties d'abord. On les voit en biais : on reconnaît le paysage, pas le texte.
-- Les toucher mène au mur, comme « Amis ».
-- Sans aucune sortie (compte connecté), l'affiche « + Proposer une sortie » prend la première place et se voit dès le repos ; la toucher mène au mur. Demande de Tom, 31 décembre : avant, le mur restait nu.
-- Les affiches laissent un espace avec le coin du fond. Seule, « + » glisse au milieu du mur quand on se tourne vers lui ; au repos elle reste près du coin, où le bouton du son ne la cache pas (demande de Tom, 31 décembre).
-- La porte garde son enseigne et les noms des amis. Le menu peut couvrir le haut des affiches.
-- Sur le montant droit de la porte, « Qui est en ligne » ouvre « Rouler avec d'autres » (31 décembre : le titre du mur ne se trouvait pas).
+- Les toucher mène au mur, comme la porte.
+- La porte garde son enseigne et les noms des amis ; son étiquette dit « Sorties ». Le menu peut couvrir le haut des affiches.
+- « Amis » (menu) n'y mène plus : il dit si l'on est en ligne et combien d'autres le sont, et ouvre directement leur liste, sans mouvement de caméra (1er janvier : le détour par le mur, puis par son titre, ne se trouvait pas).
 
 ## Face au mur
 
-« Amis » (menu), la porte, l'enseigne et les affiches y mènent. La caméra se tourne vers le mur ; la barre du bas et le menu s'effacent ; le bureau se cache le temps de la vue. La croix et Échap ramènent au garage, et le focus revient d'où l'on venait.
+La porte, l'enseigne et les affiches y mènent. La caméra se tourne vers le mur ; la barre du bas et le menu s'effacent ; le bureau se cache le temps de la vue. La croix et Échap ramènent au garage, et le focus revient d'où l'on venait.
 
 - **En haut à gauche** : « Sorties · 3 amis en ligne ». Le toucher ouvre « Tous les coureurs » (le panneau « Rouler avec d'autres », inchangé).
 - **Au mur** : trois sorties et l'affiche « Proposer une sortie », toujours à droite. Au-delà de trois, des flèches ‹ › et un glissé du doigt font défiler les sorties.
