@@ -85,6 +85,7 @@
   "Ajouter {name} à mes amis": "Añadir a {name} a mis amigos",
   "Ajouter à mes amis": "Añadir a mis amigos",
   "Ajouter à mon agenda": "Añadir a mi calendario",
+  "Aller-retour": "Ida y vuelta",
   "Allume ton tapis : il se reconnecte seul.": "Enciende tu cinta: se reconecta sola.",
   "Allume ton tapis connecté : la plupart parlent Bluetooth (FTMS), WalkingPad compris.": "Enciende tu cinta conectada: la mayoría usa Bluetooth (FTMS), WalkingPad incluida.",
   "Allume-le et pédale quelques tours : il se reconnecte seul.": "Enciéndelo y da unas pedaladas: se reconecta solo.",
@@ -184,6 +185,7 @@
   "Avec les amis": "Con amigos",
   "Avec ton home trainer, il donne l’équilibre gauche / droite pendant la sortie. La sortie reste menée par la puissance du trainer, qui se calibre dans l’application de son fabricant.": "Junto a tu rodillo, muestra el equilibrio izquierda / derecha durante la salida. La salida sigue guiada por la potencia del rodillo. El sensor se calibra en la aplicación de su fabricante.",
   "Avenue du Parc, demi-tour": "Avenue du Parc, cambio de sentido",
+  "Balade de {name}": "Paseo libre de {name}",
   "Balade libre": "Paseo libre",
   "Balade · {count}": "Paseo · {count}",
   "Battre ses records de 5 s, 1, 5 et 20 minutes dans le même mois.": "Bate tus récords de 5 s, 1, 5 y 20 minutos en el mismo mes.",
@@ -1365,6 +1367,7 @@
   "Se court": "Se corre",
   "Se déconnecter de Strava": "Cerrar sesión de Strava",
   "Secteur": "Sector",
+  "Segments": "Segmentos",
   "Selle": "Sillín",
   "Selle aurore": "Sillín aurora",
   "Selle {colour}": "Sillín {colour}",
@@ -1470,6 +1473,7 @@
   "Séance de démonstration : échauffement, 4 × 1 min, palier au seuil, retour au calme. 23 min.": "Entrenamiento de demostración: calentamiento, 4 × 1 min, un tramo en umbral y vuelta a la calma. 23 min.",
   "Séance de groupe : {name}": "Entrenamiento en grupo: {name}",
   "Séance de groupe · {count}": "Entrenamiento en grupo · {count}",
+  "Séance de {name}": "Entrenamiento de {name}",
   "Séance faite le jour prévu": "Entrenamiento hecho el día previsto",
   "Séance intervals.icu": "Entrenamiento de intervals.icu",
   "Séance limitée à {maxSteps} étapes.": "Entrenamiento limitado a {maxSteps} pasos.",
@@ -2151,5 +2155,7 @@
   "✓ Invitation envoyée": "✓ Invitación enviada",
   "✓ Tu y es": "✓ Estás apuntado",
   "✓ Y sera déjà": "✓ Ya apuntado",
-  "Langue": "Idioma"
+  "Langue": "Idioma",
+  "En anglais, allemand et espagnol": "En inglés, alemán y español",
+  "Ma Moulinette parle maintenant quatre langues : choisis la tienne dans Réglages, ou partage-la avec un ami qui ne lit pas le français.": "Ma Moulinette ya habla cuatro idiomas: elige el tuyo en Ajustes o compártela con un amigo que no lea francés."
 }

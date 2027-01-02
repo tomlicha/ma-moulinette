@@ -1,0 +1,476 @@
+{
+ "src/app/cog-diagnostics.ts": [
+  "hors sortie",
+  "Cog : vitesse changée hors sortie, sans effet sur le trainer",
+  "Cog : vitesse changée en ERG, sans effet",
+  "Cog : changement sans effet, le trainer ne simule pas de pente",
+  "Cog : changement de vitesse sans pente envoyée au trainer en {} s",
+  ", braquet {}",
+  "coupées",
+  "Cog : appui sur la manette sans effet, vitesses virtuelles coupées",
+  "Cog : manette coupée {} fois en peu de temps (v2 verrouillée par Zwift ?)",
+  "(vitesses {} à {})",
+  "de {} à {} %",
+  "braquet géré par le trainer",
+  "braquet simulé par la pente"
+ ],
+ "src/app/connection-reporter.ts": [
+  "aucun appareil choisi"
+ ],
+ "src/app/device-manager.ts": [
+  "capteur de foulée",
+  "course à pied non proposée"
+ ],
+ "src/app/drop-diagnostics.ts": [
+  "{} jamais reçus",
+  "coupure du trainer : dernière trame {}",
+  "jamais reçue",
+  "dernière commande « {} » {}",
+  "aucune commande envoyée",
+  "cachée",
+  "cardio {}"
+ ],
+ "src/app/group-departure.ts": [
+  "départ du groupe"
+ ],
+ "src/app/manual-control.ts": [
+  "ERG désengagé"
+ ],
+ "src/app/power-loss-diagnostics.ts": [
+  "puissance revenue",
+  "puissance perdue : 0 W depuis {} alors que les manivelles tournent ({} tr/min)",
+  "puissance perdue : plus aucune puissance du trainer depuis {}",
+  "dernière commande « {} » il y a {}",
+  "aucune commande envoyée",
+  "cachée"
+ ],
+ "src/app/ride-export.ts": [
+  "plus de pédalage",
+  "séance terminée",
+  "course arrêtée",
+  "sortie arrêtée",
+  "pédalage"
+ ],
+ "src/app/ride-view-loader.ts": [
+  "GPU perdu trop souvent"
+ ],
+ "src/app/shift-controllers.ts": [
+  "aucun appareil choisi"
+ ],
+ "src/app/view-prepared.ts": [
+  "vue 3D indisponible"
+ ],
+ "src/app/workout-session.ts": [
+  "course reprise : séance relancée",
+  "pédalage repris : séance relancée",
+  "bande arrêtée depuis {} s : séance en pause",
+  "pédalage arrêté depuis {} s : séance en pause",
+  "séance arrêtée",
+  "séance reprise",
+  "séance terminée",
+  "palier {} : ERG relâché"
+ ],
+ "src/composition/account.ts": [
+  "Final Surge : {} créée(s), {} mise(s) à jour, {} inchangée(s), {} ignorée(s)."
+ ],
+ "src/composition/online-kit.ts": [
+  "créateur",
+  "invité",
+  "séance de groupe quittée"
+ ],
+ "src/composition/online.ts": [
+  "Léa",
+  "Zoé"
+ ],
+ "src/composition/ride.ts": [
+  "sortie arrêtée"
+ ],
+ "src/composition/run.ts": [
+  "course arrêtée"
+ ],
+ "src/domain/course/courses/alpe-dhuez.ts": [
+  "Le Bourg-d’Oisans",
+  "Alpe d’Huez",
+  "Vallée de la Romanche",
+  "Alpe d’Huez (D 211)",
+  "Téléphérique de l’Alpe"
+ ],
+ "src/domain/course/courses/col-des-erables.ts": [
+  "MONTRÉAL · MONT ROYAL"
+ ],
+ "src/domain/course/courses/landmarks-data.ts": [
+  "Église Saint-Pierre de La Garde",
+  "Église Saint-Ferréol",
+  "Église Sainte-Anne de Huez",
+  "Les vainqueurs de l’Alpe",
+  "La Garde",
+  "Le Bourg-d’Oisans",
+  "Monument George-Étienne-Cartier",
+  "Belvédère Camillien-Houde",
+  "Croix du mont Royal",
+  "Polytechnique Montréal",
+  "Église de Saint-Jovite"
+ ],
+ "src/domain/course/courses/montreal.ts": [
+  "Côte Camillien-Houde",
+  "Côte-des-Neiges",
+  "Université de Montréal",
+  "Côte de la Polytechnique",
+  "Route de Montréal",
+  "GP de Montréal"
+ ],
+ "src/domain/course/courses/real-landmarks.ts": [
+  "repères : route mesurée {} inconnue"
+ ],
+ "src/domain/course/courses/tremblant-mountain-data.ts": [
+  "Soleil Express",
+  "Télécabine Express",
+  "Porte du Soleil",
+  "L’Hymne des Trembles"
+ ],
+ "src/domain/course/courses/tremblant-water-data.ts": [
+  "Rivière du Diable",
+  "Rivière",
+  "Lac Tremblant",
+  "Lac Cousineau",
+  "Lac Forget",
+  "Lac Duhamel",
+  "Lac Gauthier",
+  "Lac Ouimet",
+  "Lac Fer à Cheval",
+  "Lac Lauzon",
+  "Lac Gareau",
+  "Lac de la Tuque",
+  "Lac Fortier",
+  "Lac Dufour",
+  "Lac Lamoureux",
+  "Lac à Ti-Georges",
+  "Lac Rock"
+ ],
+ "src/domain/course/courses/tremblant.ts": [
+  "Chemin des Voyageurs",
+  "Lac-Supérieur",
+  "Montée Ryan",
+  "Route des Laurentides",
+  "117 Nord",
+  "Lac"
+ ],
+ "src/domain/course/network-check.ts": [
+  "{} : {} m, moins de {} m",
+  "{} : pente maximale {} % (plafond {} %)",
+  "{} : {} et {} partent à {}° l'une de l'autre",
+  "{} : elle se rapproche d'elle-même à {} m",
+  "{} et {} : {} m d'écart, moins de {} m",
+  "{} : contour de moins de trois points",
+  "{} : à {} m de la rive de {}, moins de {} m",
+  "{} : {} m au-dessus de {}, moins de {} m"
+ ],
+ "src/domain/course/network-map.ts": [
+  "{} : carte des parcours",
+  "{} km de routes · {} carrefours{}{}{} · pentes jusqu'à {} %",
+  "· {} vélodrome",
+  "· {} ascenseur",
+  "· {} téléphérique",
+  "Route commune aux parcours",
+  "Route hors parcours (on y va en explorant)",
+  "Arche",
+  "Marie, qui répare son vélo",
+  "Richard, sur la roue arrière dans l’escalier",
+  "Vélodrome : on y tourne tant qu’on veut",
+  "Flèches : sens de marche · numéros : kilomètres de la boucle",
+  "{} km · +{} m de montée · pente max {} %",
+  "Généré par « npm run map » d'après src/domain/sim/courses/ : à régénérer quand les routes changent."
+ ],
+ "src/domain/course/network.ts": [
+  "ascenseur {} : longueur et durée requises",
+  "ascenseur {} : le haut n'est pas au-dessus du bas",
+  "arête {} : le tracé ne part pas de {} ou n'arrive pas à {}",
+  "arête {} trop courte ({} m)",
+  "arête {} : le point d'altitude à {} tombe dans une extrémité plate ou hors de l'arête",
+  "réunion de mondes : chacun un identifiant unique",
+  "réunion de mondes : {} {} en double",
+  "arête {} : nœud inconnu",
+  "départ : arête {} inconnue",
+  "parcours {} : au moins deux routes",
+  "parcours {} : un aller-retour ne prend ses routes que dans leur sens",
+  "parcours {} : route {} inconnue",
+  "parcours {} : route suivant {} inconnue",
+  "parcours {} : {} finit en {} mais {} part de {}",
+  "parcours {} : demi-tour sur {} sans placette en {}",
+  "parcours {} : un aller-retour part d'une placette de demi-tour et finit à une autre",
+  "repère {} : arête {} inconnue",
+  "repère {} sur {} hors de la route ({} m)"
+ ],
+ "src/domain/course/remote-track.ts": [
+  "piste vide : aucune position reçue"
+ ],
+ "src/domain/progress/challenges/catalog/mont-blanc.ts": [
+  "Mont Blanc"
+ ],
+ "src/domain/segments/catalog.ts": [
+  "Alpe d’Huez"
+ ],
+ "src/domain/workout/samples.ts": [
+  "Découverte & seuil",
+  "Séance de démonstration : échauffement, 4 × 1 min, palier au seuil, retour au calme. 23 min.",
+  "Premier effort, cadence haute",
+  "Dernier effort !",
+  "Mi-palier, reste régulier",
+  "Rampe 100 à 250 W",
+  "Début de la rampe",
+  "Fractionné 6 × 3 min",
+  "Six efforts de 3 minutes un peu plus vite que l'allure au seuil, 2 minutes de trot entre chaque.",
+  "Cinq kilomètres rapides, 2 minutes de récupération entre chaque : la séance de VMA longue.",
+  "Footing progressif",
+  "45 minutes en endurance, qui finissent un peu plus vite : la sortie de tous les jours."
+ ],
+ "src/domain/workout/schedule-labels.ts": [
+  "février",
+  "août",
+  "décembre",
+  "févr.",
+  "déc."
+ ],
+ "src/infra/audio/freewheel-voice.ts": [
+  "roue libre"
+ ],
+ "src/infra/audio/pedal-voice.ts": [
+  "pédalage"
+ ],
+ "src/infra/audio/place-recordings.ts": [
+  "son {} : {}"
+ ],
+ "src/infra/export/fit-activity.ts": [
+  "Message FIT inconnu : {}"
+ ],
+ "src/infra/integrations/final-surge/client.ts": [
+  "fichier vide."
+ ],
+ "src/infra/net/protocol.ts": [
+  "réseau trop grand pour le protocole",
+  "instantané limité à {} coureurs",
+  "route inconnue : {}"
+ ],
+ "src/infra/net/world-client.ts": [
+  "connexion perdue",
+  "fermée par la salle",
+  "multijoueur : {} (code {} {}, en ligne {} s, muette {} s, page {})"
+ ],
+ "src/infra/sensors/ble/gatt-device.ts": [
+  "aucun appareil choisi",
+  "reconnexion, essai {}",
+  "reconnexion abandonnée",
+  "en attente de {}",
+  "{} détecté"
+ ],
+ "src/infra/sensors/ble/web-bluetooth.ts": [
+  "Trainer inconnu",
+  "matériel {}",
+  "FE-C : le trainer demande un étalonnage ; lance-le depuis l'app Tacx Training",
+  "FE-C : le trainer réclame poids et traînée, configuration renvoyée",
+  "Pas de caractéristique de contrôle",
+  "{}, braquet {}"
+ ],
+ "src/infra/sensors/hub.ts": [
+  "pente {} %"
+ ],
+ "src/infra/sensors/power-meter.ts": [
+  "Control Point du capteur"
+ ],
+ "src/infra/sensors/treadmill.ts": [
+  "ce n'est pas un tapis reconnu ({})"
+ ],
+ "src/infra/sensors/zwift-click.ts": [
+  "Zwift Click réponse"
+ ],
+ "src/infra/sync/client.ts": [
+  "session expirée"
+ ],
+ "src/infra/sync/rides-client.ts": [
+  "session expirée"
+ ],
+ "src/render/core/helmet-assets.ts": [
+  "casque {} : modèle vide"
+ ],
+ "src/render/core/wheel-swap.ts": [
+  "roues : nœud {} introuvable"
+ ],
+ "src/render/garage/garage-bike.ts": [
+  "modèle de vélo incomplet : {} absent"
+ ],
+ "src/render/garage/garage-rider.ts": [
+  "modèle incomplet : {} absent"
+ ],
+ "src/render/garage/garage-shoes.ts": [
+  "shoes.glb sans maillage"
+ ],
+ "src/render/garage/garage-textures.ts": [
+  "\"Segoe Print\", \"Bradley Hand\", \"Chalkboard SE\", \"Comic Sans MS\", cursive"
+ ],
+ "src/render/ride-view.ts": [
+  "vue 3D jetée avant sa préparation"
+ ],
+ "src/render/riders/group-formation.ts": [
+  "Virtuel {}"
+ ],
+ "src/render/riders/helmet-swap.ts": [
+  "modèle incomplet : head absent"
+ ],
+ "src/render/riders/piece-framing.ts": [
+  "vestiaire : pièce sans face à photographier"
+ ],
+ "src/render/riders/piece-shots.ts": [
+  "vestiaire fermé : photo abandonnée"
+ ],
+ "src/render/riders/piece-studio.ts": [
+  "vestiaire : photo impossible",
+  "vestiaire : studio libéré"
+ ],
+ "src/render/riders/rider-portrait-render.ts": [
+  "portrait du coureur : encodage impossible"
+ ],
+ "src/render/riders/rider.ts": [
+  "modèle de vélo incomplet : nœud {} absent",
+  "modèle incomplet : {} absent"
+ ],
+ "src/render/riders/runner.ts": [
+  "modèle incomplet : {} absent"
+ ],
+ "src/render/world/baked-instances.ts": [
+  "maillages précalculés : format inconnu"
+ ],
+ "src/render/world/baked-ribbons.ts": [
+  "rubans précalculés : format inconnu"
+ ],
+ "src/render/world/baked-world.ts": [
+  "monde précalculé : format inconnu"
+ ],
+ "src/render/world/block-letters.ts": [
+  "É",
+  "Ê",
+  "lettre inconnue : {}"
+ ],
+ "src/render/world/cabins/meteors.ts": [
+  "étoiles filantes"
+ ],
+ "src/render/world/cabins/star-field.ts": [
+  "étoiles"
+ ],
+ "src/render/world/cable-car.ts": [
+  "traîne",
+  "gare du haut"
+ ],
+ "src/render/world/marie.ts": [
+  "ICI GÎT MARIE",
+  "remplaçant son pneu",
+  "à Magog"
+ ],
+ "src/render/world/places.ts": [
+  "COL DES ÉRABLES"
+ ],
+ "src/render/world/richard.ts": [
+  "sur une roue",
+  "dans l’escalier"
+ ],
+ "src/render/world/snow-cover.ts": [
+  "neige {} {} {} {} {} {}"
+ ],
+ "src/render/world/storefront-parts.ts": [
+  "DÉPANNEUR",
+  "CAFÉ",
+  "É"
+ ],
+ "src/render/world/terrain.ts": [
+  "préparation du sol"
+ ],
+ "src/render/world/velodrome-fete.ts": [
+  "VÉLODROME ANDRÉ-PÉTRIEUX",
+  "L'ENFER DU NORD",
+  "PAVÉS DU NORD",
+  "VÉLODROME"
+ ],
+ "src/render/world/velodrome.ts": [
+  "VÉLODROME ANDRÉ-PÉTRIEUX",
+  "VÉLODROME",
+  "ANDRÉ-PÉTRIEUX"
+ ],
+ "src/server/account-erasure.ts": [
+  "Strava non configuré"
+ ],
+ "src/server/accounts.ts": [
+  "Coureur démo",
+  "Coureur"
+ ],
+ "src/server/credential-vault.ts": [
+  "{} doit contenir au moins 32 caractères."
+ ],
+ "src/server/garmin.ts": [
+  "Garmin non configuré"
+ ],
+ "src/server/groups.ts": [
+  "Balade",
+  "Séance"
+ ],
+ "src/server/intervals.ts": [
+  "intervals.icu non configuré"
+ ],
+ "src/server/nolio.ts": [
+  "Nolio non configuré",
+  "Nolio n’a pas été prévenu"
+ ],
+ "src/server/room.ts": [
+  "connecté ailleurs",
+  "sans nouvelles",
+  "salle pleine"
+ ],
+ "src/shared/util/background.ts": [
+  "travail de fond arrêté"
+ ],
+ "src/ui/home/home-course-art.ts": [
+  "Alpe d’Huez",
+  "Montréal"
+ ],
+ "src/ui/home/home-scenes.ts": [
+  "Alpe d’Huez",
+  "Montréal"
+ ],
+ "src/ui/progress/closet-model.ts": [
+  "url(\"data:image/svg+xml,{}\") center / 82% no-repeat, #f1e6d2"
+ ],
+ "src/ui/recap/recap-demo.ts": [
+  "échec (relais injoignable : Failed to fetch), la sortie est gardée en mémoire"
+ ],
+ "src/ui/segments/hall-model.ts": [
+  "Montréal",
+  "Alpe d’Huez"
+ ],
+ "src/ui/shared/browser-gate.ts": [
+  "presse-papiers absent"
+ ],
+ "src/ui/whatsnew/whats-new-model.ts": [
+  "FÉVR.",
+  "AOÛT",
+  "DÉC."
+ ],
+ "worker/account-store.ts": [
+  "{} absent : les jetons Strava sont chiffrés."
+ ],
+ "worker/app.ts": [
+  "websocket attendu",
+  "origine refusée",
+  "connexion requise",
+  "nom à valider",
+  "compte de démonstration"
+ ],
+ "worker/assets-guard.ts": [
+  "fichier introuvable",
+  "Cache-Control"
+ ],
+ "worker/front-door.ts": [
+  "Cache-Control"
+ ],
+ "worker/world-room.ts": [
+  "websocket attendu",
+  "coureur inconnu"
+ ]
+}

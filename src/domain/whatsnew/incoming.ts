@@ -1,6 +1,5 @@
-import type { Lang } from '../../shared/i18n/lang';
+import { language } from '../../shared/i18n/tr';
 import type { EntryArt, EntryIcon, EntryKind, WhatsNewEntry } from './entries';
-import { localizeNews } from './localize';
 import { newestId, selectForCard } from './unseen';
 
 /** Combien de nouveautés l'invitation à mettre à jour détaille (le héros et trois « Et aussi ») ; le reste se compte, et se lit dans le journal. */
@@ -18,31 +17,30 @@ export interface Incoming {
 
 const isText = (v: unknown): v is string => typeof v === 'string' && v.length > 0;
 
-/** Une entrée venue du réseau, réduite à ce qui s'affiche ; `undefined` si elle est mal formée. */
+/**
+ * Une entrée venue du réseau, réduite à ce qui s'affiche ; `undefined` si elle est mal formée, ou, hors français, si elle
+ * n'est pas traduite : la nouveauté est annoncée par la page d'avant, ses traductions voyagent avec elle (tools/news/).
+ */
 function parse(raw: unknown): WhatsNewEntry | undefined {
   if (typeof raw !== 'object' || raw === null) return undefined;
-  const { id, kind, title, text, icon, art, featured, i18n } = raw as Record<string, unknown>;
+  const { id, kind, icon, art, featured, i18n, ...french } = raw as Record<string, unknown>;
+  const lang = language();
+  const words = lang === 'fr' ? french : (i18n as Record<string, Record<string, unknown> | undefined> | undefined)?.[lang];
+  const { title, text } = words ?? {};
   if (!isText(id) || !isText(title) || !isText(text) || !isText(icon)) return undefined;
   const k: EntryKind = kind === 'new' ? 'new' : 'improved';
-  return { id, kind: k, title, text, icon: icon as EntryIcon, ...(isText(art) && { art: art as EntryArt }), featured: featured === true, ...translations(i18n) };
-}
-
-/** Les mots des autres langues, gardés seulement s'ils sont bien formés. */
-function translations(raw: unknown): Pick<WhatsNewEntry, 'i18n'> {
-  if (typeof raw !== 'object' || raw === null) return {};
-  const kept = Object.entries(raw).filter(([, v]) => isText((v as { title?: unknown })?.title) && isText((v as { text?: unknown }).text));
-  return { i18n: Object.fromEntries(kept) };
+  return { id, kind: k, title, text, icon: icon as EntryIcon, ...(isText(art) && { art: art as EntryArt }), featured: featured === true };
 }
 
 /**
  * Ce qu'il faut annoncer avant la mise à jour, à partir du catalogue publié : les entrées que cette version ne connaît pas
- * (quel que soit leur ordre dans la journée) et celles pas encore présentées au cycliste, dans sa langue. Mêmes plafonds
+ * (quel que soit leur ordre dans la journée) et celles pas encore présentées au cycliste. Mêmes plafonds
  * d'âge et de nombre que la carte. `undefined` : rien à annoncer, ou catalogue illisible.
  */
-export function incomingNews(published: unknown, known: readonly WhatsNewEntry[], announced: string | undefined, now: number, lang: Lang = 'fr'): Incoming | undefined {
+export function incomingNews(published: unknown, known: readonly WhatsNewEntry[], announced: string | undefined, now: number): Incoming | undefined {
   if (!Array.isArray(published)) return undefined;
   const knownIds = new Set(known.map((e) => e.id));
-  const entries = localizeNews(published.flatMap((raw) => parse(raw) ?? []), lang);
+  const entries = published.flatMap((raw) => parse(raw) ?? []);
   const fresh = entries.filter((e) => !knownIds.has(e.id) || (announced !== undefined && e.id > announced));
   const selection = selectForCard(fresh, undefined, now);
   if (!selection) return undefined;

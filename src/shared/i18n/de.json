@@ -85,6 +85,7 @@
   "Ajouter {name} à mes amis": "{name} als Freund hinzufügen",
   "Ajouter à mes amis": "Als Freund hinzufügen",
   "Ajouter à mon agenda": "Zum Kalender hinzufügen",
+  "Aller-retour": "Hin und zurück",
   "Allume ton tapis : il se reconnecte seul.": "Schalte dein Laufband ein: Es verbindet sich von selbst.",
   "Allume ton tapis connecté : la plupart parlent Bluetooth (FTMS), WalkingPad compris.": "Schalte dein smartes Laufband ein: Die meisten sprechen Bluetooth (FTMS), auch WalkingPad.",
   "Allume-le et pédale quelques tours : il se reconnecte seul.": "Einschalten und ein paar Umdrehungen treten: Die Verbindung kommt von selbst.",
@@ -184,6 +185,7 @@
   "Avec les amis": "Mit Freunden",
   "Avec ton home trainer, il donne l’équilibre gauche / droite pendant la sortie. La sortie reste menée par la puissance du trainer, qui se calibre dans l’application de son fabricant.": "Zusammen mit deinem Trainer zeigt er während der Fahrt die Links-/Rechts-Balance. Die Fahrt läuft weiter über die Leistung des Trainers. Den Sensor kalibrierst du in der App des Herstellers.",
   "Avenue du Parc, demi-tour": "Avenue du Parc, Wende",
+  "Balade de {name}": "Freie Fahrt von {name}",
   "Balade libre": "Freie Gruppenfahrt",
   "Balade · {count}": "Gruppenfahrt · {count}",
   "Battre ses records de 5 s, 1, 5 et 20 minutes dans le même mois.": "Deine Rekorde über 5 s, 1, 5 und 20 Minuten im selben Monat brechen.",
@@ -1365,6 +1367,7 @@
   "Se court": "Gemessen",
   "Se déconnecter de Strava": "Von Strava abmelden",
   "Secteur": "Sektor",
+  "Segments": "Segmente",
   "Selle": "Sattel",
   "Selle aurore": "Sattel Morgenrot",
   "Selle {colour}": "Sattel in {colour}",
@@ -1470,6 +1473,7 @@
   "Séance de démonstration : échauffement, 4 × 1 min, palier au seuil, retour au calme. 23 min.": "Demo-Workout: Aufwärmen, 4 × 1 min, Block an der Schwelle, Cool-down. 23 min.",
   "Séance de groupe : {name}": "Gruppenworkout: {name}",
   "Séance de groupe · {count}": "Gruppenworkout · {count}",
+  "Séance de {name}": "Workout von {name}",
   "Séance faite le jour prévu": "Workout am geplanten Tag absolviert",
   "Séance intervals.icu": "intervals.icu-Workout",
   "Séance limitée à {maxSteps} étapes.": "Workout auf {maxSteps} Schritte begrenzt.",
@@ -2151,5 +2155,7 @@
   "✓ Invitation envoyée": "✓ Einladung gesendet",
   "✓ Tu y es": "✓ Du bist dabei",
   "✓ Y sera déjà": "✓ Ist schon dabei",
-  "Langue": "Sprache"
+  "Langue": "Sprache",
+  "En anglais, allemand et espagnol": "Auf Englisch, Deutsch und Spanisch",
+  "Ma Moulinette parle maintenant quatre langues : choisis la tienne dans Réglages, ou partage-la avec un ami qui ne lit pas le français.": "Ma Moulinette spricht jetzt vier Sprachen: Wähl deine in den Einstellungen, oder teile sie mit Freunden, die kein Französisch lesen."
 }

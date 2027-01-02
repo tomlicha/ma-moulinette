@@ -282,7 +282,7 @@ export function setupCalendarPanel(dialog: HTMLDialogElement, actions: CalendarA
     foot.hidden = !withFriends || on === 'form' || (plans && !view.canPlan);
     const count = view.days.reduce((n, d) => n + d.events.length, 0);
     const meet = c('rendezvous');
-    meet.textContent = count ? tr('Rendez-vous · {count}', { count }) : 'Rendez-vous';
+    meet.textContent = count ? tr('Rendez-vous · {count}', { count }) : tr('Rendez-vous');
     meet.hidden = on !== 'friends';
     c('everyone').hidden = on !== 'friends';
     planBtn.textContent = withFriends ? tr('+ Programmer une séance à plusieurs') : tr('+ Programmer une séance de groupe');

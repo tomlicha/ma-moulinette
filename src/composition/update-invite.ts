@@ -17,7 +17,6 @@ export async function composeUpdateInvite(w: Wiring, updater: AppUpdater): Promi
   const news = new IncomingNews({
     published: () => fetchPublishedNews(fetch.bind(globalThis), Date.now()),
     known: localizeNews(WHATS_NEW, language()),
-    lang: language(),
     marks: w.whatsNewMarks,
     now: Date.now,
   });

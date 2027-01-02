@@ -19,7 +19,7 @@ function el<K extends keyof HTMLElementTagNameMap>(tag: K, className = '', text 
   return node;
 }
 
-const ICONS: Record<SegmentKind, [className: string, label: string]> = { climb: ['polka', tr('Montée')], sprint: ['green', tr('Sprint')], lap: ['lap', tr('Tour complet')], bend: ['bend', tr('Virage')], sector: ['sector', tr('Secteur')], descent: ['descent', tr('Descente')], 'round-trip': ['round-trip', 'Aller-retour'] };
+const ICONS: Record<SegmentKind, [className: string, label: string]> = { climb: ['polka', tr('Montée')], sprint: ['green', tr('Sprint')], lap: ['lap', tr('Tour complet')], bend: ['bend', tr('Virage')], sector: ['sector', tr('Secteur')], descent: ['descent', tr('Descente')], 'round-trip': ['round-trip', tr('Aller-retour')] };
 
 /** Un petit maillot : à pois pour les montées, vert pour les sprints ; sans maillot, un damier pour un tour, un panneau pour un virage, un secteur ou une descente. */
 function jersey(kind: SegmentKind): HTMLElement {
@@ -109,7 +109,7 @@ export class HallScreen {
 
   private list({ areas }: HallModel): HTMLElement {
     const nav = el('nav', 'hall-list');
-    nav.setAttribute('aria-label', 'Segments');
+    nav.setAttribute('aria-label', tr('Segments'));
     for (const area of areas) {
       nav.append(el('h3', '', area.name));
       for (const segment of area.segments) {
