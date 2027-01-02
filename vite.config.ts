@@ -89,6 +89,9 @@ function siteUrl(env: Record<string, string>): Plugin {
   };
 }
 
+/** Un plancher de couverture, en pourcents. */
+const floor = (lines: number, branches: number, functions: number, statements: number) => ({ lines, branches, functions, statements });
+
 export default defineConfig(({ mode }) => ({
   define: { __RIDER_PORTRAIT_KEY__: JSON.stringify(riderPortraitKey()), __BAKE_KEY__: JSON.stringify(bakeKey()) },
   plugins: [
@@ -132,5 +135,23 @@ export default defineConfig(({ mode }) => ({
     // Le monde entier (l'Alpe comprise) se construit et se contrôle en quelques secondes : sur une machine chargée, les
     // 5 s par défaut ne suffisent plus.
     testTimeout: 20_000,
+    coverage: {
+      provider: 'v8',
+      include: ['src/**/*.ts', 'worker/**/*.ts'],
+      exclude: ['**/*.test.ts', '**/*.d.ts'],
+      reporter: ['text-summary'],
+      // Planchers, un point sous le niveau mesuré le 1er janvier 2027 : ils empêchent le recul. Pas de plancher propre à
+      // `ui/` ni à `composition/`, tenus par les e2e (tools/e2e/). En abaisser un est la décision de Tom.
+      thresholds: {
+        ...floor(69, 66, 63, 68),
+        'src/domain/**': floor(98, 92, 97, 97),
+        'src/app/**': floor(97, 90, 95, 95),
+        'src/shared/**': floor(95, 88, 93, 94),
+        'src/server/**': floor(95, 84, 90, 91),
+        'src/infra/**': floor(89, 79, 78, 84),
+        'src/render/**': floor(85, 78, 83, 85),
+        'worker/**': floor(69, 63, 76, 68),
+      },
+    },
   },
 }));
