@@ -2,6 +2,8 @@ import { WhatsNew } from '../app/whats-new';
 import type { WhatsNewMarks } from '../app/whats-new-marks';
 import { WHATS_NEW, type WhatsNewEntry } from '../domain/whatsnew/entries';
 import { SettingsStore } from '../app/settings-store';
+import { localizeNews } from '../domain/whatsnew/localize';
+import { language } from '../shared/i18n/tr';
 import { lazyWhatsNew } from '../ui/whatsnew/lazy-whats-new';
 import { byId as $ } from '../ui/shared/dom';
 import type { Wiring } from './wiring';
@@ -21,7 +23,7 @@ export interface WhatsNewReady {
 export function composeWhatsNewReady(w: Wiring, marks: WhatsNewMarks, chip: { setUnread(unread: boolean): void }): WhatsNewReady {
   const whatsNew = new WhatsNew({
     marks,
-    entries: WHATS_NEW,
+    entries: localizeNews(WHATS_NEW, language()),
     now: () => Date.now(),
     // L'appareil a déjà servi : des réglages, des appareils ou des séances sont gardés. Sans cela, une installation neuve et
     // un utilisateur qui a la fonction pour la première fois se ressembleraient.

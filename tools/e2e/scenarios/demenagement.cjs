@@ -51,7 +51,7 @@ async function until(page, fn, ms = 30_000) {
 
 module.exports = async function demenagement({ browser }) {
   const { DEPARTURE_WORKER } = await import(pathToFileURL(path.join(ROOT, 'tools/offline/departure.mjs')).href);
-  const oldWorker = `const VERSION = "e2e";\nconst PRECACHE = ["/"];\n${fs.readFileSync(path.join(ROOT, 'tools/offline/sw.js'), 'utf8')}`;
+  const oldWorker = `const VERSION = "e2e";\nconst PRECACHE = ["/"];\nconst LANGUAGES = {};\n${fs.readFileSync(path.join(ROOT, 'tools/offline/sw.js'), 'utf8')}`;
   const state = { moved: false };
   // Un autre nom d'hôte, pas seulement un autre port : les cookies ignorent le port, et les deux domaines n'en partagent pas.
   const next = await listen((req, res) => {

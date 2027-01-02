@@ -23,6 +23,7 @@ export const AWAY_GRACE_MS = 10 * 60_000;
 interface Group {
   id: string;
   name: string;
+  by?: string;
   workout: Workout;
   courseId: string;
   t0: number;
@@ -64,6 +65,8 @@ const MAX_ROUTES = 2000;
 export interface GroupSnapshot {
   id: string;
   name: string;
+  /** Absent d'un groupe rangé avant qu'on le garde. */
+  by?: string;
   workout: Workout;
   courseId: string;
   t0: number;
@@ -113,6 +116,7 @@ export class Groups {
     const group: Group = {
       id,
       name: groupName(workout, leader.name),
+      by: leader.name,
       workout,
       courseId,
       t0: nowMs + clamped * 1000,
@@ -138,6 +142,7 @@ export class Groups {
       group = {
         id,
         name: groupName(event.workout, event.name),
+        by: event.name,
         workout: event.workout,
         courseId: event.courseId,
         t0: event.t0,
@@ -288,7 +293,7 @@ export class Groups {
     return [...this.groups.values()]
       .filter((g) => admits(g, userId))
       .sort((a, b) => a.t0 - b.t0)
-      .map((g) => ({ id: g.id, name: g.name, workoutName: g.workout.name, courseId: g.courseId, t0: g.t0, durationS: g.durationS, count: g.members.size, ...(g.workout.freeRide && { freeRide: true as const }) }));
+      .map((g) => ({ id: g.id, name: g.name, ...(g.by !== undefined && { by: g.by }), workoutName: g.workout.name, courseId: g.courseId, t0: g.t0, durationS: g.durationS, count: g.members.size, ...(g.workout.freeRide && { freeRide: true as const }) }));
   }
 
   /** Les groupes dont la séance est finie depuis assez longtemps disparaissent ; leurs membres en sont avertis par l'appelant. */
@@ -330,6 +335,7 @@ export class Groups {
       const group: Group = {
         id: s.id,
         name: s.name,
+        ...(typeof s.by === 'string' && { by: s.by }),
         workout,
         courseId: s.courseId,
         t0: s.t0,
@@ -355,7 +361,7 @@ export class Groups {
 
   private saved(g: Group): void {
     this.store?.save(
-      { id: g.id, name: g.name, workout: g.workout, courseId: g.courseId, t0: g.t0, durationS: g.durationS, ftpW: g.ftpW, massKg: g.massKg, members: [...g.members], routes: [...g.routes], away: this.awayOf(g), ...(g.eventId !== undefined && { eventId: g.eventId }), ...(g.allowed && { allowed: g.allowed }) },
+      { id: g.id, name: g.name, ...(g.by !== undefined && { by: g.by }), workout: g.workout, courseId: g.courseId, t0: g.t0, durationS: g.durationS, ftpW: g.ftpW, massKg: g.massKg, members: [...g.members], routes: [...g.routes], away: this.awayOf(g), ...(g.eventId !== undefined && { eventId: g.eventId }), ...(g.allowed && { allowed: g.allowed }) },
       this.next,
     );
   }
@@ -365,6 +371,6 @@ export class Groups {
   }
 
   private state(g: Group): GroupState {
-    return { id: g.id, name: g.name, workout: g.workout, courseId: g.courseId, t0: g.t0, members: this.members(g), ftpW: g.ftpW, massKg: g.massKg, leader: this.leader(g)!, routes: [...g.routes], ...(g.eventId !== undefined && { eventId: g.eventId }) };
+    return { id: g.id, name: g.name, ...(g.by !== undefined && { by: g.by }), workout: g.workout, courseId: g.courseId, t0: g.t0, members: this.members(g), ftpW: g.ftpW, massKg: g.massKg, leader: this.leader(g)!, routes: [...g.routes], ...(g.eventId !== undefined && { eventId: g.eventId }) };
   }
 }

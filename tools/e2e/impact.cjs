@@ -210,6 +210,10 @@ const SCENARIOS = {
     'src/render/garage/{garage-view,garage-rider,garage-doorway}.ts', 'src/composition/garage-kit.ts', 'src/app/door-world.ts',
   ],
   journey: ['src/ui/home/garage-journey*', 'src/ui/account/{account-chip,connection-rows,integration-events}.ts', 'src/composition/{garage-kit,account}.ts'],
+  langues: [
+    'src/domain/language/**', 'src/app/language-choice.ts', 'src/composition/language.ts', 'src/ui/shared/language-offer.*',
+    'src/ui/home/{language-select-view.ts,garage-menu.css,garage-menu-view.ts}', 'tools/i18n/**', 'src/composition/garage-kit.ts',
+  ],
   news: ['src/ui/whatsnew/**', 'src/app/{whats-new,whats-new-marks}.ts', 'src/composition/{whatsnew,whatsnew-ready}.ts', 'src/domain/whatsnew/{entries,unseen}.ts'],
   demenagement: ['worker/front-door.ts', 'tools/offline/departure.mjs', 'tools/offline/sw.js'],
   update: [

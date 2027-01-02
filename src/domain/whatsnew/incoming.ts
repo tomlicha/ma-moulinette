@@ -1,3 +1,4 @@
+import { language } from '../../shared/i18n/tr';
 import type { EntryArt, EntryIcon, EntryKind, WhatsNewEntry } from './entries';
 import { newestId, selectForCard } from './unseen';
 
@@ -16,10 +17,16 @@ export interface Incoming {
 
 const isText = (v: unknown): v is string => typeof v === 'string' && v.length > 0;
 
-/** Une entrée venue du réseau, réduite à ce qui s'affiche ; `undefined` si elle est mal formée. */
+/**
+ * Une entrée venue du réseau, réduite à ce qui s'affiche ; `undefined` si elle est mal formée, ou, hors français, si elle
+ * n'est pas traduite : la nouveauté est annoncée par la page d'avant, ses traductions voyagent avec elle (tools/news/).
+ */
 function parse(raw: unknown): WhatsNewEntry | undefined {
   if (typeof raw !== 'object' || raw === null) return undefined;
-  const { id, kind, title, text, icon, art, featured } = raw as Record<string, unknown>;
+  const { id, kind, icon, art, featured, i18n, ...french } = raw as Record<string, unknown>;
+  const lang = language();
+  const words = lang === 'fr' ? french : (i18n as Record<string, Record<string, unknown> | undefined> | undefined)?.[lang];
+  const { title, text } = words ?? {};
   if (!isText(id) || !isText(title) || !isText(text) || !isText(icon)) return undefined;
   const k: EntryKind = kind === 'new' ? 'new' : 'improved';
   return { id, kind: k, title, text, icon: icon as EntryIcon, ...(isText(art) && { art: art as EntryArt }), featured: featured === true };
@@ -27,8 +34,8 @@ function parse(raw: unknown): WhatsNewEntry | undefined {
 
 /**
  * Ce qu'il faut annoncer avant la mise à jour, à partir du catalogue publié : les entrées que cette version ne connaît pas
- * (quel que soit leur ordre dans la journée) et celles pas encore présentées au cycliste. Mêmes plafonds d'âge et de nombre
- * que la carte. `undefined` : rien à annoncer, ou catalogue illisible.
+ * (quel que soit leur ordre dans la journée) et celles pas encore présentées au cycliste. Mêmes plafonds
+ * d'âge et de nombre que la carte. `undefined` : rien à annoncer, ou catalogue illisible.
  */
 export function incomingNews(published: unknown, known: readonly WhatsNewEntry[], announced: string | undefined, now: number): Incoming | undefined {
   if (!Array.isArray(published)) return undefined;

@@ -29,7 +29,9 @@ const activeProfile = () => active;
 const DEVICE_KEYS = ['viewport', 'screen', 'deviceScaleFactor', 'isMobile', 'hasTouch', 'defaultBrowserType'];
 
 /** Les options du contexte : celles du scénario, ou, avec un profil actif, celles de l'appareil (le reste, comme `userAgent`, est gardé). */
-function contextFor(options = {}) {
+function contextFor(asked = {}) {
+  // La langue du navigateur de test est fixée : en anglais (le défaut), l'application proposerait de changer de langue.
+  const options = { locale: 'fr-CA', ...asked };
   if (!active) return options;
   const { devices } = loadPlaywright();
   const kept = Object.fromEntries(Object.entries(options).filter(([k]) => !DEVICE_KEYS.includes(k)));

@@ -1,4 +1,4 @@
-import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
@@ -45,7 +45,7 @@ type Stored = string | { body: string; type: string };
 /** `net` : réponses du réseau qui diffèrent du cas normal (un script qui répond, la page pour « / »). */
 type NetworkAnswer = { body: string; type: string; ok?: boolean };
 
-function runWorker(precache: string[], version = 'v2', shellHtml?: string, net: Record<string, NetworkAnswer> = {}, installed = true) {
+function runWorker(precache: string[], version = 'v2', shellHtml?: string, net: Record<string, NetworkAnswer> = {}, installed = true, languages: Record<string, string[]> = {}, open_tabs: string[] = []) {
   const stores = new Map<string, Map<string, Stored>>();
   const network: string[] = [];
   const skipped: boolean[] = [];
@@ -66,6 +66,7 @@ function runWorker(precache: string[], version = 'v2', shellHtml?: string, net: 
     return {
       put: async (r: string | { url: string }, response: ReturnType<typeof reply>) =>
         void store.set(keyOf(r), { body: await response.text(), type: response.headers.get('content-type') ?? '' }),
+      delete: async (r: string | { url: string }) => store.delete(keyOf(r)),
       match: async (r: string | { url: string }) => {
         const stored = store.get(keyOf(r));
         return stored === undefined ? undefined : reply(keyOf(r), stored);
@@ -81,12 +82,17 @@ function runWorker(precache: string[], version = 'v2', shellHtml?: string, net: 
   const self = {
     location: { origin: 'https://app.test' },
     registration: { active: installed ? {} : null },
-    clients: { claim: async () => {}, matchAll: async () => [] },
+    clients: { claim: async () => {}, matchAll: async () => open_tabs.map((url) => ({ url })) },
     skipWaiting: () => void skipped.push(true),
     addEventListener: (type: string, fn: (e: unknown) => void) => (listeners[type] = fn),
   };
-  const fetch = async (r: { url: string }) => (network.push(keyOf(r)), answer(keyOf(r)));
-  new Function('self', 'caches', 'fetch', 'Request', serviceWorkerSource(version, precache))(self, caches, fetch, class { constructor(public url: string) {} });
+  const offline = { on: false };
+  const fetch = async (r: { url: string }) => {
+    if (offline.on) throw new TypeError('hors ligne');
+    network.push(keyOf(r));
+    return answer(keyOf(r));
+  };
+  new Function('self', 'caches', 'fetch', 'Request', serviceWorkerSource(version, precache, languages))(self, caches, fetch, class { constructor(public url: string) {} });
 
   async function lifecycle(type: 'install' | 'activate') {
     let done: Promise<unknown> = Promise.resolve();
@@ -96,14 +102,16 @@ function runWorker(precache: string[], version = 'v2', shellHtml?: string, net: 
   /** Réponse du service worker, ou `undefined` s'il laisse passer la requête au réseau. */
   async function request(url: string, init: { method?: string; mode?: string } = {}) {
     let answer: Promise<unknown> | undefined;
-    listeners.fetch!({ request: { url, method: init.method ?? 'GET', mode: init.mode ?? 'cors' }, respondWith: (p: Promise<unknown>) => (answer = p) });
+    let later: Promise<unknown> = Promise.resolve();
+    listeners.fetch!({ request: { url, method: init.method ?? 'GET', mode: init.mode ?? 'cors' }, respondWith: (p: Promise<unknown>) => (answer = p), waitUntil: (p: Promise<unknown>) => (later = p) });
     const response = (await answer) as { text?: () => Promise<string> } | undefined;
+    await later;
     return response && typeof response.text === 'function' ? response.text() : response;
   }
   function message(data: unknown) {
     listeners.message!({ data });
   }
-  return { stores, network, skipped, lifecycle, request, message };
+  return { stores, network, skipped, offline, lifecycle, request, message };
 }
 
 describe('sw.js', () => {
@@ -237,4 +245,88 @@ describe('sw.js : page cassée par un déploiement', () => {
     await w.lifecycle('install');
     expect(w.skipped).toEqual([]);
   });
+});
+
+describe('sw.js : les autres langues', () => {
+  const precache = ['/', '/assets/index.js'];
+  const languages = { en: ['/en/', '/assets/i18n-en.js'], de: ['/de/', '/assets/i18n-de.js'] };
+  const page = (lang: string) => ({ body: `<script src="/assets/i18n-${lang}.js"></script><script src="/assets/index.js"></script>`, type: 'text/html' });
+  const net = { '/': { body: '<script src="/assets/index.js"></script>', type: 'text/html' }, '/en/': page('en'), '/de/': page('de') };
+  const start = (tabs: string[] = []) => runWorker(precache, 'v2', undefined, net, true, languages, tabs);
+  const cached = (w: ReturnType<typeof start>) => [...w.stores.get('ma-moulinette-app-v2')!.keys()].sort();
+  const go = (w: ReturnType<typeof start>, path: string) => w.request(`https://app.test${path}`, { mode: 'navigate' });
+
+  it('en français, ne télécharge rien des autres langues', async () => {
+    const w = start(['https://app.test/']);
+    await w.lifecycle('install');
+    expect(cached(w)).toEqual(['/', '/assets/index.js']);
+  });
+
+  it('garde d’emblée la langue d’un onglet ouvert : hors ligne, elle s’ouvre', async () => {
+    const w = start(['https://app.test/en/#accueil']);
+    await w.lifecycle('install');
+    expect(cached(w)).toEqual(['/', '/assets/i18n-en.js', '/assets/index.js', '/en/']);
+    w.offline.on = true;
+    expect(await go(w, '/en/?a=1')).toBe(net['/en/'].body);
+  });
+
+  it('à la mise à jour, garde les langues de la version d’avant', async () => {
+    const w = start();
+    w.stores.set('ma-moulinette-app-v1', new Map([['/de/', 'ancienne']]));
+    await w.lifecycle('install');
+    expect(cached(w)).toContain('/de/');
+    expect(cached(w)).not.toContain('/en/');
+  });
+
+  it('une langue choisie en cours de route vient du réseau, puis reste disponible', async () => {
+    const w = start();
+    await w.lifecycle('install');
+    expect(await go(w, '/de/')).toBe(net['/de/'].body);
+    expect(cached(w)).toEqual(['/', '/assets/i18n-de.js', '/assets/index.js', '/de/']);
+    w.offline.on = true;
+    expect(await go(w, '/de/')).toBe(net['/de/'].body);
+  });
+
+  it('ne garde pas la page d’une autre version, qui demande des fichiers inconnus', async () => {
+    const w = runWorker(precache, 'v2', undefined, { ...net, '/en/': { body: '<script src="/assets/index-neuf.js"></script>', type: 'text/html' } }, true, languages);
+    await w.lifecycle('install');
+    await go(w, '/en/');
+    expect(cached(w)).toEqual(['/', '/assets/index.js']);
+  });
+
+  it('hors ligne sur une langue jamais gardée, ouvre l’application en français', async () => {
+    const w = start();
+    await w.lifecycle('install');
+    w.offline.on = true;
+    expect(await go(w, '/de/')).toBe(net['/'].body);
+  });
+
+  it('laisse au réseau les guides et pages légales traduits', async () => {
+    const w = start();
+    await w.lifecycle('install');
+    expect(await go(w, '/en/privacy')).toBeUndefined();
+    expect(await go(w, '/de/kompatible-smarttrainer.html')).toBeUndefined();
+  });
+});
+
+describe('precacheManifest : les autres langues', () => {
+  const pub = publicDir({ 'favicon.svg': '<svg/>', 'en/privacy.html': 'x' });
+  const bundle = { ...BUNDLE, 'en/index.html': '<html>en</html>', 'en/manifest.webmanifest': '{}', 'assets/i18n-en-1234abcd.js': 'window.__mmLang={}' };
+
+  it('les range à part du précache, page, dictionnaire et manifeste', () => {
+    const { urls, languages } = precacheManifest(bundle, pub);
+    expect(urls.filter((u) => /\/en\/|i18n/.test(u))).toEqual([]);
+    expect(languages).toEqual({ en: ['/assets/i18n-en-1234abcd.js', '/en/', '/en/manifest.webmanifest'] });
+  });
+
+  it('une traduction retouchée change la version', () => {
+    expect(precacheManifest({ ...bundle, 'en/index.html': '<html>2</html>' }, pub).version).not.toBe(precacheManifest(bundle, pub).version);
+  });
+});
+
+// Le scénario « demenagement » sert sw.js avec ses propres constantes : il en manque une, et le worker ne s'installe pas.
+it('le scénario « demenagement » déclare toutes les constantes que sw.js attend', () => {
+  const expected = /\/\* global (.+) \*\//.exec(readFileSync('tools/offline/sw.js', 'utf8'))![1]!.split(', ');
+  const scenario = readFileSync('tools/e2e/scenarios/demenagement.cjs', 'utf8');
+  expect(expected.filter((name) => !scenario.includes(`const ${name} = `))).toEqual([]);
 });

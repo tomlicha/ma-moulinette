@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 import type { WhatsNewEntry } from './entries';
 import { incomingNews } from './incoming';
 
@@ -39,5 +39,23 @@ describe('incomingNews', () => {
 
   it('oublie ce qui a plus de 60 jours', () => {
     expect(incomingNews([entry('2026-09-01-vieux')], [], undefined, NOW)).toBeUndefined();
+  });
+});
+
+describe('incomingNews dans une autre langue', () => {
+  afterEach(() => {
+    globalThis.__mmLang = undefined;
+  });
+
+  const published = [{ ...entry('2026-12-04-a', { title: 'Un titre', text: 'Un texte' }), i18n: { de: { title: 'Ein Titel', text: 'Ein Text' } } }];
+
+  it('montre la nouveauté dans la langue de la page', () => {
+    globalThis.__mmLang = { lang: 'de', dict: {} };
+    expect(incomingNews(published, [], undefined, NOW)?.shown[0]).toMatchObject({ title: 'Ein Titel', text: 'Ein Text' });
+  });
+
+  it('ne l’annonce pas quand elle n’est pas traduite dans cette langue', () => {
+    globalThis.__mmLang = { lang: 'es', dict: {} };
+    expect(incomingNews(published, [], undefined, NOW)).toBeUndefined();
   });
 });
