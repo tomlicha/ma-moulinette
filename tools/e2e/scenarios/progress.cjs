@@ -167,46 +167,55 @@ module.exports = async function progress({ browser, url }) {
       };
     }, label),
   );
-  /** L'état du vestiaire et de la découverte, avec ce qui dépasse de l'écran. */
+  /**
+   * L'état du vestiaire (« Ta tenue » sans le garage : `view` outfit ou choice), du mur des défis (`view` challenges) et de
+   * la découverte, avec ce qui dépasse de l'écran.
+   */
   const closet = new Steps((label) =>
     page.evaluate((label) => {
       const shown = (el) => !!el && el.getClientRects().length > 0 && getComputedStyle(el).visibility !== 'hidden';
       const outside = (root) =>
-        [...root.querySelectorAll('button, h2, h3, p, b, .cl-card, .cl-defi')]
+        [...root.querySelectorAll('button, h2, h3, p, b, .cl-card, .cl-defi, .gw-tile')]
           .filter(shown)
           .filter((el) => {
             const r = el.getBoundingClientRect();
-            const box = el.closest('.cl-card, .cl-defi, .cl, .dc').getBoundingClientRect();
+            const box = el.closest('.cl-card, .cl-defi, .cl, .dc, .garage-panel, .ws-stage').getBoundingClientRect();
             const out = (b) => r.left < b.left - 1.5 || r.top < b.top - 1.5 || r.right > b.right + 1.5 || r.bottom > b.bottom + 1.5;
             return out(box) || out({ left: 0, top: 0, right: innerWidth, bottom: innerHeight });
           })
           .map((el) => `${el.className || el.tagName} « ${el.textContent.trim().slice(0, 30)} »`)
           .join(' | ');
-      const screen = document.querySelector('dialog.closet-screen');
+      const dressing = document.querySelector('dialog.wardrobe-screen[open]');
+      const challenges = document.querySelector('dialog.closet-screen[open]');
       const found = document.querySelector('dialog.discovery-screen');
-      const c = (k) => screen?.querySelector(`[data-c="${k}"]`);
+      const q = (selector) => dressing?.querySelector(selector) ?? null;
+      const count = (selector) => dressing?.querySelectorAll(selector).length ?? 0;
+      const body = q('.gw-body');
       const wardrobe = JSON.parse(localStorage.getItem('mamoulinette.wardrobe') ?? '{"choices":{},"outfit":{}}');
       return {
         label,
-        open: screen?.open ?? false,
-        view: screen?.open ? screen.dataset.view : null,
-        slots: c('slots')?.children.length ?? 0,
-        pieces: screen?.open ? c('pieces').children.length : 0,
-        origin: screen?.open ? (screen.querySelector('[data-piece="origine"]')?.textContent ?? '') : '',
-        toChoose: screen?.open && shown(c('choose')) ? c('choose').textContent : '',
-        offers: screen?.open ? [...c('offers').children].filter(shown).length : 0,
-        cards: screen?.open ? [...screen.querySelectorAll('.cl-defi')].filter(shown).length : 0,
-        done: screen?.open ? screen.querySelectorAll('.cl-defi.cl-done').length : 0,
-        detail: screen?.open && shown(c('detail')) ? c('detail').textContent : '',
-        outside: screen?.open ? outside(screen) : '',
+        open: !!(dressing || challenges),
+        view: dressing ? body.dataset.mode : challenges ? 'challenges' : null,
+        slots: count('.gw-slot'),
+        pieces: count('.gw-piece'),
+        origin: q('[data-piece="origine"]')?.textContent ?? '',
+        toChoose: shown(q('[data-c="choose"]')) ? q('[data-c="choose"]').textContent : '',
+        offers: count('.gw-offer'),
+        cards: challenges ? [...challenges.querySelectorAll('.cl-defi')].filter(shown).length : 0,
+        done: challenges ? challenges.querySelectorAll('.cl-defi.cl-done').length : 0,
+        detail: shown(challenges?.querySelector('[data-c="detail"]')) ? challenges.querySelector('[data-c="detail"]').textContent : '',
+        outside: dressing
+          ? [outside(dressing), body.scrollHeight > body.clientHeight + 1 ? 'panneau qui déborde' : ''].filter(Boolean).join(' | ')
+          : challenges
+            ? outside(challenges)
+            : '',
         choices: Object.keys(wardrobe.choices).length,
         worn: Object.values(wardrobe.outfit).join(','),
         runWorn: Object.values(wardrobe.runOutfit ?? {}).join(','),
         figure: wardrobe.figure ?? 'm',
-        figurePressed: screen?.open ? (screen.querySelector('.cl-figure [aria-pressed="true"]')?.dataset.figure ?? '') : '',
-        figureShown: screen?.open ? shown(c('figure')) : false,
-        slotTitle: screen?.open ? c('slotTitle').textContent : '',
-        turn: screen?.open ? (c('stage').dataset.turn ?? '0') : '',
+        figurePressed: q('.gw-switch[aria-label="Personnage"] [aria-pressed="true"]')?.dataset.key ?? '',
+        slotTitle: q('.gw-slot-head b')?.textContent ?? '',
+        turn: dressing ? (q('.ws-stage').dataset.turn ?? '0') : '',
         discovery: found?.open ? found.querySelector('[data-d="title"]').textContent : '',
         discoveryOutside: found?.open ? outside(found) : '',
       };
@@ -330,7 +339,7 @@ module.exports = async function progress({ browser, url }) {
           trying: b.querySelector('.gw-offer[aria-pressed="true"]')?.dataset.piece ?? '',
           fits: r.left >= -1 && r.right <= innerWidth + 1 && r.top >= -1 && r.bottom <= innerHeight + 1 && b.scrollHeight <= b.clientHeight + 1,
           progress: !!document.querySelector('dialog.progress-screen[open]'),
-          closetOpen: !!document.querySelector('dialog.closet-screen[open]'),
+          closetOpen: !!document.querySelector('dialog.closet-screen[open], dialog.wardrobe-screen[open]'),
           choices: Object.keys(w.choices).length,
           worn: Object.values(w.outfit).join(','),
         };
@@ -397,20 +406,27 @@ module.exports = async function progress({ browser, url }) {
     await page.waitForSelector('dialog.progress-screen[open]', { timeout: FROZEN_MS });
     await sleep(300);
   }
-  // L'ancien écran du vestiaire : un choix attend (s'il n'a pas été pris au garage), la pièce prise est portée et gardée.
-  await press('dialog.progress-screen [data-p="outfit"]');
-  await page.waitForSelector('dialog.closet-screen[open]', { timeout: FROZEN_MS });
-  await sleep(1500);
-  await closet.mark('vestiaire', { open: true, view: 'outfit', slots: 17, pieces: inGarage ? 3 : 2, toChoose: inGarage ? '' : /à choisir/, outside: '' });
+  // « Ta tenue » sans le garage : le même panneau sur son écran. Un choix attend (s'il n'a pas été pris au garage), la pièce
+  // prise est portée et gardée.
+  const wr = (selector) => press(`dialog.wardrobe-screen ${selector}`);
+  const openOutfit = async () => {
+    await press('dialog.progress-screen [data-p="outfit"]');
+    await page.waitForSelector('dialog.wardrobe-screen[open]', { timeout: FROZEN_MS });
+    await sleep(800);
+  };
+  const closeOutfit = () => wr('[data-w="close"]');
+  await openOutfit();
+  await sleep(700);
+  await closet.mark('vestiaire', { open: true, view: 'outfit', slots: 7, pieces: inGarage ? 3 : 2, toChoose: inGarage ? '' : /à choisir/, outside: '' });
   await capture('vestiaire');
   // Le coureur tourne : aux flèches à l'écran, au clavier, et en glissant le pointeur enfoncé (le doigt réel se vérifie sur l'appareil).
-  await press('dialog.closet-screen [data-c="turnRight"]');
+  await wr('[data-w="turnRight"]');
   await closet.mark('flèche à droite', { turn: '45', outside: '' });
-  await press('dialog.closet-screen [data-c="turnLeft"]');
+  await wr('[data-w="turnLeft"]');
   await page.keyboard.press('ArrowLeft');
   await closet.mark('flèche à gauche puis clavier', { turn: '315' });
   // Le coureur se redessine à chaque quart de tour : sans GPU, la page peut rester figée plus que les 5 s du délai ordinaire.
-  const mirror = await page.locator('dialog.closet-screen [data-c="stage"]').boundingBox({ timeout: FROZEN_MS });
+  const mirror = await page.locator('dialog.wardrobe-screen .ws-stage').boundingBox({ timeout: FROZEN_MS });
   const at = { x: mirror.x + mirror.width / 2, y: mirror.y + mirror.height / 3 };
   await page.mouse.move(at.x, at.y);
   await page.mouse.down();
@@ -421,94 +437,107 @@ module.exports = async function progress({ browser, url }) {
   await closet.mark('glissé de 135 px, relâché', { turn: '90' });
   await capture('vestiaire-tourne');
   if (!inGarage) {
-    await press('dialog.closet-screen [data-c="choose"]');
+    await wr('[data-c="choose"]');
     await sleep(300);
     await closet.mark('choisir sa pièce', { view: 'choice', offers: 3, outside: '' });
     await capture('choix');
-    await press('dialog.closet-screen .cl-offer button');
+    await wr('.gw-offer');
+    await wr('[data-c="take"]');
     await sleep(500);
     await closet.mark('pièce prise', { choices: 1, worn: 'jersey-corail' });
+    await wr('[data-c="later"]'); // s'il reste un niveau à choisir
+    await sleep(300);
   }
-  await press('dialog.closet-screen [data-c="tabOutfit"]');
-  await sleep(300);
   await closet.mark('de retour à la tenue', { view: 'outfit', pieces: (n) => n >= 2, outside: '' });
-  await press('dialog.closet-screen [data-piece="origine"]');
+  await wr('[data-piece="origine"]');
   await closet.mark('tenue d’origine', { worn: '' });
-  await press('dialog.closet-screen [data-piece="jersey-corail"]');
+  await wr('[data-piece="jersey-corail"]');
   await closet.mark('maillot remis', { worn: 'jersey-corail' });
   // Les gants : mains nues au départ, une paire grise donnée à tous ; revenir à l'origine remet les mains nues.
-  await press('dialog.closet-screen [data-slot="glove"]');
+  await wr('.gw-slot[data-slot="glove"]');
   await sleep(300);
   await closet.mark('emplacement des gants', { view: 'outfit', pieces: 2, origin: /Mains nues/, outside: '' });
   await capture('gants');
-  await press('dialog.closet-screen [data-piece="gants-gris"]');
+  await wr('[data-piece="gants-gris"]');
   await closet.mark('gants gris portés', { worn: /gants-gris/ });
-  await press('dialog.closet-screen [data-piece="origine"]');
+  await wr('[data-piece="origine"]');
   await closet.mark('mains nues', { worn: 'jersey-corail' });
   // Les lunettes : le grand écran à l'origine, « Sans lunettes » donné à tous ; revenir à l'origine remet le grand écran.
-  await press('dialog.closet-screen [data-slot="glasses"]');
+  await wr('.gw-slot[data-slot="glasses"]');
   await sleep(300);
   await closet.mark('emplacement des lunettes', { view: 'outfit', slotTitle: 'Lunettes', pieces: 2, origin: /Grand écran/, outside: '' });
   await capture('lunettes');
-  await press('dialog.closet-screen [data-piece="sans-lunettes"]');
+  await wr('[data-piece="sans-lunettes"]');
   await closet.mark('sans lunettes', { worn: /sans-lunettes/, outside: '' });
-  await press('dialog.closet-screen [data-piece="origine"]');
+  await wr('[data-piece="origine"]');
   await closet.mark('grand écran remis', { worn: 'jersey-corail', outside: '' });
   // Les verres sont le second volet des lunettes, pas un emplacement à part.
-  await press('dialog.closet-screen [data-part="lens"]');
+  await wr('.gw-slot-head button[data-key="lens"]');
   await closet.mark('volet des verres', { slotTitle: 'Lunettes', origin: /Origine/, outside: '' });
-  await press('dialog.closet-screen [data-slot="jersey"]');
+  await wr('.gw-slot[data-slot="jersey"]');
 
   // Le personnage : Homme par défaut ; « Femme » le change, gardé dans le vestiaire, même tenue ; l'écran tient toujours.
-  await closet.mark('personnage d’origine', { figure: 'm', figurePressed: 'm', figureShown: true, outside: '' });
-  await press('dialog.closet-screen .cl-figure [data-figure="f"]');
+  await closet.mark('personnage d’origine', { figure: 'm', figurePressed: 'm', outside: '' });
+  await wr('.gw-switch[aria-label="Personnage"] button[data-key="f"]');
   await sleep(1500); // le modèle féminin se charge
   await closet.mark('personnage féminin', { figure: 'f', figurePressed: 'f', worn: 'jersey-corail', outside: '' });
   await capture('vestiaire-femme');
-  await press('dialog.closet-screen [data-c="tabChallenges"]');
-  await closet.mark('pas de choix du personnage sur les défis', { view: 'challenges', figureShown: false });
+  // Les défis ont leur écran ; leur « Ta tenue » ramène au vestiaire.
+  await closeOutfit();
+  await press('dialog.progress-screen [data-p="challenges"]');
+  await sleep(300);
+  await closet.mark('écran des défis', { view: 'challenges', cards: 22, outside: '' });
   await press('dialog.closet-screen [data-c="tabOutfit"]');
+  await sleep(500);
   await closet.mark('toujours féminin au retour', { view: 'outfit', figure: 'f', figurePressed: 'f' });
 
   // La course à pied : le garage change de sport, le vestiaire montre six emplacements et une tenue à part de celle du vélo.
   const pickSport = (sport) => page.evaluate((sport) => document.querySelector(`#garage-sport [data-sport="${sport}"]`)?.click(), sport);
-  const openOutfit = async () => {
-    await press('dialog.progress-screen [data-p="outfit"]');
-    await page.waitForSelector('dialog.closet-screen[open]', { timeout: FROZEN_MS });
-    await sleep(800);
-  };
-  await press('dialog.closet-screen [data-c="back"]');
+  await closeOutfit();
   await closet.mark('retour avant la course', { open: false });
+  // Fermé puis rouvert aussitôt : l'évènement « close » de la fermeture, en retard, ne referme pas l'écran rouvert.
+  await openOutfit();
+  await page.evaluate(() => {
+    document.querySelector('dialog.wardrobe-screen [data-w="close"]').click();
+    document.querySelector('dialog.progress-screen [data-p="outfit"]').click();
+  });
+  await sleep(1000);
+  await closet.mark('rouvert aussitôt', { open: true, view: 'outfit', outside: '' });
+  await closeOutfit();
   await pickSport('run');
   await openOutfit();
   await closet.mark('tenue de course', { open: true, view: 'outfit', slots: 6, slotTitle: 'Maillot', worn: 'jersey-corail', runWorn: '', figurePressed: 'f', outside: '' });
   await capture('tenue-course');
-  await press('dialog.closet-screen [data-slot="helmet"]');
+  await wr('.gw-slot[data-slot="helmet"]');
   await closet.mark('casquette', { slotTitle: 'Casquette', outside: '' });
-  await press('dialog.closet-screen [data-slot="jersey"]');
-  await press('dialog.closet-screen [data-piece="jersey-corail"]');
+  await wr('.gw-slot[data-slot="jersey"]');
+  await wr('[data-piece="jersey-corail"]');
   await closet.mark('maillot de course porté', { runWorn: 'jersey-corail', worn: 'jersey-corail' });
-  await press('dialog.closet-screen [data-piece="origine"]');
+  await wr('[data-piece="origine"]');
   await closet.mark('maillot de course retiré, celui du vélo reste', { runWorn: '', worn: 'jersey-corail' });
-  await press('dialog.closet-screen [data-piece="jersey-corail"]');
-  await press('dialog.closet-screen [data-c="back"]');
+  await wr('[data-piece="jersey-corail"]');
+  await closeOutfit();
   await closet.mark('retour avant le vélo', { open: false });
   await pickSport('bike');
   await openOutfit();
-  await closet.mark('tenue du vélo retrouvée', { open: true, view: 'outfit', slots: 17, slotTitle: 'Maillot', worn: 'jersey-corail', runWorn: 'jersey-corail', outside: '' });
+  await closet.mark('tenue du vélo retrouvée', { open: true, view: 'outfit', slots: 7, slotTitle: 'Maillot', worn: 'jersey-corail', runWorn: 'jersey-corail', outside: '' });
   // Le modèle de casque : les chronos tiennent en une case, qui s'ouvre puis se referme.
-  await press('dialog.closet-screen [data-slot="helmet"]');
-  await press('dialog.closet-screen [data-part="helmetmodel"]');
+  await wr('.gw-slot[data-slot="helmet"]');
+  await wr('.gw-slot-head button[data-key="helmetmodel"]');
   await closet.mark('modèles de casque', { pieces: 5, outside: '' });
-  await press('dialog.closet-screen [data-piece="groupe-chrono"]');
+  await wr('[data-piece="groupe-chrono"]');
   await closet.mark('les casques de chrono', { pieces: 4, outside: '' });
   await capture('casques-chrono');
-  await press('dialog.closet-screen [data-piece="groupe-retour"]');
+  await wr('[data-piece="groupe-retour"]');
   await closet.mark('retour aux modèles', { pieces: 5, outside: '' });
-  await press('dialog.closet-screen [data-slot="jersey"]');
+  // Le second sous-menu : le vélo et ses dix emplacements.
+  await wr('.gw-switch[aria-label="Partie"] button[data-key="bike"]');
+  await sleep(300);
+  await closet.mark('sous-menu du vélo', { slots: 10, outside: '' });
+  await closeOutfit();
 
   // Le mur des défis : tous cachés, aucun défi réussi par ces sorties.
-  await press('dialog.closet-screen [data-c="tabChallenges"]');
+  await press('dialog.progress-screen [data-p="challenges"]');
   await sleep(300);
   const wall = await closet.mark('mur des défis', { view: 'challenges', cards: 22, done: 0, outside: '' });
   await press('dialog.closet-screen [data-defi="everest"]');

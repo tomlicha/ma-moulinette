@@ -13,7 +13,7 @@ export interface WardrobePanel {
   title: string;
   level: string;
   /** Les gouttes qu'il reste à dépenser. */
-  balance: string;
+  balance: number;
   figures: { figure: Figure; label: string; pressed: boolean }[];
   sports: { sport: WardrobeSport; label: string; pressed: boolean }[];
   /** À vélo, deux sous-menus : la tenue et le vélo ; `first`, l'emplacement que montre chacun en s'ouvrant. */
@@ -81,7 +81,7 @@ export function wardrobePanel(s: DressState): WardrobePanel {
   return {
     title: choosing ? tr('Niveau {level}', { level: c.pending!.level }) : tr('Ta tenue'),
     level: tr('Niveau {level}', { level: c.level.level }),
-    balance: dropsLabel(c.balance),
+    balance: c.balance,
     figures: figureChoices(c.figure),
     sports: SPORTS.map(([sport, label]) => ({ sport, label, pressed: sport === c.sport })),
     ...(grouped
