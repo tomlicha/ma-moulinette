@@ -1,10 +1,10 @@
 import { tr } from '../../shared/i18n/tr';
 import type { DressState } from '../../app/dressing-state';
-import { CLOSET_PER_PAGE, pageCount, slotPieces } from '../../domain/progress/wardrobe/closet-content';
+import { CLOSET_PER_PAGE, pageCount, slotCells, slotPieces } from '../../domain/progress/wardrobe/closet-content';
 import { BIKE_PARTS, pieceById, RECORD_CHOICE, recordCard, slotsOf, type Paints, type Slot, type WardrobeSport } from '../../domain/progress/wardrobe/pieces';
 import type { Figure } from '../../shared/figure';
 import { figureChoices } from '../shared/figure-choices';
-import { buyButton, type BuyButton, choicesLabel, menuSlotOf, menuSlots, originLabel, shownSlot, slotLabel, subSlots } from '../progress/closet-model';
+import { backLabel, buyButton, type BuyButton, choicesLabel, groupFace, groupLabel, menuSlotOf, menuSlots, originLabel, shownSlot, slotLabel, subSlots } from '../progress/closet-model';
 import { tileArt } from '../progress/piece-tile-art';
 import { dropsLabel } from '../progress/progress-text';
 import { outfitWith, paintsOf, withRecordJersey } from '../../domain/progress/wardrobe/wardrobe';
@@ -30,7 +30,7 @@ export interface WardrobePanel {
   parts?: { slot: Slot; label: string; pressed: boolean }[];
   slotTitle: string;
   /** `badge` : « Porté » ou « Défi », dans la langue de la page ; `price` : une pièce à vendre ; `trying` : celle qu'il porte à l'essai. */
-  pieces: { id: string | undefined; name: string; art: string; paints: Paints; worn: boolean; badge?: string; price?: string; trying?: boolean }[];
+  pieces: { id: string | undefined; name: string; art: string; paints: Paints; worn: boolean; badge?: string; price?: string; trying?: boolean; group?: 'open' | 'back' }[];
   /** Le bouton d'achat de la pièce essayée. */
   buy?: BuyButton;
   pager: { page: number; pages: number };
@@ -53,7 +53,7 @@ const SPORTS: readonly [WardrobeSport, string][] = [
 export function wardrobePanel(s: DressState): WardrobePanel {
   const c = s.content;
   const slot = shownSlot(slotsOf(c.sport).includes(s.slot) ? s.slot : 'jersey', c.outfit);
-  const pages = pageCount(c.owned, slot, c.record, c.shop);
+  const pages = pageCount(c.owned, slot, c.record, c.shop, s.group);
   const tried = s.mode === 'outfit' ? c.shop.find((x) => x.id === s.trying && x.slot === slot) : undefined;
   const page = Math.max(0, Math.min(s.page, pages - 1));
   // Le maillot d'un record choisi et détenu : c'est lui qu'on porte.
@@ -97,9 +97,16 @@ export function wardrobePanel(s: DressState): WardrobePanel {
     count: slotPieces(c.owned, slot, c.record, c.shop).length - 1,
     ...(parts.length ? { parts } : {}),
     slotTitle: slotLabel(menu, c.sport),
-    pieces: slotPieces(c.owned, slot, c.record, c.shop)
+    pieces: slotCells(c.owned, slot, s.group, c.record, c.shop)
       .slice(page * CLOSET_PER_PAGE, (page + 1) * CLOSET_PER_PAGE)
-      .map((p) => {
+      .map((cell) => {
+        if (cell.kind === 'back') return { id: undefined, name: backLabel(), art: '', paints: around, worn: false, group: 'back' as const };
+        if (cell.kind === 'group') {
+          const face = groupFace(cell.members, worn);
+          const on = face.id === worn;
+          return { id: undefined, name: groupLabel(), art: tileArt(slot, face, around), paints: dressed(slot, face.id), worn: on, ...(on ? { badge: tr('Porté') } : {}), group: 'open' as const };
+        }
+        const p = cell.piece;
         const on = worn === p?.id;
         const badge = on ? tr('Porté') : p?.from === 'challenge' ? tr('Défi') : undefined;
         const forSale = p && c.shop.includes(p) ? p : undefined;
