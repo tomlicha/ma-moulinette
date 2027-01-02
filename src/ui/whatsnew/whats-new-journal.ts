@@ -1,4 +1,4 @@
-import { locale } from '../../shared/i18n/tr';
+import { locale, tr } from '../../shared/i18n/tr';
 import './whatsnew.css';
 import type { WhatsNewEntry } from '../../domain/whatsnew/entries';
 import { ART, ICON_CLOSE } from './whats-new-art';
@@ -26,9 +26,9 @@ export interface JournalActions {
 }
 
 const FILTERS: { id: Filter; label: string }[] = [
-  { id: 'all', label: 'Tout' },
-  { id: 'new', label: 'Nouveau' },
-  { id: 'improved', label: 'Amélioré' },
+  { id: 'all', label: tr('Tout') },
+  { id: 'new', label: tr('Nouveau') },
+  { id: 'improved', label: tr('Amélioré') },
 ];
 
 // Gabarit statique : aucune donnée n'y est écrite, le contenu passe par textContent.
@@ -36,11 +36,11 @@ const TEMPLATE = `
 <aside class="wnj-panel">
   <header class="wnj-head">
     <div class="wnj-titles">
-      <h2 id="wnj-title" class="wnj-title">Nouveautés</h2>
+      <h2 id="wnj-title" class="wnj-title">${tr('Nouveautés')}</h2>
       <p class="wnj-sub" data-w="sub"></p>
     </div>
-    <div class="wnj-filters" role="group" aria-label="Filtrer par type" data-w="filters"></div>
-    <button class="wnj-close" type="button" data-w="close" aria-label="Fermer">${ICON_CLOSE}</button>
+    <div class="wnj-filters" role="group" aria-label="${tr('Filtrer par type')}" data-w="filters"></div>
+    <button class="wnj-close" type="button" data-w="close" aria-label="${tr('Fermer')}">${ICON_CLOSE}</button>
   </header>
   <div class="wnj-scroll" data-w="scroll"></div>
 </aside>`;
@@ -76,7 +76,7 @@ export function setupWhatsNewJournal(dialog: HTMLDialogElement, actions: Journal
       kind.append(dot);
     }
     kind.append(KIND_LABEL[e.kind]);
-    if (unread) kind.append(el('span', 'wnj-sr', ', non lu'));
+    if (unread) kind.append(el('span', 'wnj-sr', tr(', non lu')));
     body.append(kind, el('h3', 'wnj-name', e.title), el('p', 'wnj-text', e.text));
     if (e.target) {
       const b = el('button', 'wnj-try');
@@ -104,7 +104,7 @@ export function setupWhatsNewJournal(dialog: HTMLDialogElement, actions: Journal
     const head = el('div', 'wnj-sec-head');
     head.append(el('h3', `wnj-kicker${unread ? ' wnj-kicker-new' : ''}`, title));
     if (withAction) {
-      const b = el('button', 'wnj-markall', 'Tout marquer comme vu');
+      const b = el('button', 'wnj-markall', tr('Tout marquer comme vu'));
       b.type = 'button';
       b.addEventListener('click', () => {
         actions.onMarkAllRead();
@@ -123,8 +123,10 @@ export function setupWhatsNewJournal(dialog: HTMLDialogElement, actions: Journal
     const since = actions.visitedAt();
     w('sub').textContent =
       unreadTotal > 0
-        ? `${countLabel(unreadTotal)} depuis ta dernière visite${since ? `, le ${new Date(since).toLocaleDateString(locale(), { day: 'numeric', month: 'long' })}` : ''}.`
-        : 'Tu as tout lu.';
+        ? since
+          ? tr('{count} depuis ta dernière visite, le {date}.', { count: countLabel(unreadTotal), date: new Date(since).toLocaleDateString(locale(), { day: 'numeric', month: 'long' }) })
+          : tr('{count} depuis ta dernière visite.', { count: countLabel(unreadTotal) })
+        : tr('Tu as tout lu.');
 
     w('filters').replaceChildren(
       ...FILTERS.map((f) => {
@@ -140,9 +142,9 @@ export function setupWhatsNewJournal(dialog: HTMLDialogElement, actions: Journal
     );
 
     const parts: HTMLElement[] = [];
-    if (unread.length) parts.push(section('Depuis ta dernière visite', unread, true, unreadTotal > 0));
-    if (seen.length) parts.push(section('Déjà vu', seen, false, false));
-    if (!parts.length) parts.push(el('p', 'wnj-empty', 'Rien dans cette catégorie.'));
+    if (unread.length) parts.push(section(tr('Depuis ta dernière visite'), unread, true, unreadTotal > 0));
+    if (seen.length) parts.push(section(tr('Déjà vu'), seen, false, false));
+    if (!parts.length) parts.push(el('p', 'wnj-empty', tr('Rien dans cette catégorie.')));
     w('scroll').replaceChildren(...parts);
   }
 

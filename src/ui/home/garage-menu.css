@@ -13,6 +13,9 @@
 /* Le nombre ou le point, à l'épaule de l'icône. */
 .garage-menu i { position: absolute; top: 4px; left: 50%; margin-left: 6px; box-sizing: border-box; min-width: 18px; height: 18px; padding: 0 4px; border-radius: 9px; background: var(--accent); color: #fff; font: 700 12px/18px Barlow, system-ui, sans-serif; text-align: center; }
 .garage-menu i:empty { display: none; }
+/* « Amis » : vert quand on est relié à la salle, gris hors ligne. */
+.garage-menu [data-tone='online'] i { background: #2B8A3E; }
+.garage-menu [data-tone='offline'] i { background: #8B8478; }
 .garage-menu [data-menu='me'] i { background: #F2B01E; color: #14171A; }
 .garage-menu [data-dot] i:empty { display: block; top: 6px; min-width: 0; width: 12px; height: 12px; padding: 0; border: 2px solid #fff; }
 /* Un panneau ouvert, ou le départ : le menu s'efface. */

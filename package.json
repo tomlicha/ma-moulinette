@@ -2,6 +2,9 @@
   "name": "ma-moulinette",
   "private": true,
   "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && node tools/bake/run.mjs && vite build && node tools/ci/wrangler-redirect.mjs",
@@ -10,6 +13,8 @@
     "lint": "eslint .",
     "deploy:app": "npm run build && npx wrangler deploy -c wrangler.app.toml",
     "test": "vitest run",
+    "coverage": "vitest run src/ worker/ --coverage",
+    "test:rest": "vitest run --exclude 'src/**' --exclude 'worker/**'",
     "assets": "node --import ./tools/ts-resolve.mjs tools/assets/build.ts",
     "map": "node tools/map/build.mjs",
     "logs:serve": "node tools/log-server.ts",
@@ -31,6 +36,7 @@
     "@gltf-transform/functions": "^4.5.1",
     "@types/three": "^0.186.0",
     "@types/web-bluetooth": "^0.0.21",
+    "@vitest/coverage-v8": "^5.0.5",
     "eslint": "^10.15.0",
     "typescript": "^5.9.0",
     "typescript-eslint": "^8.73.0",

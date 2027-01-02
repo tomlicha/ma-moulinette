@@ -437,7 +437,7 @@ export function setupRecap(dialog: HTMLDialogElement, actions: RecapActions) {
     line.setAttribute('class', 'rc-ftp');
     svg.append(line);
     svg.setAttribute('aria-label', tr('Vitesse au fil de la course, par zone d’allure'));
-    set('legend', `Vitesse en couleur de zone d’allure · pointillé : seuil ${formatPace(s.thresholdPaceSPerKm)} /km`);
+    set('legend', tr('Vitesse en couleur de zone d’allure · pointillé : seuil {pace} /km', { pace: formatPace(s.thresholdPaceSPerKm) }));
   }
 
   /** Libellés et unités des chiffres selon le sport. */

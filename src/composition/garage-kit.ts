@@ -156,10 +156,6 @@ export function composeGarageKit(w: Wiring, style: HomeStyle): OpenSlot {
     : undefined;
   const visitors = new GarageVisitorsView($('garage-visitors'), home.querySelector<HTMLElement>('.home-top')!, {
     open: (slot, from) => openDoor(false, from, { friend: slot }),
-    online: () => {
-      // Pendant un départ, un panneau par-dessus cacherait « Annuler ».
-      if (w.departure.phase === 'idle') onlineChip.click();
-    },
     sign: (s, from) => {
       openDoor(true, from, { ride: s.id }); // l'enseigne annonce un rendez-vous : droit à lui
       // Salle ouverte : la toucher entre ; un refus se lit dans la barre qui vient de s'ouvrir.
@@ -218,7 +214,7 @@ export function composeGarageKit(w: Wiring, style: HomeStyle): OpenSlot {
   function labelDoor(): void {
     const soon = w.calendar.today();
     spots.setDot('door', soon);
-    spots.setLabel('door', tr('La porte du garage : {what}', { what: soon ? tr('un rendez-vous aujourd’hui') : tr('rouler avec d’autres') }));
+    spots.setLabel('door', tr('La porte du garage : {what}', { what: soon ? tr('un rendez-vous aujourd’hui') : tr('les sorties') }));
     showMenu();
   }
   let doorOpener: HTMLElement | undefined;
@@ -312,6 +308,13 @@ export function composeGarageKit(w: Wiring, style: HomeStyle): OpenSlot {
   const menu = new GarageMenuView($('garage-menu'), $('garage-settings'), {
     entry: (entry, from) => {
       if (!active() || w.departure.phase !== 'idle') return;
+      if (entry === 'friends') {
+        // La liste, sans détour par le mur. Safari ne donne pas le focus au bouton touché : il ne lui reviendrait pas.
+        door?.close();
+        panels.close();
+        from.focus({ preventScroll: true });
+        return onlineChip.click();
+      }
       if (entry !== 'settings') return pick(MENU_SPOTS[entry], from);
       door?.close();
       panels.show('settings', from);
@@ -324,11 +327,13 @@ export function composeGarageKit(w: Wiring, style: HomeStyle): OpenSlot {
     },
   });
   /** Les signes du menu, et mon niveau en tête de ma fiche (il ouvre la progression). */
+  function othersOnline(): number | undefined {
+    return w.world.status === 'online' ? Math.max(0, w.world.population - 1) : undefined;
+  }
   function showMenu(): void {
     const mine = w.closet?.content();
     menu.render({
-      riding: doorState?.friends.filter((f) => f.riding).length ?? 0,
-      rendezvous: w.calendar.today(),
+      online: othersOnline(),
       piece: !!mine?.pending,
       level: mine?.level.level,
       news: spots.button('envelope').hasAttribute('data-dot'),
@@ -338,6 +343,11 @@ export function composeGarageKit(w: Wiring, style: HomeStyle): OpenSlot {
     levelRow.querySelector('b')!.textContent = tr('Niveau {level}', { level: mine.level.level });
     levelRow.querySelector('small')!.textContent = toNext(mine.level);
   }
+  // La salle ne prévient pas de tout (une coupure) : on la relit chaque seconde, sans rien réécrire tant qu'elle ne change pas.
+  let seen = othersOnline();
+  setInterval(() => {
+    if (seen !== (seen = othersOnline())) showMenu();
+  }, 1000);
   levelRow.addEventListener('click', () => {
     sheet.close();
     $('home-rider-open').click();

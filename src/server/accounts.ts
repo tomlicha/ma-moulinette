@@ -6,6 +6,8 @@
  * le coureur le valide ou le change. Les conditions de l'API Strava interdisent de montrer à un autre utilisateur les
  * données d'un athlète ; on ne montre donc ni photo ni activité Strava.
  */
+import { homePath } from './home';
+import { tr } from '../shared/i18n/tr';
 import type { User } from '../shared/protocol/user';
 import { authorizeUrl, exchangeCode, StravaError, type ClientConfig, type Fetch, type Tokens } from '../infra/export/strava/api';
 import { hasCsrfHeader } from '../shared/protocol/csrf';
@@ -155,7 +157,7 @@ const json = (body: unknown, status = 200, headers: Record<string, string> = {})
 const page = (message: string, status: number) =>
   new Response(
     `<!doctype html><meta charset="utf-8"><title>Ma Moulinette</title><body style="font:16px system-ui;padding:2rem">` +
-      `<p>${message}</p><p><a href="/">Revenir à l’application</a></p>`,
+      `<p>${message}</p><p><a href="${homePath()}">${tr('Revenir à l’application')}</a></p>`,
     { status, headers: { 'content-type': 'text/html; charset=utf-8' } },
   );
 
@@ -278,7 +280,7 @@ export function createAccounts(opts: AccountOptions) {
   }
 
   async function callback(req: Request, url: URL): Promise<Response> {
-    if (!cfg) return page('La connexion Strava n’est pas configurée.', 503);
+    if (!cfg) return page(tr('La connexion Strava n’est pas configurée.'), 503);
     const [expected = '', flag] = (readCookie(req, OAUTH_COOKIE) ?? '').split('.');
     const popup = flag === 'p';
     const native = flag === 'n';
@@ -287,9 +289,7 @@ export function createAccounts(opts: AccountOptions) {
     if (!expected || !safeEqual(state, expected)) {
       // Cas typique sur Android : l'app Strava a rendu la main à un autre navigateur que celui de Ma Moulinette.
       return page(
-        'Connexion non terminée : cette page ne retrouve pas ta demande (expirée, ou ouverte dans un autre navigateur que ' +
-          'celui de Ma Moulinette). Reviens dans Ma Moulinette et touche de nouveau « Connect with Strava » : la connexion ' +
-          'passera cette fois par la page web de Strava.',
+        tr('Connexion non terminée : cette page ne retrouve pas ta demande (expirée, ou ouverte dans un autre navigateur que celui de Ma Moulinette). Reviens dans Ma Moulinette et touche de nouveau « Connect with Strava » : la connexion passera cette fois par la page web de Strava.'),
         400,
       );
     }
@@ -302,11 +302,11 @@ export function createAccounts(opts: AccountOptions) {
     } catch (e) {
       // Strava refuse l'échange quand l'application a atteint son nombre d'athlètes autorisés.
       if (e instanceof StravaError && e.status === 403) {
-        return page('Toutes les places sont prises pour l’instant : l’application Strava a atteint son nombre de coureurs autorisés.', 403);
+        return page(tr('Toutes les places sont prises pour l’instant : l’application Strava a atteint son nombre de coureurs autorisés.'), 403);
       }
-      return page(`Connexion Strava impossible : ${e instanceof Error ? e.message : e}`, 502);
+      return page(tr('Connexion Strava impossible : {e}', { e: String(e instanceof Error ? e.message : e) }), 502);
     }
-    if (!tokens.athleteId) return page('Strava n’a pas donné d’identifiant d’athlète.', 502);
+    if (!tokens.athleteId) return page(tr('Strava n’a pas donné d’identifiant d’athlète.'), 502);
 
     const user =
       (await store.userByIdentity('strava', tokens.athleteId)) ??
@@ -320,10 +320,10 @@ export function createAccounts(opts: AccountOptions) {
       return redirect(`${NATIVE_RETURN}?ticket=${ticket}`, [clear]);
     }
     const session = await openSession(user.id);
-    if (!popup) return redirect('/', [clear, session]);
+    if (!popup) return redirect(homePath(), [clear, session]);
     const res = new Response(
       `<!doctype html><meta charset="utf-8"><title>Strava</title><body style="font:16px system-ui;padding:2rem">` +
-        `<p>Strava est connecté. Cette fenêtre va se fermer.</p>` +
+        `<p>${tr('Strava est connecté. Cette fenêtre va se fermer.')}</p>` +
         `<script>window.opener&&window.opener.postMessage('strava-connected',location.origin);setTimeout(()=>window.close(),800)</script>`,
       { headers: { 'content-type': 'text/html; charset=utf-8' } },
     );
@@ -347,7 +347,7 @@ export function createAccounts(opts: AccountOptions) {
     }
 
     if (route === 'login' && req.method === 'GET') {
-      if (!cfg) return page('La connexion Strava n’est pas configurée : renseigner STRAVA_CLIENT_ID et STRAVA_CLIENT_SECRET.', 503);
+      if (!cfg) return page(tr('La connexion Strava n’est pas configurée : renseigner STRAVA_CLIENT_ID et STRAVA_CLIENT_SECRET.'), 503);
       const state = randomToken(16);
       // `?popup=1` : ouverte dans une fenêtre par l'envoi à Strava (accès Strava à renouveler) ; elle se refermera seule.
       const popup = url.searchParams.get('popup') === '1';

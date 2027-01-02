@@ -1,3 +1,4 @@
+import { tr } from '../../../shared/i18n/tr';
 import type { NolioRecord, NolioSport } from './types.ts';
 
 export const NOLIO_SITE = 'https://www.nolio.io';
@@ -7,7 +8,7 @@ const PAGE = 100;
 const MAX_PAGES = 10;
 
 export class NolioAuthenticationError extends Error {
-  constructor() { super('Accès Nolio refusé'); }
+  constructor() { super(tr('Accès Nolio refusé')); }
 }
 export class NolioHttpError extends Error {
   /** `code` : le code stable de Nolio (`validation_error`, `missing_scope`…) ; `fields` : les champs refusés. */
@@ -34,7 +35,7 @@ export class NolioClient {
       const body: unknown = await res.json().catch(() => undefined);
       const error = isRecord(body) && isRecord(body.error) ? body.error : {};
       throw new NolioHttpError(
-        `Nolio a répondu HTTP ${res.status}`, res.status,
+        tr('Nolio a répondu HTTP {status}', { status: res.status }), res.status,
         typeof error.code === 'string' ? error.code : undefined,
         isRecord(error.fields) ? Object.keys(error.fields) : [],
       );
@@ -44,7 +45,7 @@ export class NolioClient {
 
   private async record(path: string, init?: RequestInit): Promise<NolioRecord> {
     const body: unknown = await (await this.call(path, init)).json().catch(() => undefined);
-    if (!isRecord(body)) throw new NolioHttpError('Réponse Nolio non reconnue', 502);
+    if (!isRecord(body)) throw new NolioHttpError(tr('Réponse Nolio non reconnue'), 502);
     return body;
   }
 
@@ -55,7 +56,7 @@ export class NolioClient {
     for (let page = 0; page < MAX_PAGES; page += 1) {
       const q = new URLSearchParams({ ...query, limit: String(PAGE), ...(after ? { starting_after: after } : {}) });
       const body = await this.record(`${path}?${q}`);
-      if (!Array.isArray(body.data)) throw new NolioHttpError('Réponse Nolio non reconnue', 502);
+      if (!Array.isArray(body.data)) throw new NolioHttpError(tr('Réponse Nolio non reconnue'), 502);
       const rows = body.data.filter(isRecord);
       out.push(...rows);
       const last = rows.at(-1)?.id;
@@ -68,7 +69,7 @@ export class NolioClient {
   /** L'identifiant (`usr_…`) du cycliste qui a autorisé l'application. */
   async me(): Promise<string> {
     const { id } = await this.record('/me/');
-    if (typeof id !== 'string' || !id) throw new NolioHttpError('Réponse Nolio non reconnue', 502);
+    if (typeof id !== 'string' || !id) throw new NolioHttpError(tr('Réponse Nolio non reconnue'), 502);
     return id;
   }
 

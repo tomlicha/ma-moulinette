@@ -53,12 +53,6 @@
 :where(:root:not([data-home=classic])) button.garage-sign[data-open='true'] .garage-sign-riders span { border-color: var(--accent); background: #20242B; }
 :where(:root:not([data-home=classic])) .garage-visitor-name { display: inline-block; max-width: 70px; overflow: hidden; text-overflow: ellipsis; vertical-align: top; }
 
-/* « Qui est en ligne » : une plaque comme l'enseigne, sur le montant de la porte. */
-:where(:root:not([data-home=classic])) button.garage-online { position: absolute; display: flex; flex-direction: column; align-items: center; justify-content: center; box-sizing: border-box; min-width: 44px; min-height: 44px; margin: 0; padding: 4px 10px; border: 2px solid #F4E9D8; border-radius: 14px; background: #20242B; color: #fff; font: 700 .8rem/1.2 Barlow, system-ui, sans-serif; white-space: nowrap; pointer-events: auto; box-shadow: 0 8px 18px rgb(20 23 26 / .38); }
-:where(:root:not([data-home=classic])) button.garage-online[hidden] { display: none; }
-:where(:root:not([data-home=classic])) button.garage-online:focus-visible { outline: 3px solid var(--fg); outline-offset: 2px; }
-@media (min-width: 1000px) and (min-height: 600px) { :where(:root:not([data-home=classic])) button.garage-online { padding: 6px 14px; font-size: .95rem; } }
-
 /* ---------- iPhone en paysage (844 × 390, plein écran) ---------- */
 @media (pointer: coarse) and (orientation: landscape) and (max-height: 600px) {
   :where(:root:not([data-home=classic])) button.garage-sign { max-width: 250px; min-height: 44px; }

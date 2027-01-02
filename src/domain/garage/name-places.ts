@@ -63,19 +63,6 @@ export function placeSignBox(door: Rect, size: { w: number; h: number }, o: Sign
   return { x, y, ...size };
 }
 
-/** Le bouton « Qui est en ligne » : à cheval sur le montant droit, au tiers de la hauteur, à côté des cyclistes. */
-const ONLINE_DROP = 0.3;
-const ONLINE_OVERHANG_PX = 48;
-
-export function placeOnlineBox(door: Rect, size: { w: number; h: number }, o: { width: number; sign?: Rect | undefined }): Rect {
-  const x = Math.min(door.x + door.w + ONLINE_OVERHANG_PX, o.width - SIGN_MARGIN_PX) - size.w;
-  let y = door.y + door.h * ONLINE_DROP;
-  const s = o.sign;
-  // L'enseigne passe devant : le bouton descend dessous.
-  if (s && x < s.x + s.w && s.x < x + size.w && y < s.y + s.h && s.y < y + size.h) y = s.y + s.h + 4;
-  return { x, y, ...size };
-}
-
 /** La plus large place libre, en largeur, entre les éléments de l'en-tête et les bords. */
 function widestGap(boxes: readonly Rect[], width: number): { from: number; to: number } {
   let best = { from: 0, to: 0 };

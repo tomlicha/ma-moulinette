@@ -1,3 +1,4 @@
+import { tr } from '../../../shared/i18n/tr';
 import { AUTH_COOKIE, TrainingPeaksAuthenticationError, TrainingPeaksHttpError } from './client.ts';
 
 const LOGIN_URL = 'https://home.trainingpeaks.com/login';
@@ -35,8 +36,8 @@ export async function loginTrainingPeaks(username: string, password: string, f: 
   const auth = cookiePairs(response).find((pair) => pair.startsWith(`${AUTH_COOKIE}=`));
   const value = auth?.slice(AUTH_COOKIE.length + 1);
   if (value) return value;
-  if (response.status >= 500) throw new TrainingPeaksHttpError(`TrainingPeaks a répondu HTTP ${response.status}.`, response.status);
+  if (response.status >= 500) throw new TrainingPeaksHttpError(tr('TrainingPeaks a répondu HTTP {status}.', { status: response.status }), response.status);
   const body = response.ok ? await response.text().catch(() => '') : '';
-  if (/username or password you entered is incorrect/i.test(body)) throw new TrainingPeaksAuthenticationError('Connexion TrainingPeaks refusée : identifiant ou mot de passe incorrect.');
-  throw new TrainingPeaksAuthenticationError('Connexion TrainingPeaks refusée : compte Google ou Apple sans mot de passe, double authentification, ou connexion bloquée.');
+  if (/username or password you entered is incorrect/i.test(body)) throw new TrainingPeaksAuthenticationError(tr('Connexion TrainingPeaks refusée : identifiant ou mot de passe incorrect.'));
+  throw new TrainingPeaksAuthenticationError(tr('Connexion TrainingPeaks refusée : compte Google ou Apple sans mot de passe, double authentification, ou connexion bloquée.'));
 }

@@ -51,6 +51,26 @@ describe.each([
     expect(Math.abs(a - b) / b).toBeLessThan(0.05);
   }, 120_000);
 
+  // Vu de profil au garage : une poitrine bien plus profonde que le ventre paraissait gonflée. La carrure peut
+  // s'épaissir, pourvu que la taille suive.
+  it.runIf(M === FIGURE.m.torso)('de profil, n’a pas la poitrine bombée', () => {
+    const nb = standing.joints.neckBase;
+    /** Devant et dos de la silhouette (m, depuis la base du cou), `d` m sous elle. */
+    const profile = (d: number) => {
+      let front = -Infinity;
+      let back = Infinity;
+      for (const x of [0, 0.03, 0.06, 0.09]) {
+        for (let z = 0.2; z > front; z -= 0.001) if (trunkStanding.sdf(nb.x + x, nb.y - d, nb.z + z) < 0) front = z;
+        for (let z = -0.2; z < back; z += 0.001) if (trunkStanding.sdf(nb.x + x, nb.y - d, nb.z + z) < 0) back = z;
+      }
+      return { front, back };
+    };
+    const chest = [0.14, 0.18, 0.22].map(profile);
+    const waist = profile(0.38);
+    for (const c of chest) expect((c.front - c.back) / (waist.front - waist.back)).toBeLessThan(1.2);
+    expect(Math.max(...chest.map((c) => c.front)) - waist.front).toBeLessThan(0.025);
+  }, 120_000);
+
   it('a les épaules à la largeur du squelette', () => {
     const nb = standing.joints.neckBase;
     const sh = standing.joints.shoulder_l;
@@ -158,9 +178,10 @@ describe('proportions du haut du corps', () => {
     return (sum * 2 * Math.PI) / 90;
   };
 
-  it('des bras de cycliste, pas d’haltérophile, plus fins chez la femme', () => {
-    expect(biceps(FIGURE.m.torso)).toBeGreaterThan(0.27);
-    expect(biceps(FIGURE.m.torso)).toBeLessThan(0.32);
+  // L'homme bien bâti (Tom : « encore plus épais »), sans aller jusqu'à l'haltérophile.
+  it('des bras pleins chez l’homme, plus fins chez la femme', () => {
+    expect(biceps(FIGURE.m.torso)).toBeGreaterThan(0.32);
+    expect(biceps(FIGURE.m.torso)).toBeLessThan(0.36);
     expect(biceps(FIGURE.f.torso)).toBeGreaterThan(0.24);
     expect(biceps(FIGURE.f.torso)).toBeLessThan(0.29);
   });

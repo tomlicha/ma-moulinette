@@ -1,7 +1,7 @@
 import { Triangle, Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
 import { REGION } from '../../src/render/core/asset-contract.ts';
-import { BIND_CRANK, SKELETON, solvePose, solveTorsoAngle, type Pose } from '../../src/render/riders/rider-pose.ts';
+import { aimBasis, BIND_CRANK, HAND_MESH, SKELETON, solvePose, solveTorsoAngle, type Pose } from '../../src/render/riders/rider-pose.ts';
 import { solveBindPose } from '../../src/render/riders/run-pose.ts';
 import { BIKE_FIT, HOOD_X, hoodDistance } from './bike.ts';
 import { armTube } from './avatar.ts';
@@ -36,11 +36,20 @@ describe('main sur la cocotte', async () => {
   const hood = hoodDistance(1);
   const depth = points(b).map((p) => hood(p));
 
-  it('le poignet reste dans le prolongement de l’avant-bras, à peine cassé', () => {
+  it('le poignet reste droit, dans le prolongement de l’avant-bras, comme sur les photos de course', () => {
     const wrist = v(pose.joints.wrist_l);
     const forearmDir = wrist.clone().sub(v(pose.joints.elbow_l));
     const bend = (forearmDir.angleTo(hand.knuckles.clone().sub(wrist)) * 180) / Math.PI;
-    expect(bend).toBeLessThan(40);
+    expect(bend).toBeLessThan(12);
+  });
+
+  it('HAND_MESH.hood décrit bien cette main dans le repère de son os', () => {
+    const dir = (a: string, c: string) => v(pose.joints[c as 'knuckle_l']).sub(v(pose.joints[a as 'wrist_l']));
+    const bone = aimBasis(dir('wrist_l', 'knuckle_l'), { x: 1, y: 0, z: 0 });
+    for (const [axis, described] of [[hand.frame.F, HAND_MESH.hood.ahead], [hand.frame.B, HAND_MESH.hood.back], [hand.frame.W, HAND_MESH.hood.across]] as const) {
+      const local = new Vector3(axis.dot(v(bone.x)), axis.dot(v(bone.y)), axis.dot(v(bone.z)));
+      expect(local.distanceTo(v(described))).toBeLessThan(0.01);
+    }
   });
 
   it('quatre doigts bien séparés', () => {
@@ -62,8 +71,8 @@ describe('main sur la cocotte', async () => {
 
   it('la main enserre la cocotte : les jointures dehors, les doigts repassés dessous, le pouce côté intérieur', () => {
     expect(hand.knuckles.x).toBeGreaterThan(HOOD_X + 0.02);
-    // Les trois derniers doigts finissent sous la cocotte, revenus vers l'intérieur : une main refermée.
-    for (const t of hand.tips.slice(1)) expect(t.x).toBeLessThan(HOOD_X);
+    // Les trois derniers doigts se referment par le flanc extérieur et finissent sous la cocotte : une main refermée.
+    for (const t of hand.tips.slice(1)) expect(t.x).toBeLessThan(HOOD_X + 0.01);
     expect(hand.thumbTip.x).toBeLessThan(HOOD_X);
   });
 

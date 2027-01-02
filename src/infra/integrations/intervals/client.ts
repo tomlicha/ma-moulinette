@@ -1,3 +1,4 @@
+import { tr } from '../../../shared/i18n/tr';
 import type { IntervalsClientOptions, IntervalsCredential, IntervalsRecord, IntervalsUploadResult } from './types.ts';
 
 export const INTERVALS_API = 'https://intervals.icu/api/v1';
@@ -30,8 +31,8 @@ export class IntervalsClient {
 
   private async call(path: string, init: RequestInit = {}): Promise<Response> {
     const res = await this.f(`${this.base}${path}`, { ...init, headers: { authorization: authorization(this.options.credential), accept: 'application/json', ...(init.headers as Record<string, string> | undefined) } });
-    if (res.status === 401 || res.status === 403) throw new IntervalsAuthenticationError('Accès intervals.icu refusé', res.status);
-    if (!res.ok) throw new IntervalsHttpError(`intervals.icu a répondu HTTP ${res.status}`, res.status);
+    if (res.status === 401 || res.status === 403) throw new IntervalsAuthenticationError(tr('Accès intervals.icu refusé'), res.status);
+    if (!res.ok) throw new IntervalsHttpError(tr('intervals.icu a répondu HTTP {status}', { status: res.status }), res.status);
     return res;
   }
 
@@ -43,7 +44,7 @@ export class IntervalsClient {
   /** Réglages par sport (zones, seuils). Demande `SETTINGS:READ`. */
   async listSportSettings(): Promise<IntervalsRecord[]> {
     const body: unknown = await (await this.call('/athlete/0/sport-settings')).json().catch(() => undefined);
-    if (!Array.isArray(body)) throw new IntervalsHttpError('Réponse intervals.icu non reconnue', 502);
+    if (!Array.isArray(body)) throw new IntervalsHttpError(tr('Réponse intervals.icu non reconnue'), 502);
     return body.filter(isRecord);
   }
 
@@ -51,7 +52,7 @@ export class IntervalsClient {
   async listWorkouts(oldest: string, newest: string): Promise<IntervalsRecord[]> {
     const q = new URLSearchParams({ oldest, newest, category: 'WORKOUT' });
     const body: unknown = await (await this.call(`/athlete/0/events?${q}`)).json().catch(() => undefined);
-    if (!Array.isArray(body)) throw new IntervalsHttpError('Réponse intervals.icu non reconnue', 502);
+    if (!Array.isArray(body)) throw new IntervalsHttpError(tr('Réponse intervals.icu non reconnue'), 502);
     return body.filter(isRecord).filter((e) => e.category === undefined || e.category === 'WORKOUT');
   }
 

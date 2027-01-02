@@ -1,3 +1,4 @@
+import { tr } from '../../../shared/i18n/tr';
 import type { Workout, WorkoutStep, Target, StepKind } from '../../../domain/workout/model.ts';
 import type {
   FinalSurgeMapperOptions,
@@ -110,7 +111,7 @@ function mapPowerTarget(rawTargets: unknown, warnings: string[], stepNumber: num
   const { low, high } = numericPair(power);
   const value = midpoint(low, high);
   if (value === undefined || value <= 0) {
-    warnings.push(`Étape ${stepNumber} : cible de puissance Final Surge illisible, consigne laissée libre.`);
+    warnings.push(tr('Étape {stepNumber} : cible de puissance Final Surge illisible, consigne laissée libre.', { stepNumber }));
     return { kind: 'free' };
   }
   const descriptor = [
@@ -121,7 +122,7 @@ function mapPowerTarget(rawTargets: unknown, warnings: string[], stepNumber: num
   const isPercent = /percent|%|ftp|threshold|fraction/.test(descriptor);
   const isWatts = /watt|\bw\b|absolute/.test(descriptor) && !isPercent;
   if (!isPercent && !isWatts) {
-    warnings.push(`Étape ${stepNumber} : unité de cible de puissance inconnue (${descriptor || 'non précisée'}), consigne laissée libre.`);
+    warnings.push(tr('Étape {stepNumber} : unité de cible de puissance inconnue ({n}), consigne laissée libre.', { stepNumber, n: descriptor || tr('non précisée') }));
     return { kind: 'free' };
   }
   const from = low ?? high ?? value;
@@ -130,7 +131,7 @@ function mapPowerTarget(rawTargets: unknown, warnings: string[], stepNumber: num
     const fractionFrom = from > 3 ? from / 100 : from;
     const fractionTo = to > 3 ? to / 100 : to;
     if (fractionFrom <= 0 || fractionTo <= 0 || fractionFrom > 3 || fractionTo > 3) {
-      warnings.push(`Étape ${stepNumber} : pourcentage FTP hors limites, consigne laissée libre.`);
+      warnings.push(tr('Étape {stepNumber} : pourcentage FTP hors limites, consigne laissée libre.', { stepNumber }));
       return { kind: 'free' };
     }
     return { kind: 'ftp', from: fractionFrom, to: fractionTo };
@@ -146,7 +147,7 @@ function mapCadence(rawTargets: unknown, warnings: string[], stepNumber: number)
   const { low, high } = numericPair(cadence);
   const value = midpoint(low, high);
   if (value === undefined || value <= 0 || value > 250) {
-    warnings.push(`Étape ${stepNumber} : cible de cadence non reconnue.`);
+    warnings.push(tr('Étape {stepNumber} : cible de cadence non reconnue.', { stepNumber }));
     return undefined;
   }
   const from = Math.round(low ?? high ?? value);
@@ -169,33 +170,33 @@ function readSteps(option: RecordLike): unknown[] {
   return Array.isArray(raw) ? raw : [];
 }
 function expandSteps(rawSteps: unknown[], output: WorkoutStep[], warnings: string[], limits: Required<FinalSurgeMapperOptions>, depth = 0): void {
-  if (depth > 8) { warnings.push('La structure contient des répétitions imbriquées trop profondes; le reste a été ignoré.'); return; }
+  if (depth > 8) { warnings.push(tr('La structure contient des répétitions imbriquées trop profondes; le reste a été ignoré.')); return; }
   for (const raw of rawSteps) {
-    if (output.length >= limits.maxSteps) { warnings.push(`La séance dépasse ${limits.maxSteps} étapes; les étapes restantes ont été ignorées.`); return; }
-    if (!isRecord(raw)) { warnings.push('Un élément de structure Final Surge non reconnu a été ignoré.'); continue; }
+    if (output.length >= limits.maxSteps) { warnings.push(tr('La séance dépasse {maxSteps} étapes; les étapes restantes ont été ignorées.', { maxSteps: limits.maxSteps })); return; }
+    if (!isRecord(raw)) { warnings.push(tr('Un élément de structure Final Surge non reconnu a été ignoré.')); continue; }
     const type = (firstText(raw, 'type', 'Type') ?? 'step').toLowerCase();
     if (type === 'repeat' || type === 'repetition') {
       const countRaw = get(raw, 'repeats', 'repeat', 'Repeat', 'count', 'Count');
       const count = typeof countRaw === 'number' ? Math.floor(countRaw) : Number(countRaw);
       const children = get(raw, 'data', 'Data', 'steps', 'Steps');
-      if (!Number.isInteger(count) || count < 1 || !Array.isArray(children)) { warnings.push('Un groupe de répétitions invalide a été ignoré.'); continue; }
-      if (count > limits.maxRepeatCount) { warnings.push(`Un groupe de ${count} répétitions dépasse la limite de ${limits.maxRepeatCount}; il a été ignoré.`); continue; }
+      if (!Number.isInteger(count) || count < 1 || !Array.isArray(children)) { warnings.push(tr('Un groupe de répétitions invalide a été ignoré.')); continue; }
+      if (count > limits.maxRepeatCount) { warnings.push(tr('Un groupe de {count} répétitions dépasse la limite de {maxRepeatCount}; il a été ignoré.', { count, maxRepeatCount: limits.maxRepeatCount })); continue; }
       const before = output.length;
       for (let repeat = 0; repeat < count; repeat += 1) {
         expandSteps(children, output, warnings, limits, depth + 1);
         if (output.length >= limits.maxSteps) break;
       }
-      if (output.length > before) warnings.push(`Un groupe de ${count} répétitions a été déplié en étapes individuelles pour l'exécution.`);
+      if (output.length > before) warnings.push(tr('Un groupe de {count} répétitions a été déplié en étapes individuelles pour l\'exécution.', { count }));
       continue;
     }
-    if (type !== 'step' && type !== 'workoutstep') { warnings.push(`Un bloc Final Surge de type « ${type} » a été ignoré.`); continue; }
+    if (type !== 'step' && type !== 'workoutstep') { warnings.push(tr('Un bloc Final Surge de type « {type} » a été ignoré.', { type })); continue; }
     const durationType = (firstText(raw, 'durationType', 'DurationType') ?? 'TIME').toUpperCase();
     if (durationType !== 'TIME') {
-      warnings.push(`Étape ${output.length + 1} : durée de type ${durationType} non convertible (Ma Moulinette attend des secondes); étape ignorée.`);
+      warnings.push(tr('Étape {n} : durée de type {durationType} non convertible (Ma Moulinette attend des secondes); étape ignorée.', { n: output.length + 1, durationType }));
       continue;
     }
     const duration = parseDurationSeconds(get(raw, 'duration', 'Duration', 'durationS', 'DurationS'));
-    if (!duration) { warnings.push(`Étape ${output.length + 1} : durée absente ou invalide; étape ignorée.`); continue; }
+    if (!duration) { warnings.push(tr('Étape {n} : durée absente ou invalide; étape ignorée.', { n: output.length + 1 })); continue; }
     const targets = get(raw, 'target', 'Target', 'targets', 'Targets');
     const stepNumber = output.length + 1;
     const zoneIndex = mapZoneIndex(targets);
@@ -311,11 +312,11 @@ export function mapFinalSurgeWorkout(summary: FinalSurgeRecord, builderPayload: 
   const builder = unwrapBuilder(builderPayload);
   const selected = builder ? selectWorkoutOption(builder) : undefined;
   const rawSteps = selected ? readSteps(selected) : [];
-  if (!builder || !selected) warnings.push('Structure Workout Builder absente ou non reconnue.');
-  if (builder && !rawSteps.length) warnings.push('La séance Final Surge ne contient aucune étape structurée.');
+  if (!builder || !selected) warnings.push(tr('Structure Workout Builder absente ou non reconnue.'));
+  if (builder && !rawSteps.length) warnings.push(tr('La séance Final Surge ne contient aucune étape structurée.'));
   const steps: WorkoutStep[] = [];
   expandSteps(rawSteps, steps, warnings, limits);
-  const name = firstText(summary, 'Title', 'title', 'Name', 'name') ?? firstText(selected, 'name', 'Name') ?? 'Séance Final Surge';
+  const name = firstText(summary, 'Title', 'title', 'Name', 'name') ?? firstText(selected, 'name', 'Name') ?? tr('Séance Final Surge');
   const description = firstText(summary, 'Description', 'description', 'Notes', 'notes');
   const workout: Workout = { name, ...(description ? { description } : {}), steps, messages: [], warnings: [...new Set(warnings)] };
   const key = workoutKey(summary);
