@@ -18,7 +18,7 @@ const content = (over: Partial<ClosetContent> = {}): ClosetContent => ({
   shop: [],
   ...over,
 });
-const state = (over: Partial<DressState> = {}): DressState => ({ mode: 'outfit', slot: 'jersey', page: 0, trying: undefined, confirming: false, content: content(), ...over });
+const state = (over: Partial<DressState> = {}): DressState => ({ mode: 'outfit', slot: 'jersey', page: 0, trying: undefined, confirming: false, group: false, content: content(), ...over });
 
 describe('wardrobePanel : ce que montre le panneau du vestiaire', () => {
   it('un maillot de record détenu est une case parmi les maillots, portée seulement si on l’a choisie', () => {
@@ -166,5 +166,32 @@ describe('wardrobePanel : la boutique', () => {
     expect(p.pieces[1]).toMatchObject({ id: 'velo-classique', worn: true });
     expect(p.pieces[1]!.price).toBeUndefined();
     expect(p.buy).toBeUndefined();
+  });
+});
+
+describe('wardrobePanel : la case « Casque chrono »', () => {
+  const owned = PIECES.filter((p) => p.slot === 'helmetmodel');
+  const panel = (over: Partial<DressState> = {}, outfit: Record<string, string> = {}) => wardrobePanel(state({ slot: 'helmetmodel', content: content({ owned, outfit }), ...over }));
+
+  it('chrono porté, liste fermée : la case du groupe est marquée et montre ce casque', () => {
+    const p = panel({}, { helmetmodel: 'casque-ecran' });
+    expect(p.pieces.map((x) => x.name)).toEqual(['Casque aéro', 'Casque grimpeur', 'Casque chrono ›', 'Casque à boudins', 'Casque 80-90']);
+    expect(p.pieces[2]).toMatchObject({ group: 'open', worn: true, badge: 'Porté' });
+    expect(p.pieces[2]!.paints.helmetModel).toBe('screen');
+  });
+
+  it('aucun chrono porté : la case montre la goutte d’eau, sans marque', () => {
+    const p = panel();
+    expect(p.pieces[2]).toMatchObject({ group: 'open', worn: false });
+    expect(p.pieces[2]!.badge).toBeUndefined();
+    expect(p.pieces[2]!.paints.helmetModel).toBe('chrono');
+  });
+
+  it('ouverte : le retour puis les trois chronos, sur une page, et toujours 7 modèles', () => {
+    const p = panel({ group: true });
+    expect(p.pieces.map((x) => x.name)).toEqual(['‹ Tous les casques', 'Chrono goutte d’eau', 'Chrono grand écran', 'Chrono 1989']);
+    expect(p.pieces[0]).toMatchObject({ group: 'back', worn: false });
+    expect(p.pager.pages).toBe(1);
+    expect(p.count + 1).toBe(7);
   });
 });

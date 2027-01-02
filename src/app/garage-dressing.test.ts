@@ -377,3 +377,35 @@ describe('GarageDressing : la boutique', () => {
     expect(r.calls).toEqual([]);
   });
 });
+
+describe('GarageDressing : le groupe des casques de chrono', () => {
+  const opened = () => {
+    const r = rig({ pending: false });
+    r.d.open();
+    r.d.slot('helmetmodel');
+    r.d.group(true);
+    return r;
+  };
+
+  it('s’ouvre en première page', () => {
+    expect(opened().shown()).toMatchObject({ group: true, page: 0 });
+  });
+
+  it('se referme', () => {
+    const r = opened();
+    r.d.group(false);
+    expect(r.shown()).toMatchObject({ group: false, page: 0 });
+  });
+
+  it.each([
+    ['un autre volet', (d: GarageDressing) => d.slot('helmet')],
+    ['le même emplacement', (d: GarageDressing) => d.slot('helmetmodel')],
+    ['un autre sport', (d: GarageDressing) => d.sport('run')],
+    ['la fermeture du vestiaire', (d: GarageDressing) => (d.close(), d.open())],
+  ])('%s le referme', (_, act) => {
+    const r = opened();
+    act(r.d);
+    expect(r.shown()).toMatchObject({ group: false });
+  });
+});
+
