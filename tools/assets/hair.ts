@@ -272,7 +272,7 @@ function lineOf(tie: V3[]) {
 function ponytail(b: MeshBuilder, tie: V3[], { vert, ribbon, rand, jit }: Brush) {
   const { pts, at, across } = lineOf(tie);
   const CLUMPS = 13;
-  const STEPS = 9;
+  const STEPS = 8;
   const clumps = Array.from({ length: CLUMPS }, (_, c) => ({
     a: (c / CLUMPS) * 2 * Math.PI + jit(0.25),
     depth: c < 5 ? 0.45 + 0.3 * rand() : 0.72 + 0.42 * rand(),
