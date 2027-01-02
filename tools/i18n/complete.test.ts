@@ -6,6 +6,7 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { TRANSLATING } from '../../src/shared/i18n/lang.ts';
 import { problems } from './check.ts';
+import { plainNewsTexts } from './news.ts';
 import { frenchOutsideTr, textsOutsideTr, vocabulary } from './french.ts';
 import { translateHtml } from './html.ts';
 import { keysIn } from './keys.ts';
@@ -58,5 +59,15 @@ describe('textes français hors de `tr`', () => {
   it('aucune exception périmée : retire de french-kept.json ce qui n’est plus dans le code', () => {
     const texts = new Map(checked.map(({ file, source }) => [file, new Set(textsOutsideTr(source, file))]));
     expect(Object.entries(kept).flatMap(([file, list]) => list.filter((t) => !texts.get(file)?.has(t)).map((t) => `${file} : « ${t} »`))).toEqual([]);
+  });
+});
+
+describe('nouveautés', () => {
+  // Les entrées écrites avant cette règle restent en français (design des langues) : cette liste ne s'allonge pas.
+  const old = new Set(JSON.parse(read('tools/i18n/old-news.json')) as string[]);
+  const added = sources.filter((s) => s.file.startsWith('src/domain/whatsnew/catalog/') && !old.has(s.file.slice('src/domain/whatsnew/catalog/'.length, -'.ts'.length)));
+
+  it('toute nouvelle entrée écrit son titre, son texte et son bouton avec `tr` : ils sont alors exigés dans les trois langues', () => {
+    expect(added.flatMap((s) => plainNewsTexts(s.source, s.file).map((name) => `${s.file} : ${name}`))).toEqual([]);
   });
 });
