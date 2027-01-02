@@ -16,6 +16,25 @@ export type Kit = Partial<Record<RegionName, Partial<Finish>>> &
     wearer?: string;
   };
 
+/** La casquette prend les couleurs du casque, pas son vernis : c'est du tissu. */
+const CLOTH_ROUGHNESS = 0.84;
+const CAP_CLOTH = new Set<RegionName>(['helmet', 'helmetAlt']);
+
+/** La rugosité de chaque zone ; `cap` : le modèle porte une casquette et non un casque. */
+export function roughnessOf(kit: Kit, cap: boolean): number[] {
+  return finishesOf(kit).map((f, i) => (cap && CAP_CLOTH.has(REGION_NAMES[i]!) ? Math.max(f.roughness, CLOTH_ROUGHNESS) : f.roughness));
+}
+
+/** Un modèle coiffé d'une casquette : il porte son écusson. */
+export function wearsCap(model: THREE.Object3D): boolean {
+  let found = false;
+  model.traverse((o) => {
+    const region = (o as THREE.Mesh).geometry?.getAttribute('_region');
+    for (let i = 0; region && !found && i < region.count; i++) found = Math.round(region.getX(i)) === REGION.badge;
+  });
+  return found;
+}
+
 /** Zones qui suivent la couleur choisie pour une autre : les lunettes pour le grand écran, les autres coques pour le casque. */
 export const FOLLOWS: Partial<Record<RegionName, RegionName>> = { lensHalf: 'lens', lensRound: 'lens', eyewearHalf: 'eyewear', shell: 'helmet', shellAlt: 'helmetAlt', visor: 'lens' };
 
@@ -173,6 +192,7 @@ export class RegionMaterial extends THREE.MeshStandardNodeMaterial {
   /** Prévenu à chaque repeinte : la coque d'un autre modèle de casque suit la tenue (`HelmetSwap`). */
   onShape?: (kit: Kit) => void;
   private kit: Kit = {};
+  private cap = false;
 
   /** La dernière tenue peinte : un personnage qui change de modèle la remet sur le nouveau (écusson compris). */
   get worn(): Kit {
@@ -187,15 +207,21 @@ export class RegionMaterial extends THREE.MeshStandardNodeMaterial {
     this.kit = kit;
     finishesOf(kit).forEach((f, i) => {
       this.regionColors[i]!.set(f.color);
-      this.regionRoughness[i] = f.roughness;
       this.regionMetalness[i] = f.metalness;
     });
+    roughnessOf(kit, this.cap).forEach((r, i) => (this.regionRoughness[i] = r));
     shownOf(kit, only).forEach((s, i) => (this.regionShown[i] = s));
     fleshOf(kit).forEach((s, i) => (this.regionSkin[i] = s));
     dottedOf(kit).forEach((s, i) => (this.regionDotted[i] = s));
     if (kit.dots !== undefined) this.dotColor.value.set(kit.dots);
     this.onPaint?.(kit, only);
     this.onShape?.(kit);
+  }
+
+  /** Habille `model` : sa casquette, s'il en porte une, reste en tissu quelle que soit la tenue. */
+  fit(model: THREE.Object3D): void {
+    this.cap = wearsCap(model);
+    roughnessOf(this.kit, this.cap).forEach((r, i) => (this.regionRoughness[i] = r));
   }
 
   /** Cache des zones jusqu'à la prochaine repeinte : la coque d'origine sous celle d'un autre modèle. */

@@ -127,6 +127,7 @@ export class Runner {
       // Bras et jambes balancent loin de la pose de liaison : la boîte d'origine ne les contient pas toujours.
       mesh.frustumCulled = false;
     });
+    this.material.fit(avatar);
     avatar.position.y = SOLE_DROP;
     this.group.add(avatar);
     this.bones = SKELETON.map((b) => {
