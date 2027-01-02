@@ -1,6 +1,6 @@
 'use strict';
 // Le casque au vestiaire du garage : une seule entrée « Casque », avec les volets Couleur et Modèle (l'aéro d'origine, le
-// grimpeur ajouré, les deux chronos, le casque à boudins, la coque 80-90 et le chrono de 1989, à tous ; la couleur de celui-ci est son cuir, noir ou marron), et « Lunettes » avec les volets Modèle et Verres. Vérifie que les cases tiennent
+// grimpeur ajouré, la case « Casque chrono » qui réunit les trois chronos, le casque à boudins et la coque 80-90, à tous ; la couleur de celui-ci est son cuir, noir ou marron), et « Lunettes » avec les volets Modèle et Verres. Vérifie que les cases tiennent
 // dans le panneau (cibles de 44 px, sans défilement), que les coques à part ne sont pas chargées au lancement, qu'elles le
 // sont quand on les porte, que les chronos enfourchent le vélo de triathlon, que le choix est gardé après un rechargement,
 // qu'on part avec (trainer simulé) et que la course à pied n'a ni modèle ni sous-menu au casque.
@@ -47,10 +47,13 @@ module.exports = async function casque({ browser, url }) {
         // Sur un téléphone couché, les icônes d'emplacement sont volontairement basses (36 px, `home.css`).
         small: targets.filter((e) => Math.min(e.getBoundingClientRect().width, e.getBoundingClientRect().height) < (e.classList.contains('gw-slot') && innerHeight < 500 ? 35.5 : 43.5)).map((e) => e.dataset.slot ?? e.dataset.piece).join(','),
         clipped: targets.filter((e) => e.getBoundingClientRect().bottom > innerHeight + 1).map((e) => e.dataset.slot ?? e.dataset.piece).join(','),
+        // Un nom de pièce se lit en entier, sur une ou deux lignes.
+        cut: [...body.querySelectorAll('.gw-piece .gw-name')].filter((e) => vis(e) && (e.scrollWidth > e.clientWidth + 1 || e.scrollHeight > e.clientHeight + 3)).map((e) => e.textContent).join(','),
         slots: [...body.querySelectorAll('.gw-slot')].filter(vis).map((e) => e.dataset.slot).join(','),
         parts: [...body.querySelectorAll('.gw-slot-head .gw-switch button')].filter(vis).map((e) => e.dataset.key).join(','),
         pieces: [...body.querySelectorAll('.gw-piece')].filter(vis).map((e) => e.dataset.piece).join(','),
         photos: [...body.querySelectorAll('.gw-art')].every((a) => !a.classList.contains('gw-wait') && !!a.querySelector('img, svg')),
+        worn: [...body.querySelectorAll('.gw-piece[aria-pressed="true"]')].filter(vis).map((e) => e.dataset.piece).join(','),
         outfit: Object.entries(outfit).sort().map(([k, v]) => `${k}:${v}`).join(','),
       };
     }, label),
@@ -91,13 +94,18 @@ module.exports = async function casque({ browser, url }) {
   await settled();
   await part('helmetmodel');
   await settled();
-  await steps.mark('les casques', { parts: 'helmet,helmetmodel', pieces: 'origine,casque-grimpeur,casque-chrono,casque-ecran,casque-boudins,casque-80', photos: true, fits: true, small: '', clipped: '' });
+  await steps.mark('les casques', { parts: 'helmet,helmetmodel', pieces: 'origine,casque-grimpeur,groupe-chrono,casque-boudins,casque-80', photos: true, fits: true, cut: '', small: '', clipped: '' });
   await piece('casque-grimpeur');
   await settled();
   await sleep(1500);
   await steps.mark('grimpeur porté', { outfit: 'helmetmodel:casque-grimpeur', photos: true, fits: true });
   await shot('grimpeur');
   if (!shells.climb) steps.fail('la coque du casque grimpeur n’a pas été chargée');
+  // Les chronos tiennent en une case : l'ouvrir ne change pas la tenue.
+  await piece('groupe-chrono');
+  await settled();
+  await steps.mark('les casques de chrono', { pieces: 'groupe-retour,casque-chrono,casque-ecran,casque-1989', outfit: 'helmetmodel:casque-grimpeur', photos: true, fits: true, cut: '', small: '', clipped: '' });
+  await shot('chronos');
   await piece('casque-chrono');
   await settled();
   await sleep(1500);
@@ -107,9 +115,18 @@ module.exports = async function casque({ browser, url }) {
   await piece('casque-ecran');
   await settled();
   await sleep(1500);
-  await steps.mark('casque à écran porté', { outfit: 'bike:velo-triathlon,helmetmodel:casque-ecran', photos: true, fits: true });
+  await steps.mark('chrono grand écran porté', { outfit: 'bike:velo-triathlon,helmetmodel:casque-ecran', photos: true, fits: true });
   await shot('ecran');
-  if (!shells.screen) steps.fail('la coque du casque à écran n’a pas été chargée');
+  if (!shells.screen) steps.fail('la coque du chrono grand écran n’a pas été chargée');
+  await piece('casque-1989');
+  await settled();
+  await sleep(1500);
+  await steps.mark('chrono de 1989 porté', { outfit: 'bike:velo-triathlon,helmetmodel:casque-1989', photos: true, fits: true });
+  await shot('1989');
+  if (!shells.tt89) steps.fail('la coque du casque de 1989 n’a pas été chargée');
+  await piece('groupe-retour');
+  await settled();
+  await steps.mark('retour aux casques', { pieces: 'origine,casque-grimpeur,groupe-chrono,casque-boudins,casque-80', outfit: 'bike:velo-triathlon,helmetmodel:casque-1989', fits: true });
   await piece('casque-boudins');
   await settled();
   await sleep(1500);
@@ -133,18 +150,7 @@ module.exports = async function casque({ browser, url }) {
   await steps.mark('coque 80-90 portée', { parts: 'helmet,helmetmodel', outfit: 'bike:velo-triathlon,helmetmodel:casque-80,leather:cuir-marron', photos: true, fits: true });
   await shot('80');
   if (!shells.retro) steps.fail('la coque du casque 80-90 n’a pas été chargée');
-  // Le septième casque est sur la deuxième page.
-  const turn = (name) => page.locator(`#garage-wardrobe .gw-foot button[aria-label="${name}"]`).click();
-  await turn('Pièces suivantes');
-  await settled();
-  await steps.mark('les casques, page 2', { pieces: 'casque-1989', photos: true, fits: true, small: '', clipped: '' });
-  await piece('casque-1989');
-  await settled();
-  await sleep(1500);
-  await steps.mark('chrono de 1989 porté', { outfit: 'bike:velo-triathlon,helmetmodel:casque-1989,leather:cuir-marron', photos: true, fits: true });
-  await shot('1989');
-  if (!shells.tt89) steps.fail('la coque du casque de 1989 n’a pas été chargée');
-  await turn('Pièces précédentes');
+  await piece('groupe-chrono');
   await settled();
   await piece('casque-chrono');
   await settled();
@@ -155,6 +161,15 @@ module.exports = async function casque({ browser, url }) {
   await sleep(2500);
   await steps.mark('gardé après un rechargement', { outfit: 'bike:velo-triathlon,helmetmodel:casque-chrono,leather:cuir-marron', open: false });
   await shot('garage');
+  // La tenue enregistrée est toujours là : la case du groupe, fermée, la signale.
+  await open();
+  await slot('helmet');
+  await part('helmetmodel');
+  await settled();
+  await steps.mark('le chrono porté marque sa case', { pieces: 'origine,casque-grimpeur,groupe-chrono,casque-boudins,casque-80', worn: 'groupe-chrono', photos: true, fits: true });
+  await page.reload({ waitUntil: 'load' });
+  await home();
+  await sleep(2500);
 
   // On part avec : trainer simulé, sortie libre.
   await page.evaluate(() => document.getElementById('connect-sim')?.click());

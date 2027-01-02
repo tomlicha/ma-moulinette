@@ -2,12 +2,12 @@ import './closet.css';
 import { tr } from '../../shared/i18n/tr';
 import { pieceById, RECORD_CHOICE, RECORD_PIECE, slotsOf, type Slot, type WardrobeSport } from '../../domain/progress/wardrobe/pieces';
 import { ClosetTurn } from './closet-turn';
-import { buyButton, challengeCard, choicesLabel, doneCount, figureChoices, ORIGIN_SWATCH, menuSlotOf, menuSlots, originLabel, shownSlot, slotLabel, subSlots, swatchOf, type ChallengeCard } from './closet-model';
+import { backLabel, buyButton, challengeCard, choicesLabel, doneCount, figureChoices, groupFace, groupLabel, ORIGIN_SWATCH, menuSlotOf, menuSlots, originLabel, shownSlot, slotLabel, subSlots, swatchOf, type ChallengeCard } from './closet-model';
 import type { Figure } from '../../shared/figure';
 import { outfitWith, withRecordJersey } from '../../domain/progress/wardrobe/wardrobe';
 import { pressBuy } from '../../domain/progress/credits/wallet';
 import { dropsLabel } from './progress-text';
-import { CLOSET_PER_PAGE, slotPieces, type ClosetContent } from '../../domain/progress/wardrobe/closet-content';
+import { CLOSET_PER_PAGE, slotCells, type ClosetContent } from '../../domain/progress/wardrobe/closet-content';
 
 /**
  * Le vestiaire et les défis (docs/design/defis.md), ouverts depuis la progression : « Ta tenue » (l'atelier : les
@@ -113,6 +113,14 @@ export function setupClosetScreen(deps: ClosetDeps) {
   let view: ClosetTab | 'choice' = 'outfit';
   let slot: Slot = 'jersey';
   let page = 0;
+  /** La case « Casque chrono » est ouverte. */
+  let group = false;
+  const openGroup = (open: boolean) => {
+    endTrial();
+    group = open;
+    page = 0;
+    render();
+  };
   /** La pièce à vendre essayée, et « Acheter » touché une fois. */
   let trying: string | undefined;
   let confirming = false;
@@ -162,6 +170,7 @@ export function setupClosetScreen(deps: ClosetDeps) {
           endTrial();
           slot = s.slot;
           page = 0;
+          group = false;
           render();
         });
         b.setAttribute('aria-pressed', String(s.slot === menuSlotOf(slot)));
@@ -189,6 +198,7 @@ export function setupClosetScreen(deps: ClosetDeps) {
           endTrial();
           slot = x.slot;
           page = 0;
+          group = false;
           render();
         });
         b.textContent = x.label;
@@ -197,13 +207,31 @@ export function setupClosetScreen(deps: ClosetDeps) {
         return b;
       }),
     );
-    const mine = slotPieces(c.owned, slot, c.record, c.shop);
+    const mine = slotCells(c.owned, slot, group, c.record, c.shop);
     const pages = Math.ceil(mine.length / PER_PAGE);
     page = Math.min(page, pages - 1);
     el('pieces').replaceChildren(
-      ...mine.slice(page * PER_PAGE, (page + 1) * PER_PAGE).map((p) => {
+      ...mine.slice(page * PER_PAGE, (page + 1) * PER_PAGE).map((cell) => {
+        if (cell.kind === 'back') {
+          const b = button('cl-piece', () => openGroup(false));
+          b.dataset.piece = 'groupe-retour';
+          b.append(node('span', '', backLabel()));
+          return b;
+        }
         const record = slot === 'jersey' && c.record && c.outfit[RECORD_CHOICE] === 'on' ? RECORD_PIECE[c.record] : undefined;
-        const worn = (record ?? (c.outfit[slot] && pieceById(c.outfit[slot]!)?.slot === slot ? c.outfit[slot] : undefined)) === p?.id;
+        const wornId = record ?? (c.outfit[slot] && pieceById(c.outfit[slot]!)?.slot === slot ? c.outfit[slot] : undefined);
+        if (cell.kind === 'group') {
+          const face = groupFace(cell.members, wornId);
+          const on = face.id === wornId;
+          const b = button('cl-piece', () => openGroup(true));
+          b.setAttribute('aria-pressed', String(on));
+          b.dataset.piece = 'groupe-chrono';
+          b.append(dot(swatchOf(face)), node('span', '', groupLabel()));
+          if (on) b.append(node('small', '', tr('Porté')));
+          return b;
+        }
+        const p = cell.piece;
+        const worn = wornId === p?.id;
         const forSale = p && c.shop.includes(p) ? p : undefined;
         const b = button(`cl-piece${forSale && forSale === tried ? ' cl-trying' : ''}`, () => {
           if (forSale) {
@@ -376,6 +404,7 @@ export function setupClosetScreen(deps: ClosetDeps) {
     },
     show(tab: ClosetTab) {
       view = tab;
+      group = false;
       if (!dialog.open) dialog.showModal();
       render();
     },

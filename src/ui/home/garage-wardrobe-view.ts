@@ -73,8 +73,19 @@ export class GarageWardrobeView {
     const grid = el('div', 'gw-grid');
     grid.setAttribute('aria-label', p.slotTitle);
     for (const piece of p.pieces) {
-      const b = button(`gw-tile gw-piece${piece.price ? ' gw-sale' : ''}${piece.trying ? ' gw-trying' : ''}`, () => (piece.price ? this.signals.shop(piece.id!) : this.signals.wear(p.slot, piece.id)));
-      b.dataset.piece = piece.id ?? 'origine';
+      if (piece.group === 'back') {
+        const back = button('gw-tile gw-piece gw-back', () => this.signals.group(false));
+        back.dataset.piece = 'groupe-retour';
+        back.append(el('span', 'gw-name', piece.name));
+        grid.append(back);
+        continue;
+      }
+      const b = button(`gw-tile gw-piece${piece.price ? ' gw-sale' : ''}${piece.trying ? ' gw-trying' : ''}`, () => {
+        if (piece.group) this.signals.group(true);
+        else if (piece.price) this.signals.shop(piece.id!);
+        else this.signals.wear(p.slot, piece.id);
+      });
+      b.dataset.piece = piece.group ? 'groupe-chrono' : (piece.id ?? 'origine');
       b.setAttribute('aria-pressed', String(piece.worn));
       b.append(this.art(piece.art, p.slot, piece.paints, s), el('span', 'gw-name', piece.name));
       if (piece.badge === tr('Défi')) b.append(el('small', 'gw-defi', tr('Défi')));

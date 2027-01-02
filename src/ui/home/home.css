@@ -333,6 +333,7 @@ button.home-ride[data-act=wait] { cursor: progress; opacity: .7; }
 :where(:root:not([data-home=classic])) button.gw-tile[aria-pressed='true'] { border-color: var(--accent); background: radial-gradient(circle at 50% 38%, #fff 0, #FFF4E6 75%); }
 :where(:root:not([data-home=classic])) .gw-tile .gw-art { flex: 1; min-height: 0; width: 100%; }
 :where(:root:not([data-home=classic])) .gw-art { display: block; }
+:where(:root:not([data-home=classic])) button.gw-tile.gw-back { justify-content: center; text-align: center; }
 :where(:root:not([data-home=classic])) .gw-art :is(svg, img) { display: block; width: 100%; height: 100%; object-fit: contain; }
 :where(:root:not([data-home=classic])) .gw-wait { border-radius: 10px; background: linear-gradient(100deg, #0000 30%, #fff9 50%, #0000 70%) 0 / 250% 100%; animation: gw-wait 1.2s linear infinite; }
 @keyframes gw-wait { to { background-position: -150% 0; } }
@@ -344,7 +345,7 @@ button.home-ride[data-act=wait] { cursor: progress; opacity: .7; }
 /* Le prix en pastille sur la photo : elle garde la hauteur des autres cases. */
 :where(:root:not([data-home=classic])) .gw-price { position: absolute; top: 6px; left: 6px; padding: 1px 7px; border-radius: 999px; background: #F6E3B4; color: #14171A; font-size: .72rem; font-weight: 700; white-space: nowrap; }
 :where(:root:not([data-home=classic])) button.gw-sale { padding-top: 24px; }
-:where(:root:not([data-home=classic])) .gw-sale .gw-name { white-space: normal; text-align: center; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+:where(:root:not([data-home=classic])) .gw-piece .gw-name { white-space: normal; text-align: center; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
 :where(:root:not([data-home=classic])) button.gw-trying { border-color: #D99A1E; border-style: dashed; }
 :where(:root:not([data-home=classic])) .gw-foot { display: flex; align-items: center; gap: 8px; }
 :where(:root:not([data-home=classic])) button.gw-round { flex: none; width: 40px; height: 40px; min-height: 0; padding: 0; border: 0; border-radius: 50%; background: rgb(90 60 30 / .08); box-shadow: none; color: var(--fg); font: 700 1.3rem Barlow, system-ui, sans-serif; cursor: pointer; }

@@ -39,6 +39,7 @@ export class GarageDressing implements WardrobeSignals {
   private mode: DressState['mode'] = 'outfit';
   private slot_: Slot = 'jersey';
   private page_ = 0;
+  private group_ = false;
   private trying: string | undefined;
   private confirming = false;
   private focus: 'rider' | 'bike' = 'rider';
@@ -61,6 +62,7 @@ export class GarageDressing implements WardrobeSignals {
     this.mode = 'outfit';
     this.slot_ = 'jersey';
     this.page_ = 0;
+    this.group_ = false;
     this.trying = undefined;
     this.confirming = false;
     this.focus = 'rider';
@@ -107,6 +109,7 @@ export class GarageDressing implements WardrobeSignals {
     if (slot !== this.slot_) this.dropTrial();
     this.slot_ = slot;
     this.page_ = 0;
+    this.group_ = false;
     this.look(onBike(slot) ? 'bike' : 'rider');
     this.show();
   }
@@ -121,7 +124,14 @@ export class GarageDressing implements WardrobeSignals {
   page(delta: -1 | 1): void {
     const c = this.deps.closet.content();
     this.confirming = false;
-    this.page_ = Math.max(0, Math.min(this.page_ + delta, pageCount(c.owned, this.slot_, c.record, c.shop) - 1));
+    this.page_ = Math.max(0, Math.min(this.page_ + delta, pageCount(c.owned, this.slot_, c.record, c.shop, this.group_) - 1));
+    this.show();
+  }
+
+  group(open: boolean): void {
+    this.confirming = false;
+    this.group_ = open;
+    this.page_ = 0;
     this.show();
   }
 
@@ -193,6 +203,7 @@ export class GarageDressing implements WardrobeSignals {
     this.deps.chooseSport(s);
     this.slot_ = 'jersey';
     this.page_ = 0;
+    this.group_ = false;
     this.look('rider');
     this.show();
   }
@@ -227,6 +238,6 @@ export class GarageDressing implements WardrobeSignals {
   private show(): void {
     if (!this.open_) return;
     const content = this.deps.closet.content();
-    this.deps.panel.show({ mode: this.mode, slot: this.slot_, page: this.page_, trying: this.trying, confirming: this.confirming, content });
+    this.deps.panel.show({ mode: this.mode, slot: this.slot_, page: this.page_, group: this.group_, trying: this.trying, confirming: this.confirming, content });
   }
 }

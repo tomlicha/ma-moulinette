@@ -123,6 +123,12 @@ export function subSlots(slot: Slot, sport: WardrobeSport, outfit: Readonly<Part
   return parts.length < 2 ? [] : parts.map(([s, label]) => ({ slot: s, label, pressed: s === slot }));
 }
 
+/** La case qui réunit les casques de chrono, et celle qui en sort (garage et « Ta tenue »). */
+export const groupLabel = () => `${tr('Casque chrono')} ›`;
+export const backLabel = () => tr('‹ Tous les casques');
+/** Le casque que montre la case du groupe : celui qu'on porte, sinon le premier. */
+export const groupFace = (members: readonly Piece[], worn: string | undefined): Piece => members.find((p) => p.id === worn) ?? members[0]!;
+
 /** Le bouton d'achat d'une pièce essayée (garage et « Ta tenue »). */
 export interface BuyButton {
   id: string;

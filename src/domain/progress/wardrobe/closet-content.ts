@@ -1,6 +1,7 @@
 import type { ChallengeState } from '../challenges/challenges';
 import type { Level } from '../level';
 import type { Figure } from '../../../shared/figure';
+import { CHRONO_HELMETS } from './helmet-model';
 import { recordCard, type Piece, type Slot, type WardrobeSport } from './pieces';
 import type { JerseyKind } from '../../segments/jerseys';
 
@@ -39,4 +40,23 @@ export const slotPieces = (owned: readonly Piece[], slot: Slot, record?: JerseyK
   ...shop.filter((p) => p.slot === slot),
 ];
 
-export const pageCount = (owned: readonly Piece[], slot: Slot, record?: JerseyKind, shop?: readonly Piece[]): number => Math.ceil(slotPieces(owned, slot, record, shop).length / CLOSET_PER_PAGE);
+/** Une case de la grille : une pièce (`undefined` : l'origine), la case qui ouvre les casques de chrono, ou le retour. */
+export type SlotCell = { kind: 'piece'; piece: Piece | undefined } | { kind: 'group'; members: Piece[] } | { kind: 'back' };
+
+const isChrono = (p: Piece | undefined): p is Piece => !!p?.shape?.helmetModel && CHRONO_HELMETS.includes(p.shape.helmetModel);
+
+/**
+ * Les cases d'un emplacement. Les casques de chrono tiennent en une seule case, à la place du premier ; `opened` les
+ * montre seuls, après un retour.
+ */
+export function slotCells(owned: readonly Piece[], slot: Slot, opened: boolean, record?: JerseyKind, shop: readonly Piece[] = []): SlotCell[] {
+  const pieces = slotPieces(owned, slot, record, shop);
+  const members = pieces.filter(isChrono);
+  if (opened && members.length) return [{ kind: 'back' }, ...members.map((piece): SlotCell => ({ kind: 'piece', piece }))];
+  return pieces.flatMap((piece): SlotCell[] => {
+    if (!isChrono(piece)) return [{ kind: 'piece', piece }];
+    return piece === members[0] ? [{ kind: 'group', members }] : [];
+  });
+}
+
+export const pageCount = (owned: readonly Piece[], slot: Slot, record?: JerseyKind, shop?: readonly Piece[], opened = false): number => Math.ceil(slotCells(owned, slot, opened, record, shop).length / CLOSET_PER_PAGE);
