@@ -1,4 +1,5 @@
 /** Essai (jetable) : tête debout + trois coiffes. */
+import { optimise, compact } from './optimise.ts';
 import { Mesh, MeshBasicMaterial, DoubleSide, BufferGeometry as Geo, Float32BufferAttribute, Raycaster, Vector2, ShapeUtils, CatmullRomCurve3, TubeGeometry, Vector3, SphereGeometry, CylinderGeometry, type BufferGeometry } from 'three';
 import { REGION } from '../../../src/render/core/asset-contract.ts';
 import { solveBindPose } from '../../../src/render/riders/run-pose.ts';
@@ -9,7 +10,7 @@ import { GlbWriter } from '../../assets/gltf.ts';
 import { MeshBuilder } from '../../assets/mesh.ts';
 import { Tube } from '../../assets/sdf.ts';
 import { buildHead, headFrame, skinSdf, toWorld, cap as oldCap } from './head-proto.ts';
-import { grid, geo, sm, curve1, type V } from './kit.ts';
+import { grid, geo, sm, curve1, type V, q, sides } from './kit.ts';
 import { hairstyle } from './hair.ts';
 
 const F_ = FIGURE.m;
@@ -99,13 +100,13 @@ const nearestI = (phi: number) => Math.round(((phi + Math.PI) / (2 * Math.PI)) *
 
 function tube(b: MeshBuilder, pts: V[], radius: number, region: number, closed = false, flat = 1, paint = 0) {
   const c = new CatmullRomCurve3(pts.map((p) => new Vector3(...p)), closed);
-  const g: BufferGeometry = new TubeGeometry(c, Math.max(24, pts.length * 2), radius, 8, closed);
+  const g: BufferGeometry = new TubeGeometry(c, q(Math.max(24, pts.length * 2), Math.max(12, Math.round(pts.length * 0.8))), radius, sides(radius), closed);
   geo(b, g, region, (p) => W([p.x, p.y, p.z]), flat, paint);
 }
 
 /* ---------- Visière ---------- */
 function brim(b: MeshBuilder, o: { half: number; length: number; droop: number; bend: number; region: number; edge: number; baseLift: number }) {
-  const NS = 64, NT = 18;
+  const NS = q(64, 40), NT = q(18, 10);
   const inner = (s: number): V => {
     const phi = s * o.half;
     const x = ((phi + Math.PI) / (2 * Math.PI)) * NP;
@@ -135,7 +136,8 @@ function brim(b: MeshBuilder, o: { half: number; length: number; droop: number; 
 /* ---------- 1. Casquette de course retravaillée ---------- */
 export function runningCap(b: MeshBuilder) {
   const is = Array.from({ length: NP + 1 }, (_, i) => i);
-  const js = Array.from({ length: NE + 1 }, (_, j) => j);
+  // La forme se calcule finement, la toile n'en dessine qu'un rang sur deux.
+  const js = Array.from({ length: q(NE, NE / 2) + 1 }, (_, j) => j * q(1, 2));
   grid(b, is, js, (i, j) => W(crownPoint(i, j)), (i) => {
     const a = Math.abs((((i % NP) + NP) % NP) / NP * 2 * Math.PI - Math.PI);
     return a > 1.6 ? REGION.helmet : REGION.helmet;
@@ -226,7 +228,7 @@ export function bob(b: MeshBuilder) {
     const s = Math.sin(phi), c = Math.cos(phi), d = c >= 0 ? f : back;
     return 1 / Math.hypot(s / a, c / d);
   };
-  const NP2 = 128, NV = 30;
+  const NP2 = q(128, 80), NV = q(30, 18);
   const phis2 = Array.from({ length: NP2 + 1 }, (_, i) => (i / NP2) * 2 * Math.PI - Math.PI);
   const vs = Array.from({ length: NV + 1 }, (_, j) => j / NV);
   const side = (phi: number, v: number, lift = 0): V => {
@@ -248,7 +250,7 @@ export function bob(b: MeshBuilder) {
   grid(b, phis2, hb, (p, v) => W(side(p, v, 0.0014)), () => REGION.helmetAlt, { outward: 'radial', center: W([0, 0.06, CZ]) });
   tube(b, phis2.slice(0, -1).map((p) => side(p, 0.7, 0.0003)), 0.0007, REGION.helmet, true, 1, -0.2);
   // Bord tombant.
-  const NT = 14;
+  const NT = q(14, 8);
   const ts = Array.from({ length: NT + 1 }, (_, j) => j / NT);
   const lip = (phi: number, t: number, off: number): V => {
     const base = side(phi, 0);
@@ -322,7 +324,7 @@ function logo(b: MeshBuilder, from: number, o: { y: number; size: number }) {
       for (const tri of ShapeUtils.triangulateShape(contour, [])) {
         const [a, c, d] = tri.map((i) => contour[i]!) as [Vector2, Vector2, Vector2];
         // Découpé fin, pour suivre le galbe.
-        const N = Math.max(1, Math.ceil(Math.max(a.distanceTo(c), c.distanceTo(d), d.distanceTo(a)) / 4));
+        const N = Math.max(1, Math.ceil(Math.max(a.distanceTo(c), c.distanceTo(d), d.distanceTo(a)) / q(4, 12)));
         const verts = [], is: number[] = [], at: number[][] = [];
         for (let i = 0; i <= N; i++) {
           at.push([]);
@@ -349,7 +351,7 @@ function logo(b: MeshBuilder, from: number, o: { y: number; size: number }) {
   });
   // Le tour de la pièce, cousu.
   const edge = badge.map(([u, v]) => place(u, v, 0.0018).p);
-  const rim = new TubeGeometry(new CatmullRomCurve3(edge, true), 160, 0.0007, 6, true);
+  const rim = new TubeGeometry(new CatmullRomCurve3(edge, true), q(160, 64), 0.0007, q(6, 4), true);
   geo(b, rim, REGION.runFoam, (p) => p.clone(), 1, -0.04);
 }
 const LOGO: Record<string, { y: number; size: number } | undefined> = {
@@ -375,17 +377,30 @@ for (const arg of process.argv.slice(2)) {
   const fc = fig.face;
   const b = new MeshBuilder();
   const neck = new Tube(neckTube(pose, false, fig.torso));
-  const hair = flags.includes('neuf') ? (m: MeshBuilder, fr: typeof F, gear: ((x: number, y: number, z: number) => number) | undefined, tie: V[]) => hairstyle(m, fr, fc, gear, tie) : undefined;
+  let hairRange: [number, number] | undefined;
+  const hair = flags.includes('neuf') ? (m: MeshBuilder, fr: typeof F, gear: ((x: number, y: number, z: number) => number) | undefined, tie: V[]) => {
+    const from = m.triangleCount;
+    hairstyle(m, fr, fc, gear, tie);
+    hairRange = [from, m.triangleCount];
+  } : undefined;
+  let capFrom: number | undefined;
   if (name === 'ancienne') await buildHead(b, pose, neck, 0, { cap: true, face: fc, hair });
   else if (name === 'sans') await buildHead(b, pose, neck, 0, { bare: true, face: fc, hair });
   else await buildHead(b, pose, neck, 0, { gear: gears[name], face: fc, hair });
   if (name !== 'ancienne' && name !== 'sans') {
     const from = b.indices.length;
+    capFrom = from / 3;
     logoSurfaceEnd = undefined;
     models[name as keyof typeof models](b);
     logo(b, from, LOGO[name]!);
   }
   bakeAo({ mesh: b }, [{ mesh: b }], { radius: 0.06, cell: 0.004, strength: 0.6 });
+  if (process.env.OPT) {
+    // La plage de la fin d'abord, pour que l'autre garde ses bornes.
+    if (capFrom !== undefined) console.log(arg, 'coiffe', optimise(b, { from: capFrom, to: b.triangleCount, occluders: 'self' }));
+    if (hairRange) console.log(arg, 'cheveux', optimise(b, { from: hairRange[0], to: hairRange[1], occluders: 'all' }));
+    compact(b);
+  }
   const w = new GlbWriter();
   const scene = w.doc.createScene('tete');
   scene.addChild(w.doc.createNode('tete').setMesh(w.mesh('tete', b)));
@@ -393,6 +408,6 @@ for (const arg of process.argv.slice(2)) {
   scene.addChild(w.doc.createNode('focus').setTranslation(at(F.origin)));
   scene.addChild(w.doc.createNode('face').setTranslation(at(F.origin.clone().add(F.face))));
   scene.addChild(w.doc.createNode('up').setTranslation(at(F.origin.clone().add(F.axis))));
-  await w.write(new URL(`./${arg.replaceAll('+', '-')}.glb`, import.meta.url).pathname);
+  await w.write(new URL(`./${arg.replaceAll('+', '-')}${process.env.OPT ? '-opt' : ''}.glb`, import.meta.url).pathname);
   console.log(arg, b.triangleCount);
 }

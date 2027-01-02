@@ -5,7 +5,7 @@ import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.j
 import { createRenderer } from '../../../src/render/core/renderer';
 import { RegionMaterial, type Kit } from '../../../src/render/core/region-material';
 
-interface Cell { glb: string; x: number; y: number; w: number; h: number; yaw: number; up?: number; dist: number; kit: Record<string, number>; dy?: number; dz?: number }
+interface Cell { glb: string; x: number; y: number; w: number; h: number; yaw: number; up?: number; dist: number; kit: Record<string, number>; dy?: number; dz?: number; front?: boolean }
 const spec = JSON.parse(new URLSearchParams(location.search).get('spec')!) as Cell[];
 const canvas = document.getElementById('view') as HTMLCanvasElement;
 const { renderer } = await createRenderer(canvas, true);
@@ -22,7 +22,8 @@ const scenes = await Promise.all(spec.map(async (c) => {
   const kit: Kit = {};
   for (const [k, v] of Object.entries(c.kit)) (kit as Record<string, unknown>)[k] = { color: v, ...(k === 'lens' ? {} : { roughness: 0.86 }) };
   const material = new RegionMaterial(kit);
-  material.side = THREE.DoubleSide;
+  // `front` : comme dans le jeu, seul l'avant des faces se dessine.
+  material.side = c.front ? THREE.FrontSide : THREE.DoubleSide;
   g.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh) m.material = material; });
   scene.add(g);
   g.updateMatrixWorld(true);

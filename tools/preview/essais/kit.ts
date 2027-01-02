@@ -3,6 +3,10 @@ import { Vector3, type BufferGeometry } from 'three';
 import type { MeshBuilder } from '../../assets/mesh.ts';
 
 export type V = [number, number, number];
+/** Finesse du maillage : celle des planches validées, ou la version allégée (`OPT=1`). */
+export const q = (full: number, light: number) => (process.env.OPT ? light : full);
+/** Côtés d'un tube allégé selon son épaisseur : un fil n'a pas besoin de huit faces. */
+export const sides = (radius: number) => q(8, radius < 0.0008 ? 3 : radius < 0.0015 ? 4 : radius < 0.004 ? 6 : 8);
 export const sm = (a: number, b: number, x: number) => {
   const t = Math.min(1, Math.max(0, (x - a) / (b - a)));
   return t * t * (3 - 2 * t);

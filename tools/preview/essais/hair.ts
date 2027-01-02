@@ -5,7 +5,7 @@ import type { FaceShape } from '../../assets/figure.ts';
 import { DEFAULT_LINEAR, srgbToLinear } from '../../assets/gltf.ts';
 import type { MeshBuilder } from '../../assets/mesh.ts';
 import { skinSdf, skinPaint, toWorld, type Frame } from './head-proto.ts';
-import { sm, curve1, type V } from './kit.ts';
+import { sm, curve1, q, type V } from './kit.ts';
 
 type Sdf = (x: number, y: number, z: number) => number;
 const skin = { joints: [0], weights: [1] };
@@ -160,7 +160,7 @@ export function hairstyle(b: MeshBuilder, F: Frame, f: FaceShape, gear: Sdf | un
     const t = top(s), fr = front(s);
     const length = (woman ? 0.052 + 0.022 * t : 0.015 + 0.032 * t + 0.016 * fr) * (0.55 + 0.45 * edge) * (0.8 + 0.4 * rand());
     const lift = (woman ? 0.0025 + 0.003 * t : 0.0012 + 0.0045 * t + 0.006 * fr) * edge * (0.7 + 0.6 * rand());
-    const N = 4, path: { p: Vector3; n: Vector3 }[] = [];
+    const N = q(4, 3), path: { p: Vector3; n: Vector3 }[] = [];
     const twist = jit(0.2);
     const s0 = s.clone();
     for (let k = 0; k <= N; k++) {
@@ -189,8 +189,8 @@ export function hairstyle(b: MeshBuilder, F: Frame, f: FaceShape, gear: Sdf | un
     for (let i = 0; i < 520; i++) {
       const c = clumps[i % CLUMPS]!;
       const da = jit(0.34), dd = jit(0.17), t1 = c.end * (0.9 + 0.1 * rand());
-      const path = Array.from({ length: 10 }, (_, k) => {
-        const t = (k / 9) * t1;
+      const path = Array.from({ length: q(10, 7) }, (_, k) => {
+        const t = (k / q(9, 6)) * t1;
         const p = at(t), tan = at(Math.min(1, t + 0.05)).sub(at(Math.max(0, t - 0.05))).normalize();
         const u = new Vector3(1, 0, 0), v = tan.clone().cross(u).normalize();
         // Vers la pointe, les cheveux d'une mèche se resserrent.

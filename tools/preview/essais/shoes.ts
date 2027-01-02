@@ -6,7 +6,8 @@ import { bakeAo } from '../../assets/ao.ts';
 import { GlbWriter } from '../../assets/gltf.ts';
 import { MeshBuilder } from '../../assets/mesh.ts';
 import { addRunningShoe } from '../../assets/running-shoe.ts';
-import { grid, geo, sm, curve1, type V } from './kit.ts';
+import { grid, geo, sm, curve1, q, sides, type V } from './kit.ts';
+import { optimise, compact } from './optimise.ts';
 
 type F = (t: number) => number;
 interface Design {
@@ -25,6 +26,8 @@ interface Design {
   lace: number;
   tongue: number;
   extras: (b: MeshBuilder, s: Shoe) => void;
+  /** Maillage allégé : juste assez fin pour les reliefs et les motifs peints de ce modèle. */
+  fine: { ts: number; ks: number; ku: number };
 }
 interface Shoe {
   upper: (t: number, k: number, side: number, lift?: number) => Vector3;
@@ -42,7 +45,7 @@ const ends = (t: number, a: number, b: number, ra: number, rb: number) => {
 };
 
 function tube(b: MeshBuilder, pts: Vector3[], radius: number, region: number, o: { closed?: boolean; paint?: number } = {}) {
-  const g = new TubeGeometry(new CatmullRomCurve3(pts, o.closed), Math.max(16, pts.length * 3), radius, 8, o.closed);
+  const g = new TubeGeometry(new CatmullRomCurve3(pts, o.closed), q(Math.max(16, pts.length * 3), Math.max(10, Math.round(pts.length * 1.5))), radius, sides(radius), o.closed);
   geo(b, g, region, (p) => p.clone(), 1, o.paint ?? 0);
 }
 
@@ -57,9 +60,9 @@ function build(d: Design): MeshBuilder {
     const z = (d.wb(t) + (d.wt(t) - d.wb(t)) * k + d.bulge(t) * Math.sin(Math.PI * k) - d.inset(t, k) + lift) * e;
     return new Vector3(x(t), yb + 0.005 * Math.min(1, e * 2) + (yt - yb - 0.007) * k, side * Math.max(0, z));
   };
-  const ts = [...stations(d.t0, 1, 170), 0.535, 0.56, 0.79, 0.815].sort((a, c) => a - c);
+  const ts = [...stations(d.t0, 1, q(170, d.fine.ts)), 0.535, 0.56, 0.79, 0.815].sort((a, c) => a - c);
   const bounds = (t: number) => [0, ...d.cuts(t).map((c) => Math.min(0.99, Math.max(0.01, c))).sort((a, c) => a - c), 1];
-  const parts = d.cuts(0).length + 1, per = Math.ceil(54 / parts);
+  const parts = d.cuts(0).length + 1, per = Math.ceil(q(54, d.fine.ks) / parts);
   const ks = range(0, parts, parts * per);
   const kAt = (t: number, u: number) => {
     const bb = bounds(t), i = Math.min(parts - 1, Math.floor(u));
@@ -103,12 +106,12 @@ function build(d: Design): MeshBuilder {
     return p;
   };
   const tu = stations(U0, U1, 130);
-  const ku = range(0, 1, 30).map((k) => 1 - (1 - k) ** 1.25);
+  const ku = range(0, 1, q(30, d.fine.ku)).map((k) => 1 - (1 - k) ** 1.25);
   for (const side of [1, -1])
     grid(b, tu, ku, (t, k) => upper(t, k, side), () => REGION.runUpper, { outward: [0, 0.5, side], paint: (t, k) => d.upperPaint(t, k) });
 
   /* ---------- Ouverture : doublure, col, languette ---------- */
-  const to = range(0.02, 0.465, 40);
+  const to = range(0.02, 0.465, q(40, 24));
   for (const side of [1, -1])
     grid(b, to, [0, 0.5, 1], (t, u) => {
       const r = upper(t, 1, side);
@@ -119,7 +122,7 @@ function build(d: Design): MeshBuilder {
   tube(b, rim, d.collar.radius, d.collar.region, { closed: true });
   // La languette, qui remonte sous les lacets.
   for (const drop of [0, 0.004])
-  grid(b, range(0, 1, 14), range(-1, 1, 10), (u, v) => {
+  grid(b, range(0, 1, q(14, 10)), range(-1, 1, q(10, 8)), (u, v) => {
     const t = 0.49 - 0.14 * u;
     const y = d.yc(0.49) - 0.004 + (d.tongue - d.yc(0.49) + 0.004) * u;
     const w = 0.015 + 0.006 * Math.sin(Math.PI * Math.min(1, u * 0.8));
@@ -163,16 +166,26 @@ function build(d: Design): MeshBuilder {
 function mark(b: MeshBuilder, s: Shoe, line: [number, number, number][], region: number, lift = 0.0009, paint = 0) {
   const pts: [number, number, number][] = [];
   for (let i = 0; i < line.length - 1; i++)
-    for (let j = 0; j < 14; j++) {
-      const u = j / 14, a = line[i]!, c = line[i + 1]!;
+    for (let j = 0; j < q(14, 9); j++) {
+      const u = j / q(14, 9), a = line[i]!, c = line[i + 1]!;
       pts.push([a[0] + (c[0] - a[0]) * u, a[1] + (c[1] - a[1]) * u, a[2] + (c[2] - a[2]) * u]);
     }
   pts.push(line[line.length - 1]!);
-  for (const side of [1, -1])
-    grid(b, range(0, pts.length - 1, pts.length - 1), range(-1, 1, 6), (i, v) => {
+  for (const side of [1, -1]) {
+    const v0 = b.positions.length / 3, i0 = b.indices.length;
+    grid(b, range(0, pts.length - 1, pts.length - 1), range(-1, 1, q(6, 4)), (i, v) => {
       const [t, k, w] = pts[Math.round(i)]!;
-      return s.upper(t, Math.min(0.97, Math.max(0.02, k + v * w)), side, lift);
+      return s.upper(t, Math.min(0.97, Math.max(0.02, k + v * w)), side, q(lift, lift + 0.0002));
     }, () => region, { outward: [0, 0.4, side], paint: () => paint });
+    // Le ruban se replie sur lui-même aux angles : chaque face et chaque normale regardent dehors (le jeu ne dessine que l'avant).
+    const out = new Vector3(0, 0.4, side);
+    for (let v = v0; v < b.positions.length / 3; v++)
+      if (new Vector3().fromArray(b.normals, v * 3).dot(out) < 0) for (let k = 0; k < 3; k++) b.normals[v * 3 + k]! *= -1;
+    for (let t = i0; t < b.indices.length; t += 3) {
+      const [a, c, d] = [0, 1, 2].map((k) => new Vector3().fromArray(b.positions, b.indices[t + k]! * 3)) as [Vector3, Vector3, Vector3];
+      if (c.sub(a).cross(d.sub(a)).dot(out) < 0) [b.indices[t + 1], b.indices[t + 2]] = [b.indices[t + 2]!, b.indices[t + 1]!];
+    }
+  }
 }
 
 /** Le creux des capsules : un contour arrondi (superellipse), de 0 sur le bord à 1 au fond. */
@@ -205,16 +218,17 @@ const rocket: Design = {
   collar: { radius: 0.0048, region: REGION.runUpper },
   lace: REGION.runFoam,
   tongue: 0.155,
+  fine: { ts: 112, ks: 40, ku: 30 },
   extras: (b, s) => {
     // Les deux capsules dans la fenêtre, striées, et la cloison de mousse entre elles.
     for (const side of [1, -1]) {
       for (const t of [0.615, 0.74]) {
         const c = s.mid(t, 0.35, side).clone();
-        const pod = new SphereGeometry(1, 28, 18).scale(0.0165, 0.0115, 0.0095);
+        const pod = new SphereGeometry(1, q(28, 18), q(18, 12)).scale(0.0165, 0.0115, 0.0095);
         geo(b, pod, REGION.fluoYellow, (p) => p.clone().add(c).add(new Vector3(0, 0, side * 0.002)));
         for (const dy of [-0.004, 0.004]) {
-          const ring = Array.from({ length: 24 }, (_, i) => {
-            const a = (i / 23) * Math.PI;
+          const ring = Array.from({ length: q(24, 12) }, (_, i) => {
+            const a = (i / q(23, 11)) * Math.PI;
             const r = Math.sqrt(1 - (dy / 0.0115) ** 2);
             return c.clone().add(new Vector3(-Math.cos(a) * 0.0166 * r, dy, side * (0.002 + Math.sin(a) * 0.0097 * r)));
           });
@@ -258,6 +272,7 @@ const sky: Design = {
   collar: { radius: 0.0055, region: REGION.jerseyAlt },
   lace: REGION.jerseyAlt,
   tongue: 0.143,
+  fine: { ts: 100, ks: 46, ku: 24 },
   extras: (b, s) => {
     // Nos deux chevrons, pointés vers l'avant.
     mark(b, s, [[0.21, 0.8, 0.042], [0.5, 0.41, 0.066], [0.26, 0.11, 0.028]], REGION.runFoam);
@@ -275,9 +290,13 @@ const current = () => {
 const all: Record<string, () => MeshBuilder> = { actuelle: current, fusee: () => build(rocket), celeste: () => build(sky) };
 for (const name of process.argv.slice(2)) {
   const b = all[name]!();
+  if (process.env.OPT) {
+    console.log(name, optimise(b, { from: 0, to: b.triangleCount, occluders: 'self' }));
+    compact(b);
+  }
   const w = new GlbWriter();
   w.doc.createScene('chaussure').addChild(w.doc.createNode(name).setMesh(w.mesh(name, b)));
-  await w.write(new URL(`./${name}.glb`, import.meta.url).pathname);
+  await w.write(new URL(`./${name}${process.env.OPT ? '-opt' : ''}.glb`, import.meta.url).pathname);
   console.log(name, b.triangleCount);
 }
 export type { V };
