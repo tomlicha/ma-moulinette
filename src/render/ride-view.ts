@@ -620,7 +620,7 @@ export class RideView {
 
   /** Compile un autre coureur, ou son écusson, avant qu'il paraisse (`compileUnseen` : même caché ou hors du champ). */
   private prepare(object: THREE.Object3D): Promise<unknown> {
-    return this.disposed || this.lost ? Promise.resolve() : compileUnseen(this.renderer, object, this.camera, this.scene);
+    return this.disposed || this.lost ? Promise.resolve() : compileUnseen(this.compiler, object, this.camera, this.scene);
   }
 
   /** Le monde complet, les programmes de ce qu'on n'a pas encore vu : plus rien à compiler en route (`compileRest`). */
