@@ -532,7 +532,6 @@
   "Défi précédent": "Vorherige Challenge",
   "Défi suivant": "Nächste Challenge",
   "Défis": "Challenges",
-  "Défis · {count}": "Challenges · {count}",
   "Déjà connecté : déconnecte-le d’abord pour en changer.": "Schon verbunden: Trenne zuerst, um zu wechseln.",
   "Déjà reçue par {names} à {time}": "Schon von {names} um {time} empfangen",
   "Déjà vu": "Schon gesehen",
@@ -1545,7 +1544,6 @@
   "Ton capteur n’envoie pas l’équilibre : dis ce qu’il mesure.": "Dein Sensor sendet keine Balance: Sag, was er misst.",
   "Ton compte et ses données sont effacés de nos serveurs. Les copies de secours de l’hébergeur disparaissent sous 30 jours.": "Dein Konto und seine Daten werden von unseren Servern gelöscht. Die Sicherungskopien des Hosters verschwinden innerhalb von 30 Tagen.",
   "Ton compte garde ton nom, tes réglages, tes séances, tes sorties, tes amis et les services que tu relies. Rien n’est vendu.": "Dein Konto speichert Namen, Einstellungen, Workouts, Fahrten, Freunde und die verknüpften Dienste. Nichts wird verkauft.",
-  "Ton coureur": "Dein Fahrer",
   "Ton coureur ne peut pas être dessiné sur cet appareil.": "Dein Fahrer kann auf diesem Gerät nicht dargestellt werden.",
   "Ton garage": "Deine Garage",
   "Ton garage est vide": "Deine Garage ist leer",
@@ -1646,8 +1644,6 @@
   "Une nouvelle version t’attend": "Eine neue Version wartet auf dich",
   "Une pièce": "Ein Teil",
   "Une pièce au choix. Les autres reviendront.": "Ein Teil zur Wahl. Die anderen kommen wieder.",
-  "Une pièce au choix. Les deux autres reviendront.": "Ein Teil zur Wahl. Die anderen beiden kommen wieder.",
-  "Une pièce à chaque niveau. Les défis en cachent d’autres.": "Auf jedem Level ein Teil. Challenges verstecken noch mehr.",
   "Une répétition": "Eine Wiederholung",
   "Une répétition de moins": "Eine Wiederholung weniger",
   "Une répétition de plus": "Eine Wiederholung mehr",
@@ -2161,5 +2157,10 @@
   "Vintage, mieux raccordé": "Vintage mit saubereren Muffen",
   "Sur le vélo Vintage, les raccords chromés entre les tubes ont maintenant des pointes bien nettes, même vus de près dans le garage.": "Beim Vintage-Rad laufen die verchromten Muffen zwischen den Rohren jetzt in klaren Spitzen aus, auch aus der Nähe in der Garage.",
   "De vraies chaussettes au vestiaire": "Richtige Socken in der Garderobe",
-  "Au vestiaire, tes chaussettes sont présentées comme chez les marques de vélo, chacune avec son motif : tu choisis en voyant ce que tu enfiles.": "In der Garderobe werden deine Socken jetzt wie bei den Radmarken gezeigt, jede mit eigenem Muster: Du siehst beim Aussuchen, was du anziehst."
+  "Au vestiaire, tes chaussettes sont présentées comme chez les marques de vélo, chacune avec son motif : tu choisis en voyant ce que tu enfiles.": "In der Garderobe werden deine Socken jetzt wie bei den Radmarken gezeigt, jede mit eigenem Muster: Du siehst beim Aussuchen, was du anziehst.",
+  "Tes gouttes se voient enfin": "Deine Tropfen, endlich gut zu sehen",
+  "Au vestiaire, le nombre de gouttes à dépenser s’affiche en grand : tu vois d’un coup d’œil ce que tu peux t’offrir.": "In der Garderobe steht jetzt groß, wie viele Tropfen du ausgeben kannst: Du siehst auf einen Blick, was du dir gönnen kannst.",
+  "Ouvrir le garage": "Garage öffnen",
+  "Un seul vestiaire": "Eine Garderobe",
+  "En ancien menu aussi, « Ta tenue » ressemble à celle du garage : mêmes pièces en photos, même boutique, ton coureur à côté.": "Auch im alten Menü sieht „Dein Outfit“ jetzt aus wie in der Garage: dieselben Teile als Fotos, derselbe Shop, dein Fahrer daneben."
 }

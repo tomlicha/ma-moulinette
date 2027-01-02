@@ -2,6 +2,7 @@ import { tr, trn } from '../../shared/i18n/tr';
 import type { DressState, WardrobeSignals } from '../../app/dressing-state';
 import type { Paints, Slot, WardrobeSport } from '../../domain/progress/wardrobe/pieces';
 import type { Figure } from '../../shared/figure';
+import { paintDropsBalance } from '../progress/drops-balance';
 import { wardrobePanel } from './garage-wardrobe-model';
 
 /**
@@ -12,7 +13,7 @@ import { wardrobePanel } from './garage-wardrobe-model';
 export class GarageWardrobeView {
   constructor(
     private readonly host: HTMLElement,
-    private readonly heading: { kicker: HTMLElement; title: HTMLElement },
+    private readonly heading: { kicker: HTMLElement; title: HTMLElement; balance: HTMLElement },
     private readonly signals: WardrobeSignals,
     /**
      * La photo d'une pièce seule (render/riders/piece-shots.ts) : son adresse si elle est prête, sinon une promesse. Sans
@@ -23,7 +24,10 @@ export class GarageWardrobeView {
 
   render(s: DressState): void {
     const p = wardrobePanel(s);
-    this.heading.kicker.textContent = s.mode === 'choice' && p.offers ? tr('Ta tenue') : `${p.level} · ${p.balance}`;
+    const choosing = s.mode === 'choice' && !!p.offers;
+    this.heading.kicker.textContent = choosing ? tr('Ta tenue') : p.level;
+    this.heading.balance.hidden = choosing;
+    paintDropsBalance(this.heading.balance, p.balance);
     this.heading.title.textContent = p.title;
     const toggles = el('div', 'gw-toggles');
     toggles.append(

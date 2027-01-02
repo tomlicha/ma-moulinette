@@ -601,7 +601,7 @@ export function composeGarageKit(w: Wiring, style: HomeStyle): OpenSlot {
   const catcher = $('garage-dress-catcher');
   const wardrobeView = new GarageWardrobeView(
     $('garage-wardrobe-body'),
-    { kicker: $('garage-wardrobe-kicker'), title: $('garage-wardrobe-title') },
+    { kicker: $('garage-wardrobe-kicker'), title: $('garage-wardrobe-title'), balance: $('garage-wardrobe-drops') },
     {
       slot: (s) => dressing.slot(s),
       wear: (s, id) => dressing.wear(s, id),
@@ -681,7 +681,7 @@ export function composeGarageKit(w: Wiring, style: HomeStyle): OpenSlot {
       const pending: Promise<unknown>[] = [];
       const host = document.createElement('div'); // hors page : la Vue ne sert qu'à demander les photos de ses cases
       const signals = { slot: noop, wear: noop, page: noop, group: noop, choice: noop, tryOn: noop, shop: noop, buy: noop, take: noop, later: noop, figure: noop, sport: noop, close: noop };
-      const offscreen = new GarageWardrobeView(host, { kicker: document.createElement('div'), title: document.createElement('div') }, signals, (slot, paints, sport, figure) => {
+      const offscreen = new GarageWardrobeView(host, { kicker: document.createElement('div'), title: document.createElement('div'), balance: document.createElement('div') }, signals, (slot, paints, sport, figure) => {
         const shot = m.pieceShot(slot, paints, sport, figure);
         if (typeof shot !== 'string') pending.push(shot);
         return shot;
