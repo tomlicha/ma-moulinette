@@ -18,6 +18,11 @@ Tout retour de Tom sur l'apparence (reproche, préférence, « j'aime ») devien
 ### Ensemble
 
 - **E1. Tient de près.** L'objet se regarde au garage en gros plan : un rendu correct de loin ne suffit pas.
+- **E2. Les détails qui font l'objet.** Une forme lisse d'une seule couleur est grossière : un objet montre les pièces du vrai (chaussette : liseré, côtes, maille du pied, talon, pointe, maintien de la voûte, ouverture creuse), en contrastes qui se lisent encore à la taille d'une case et sur toutes les couleurs, noir compris. Le dessin de secours les montre aussi.
+- **E3. Proportions relevées sur le vrai.** Avant de modéliser un objet du réel, trouver une photo de profil d'un vrai produit, en relever le contour (hauteurs, largeurs, angles), puis mettre le rendu **côte à côte** avec elle avant de montrer. De mémoire, les proportions sont fausses.
+- **E4. La couleur d'une pièce est la sienne.** Ses tons secondaires (talon, bandes, liseré) se tirent de sa seule couleur ou du blanc, jamais de la palette d'une autre pièce : le cycliste porte la chaussette qu'il veut avec le maillot qu'il veut.
+- **E5. Une pièce se montre comme en boutique.** La case présente l'article comme une marque de vélo le vend (chaussette : seule, de profil sur un pied fantôme, jambe haute et fine, revers plat), avec un motif graphique étudié chez les marques (nom vertical, bandeau, jambe aéro à pied contrasté) sous notre nom et notre marque, jamais les leurs. Avant de dessiner, regarder les photos de produits de plusieurs marques. Quand le reproche porte sur la **présentation**, ne pas refaire l'objet porté par le personnage.
+- **E6. Un dessin net vaut mieux qu'un 3D approximatif.** Pour une pièce que le modèle du personnage n'a pas, préférer un dessin (SVG) au contour relevé à une forme 3D générée.
 
 ### Objets du réel
 
@@ -30,6 +35,11 @@ Tout retour de Tom sur l'apparence (reproche, préférence, « j'aime ») devien
 | Date | Retour de Tom | Règles |
 |---|---|---|
 | 2027-01-02 | « La peinture du vélo aux jonctions semble étrange » (raccords de La Classique) | J1 à J4, E1 |
+| 2027-01-02 | « Il faut revoir le design de la chaussette dans la penderie, trop grossière » | E2 |
+| 2027-01-02 | « Ce n'est toujours pas satisfaisant » puis « les proportions sont mauvaises » (la chaussette refaite de mémoire : trop épaisse, revers en bourrelet, bandes de tennis) | E3 |
+| 2027-01-02 | « La couleur de la chaussette n'est pas nécessairement associée au maillot » | E4 |
+| 2027-01-02 | « Continue d'itérer, c'est moche » (chaussette 3D tricotée, terne et bosselée) | E5, E6 |
+| 2027-01-02 | « Le but n'était pas de redessiner la chaussette mais la forme donnée dans la boutique, mais faisons aussi le design ; inspire-toi des marques de vélo » | E5 |
 | 2027-01-02 | « Assure-toi d'avoir des standards de qualité des designs, que tu suivras et mettras à jour avec mes retours » | ce fichier |
 | 2027-01-02 | « Le design des bidons n'est pas réaliste, prends de meilleures références ; les bidons aéro du vélo de triathlon sont très spécifiques, étudie-les bien » | R1 à R3 |
 | 2027-01-02 | « Réservoir validé » (le réservoir aéro entre les prolongateurs) | R2 |

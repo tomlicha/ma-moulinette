@@ -2,6 +2,7 @@ import type { Glasses } from '../../domain/progress/wardrobe/glasses';
 import type { Piece, Slot } from '../../domain/progress/wardrobe/pieces';
 import { hex } from './climb-color';
 import { shoeShape } from './piece-art-shoe';
+import { sockArt, sockDesign } from './piece-art-sock';
 
 /** Le dessin d'une pièce du vestiaire, à sa couleur. Dessin issu de nos seules données. */
 
@@ -68,7 +69,7 @@ export function pursuitArt(colour: string, band: string): string {
 // La Classique : cadre à tube horizontal, roues fines et cintre recourbé.
 const CLASSIC_BIKE = '<path d="M10 33 m-9 0 a9 9 0 1 0 18 0 a9 9 0 1 0 -18 0 M38 33 m-9 0 a9 9 0 1 0 18 0 a9 9 0 1 0 -18 0 M10 33 L22 33 L18 17 L34 17 L22 33 M10 33 L18 17 M34 17 L38 33 M18 17 L17 13 M14 12.5 L21 12.5 M34 17 L33.5 13 L38 13 Q43 13.5 41.5 17.5 Q40.5 20.5 37.5 19" fill="none" stroke-width="2"/>';
 
-const SHAPE: Record<Exclude<Slot, 'shoe' | 'glasses'>, string> = {
+const SHAPE: Record<Exclude<Slot, 'shoe' | 'glasses' | 'sock'>, string> = {
   jersey: '<path d="M14 8 L22 5 Q24 10 26 5 L34 8 L43 17 L37 24 L33 21 L33 43 L15 43 L15 21 L11 24 L5 17 Z"/>',
   shorts: '<path d="M13 8 L35 8 L40 40 L28 41 L24 22 L20 41 L8 40 Z"/>',
   helmet: '<path d="M5 31 Q6 11 27 11 Q43 13 44 28 L37 28 L34 34 L28 29 L10 34 Z"/>',
@@ -76,7 +77,6 @@ const SHAPE: Record<Exclude<Slot, 'shoe' | 'glasses'>, string> = {
   helmetmodel: '<path d="M5 31 Q6 11 27 11 Q43 13 44 28 L37 28 L34 34 L28 29 L10 34 Z"/><path d="M13 22 L21 17 M24 18 L33 19 M35 21 L39 25" fill="none"/>',
   leather: leatherArt('#2c292a'),
   lens: '<path d="M4 18 L44 18 L42 29 Q35 36 27 28 L24 24 L21 28 Q13 36 6 29 Z"/>',
-  sock: '<path d="M18 5 L32 5 L31 27 L19 40 Q10 45 7 38 Q6 33 12 30 L19 24 Z"/>',
   glove: '<path d="M14 44 L14 28 L7 21 Q8 16 13 18 L17 22 L17 8 Q20 4 23 8 L23 19 L24 6 Q27 3 30 6 L30 19 L31 9 Q34 6 37 9 L36 30 L33 44 Z"/>',
   frame: '<path d="M10 33 L18 14 L36 14 L25 33 Z M36 14 L40 33 M18 14 L16 8 M36 14 L34 7 L41 8" fill="none" stroke-width="4.5"/>',
   tape: '<path d="M8 14 L28 14 Q42 16 40 28 Q38 40 24 38" fill="none" stroke-width="8"/>',
@@ -114,6 +114,7 @@ function shapeOf(piece: Piece, colour: string): string {
     const art = VISOR_ART[model];
     return `<path d="${art.shell}"/><path d="${art.visor}" fill="#14171a" fill-opacity=".55"/><path d="${art.cover}" fill="#14171a" stroke="none"/>`;
   }
+  if (piece.slot === 'sock') return sockArt(colour, sockDesign(piece.id));
   if (piece.slot === 'leather') return leatherArt(colour);
   if (model === 'leather') return leatherArt(LEATHER_COLOUR);
   if (model === 'retro') return retroArt(colour);
@@ -134,5 +135,5 @@ export function pieceArt(piece: Piece): string {
 
 /** La forme d'un emplacement sans pièce, à la couleur donnée (l'origine d'une pastille), lisible seule en image. */
 export function slotArt(slot: Exclude<Slot, 'shoe' | 'glasses'>, colour: string): string {
-  return svg(slot, colour, SHAPE[slot]);
+  return svg(slot, colour, slot === 'sock' ? sockArt(colour) : SHAPE[slot]);
 }
