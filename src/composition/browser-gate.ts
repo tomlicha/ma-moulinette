@@ -15,7 +15,7 @@ import { adoptBluetooth, watchForBluetooth } from '../infra/sensors/ble/safari-e
  * `mamoulinette.dev.safari` (profil « Mac (Safari) » de tools/e2e/lib.cjs) ; la clé `mamoulinette.dev.gate` rétablit
  * l'écran pour le tester.
  */
-export function composeBrowserGate(start: () => void): boolean {
+export function composeBrowserGate(start: () => void, shown: (dialog: HTMLElement) => void): boolean {
   adoptBluetooth(navigator);
   const target = browserToOpen(browserUa(), webBluetoothAvailable() || isNativeShell());
   if (!target || testBypass()) return false;
@@ -26,6 +26,7 @@ export function composeBrowserGate(start: () => void): boolean {
   void import('../ui/shared/browser-gate').then(({ showBrowserGate }) => {
     if (!dialog.isConnected) return; // l'extension a apporté le Bluetooth entre-temps
     showBrowserGate(dialog, target, url, { bluefy: BLUEFY_APP_STORE, bluefyOpen: bluefyLink(url), beacio: BEACIO_APP_STORE }, navigator.clipboard);
+    shown(dialog);
   });
   if (target === 'bluefy') {
     watchForBluetooth(navigator, () => {

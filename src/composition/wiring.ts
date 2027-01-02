@@ -1,4 +1,5 @@
 import type { AutoStart } from '../app/auto-start';
+import type { LanguageChoice } from '../app/language-choice';
 import type { WallEntry } from '../app/ride-wall';
 import type { ScreenRect } from '../render/core/canvas-clip';
 import type { Band } from '../render/garage/garage-camera';
@@ -97,6 +98,8 @@ export interface Wiring {
   /** Le mode démo (application iPhone et iPad) a servi depuis l'ouverture : plus d'envoi automatique. */
   demoUsed?: boolean;
   autoStart: AutoStart;
+  /** La langue de l'application sur cet appareil (composition/language.ts). */
+  language: LanguageChoice;
   blockLibrary: BlockLibrary;
   /** Le calendrier des séances de groupe (composition/calendar.ts) : l'ouvrir, seul ou avec les amis ; l'enseigne de la porte ; y entrer. */
   calendar: { open(): void; openWithFriends(f: FriendsAtDoor, rendezvous?: boolean): void; today(): boolean; sign(): DoorSign | undefined; enter(id: string): void; onChange(cb: () => void): void; wallScene?: WallScene; openWall(f: FriendsAtDoor, at?: WallEntry): void };

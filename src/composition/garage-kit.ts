@@ -32,6 +32,7 @@ import { GarageJourneyView } from '../ui/home/garage-journey-view';
 import { GarageWardrobeView } from '../ui/home/garage-wardrobe-view';
 import { MENU_SPOTS } from '../ui/home/garage-menu-model';
 import { GarageMenuView } from '../ui/home/garage-menu-view';
+import { LanguageSelectView } from '../ui/home/language-select-view';
 import { GaragePanelsView } from '../ui/home/garage-panels';
 import { toNext } from '../ui/progress/progress-text';
 import { GarageSpotsView, type GarageSpot } from '../ui/home/garage-spots';
@@ -326,6 +327,7 @@ export function composeGarageKit(w: Wiring, style: HomeStyle): OpenSlot {
       else $(row === 'news' ? 'home-news-chip' : 'home-style-chip').click();
     },
   });
+  new LanguageSelectView($<HTMLSelectElement>('garage-language'), w.language.current, (lang) => w.language.choose(lang));
   /** Les signes du menu, et mon niveau en tête de ma fiche (il ouvre la progression). */
   function othersOnline(): number | undefined {
     return w.world.status === 'online' ? Math.max(0, w.world.population - 1) : undefined;

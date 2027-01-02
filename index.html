@@ -16,6 +16,11 @@
     <meta name="author" content="Ma Moulinette" />
     <meta name="application-name" content="Ma Moulinette" />
     <link rel="canonical" href="%SITE_URL%/" />
+    <link rel="alternate" hreflang="fr" href="%SITE_URL%/" />
+    <link rel="alternate" hreflang="en" href="%SITE_URL%/en/" />
+    <link rel="alternate" hreflang="de" href="%SITE_URL%/de/" />
+    <link rel="alternate" hreflang="es" href="%SITE_URL%/es/" />
+    <link rel="alternate" hreflang="x-default" href="%SITE_URL%/" />
     <script>
       // Reprise : si un fichier de l'application manque ou n'est pas un script (page d'une version périmée gardée par le
       // navigateur ou le service worker ; ou page index.html reçue à la place du fichier, le temps d'un déploiement), on
@@ -808,6 +813,7 @@
               <button type="button" data-row="accounts"><span><b>Comptes reliés</b><small>Strava, intervals.icu, Garmin…</small></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>
               <button type="button" data-row="devices"><span><b>Appareils</b><small>home trainer, cardio, tapis</small></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>
               <button type="button" data-row="news"><span><b>Nouveautés</b><small>ce qui a changé</small></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>
+              <label class="garage-settings-language"><span><b>Langue</b></span><select id="garage-language"></select></label>
               <button type="button" data-row="classic"><span><b>Ancien menu</b><small>revenir à l’accueil d’avant</small></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>
             </div>
           </aside>

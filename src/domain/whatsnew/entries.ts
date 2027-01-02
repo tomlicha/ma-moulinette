@@ -12,6 +12,8 @@
  * plus).
  */
 
+import type { Lang } from '../../shared/i18n/lang';
+
 export type EntryKind = 'new' | 'improved';
 
 /** Petite icône de l'entrée (la vue la dessine). */
@@ -35,6 +37,8 @@ export interface WhatsNewEntry {
   art?: EntryArt;
   /** Où mène « Essayer ». */
   target?: { view: EntryView; label: string };
+  /** Les mêmes mots dans les autres langues (`target` : le libellé du bouton) ; voir localize.ts. */
+  i18n?: Partial<Record<Exclude<Lang, 'fr'>, { title: string; text: string; target?: string }>>;
 }
 
 /**

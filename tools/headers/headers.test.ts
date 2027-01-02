@@ -22,7 +22,7 @@ const directives = (csp: string) => new Map(csp.split(';').map((d) => d.trim().s
 
 /** L'empreinte que la CSP attend d'un script en ligne ; le navigateur la calcule sur des fins de ligne « LF ». */
 const inlineHashes = () =>
-  ['index.html', ...readdirSync(new URL('../../public/', import.meta.url)).filter((f) => f.endsWith('.html')).map((f) => `public/${f}`)].flatMap((page) =>
+  ['index.html', ...readdirSync(new URL('../../public/', import.meta.url), { recursive: true, encoding: 'utf8' }).filter((f) => f.endsWith('.html')).map((f) => `public/${f.replaceAll('\\', '/')}`)].flatMap((page) =>
     [...read(page).replaceAll('\r\n', '\n').matchAll(/<script>([\s\S]*?)<\/script>/g)].map((m) => `'sha256-${createHash('sha256').update(m[1]!).digest('base64')}'`),
   );
 

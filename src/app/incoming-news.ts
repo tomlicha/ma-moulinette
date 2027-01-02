@@ -1,4 +1,5 @@
 import type { WhatsNewEntry } from '../domain/whatsnew/entries';
+import type { Lang } from '../shared/i18n/lang';
 import { incomingNews, type Incoming } from '../domain/whatsnew/incoming';
 import type { WhatsNewMarks } from './whats-new-marks';
 
@@ -16,11 +17,12 @@ export class IncomingNews {
       known: readonly WhatsNewEntry[];
       marks: Pick<WhatsNewMarks, 'get' | 'raise'>;
       now: () => number;
+      lang?: Lang;
     },
   ) {}
 
   async load(): Promise<Incoming | undefined> {
-    this.current = incomingNews(await this.deps.published(), this.deps.known, this.deps.marks.get('announced'), this.deps.now());
+    this.current = incomingNews(await this.deps.published(), this.deps.known, this.deps.marks.get('announced'), this.deps.now(), this.deps.lang);
     return this.current;
   }
 
