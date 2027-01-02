@@ -9,6 +9,10 @@ on:
       - '.github/workflows/ios-video.yml'
   workflow_dispatch:
 
+# Le jeton GitHub ne sert qu'à lire le code.
+permissions:
+  contents: read
+
 concurrency:
   group: ios-video-${{ github.ref }}
   # Une prise dure près d'une heure : on la laisse finir, la suivante attend.

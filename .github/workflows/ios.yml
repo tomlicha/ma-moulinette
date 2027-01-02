@@ -15,6 +15,10 @@ on:
       - '.github/workflows/ios.yml'
   workflow_dispatch:
 
+# Le jeton GitHub ne sert qu'à lire le code.
+permissions:
+  contents: read
+
 concurrency:
   group: ios-${{ github.ref }}
   cancel-in-progress: true
