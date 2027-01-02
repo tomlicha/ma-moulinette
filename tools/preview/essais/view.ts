@@ -3,6 +3,7 @@ import * as THREE from 'three/webgpu';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import { createRenderer } from '../../../src/render/core/renderer';
+import { lightRunnerModel } from '../../../src/render/riders/light-assets';
 import { RegionMaterial, type Kit } from '../../../src/render/core/region-material';
 
 interface Cell { glb: string; x: number; y: number; w: number; h: number; yaw: number; up?: number; dist: number; kit: Record<string, number>; dy?: number; dz?: number; front?: boolean }
@@ -12,13 +13,15 @@ const { renderer } = await createRenderer(canvas, true);
 renderer.setPixelRatio(devicePixelRatio);
 renderer.setSize(innerWidth, innerHeight, false);
 renderer.shadowMap.enabled = false;
-const ESSAIS = import.meta.glob<string>('./*.glb', { query: '?url', import: 'default', eager: true });
+const ESSAIS = import.meta.glob<string>(['./*.glb', '../../../src/assets/runner*.glb', '../../../src/assets/avatar*.glb'], { query: '?url', import: 'default', eager: true });
 const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
 
 const scenes = await Promise.all(spec.map(async (c) => {
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(0xe9e6df);
-  const g = (await loader.loadAsync(ESSAIS[`./${c.glb}.glb`]!)).scene;
+  const [file, light] = c.glb.split(':');
+  let g = (await loader.loadAsync(ESSAIS[`./${file}.glb`] ?? ESSAIS[`../../../src/assets/${file}.glb`]!)).scene;
+  if (light) g = await lightRunnerModel(g);
   const kit: Kit = {};
   for (const [k, v] of Object.entries(c.kit)) (kit as Record<string, unknown>)[k] = { color: v, ...(k === 'lens' ? {} : { roughness: 0.86 }) };
   const material = new RegionMaterial(kit);

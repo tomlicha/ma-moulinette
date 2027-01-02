@@ -11,9 +11,10 @@
 import { Vector3 } from 'three';
 import { REGION } from '../../src/render/core/asset-contract.ts';
 import type { Pose } from '../../src/render/riders/rider-pose.ts';
-import { MeshBuilder, oval, polyline, smooth, keys, type Skin } from './mesh.ts';
+import { MeshBuilder, oval, polyline, smooth, type Skin } from './mesh.ts';
 import { Body, largestPiece, polygonize, simplify, smax, smin, splitRegions, toPolyline, Tube, type Shape, type V3 } from './sdf.ts';
 import { AERO, helmetShell, type Helmet } from './helmet.ts';
+import { capSdf, runningCap } from './cap.ts';
 import { hairstyle, ponytailRadius } from './hair.ts';
 import { dropHidden } from './hidden-faces.ts';
 import { buildGlasses, type GlassesModel } from './glasses.ts';
@@ -272,49 +273,6 @@ export const helmetCover = AERO_SHELL.cover;
 /** Les cheveux se tassent sous le fond des ouvertures, pas seulement sous la surface. */
 export const hairCover = (x: number, y: number, z: number) => helmetCover(x, y, z) + AERO.ventDepth + 0.0015 - UNDER_GEAR;
 
-/* ---------- Casquette (coureur à pied) ---------- */
-
-/**
- * Casquette de course : une calotte souple qui épouse le crâne (6 mm au-dessus), bordée bas, au-dessus des oreilles
- * et sur la nuque, avec une visière incurvée qui avance de 9 cm au-dessus des yeux et un bouton au sommet.
- */
-const CAP_RIM = keys([
-  [-0.13, -0.004], // nuque
-  [-0.06, 0.012],
-  [0, 0.03], // au-dessus de l'oreille
-  [0.06, 0.042],
-  [0.13, 0.046], // front, au-dessus des sourcils
-]);
-const capRim = (z: number) => CAP_RIM(z);
-/** Visière : naissance sur le front, longueur, demi-largeur. */
-const BRIM = { z0: 0.07, length: 0.095, halfWidth: 0.082 };
-const brimY = (x: number, z: number) => 0.05 - 0.14 * (z - BRIM.z0) - 2.2 * x * x;
-
-function capCrown(x: number, y: number, z: number, f: FaceShape) {
-  return smax(modelSdf(f)(x, y, z) - 0.0065, capRim(z) - y, 0.003);
-}
-
-function capBrim(x: number, y: number, z: number) {
-  const dz = z - BRIM.z0;
-  // Contour en demi-ellipse vers l'avant, plaque de 5 mm d'épaisseur qui suit la courbure.
-  const outline = (Math.hypot(x / BRIM.halfWidth, Math.max(0, dz) / BRIM.length) - 1) * Math.min(BRIM.halfWidth, BRIM.length);
-  const plate = Math.abs(y - brimY(x, z)) - 0.0025;
-  return smax(smax(plate, outline, 0.002), BRIM.z0 - 0.025 - z, 0.002);
-}
-
-const capButton = (x: number, y: number, z: number) => sphere(x, y, z, [0, 0.132, -0.012], 0.0075);
-
-export function cap(x: number, y: number, z: number, f: FaceShape = M): number {
-  return Math.min(smin(capCrown(x, y, z, f), capBrim(x, y, z), 0.004), capButton(x, y, z));
-}
-
-/** Calotte de la couleur du casque, visière et bouton de la seconde couleur. */
-function capRegion(x: number, y: number, z: number, f: FaceShape) {
-  if (capButton(x, y, z) < 0.002) return REGION.helmetAlt;
-  if (z > BRIM.z0 - 0.01 && capBrim(x, y, z) < capCrown(x, y, z, f)) return REGION.helmetAlt;
-  return REGION.helmet;
-}
-
 /* ---------- Assemblage ---------- */
 
 export const toLocal = (F: Frame, px: number, py: number, pz: number): V3 => {
@@ -518,23 +476,23 @@ export async function buildHead(b: MeshBuilder, pose: Pose, neck: Tube, headBone
   const skinFrom = b.triangleCount;
   const headTris = await extract(head, F, HEAD_BOX[0], HEAD_BOX[1], 0.001, HEAD_TRIANGLES, 0.002, b, skinOf, HEAD_NORMAL_WEIGHT, 0.0015, true, paint);
   // Sous le casque ou la casquette, les cheveux s'écrasent contre la coiffure au lieu de la traverser.
-  const gear = opts.bare ? undefined : opts.cap ? (x: number, y: number, z: number) => cap(x, y, z, f) : hairCover;
+  const gear = opts.bare ? undefined : opts.cap ? (x: number, y: number, z: number) => capSdf(x, y, z, f) : hairCover;
   buildEyes(b, F, headBone, gazeFor(F), f);
   const tie = ponytailOf(F, f, (p) => Math.min(neckShape.sdf(p.x, p.y, p.z), bodyClear ? bodyClear(p) : Infinity));
-  const from = b.triangleCount;
-  hairstyle(b, F, f, gear, tie, headBone);
-  // Les dessous des mèches et ce que la tête recouvre : jamais vus.
-  dropHidden(b, { from, to: b.triangleCount, occluders: 'all', since: skinFrom });
+  const strands = hairstyle(b, F, f, gear, tie, headBone);
+  // Les dessous des mèches et ce que la tête recouvre : jamais vus. La calotte reste entière : le modèle allégé la montre sans les mèches.
+  dropHidden(b, { from: strands, to: b.triangleCount, occluders: 'all', since: skinFrom });
   addPart(b, F, HEADS[f.head].lash, headBone);
 
   if (opts.bare) return { headTris, helmetTris: 0, head };
 
   if (opts.cap) {
-    const capBody = new Body([localShape(F, (x, y, z) => cap(x, y, z, f), (x, y, z) => capRegion(x, y, z, f), headSkin)], ([d]) => d!);
-    const capTris = await extract(capBody, F, [-0.12, -0.04, -0.15], [0.12, 0.16, 0.19], 0.002, 5000, 0.0012, b, () => headSkin);
+    const capFrom = b.triangleCount;
+    runningCap(b, F, f, headBone);
+    const { after } = dropHidden(b, { from: capFrom, to: b.triangleCount, occluders: 'self' });
     // Les lunettes passent sous la casquette, comme sous le casque : la visière descend tout près du verre.
-    addGlasses(b, F, headBone, (x, y, z) => Math.min(headSdf(x, y, z, f), cap(x, y, z, f)));
-    return { headTris, helmetTris: capTris, head };
+    addGlasses(b, F, headBone, (x, y, z) => Math.min(headSdf(x, y, z, f), capSdf(x, y, z, f)));
+    return { headTris, helmetTris: after, head };
   }
 
   const worn = opts.shell ?? AERO_SHELL;

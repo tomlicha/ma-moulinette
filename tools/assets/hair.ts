@@ -61,8 +61,12 @@ function nearSkin(f: FaceShape): (p: Vector3) => number {
   };
 }
 
-/** Le dessin d'une coupe : la zone `hair` ajoutée à `b`. `tie` : la ligne de la queue de cheval (vide sans elle). */
-export function hairstyle(b: MeshBuilder, F: Frame, f: FaceShape, gear: Sdf | undefined, tie: V3[], headBone = 0): void {
+/**
+ * Le dessin d'une coupe : la zone `hair` ajoutée à `b`. `tie` : la ligne de la queue de cheval (vide sans elle).
+ * Rend le premier triangle des mèches. Avant lui, ce qui porte la coupe vue de loin (la calotte, le cœur de la queue
+ * de cheval) : à garder entier, le modèle allégé retire les mèches.
+ */
+export function hairstyle(b: MeshBuilder, F: Frame, f: FaceShape, gear: Sdf | undefined, tie: V3[], headBone = 0): number {
   let seed = 7;
   const rand = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
   const jit = (a: number) => (rand() - 0.5) * 2 * a;
@@ -124,8 +128,8 @@ export function hairstyle(b: MeshBuilder, F: Frame, f: FaceShape, gear: Sdf | un
   const mass = (p: Vector3) => smooth(-0.001, 0.016, above(p)) * (woman ? 0.0075 + 0.009 * top(p) : 0.0028 + 0.0092 * top(p) + 0.009 * front(p));
 
   /* Fond : une calotte fine qui se fond dans la peau à la lisière. */
-  const NP = 80;
-  const NE = 26;
+  const NP = 64;
+  const NE = 17;
   const cap: Vector3[][] = [];
   for (let i = 0; i <= NP; i++) {
     const phi = (i / NP) * 2 * Math.PI - Math.PI;
@@ -161,6 +165,8 @@ export function hairstyle(b: MeshBuilder, F: Frame, f: FaceShape, gear: Sdf | un
       idx.push(a, c, c + 1, a, c + 1, a + 1);
     }
   b.addMesh(verts, idx);
+  if (tie.length) core(b, lineOf(tie), vert, paintFor(mul(colour, 0.75)));
+  const strands = b.triangleCount;
 
   /** Une mèche : un ruban qui suit `path`, arrondi par ses normales, effilé. `fade` fond sa racine dans la peau. */
   const ribbon: Ribbon = (path, width, tone, { fade = 1, flesh = colour, glint, tilt = 0.16 } = {}) => {
@@ -232,7 +238,8 @@ export function hairstyle(b: MeshBuilder, F: Frame, f: FaceShape, gear: Sdf | un
     ribbon(path, (woman ? 0.0056 : 0.0048) * (0.75 + 0.5 * rand()) * (0.35 + 0.65 * edge), (0.9 + 0.2 * rand()) * streak, { fade: 0.66 + 0.34 * smooth(0, 0.01, ab), flesh });
   }
 
-  if (tie.length) ponytail(b, tie, { vert, paintOfTone: (tone) => paintFor(mul(colour, tone)), ribbon, rand, jit });
+  if (tie.length) ponytail(b, tie, { vert, ribbon, rand, jit });
+  return strands;
 }
 
 /** Une mèche. `glint` : son éclat le long d'elle ; `tilt` : de combien ses bords se détournent, pour l'arrondir. */
@@ -240,24 +247,30 @@ type Ribbon = (path: { p: Vector3; n: Vector3 }[], width: number, tone: number, 
 
 interface Brush {
   vert: (p: Vector3, n: Vector3, paint: V3) => Parameters<MeshBuilder['addMesh']>[0][number];
-  paintOfTone: (tone: number) => V3;
   ribbon: Ribbon;
   rand: () => number;
   jit: (a: number) => number;
 }
 
-/** La queue de cheval : des mèches en treize paquets autour de sa ligne, et son élastique. */
-function ponytail(b: MeshBuilder, tie: V3[], { vert, paintOfTone, ribbon, rand, jit }: Brush) {
+/** La ligne de la queue de cheval : le point à `t` (0 : le nœud, 1 : la pointe) et le plan en travers d'elle. */
+function lineOf(tie: V3[]) {
   const pts = tie.map((l) => new Vector3(...l));
   const at = (t: number) => {
     const x = Math.min(pts.length - 1.001, t * (pts.length - 1));
     const i = Math.floor(x);
     return pts[i]!.clone().lerp(pts[i + 1]!, x - i);
   };
-  const across = (tan: Vector3) => {
+  const across = (t: number) => {
+    const tan = at(Math.min(1, t + 0.05)).sub(at(Math.max(0, t - 0.05))).normalize();
     const u = new Vector3(1, 0, 0);
     return { u, v: tan.clone().cross(u).normalize() };
   };
+  return { pts, at, across };
+}
+
+/** La queue de cheval : des mèches en treize paquets autour de sa ligne, et son élastique. */
+function ponytail(b: MeshBuilder, tie: V3[], { vert, ribbon, rand, jit }: Brush) {
+  const { pts, at, across } = lineOf(tie);
   const CLUMPS = 13;
   const STEPS = 9;
   const clumps = Array.from({ length: CLUMPS }, (_, c) => ({
@@ -276,7 +289,7 @@ function ponytail(b: MeshBuilder, tie: V3[], { vert, paintOfTone, ribbon, rand, 
     const path = Array.from({ length: STEPS + 1 }, (_, k) => {
       const t = (k / STEPS) * t1;
       const p = at(t);
-      const { u, v } = across(at(Math.min(1, t + 0.05)).sub(at(Math.max(0, t - 0.05))).normalize());
+      const { u, v } = across(t);
       // Vers la pointe, les cheveux d'un paquet se resserrent.
       const gather = 1 - 0.6 * smooth(0.45, 1, t / c.end);
       const th = c.a + c.wave * t + da * gather;
@@ -287,10 +300,10 @@ function ponytail(b: MeshBuilder, tie: V3[], { vert, paintOfTone, ribbon, rand, 
     // L'éclat d'une queue de cheval : une bande là où elle se courbe, avant de tomber.
     ribbon(path, 0.0058 * (0.6 + 0.6 * rand()), c.tone * (0.85 + 0.3 * rand()), { glint: (u) => 1 + 0.9 * Math.exp(-(((u * t1 - 0.28) / 0.11) ** 2)), tilt: 0.55 });
   }
-  core(b, at, across, vert, paintOfTone(0.75));
   const base = pts[1]!;
   const tan = at(0.15).sub(at(0)).normalize();
-  const { u, v } = across(tan);
+  const u = new Vector3(1, 0, 0);
+  const v = tan.clone().cross(u).normalize();
   const vs: ReturnType<Brush['vert']>[] = [];
   const is: number[] = [];
   for (let k = 0; k <= 24; k++) {
@@ -305,14 +318,14 @@ function ponytail(b: MeshBuilder, tie: V3[], { vert, paintOfTone, ribbon, rand, 
 }
 
 /** Le cœur de la queue de cheval, plein : entre les mèches, on ne voit pas à travers. */
-function core(b: MeshBuilder, at: (t: number) => Vector3, across: (tan: Vector3) => { u: Vector3; v: Vector3 }, vert: Brush['vert'], paint: V3) {
+function core(b: MeshBuilder, { at, across }: ReturnType<typeof lineOf>, vert: Brush['vert'], paint: V3) {
   const ROWS = 12;
   const SIDES = 10;
   const vs: ReturnType<Brush['vert']>[] = [];
   const is: number[] = [];
   for (let k = 0; k <= ROWS; k++) {
     const t = (k / ROWS) * 0.86;
-    const { u, v } = across(at(Math.min(1, t + 0.05)).sub(at(Math.max(0, t - 0.05))).normalize());
+    const { u, v } = across(t);
     const r = ponytailRadius(t) * 0.68 * (1 - smooth(0.6, 0.86, t));
     for (let j = 0; j <= SIDES; j++) {
       const th = (j / SIDES) * 2 * Math.PI;

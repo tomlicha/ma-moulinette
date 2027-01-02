@@ -10,8 +10,9 @@ import { solveBindPose } from '../../src/render/riders/run-pose.ts';
 import { neckTube } from './avatar.ts';
 import { BIKE_FIT } from './bike.ts';
 import { FIGURE, type FaceShape } from './figure.ts';
+import { capSdf } from './cap.ts';
 import { hairPoints } from './hair.ts';
-import { buildEyes, cap, EYE_C, GAZE_UP, gazeFor, hairCover, headFrame, headSdf, helmetCover, neckedHead, skinPaint, skinSdf, strapPaths, toLocal } from './head.ts';
+import { buildEyes, EYE_C, GAZE_UP, gazeFor, hairCover, headFrame, headSdf, helmetCover, neckedHead, skinPaint, skinSdf, strapPaths, toLocal } from './head.ts';
 import { HEADS, type HeadPart } from './heads/heads.ts';
 import { MeshBuilder } from './mesh.ts';
 import { Tube, type Body } from './sdf.ts';
@@ -140,7 +141,7 @@ describe.each([
 
   // Là où la coiffure passe devant le front ou les tempes, la peau reste 3 mm en retrait.
   // La coque sans ses aérations : par elles on voit la tête, comme sur un vrai casque.
-  for (const [name, gear] of [['casque', helmetCover], ['casquette', (x: number, y: number, z: number) => cap(x, y, z, f)]] as const)
+  for (const [name, gear] of [['casque', helmetCover], ['casquette', (x: number, y: number, z: number) => capSdf(x, y, z, f)]] as const)
     it(`${name} : front et tempes jamais à moins de 3 mm de son avant`, () => {
       for (let x = 0; x <= 0.06; x += 0.01)
         for (let y = 0.055; y <= 0.11; y += 0.005) {
@@ -156,7 +157,7 @@ describe.each([
         }
     });
 
-  for (const [name, gear] of [['casque', hairCover], ['casquette', (x: number, y: number, z: number) => cap(x, y, z, f)]] as const)
+  for (const [name, gear] of [['casque', hairCover], ['casquette', (x: number, y: number, z: number) => capSdf(x, y, z, f)]] as const)
     it(`${name} : les cheveux couverts sont plaqués au crâne, sans entrer dans la tête`, () => {
       const free = hairPoints(f);
       const worn = hairPoints(f, gear);
