@@ -9,8 +9,8 @@ import { BIKE_NODE, REGION } from '../../src/render/core/asset-contract.ts';
 import { BB, FRONT_AXLE, HEAD_TOP, REAR_AXLE, SADDLE_CLAMP, SEAT_DIR, STEER_FWD, STEER_UP, TIRE_R } from './bike-geometry.ts';
 import { BIKE_FIT, cassette, chain, crankset, freewheelX, hubShell, lerp, plate, rearDerailleur, round, saddle, tube, writeBike } from './bike.ts';
 import { cockpit } from './classic-cockpit.ts';
-import { band, pipe } from './classic-parts.ts';
-import { circle, curve, keys, MeshBuilder, oval, polyline, roundEnds, type SectionPoint } from './mesh.ts';
+import { band, lug, LUG_T, pipe } from './classic-parts.ts';
+import { circle, curve, keys, MeshBuilder, oval, roundEnds, type SectionPoint } from './mesh.ts';
 
 const V = (x: number, y: number, z: number) => new Vector3(x, y, z);
 const X = V(1, 0, 0);
@@ -23,6 +23,8 @@ const TYRE_HALF = 0.0125;
 /** Rayons des tubes : diagonal et de selle de 28,6 mm, horizontal de 25,4 mm. */
 const DOWN_R = 0.0143;
 const TOP_R = 0.0127;
+const HEAD_R = 0.0172;
+const SHELL_R = 0.021;
 /** Raccord de selle : le tube horizontal en part, de niveau. */
 const SEAT_LUG = BB.clone().addScaledVector(SEAT_DIR, 0.556);
 const HEAD_LOW = HEAD_TOP.clone().addScaledVector(STEER_UP, -0.165);
@@ -36,33 +38,9 @@ const RIM_DEPTH = 0.0105;
 /** Pignons de la roue libre, du grand au petit. */
 const FREEWHEEL = [24, 21, 19, 17, 15, 14] as const;
 
-/**
- * Raccord chromé : un manchon autour d'un tube de rayon `r`, depuis le joint `from` et le long de `toward`, dont le bord
- * finit en deux pointes, comme un raccord découpé.
- */
-function lug(b: MeshBuilder, from: Vector3, toward: Vector3, r: number, length = 0.042) {
-  const dir = toward.clone().sub(from).normalize();
-  const radius = r + 0.0016;
-  b.sweep({
-    path: polyline([from, from.clone().addScaledVector(dir, length)]),
-    ds: length / 9,
-    radial: 24,
-    front: Math.abs(dir.x) > 0.9 ? Y : X,
-    section: (s, th) => {
-      // Passé la pointe, le manchon rentre sous la peinture du tube : le raccord dessine son bord sur le tube.
-      const edge = length * (0.42 + 0.55 * Math.abs(Math.cos(th)) ** 4);
-      const k = s <= edge ? radius : r - 0.001;
-      return oval(th, k, k, k, k);
-    },
-    region: REGION.chrome,
-    capStart: 'open',
-    capEnd: 'open',
-  });
-}
-
 /** Cadre et fourche : tubes ronds, raccords, pattes chromées. */
 function frameTubes(b: MeshBuilder) {
-  pipe(b, [HEAD_LOW, HEAD_TOP], 0.0172);
+  pipe(b, [HEAD_LOW, HEAD_TOP], HEAD_R);
   pipe(b, [TOP_JOINT, SEAT_LUG], TOP_R);
   pipe(b, [DOWN_JOINT, BB], DOWN_R);
   pipe(b, [BB, SEAT_LUG.clone().addScaledVector(SEAT_DIR, 0.014)], DOWN_R);
@@ -72,24 +50,30 @@ function frameTubes(b: MeshBuilder) {
   bandAt(BB, SEAT_LUG, 0.62, DOWN_R, 0.11);
   bandAt(BB, DOWN_JOINT, 0.64, DOWN_R, 0.17);
 
-  // Raccords.
+  // Raccords : les deux manchons de la douille et celui de la selle, puis le départ de chaque tube qui les quitte.
   band(b, HEAD_TOP.clone().addScaledVector(STEER_UP, -0.006), STEER_UP, 0.0192, 0.012);
   band(b, HEAD_LOW.clone().addScaledVector(STEER_UP, 0.006), STEER_UP, 0.0192, 0.012);
-  lug(b, TOP_JOINT, SEAT_LUG, TOP_R);
-  lug(b, SEAT_LUG, TOP_JOINT, TOP_R);
-  lug(b, DOWN_JOINT, BB, DOWN_R);
-  lug(b, SEAT_LUG.clone().addScaledVector(SEAT_DIR, 0.016), BB, DOWN_R, 0.05);
-  lug(b, BB, DOWN_JOINT, DOWN_R);
-  lug(b, BB, SEAT_LUG, DOWN_R);
+  const head = { axis: STEER_UP, r: HEAD_R + LUG_T };
+  const seat = { axis: SEAT_DIR, r: DOWN_R + LUG_T };
+  const shell = { axis: X, r: SHELL_R };
+  lug(b, HEAD_TOP, HEAD_LOW, HEAD_R, { collar: 0.024 });
+  lug(b, HEAD_LOW, HEAD_TOP, HEAD_R, { collar: 0.032 });
+  lug(b, SEAT_LUG.clone().addScaledVector(SEAT_DIR, 0.016), BB, DOWN_R, { collar: 0.032 });
+  lug(b, TOP_JOINT, SEAT_LUG, TOP_R, { host: head });
+  lug(b, SEAT_LUG, TOP_JOINT, TOP_R, { host: seat });
+  lug(b, DOWN_JOINT, BB, DOWN_R, { host: head });
+  lug(b, BB, DOWN_JOINT, DOWN_R, { host: shell });
+  lug(b, BB, SEAT_LUG, DOWN_R, { host: shell });
   // Boîtier de pédalier.
-  pipe(b, [V(-0.035, BB.y, 0), V(0.035, BB.y, 0)], 0.021, 0.021, REGION.frame, { radial: 22, front: Y });
+  pipe(b, [V(-0.035, BB.y, 0), V(0.035, BB.y, 0)], SHELL_R, SHELL_R, REGION.frame, { radial: 22, front: Y });
   for (const x of [-0.037, 0.037]) band(b, V(x, BB.y, 0), X, 0.022, 0.006);
 
   // Bases, haubans, ponts et pattes.
   for (const side of [1, -1]) {
     const drop = V(side * 0.063, REAR_AXLE.y, REAR_AXLE.z);
     pipe(b, [V(side * 0.026, BB.y, -0.012), drop.clone().add(V(0, 0, 0.026))], 0.0108, 0.0072, REGION.frame, { radial: 12 });
-    pipe(b, [SEAT_LUG.clone().add(V(side * 0.014, -0.012, -0.006)), drop.clone().add(V(0, 0.022, 0.012))], 0.0074, 0.0062, REGION.frame, { radial: 12 });
+    // Le haut du hauban part de l'intérieur du raccord de selle : son bout ne dépasse pas.
+    pipe(b, [SEAT_LUG.clone().add(V(side * 0.006, -0.012, 0)), drop.clone().add(V(0, 0.022, 0.012))], 0.0074, 0.0062, REGION.frame, { radial: 12 });
     dropout(b, drop, V(0, 0.6, 1).normalize());
   }
   pipe(b, [brakeBridge().clone().setX(0.03), brakeBridge().clone().setX(-0.03)], 0.0055, 0.0055, REGION.chrome, { radial: 10, front: Y });
@@ -116,11 +100,11 @@ function dropout(b: MeshBuilder, axle: Vector3, toward: Vector3) {
 function fork(b: MeshBuilder) {
   const crown = HEAD_LOW.clone().addScaledVector(STEER_UP, -0.014);
   pipe(b, [HEAD_TOP.clone().addScaledVector(STEER_UP, 0.012), crown], 0.0127, 0.0127, REGION.chrome);
-  // La tête de fourche, large et plate.
-  tube(b, [crown.clone().add(V(0.05, -0.003, 0)), crown.clone().add(V(-0.05, -0.003, 0))], {
+  // La tête de fourche, large et plate : elle coiffe le haut des deux fourreaux, bords compris.
+  tube(b, [crown.clone().add(V(0.054, -0.003, 0)), crown.clone().add(V(-0.054, -0.003, 0))], {
     front: STEER_UP,
     region: REGION.chrome,
-    section: (t, th) => oval(th, 0.012, 0.012, 0.016, 0.016, 3).map((v) => v * roundEnds(t, 0, 1, 0.16)) as SectionPoint,
+    section: (t, th) => oval(th, 0.012, 0.012, 0.016, 0.016, 3).map((v) => v * roundEnds(t, 0, 1, 0.08)) as SectionPoint,
     ds: 0.01,
     radial: 18,
     caps: 'pole',
