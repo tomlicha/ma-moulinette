@@ -6,6 +6,7 @@ import { backLabel, buyButton, challengeCard, choicesLabel, doneCount, figureCho
 import type { Figure } from '../../shared/figure';
 import { outfitWith, withRecordJersey } from '../../domain/progress/wardrobe/wardrobe';
 import { pressBuy } from '../../domain/progress/credits/wallet';
+import { paintDropsBalance } from './drops-balance';
 import { dropsLabel } from './progress-text';
 import { CLOSET_PER_PAGE, slotCells, type ClosetContent } from '../../domain/progress/wardrobe/closet-content';
 
@@ -55,7 +56,7 @@ const TEMPLATE = `
   <div class="cl-outfit" data-c="outfit">
     <nav class="cl-slots" aria-label="${tr('Emplacements')}" data-c="slots"></nav>
     <section class="cl-card cl-mirror" aria-label="${tr('Ton coureur')}">
-      <b class="cl-level" data-c="level"></b>
+      <div class="cl-wallet"><b class="cl-level" data-c="level"></b><span data-c="drops"></span></div>
       <div class="cl-stage" data-c="stage">
         <p data-c="noStage" hidden>${tr('Ton coureur ne peut pas être dessiné sur cet appareil.')}</p>
         <button type="button" class="cl-turn" data-c="turnLeft" aria-label="${tr('Tourner le coureur vers la gauche')}">‹</button>
@@ -179,7 +180,8 @@ export function setupClosetScreen(deps: ClosetDeps) {
         return b;
       }),
     );
-    el('level').textContent = `${tr('Niveau {level}', { level: c.level.level })} · ${dropsLabel(c.balance)}`;
+    el('level').textContent = tr('Niveau {level}', { level: c.level.level });
+    paintDropsBalance(el('drops'), c.balance);
     const tried = c.shop.find((p) => p.id === trying && p.slot === slot);
     if (!tried) endTrial();
     const buy = tried && buyButton(tried, c.balance, confirming);

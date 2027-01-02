@@ -66,7 +66,8 @@ module.exports = async function boutique({ browser, url }) {
       const pieces = [...root.querySelectorAll(closet ? '.cl-piece' : '.gw-piece')].filter(vis);
       return {
         label,
-        balance: (closet ? closet.querySelector('.cl-level') : document.getElementById('garage-wardrobe-kicker'))?.textContent ?? '',
+        balance: (closet ? closet.querySelector('[data-c="drops"]') : document.getElementById('garage-wardrobe-drops'))?.textContent ?? '',
+        balanceShown: vis(closet ? closet.querySelector('.drops-balance') : document.getElementById('garage-wardrobe-drops')),
         pieces: pieces.map((e) => e.dataset.piece).join(','),
         prices: pieces.map((e) => e.querySelector('.gw-price, .cl-price')?.textContent ?? '').join(','),
         buy: vis(buy) ? buy.textContent : '',
@@ -99,14 +100,14 @@ module.exports = async function boutique({ browser, url }) {
       await wait();
     };
     await slot('bike');
-    await steps.markWhen('La Classique à vendre', { balance: /\b1\s700 gouttes$/, pieces: `origine,velo-triathlon,${CLASSIC}`, prices: /^,,1\s500 gouttes$/, buy: '', fits: true });
+    await steps.markWhen('La Classique à vendre', { balance: /^1\s700 gouttes$/, balanceShown: true, pieces: `origine,velo-triathlon,${CLASSIC}`, prices: /^,,1\s500 gouttes$/, buy: '', fits: true });
     await piece(CLASSIC);
     await steps.markWhen('essayer ne garde rien', { buy: /^Acheter · 1\s500 gouttes$/, buyDisabled: false, inside: true, outfit: '', bought: '' });
     await shot(`${prefix}-essai`);
     await buy();
     await steps.markWhen('« Acheter » arme sans rien acheter', { buy: 'Confirmer l’achat', outfit: '', bought: '' });
     await buy();
-    await steps.markWhen('La Classique achetée et portée', { balance: /\b200 gouttes$/, buy: '', outfit: `bike:${CLASSIC}`, bought: `${CLASSIC}:1500`, prices: ',,' });
+    await steps.markWhen('La Classique achetée et portée', { balance: /^200 gouttes$/, balanceShown: true, buy: '', outfit: `bike:${CLASSIC}`, bought: `${CLASSIC}:1500`, prices: ',,' });
     await shot(`${prefix}-achete`);
     await slot('wheels');
     await piece(WHEELS);
@@ -151,7 +152,7 @@ module.exports = async function boutique({ browser, url }) {
   await openCloset();
   await press('dialog.closet-screen [data-slot="wheels"]');
   await press(`dialog.closet-screen .cl-piece[data-piece="${WHEELS}"]`);
-  await steps.markWhen('« Ta tenue » après rechargement', { balance: /\b200 gouttes$/, buy: /^Il manque 600 gouttes$/, buyDisabled: true, inside: true, outfit: `bike:${CLASSIC}`, bought: `${CLASSIC}:1500` });
+  await steps.markWhen('« Ta tenue » après rechargement', { balance: /^200 gouttes$/, balanceShown: true, buy: /^Il manque 600 gouttes$/, buyDisabled: true, inside: true, outfit: `bike:${CLASSIC}`, bought: `${CLASSIC}:1500` });
   await shot('tenue');
   await press('dialog.closet-screen [data-c="back"]');
   await press('dialog.progress-screen [data-p="back"]');

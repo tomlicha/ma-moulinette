@@ -40,6 +40,7 @@
 .closet-screen .cl-slot[aria-pressed="true"] { background: var(--lv-soft); }
 .cl-slot small { font-size: 14px; color: var(--muted); }
 .cl-mirror { display: flex; flex-direction: column; align-items: center; gap: 12px; padding: 20px; }
+.cl-wallet { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 6px 14px; }
 .cl-level { text-transform: uppercase; letter-spacing: .06em; font-size: 14px; color: var(--lv-label); }
 .cl-stage { position: relative; flex: 1; min-height: 0; align-self: stretch; display: flex; align-items: center; justify-content: center; }
 .cl-stage { touch-action: none; user-select: none; -webkit-user-select: none; cursor: grab; }
@@ -60,7 +61,7 @@
 .cl-piece .cl-dot { width: min(60px, 8vh); height: min(60px, 8vh); }
 .cl-piece span { font-size: 14px; font-weight: 600; line-height: 1.15; text-align: center; }
 .cl-piece small { font-size: 12px; font-weight: 700; color: var(--lv-label); }
-.cl-piece small.cl-price { padding: 1px 7px; border-radius: 999px; background: #F6E3B4; color: #14171A; white-space: nowrap; }
+.cl-piece small.cl-price { padding: 1px 7px; border-radius: 999px; background: #D6EBFF; color: #0A2540; white-space: nowrap; }
 .closet-screen .cl-piece.cl-trying { border: 2px dashed var(--lv-gold); }
 .closet-screen .cl-shine:disabled { opacity: .55; cursor: default; }
 .cl-pager { display: flex; align-items: center; justify-content: center; gap: 14px; }
