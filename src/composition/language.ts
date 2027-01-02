@@ -15,9 +15,7 @@ export interface Language {
 export function composeLanguage(): Language {
   const choice = new LanguageChoice({
     store: browserStore(),
-    path: location.pathname,
-    search: location.search,
-    hash: location.hash,
+    at: location,
     device: navigator.languages,
     installed: isInstalledApp(),
     go: (url) => location.replace(url),

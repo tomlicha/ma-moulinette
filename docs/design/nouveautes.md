@@ -46,6 +46,7 @@ Un fichier par entrée dans `src/domain/whatsnew/catalog/`, pour que deux branch
 | `target` | Facultatif : où mène « Essayer » (écran et libellé du bouton). |
 | `icon` | La petite icône de la ligne « Et aussi ». |
 | `art` | Facultatif : l'illustration du héros et la vignette de N3. |
+| `i18n` | `title`, `text` et `target` (libellé du bouton) en `en`, `de` et `es` ; obligatoire depuis l'arrivée des langues. Les entrées sans traduction ne s'affichent qu'en français. |
 
 Un test garantit : ids uniques, triés, bien datés, champs complets, une seule vedette par lot.
 

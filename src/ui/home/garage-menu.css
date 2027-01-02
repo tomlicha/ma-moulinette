@@ -18,6 +18,8 @@
 .garage-menu [data-tone='offline'] i { background: #8B8478; }
 .garage-menu [data-menu='me'] i { background: #F2B01E; color: #14171A; }
 .garage-menu [data-dot] i:empty { display: block; top: 6px; min-width: 0; width: 12px; height: 12px; padding: 0; border: 2px solid #fff; }
+/* « Einstellungen » est long : en allemand, un bouton prend la largeur de son mot. */
+:root:lang(de) .garage-menu button { width: auto; min-width: 80px; padding: 0 4px; }
 /* Un panneau ouvert, ou le départ : le menu s'efface. */
 .home:has(.garage-panel[data-open], .home-seances[data-open], .home-ride[data-departing]) .garage-menu { visibility: hidden; }
 /* Le menu là, la pastille « Ancien menu » n'a plus lieu d'être : elle est dans ses réglages. */
@@ -32,6 +34,11 @@
 .garage-settings-rows svg { flex: none; width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
 .garage-settings-language { display: flex; align-items: center; gap: 12px; min-height: 60px; padding: 8px 14px; border-radius: 14px; background: #F8F3EB; }
 .garage-settings-language select { min-height: 44px; margin: 0; padding: 0 12px; border: 0; border-radius: 12px; background: #fff; color: var(--fg); font: inherit; font-size: 16px; }
+/* Téléphone couché : les cinq lignes tiennent sans défiler. */
+@media (max-height: 430px) {
+  .garage-settings-rows { gap: 5px; }
+  .garage-settings-rows button, .garage-settings-language { min-height: 52px; padding-block: 5px; }
+}
 .garage-settings-rows [data-dot] b::after { content: ''; display: inline-block; width: 9px; height: 9px; margin-left: 8px; border-radius: 50%; background: var(--accent); vertical-align: 2px; }
 
 /* Fenêtre étroite : le menu passe sous la marque. */
@@ -43,6 +50,7 @@
 /* ---------- iPhone en paysage (844 × 390, plein écran) ---------- */
 @media (pointer: coarse) and (orientation: landscape) and (max-height: 600px) {
   .garage-menu button { width: 68px; height: 50px; font-size: .8rem; }
+  :root:lang(de) .garage-menu button { min-width: 68px; }
   .garage-menu svg { width: 22px; height: 22px; }
   .garage-menu i { top: 2px; }
 }

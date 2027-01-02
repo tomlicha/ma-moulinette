@@ -7,11 +7,12 @@ const memoryStore = (): KeyValueStore => {
   return { getItem: (k) => data.get(k) ?? null, setItem: (k, v) => void data.set(k, v), removeItem: (k) => void data.delete(k) };
 };
 
-const make = (extra: Partial<LanguageChoiceDeps> = {}) => {
+const make = ({ path = '/', search = '', hash = '', ...extra }: Partial<LanguageChoiceDeps> & { path?: string; search?: string; hash?: string } = {}) => {
   const went: string[] = [];
   const store = extra.store ?? memoryStore();
-  const choice = new LanguageChoice({ store, path: '/', search: '', hash: '', device: ['en-GB'], installed: false, go: (url) => went.push(url), ...extra });
-  return { choice, went, store };
+  const at = { pathname: path, search, hash };
+  const choice = new LanguageChoice({ store, at, device: ['en-GB'], installed: false, go: (url) => went.push(url), ...extra });
+  return { choice, went, store, at };
 };
 
 describe('LanguageChoice', () => {
@@ -25,6 +26,13 @@ describe('LanguageChoice', () => {
     const { choice, went } = make({ installed: true, search: '?strava=ok', hash: '#accueil' });
     expect(choice.arrive()).toEqual({ leaving: true });
     expect(went).toEqual(['/en/?strava=ok#accueil']);
+  });
+
+  it('part depuis l’écran affiché au moment du choix', () => {
+    const { choice, went, at } = make();
+    at.hash = '#accueil';
+    choice.choose('es');
+    expect(went).toEqual(['/es/#accueil']);
   });
 
   it('garde le choix et va à son adresse', () => {

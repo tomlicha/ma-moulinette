@@ -1,11 +1,12 @@
-/** Les dictionnaires préparés mais pas encore publiés : chaque entrée garde les `{valeurs}` et les balises de son texte français. */
+/** Dans chaque dictionnaire, une entrée garde les `{valeurs}` et les balises de son texte français. */
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
+import { PUBLISHED } from '../../src/shared/i18n/lang.ts';
 import type { Dictionary } from '../../src/shared/i18n/tr.ts';
 
 const parts = (s: string, pattern: RegExp) => (s.match(pattern) ?? []).sort().join();
 
-describe.each(['de', 'es'])('dictionnaire « %s » en préparation', (lang) => {
+describe.each(PUBLISHED)('dictionnaire « %s »', (lang) => {
   const dict = () => JSON.parse(readFileSync(new URL(`../../src/shared/i18n/${lang}.json`, import.meta.url), 'utf8')) as Dictionary;
 
   it('garde les mêmes valeurs entre accolades et les mêmes balises', () => {

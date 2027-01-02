@@ -8,9 +8,8 @@ const DECLINED = 'mamoulinette.lang.declined';
 
 export interface LanguageChoiceDeps {
   store: KeyValueStore;
-  path: string;
-  search: string;
-  hash: string;
+  /** L'adresse en cours (`window.location`), lue au moment de partir : l'écran affiché a pu changer depuis l'arrivée. */
+  at: { readonly pathname: string; readonly search: string; readonly hash: string };
   device: readonly string[];
   installed: boolean;
   go(url: string): void;
@@ -21,13 +20,13 @@ export class LanguageChoice {
 
   /** La langue affichée : le choix fait sur cette page, sinon celle de l'adresse. */
   get current(): Lang {
-    return this.chosen() ?? pathLanguage(this.deps.path);
+    return this.chosen() ?? pathLanguage(this.deps.at.pathname);
   }
 
   /** `leaving` : la page part à une autre adresse, rien d'autre à faire ; `offer` : la langue à proposer. */
   arrive(): { leaving?: true; offer?: Lang } {
-    const { store, path, device, installed } = this.deps;
-    const decision = onArrival({ page: pathLanguage(path), chosen: this.chosen(), device, installed, declined: store.getItem(DECLINED) !== null });
+    const { store, at, device, installed } = this.deps;
+    const decision = onArrival({ page: pathLanguage(at.pathname), chosen: this.chosen(), device, installed, declined: store.getItem(DECLINED) !== null });
     if (!decision) return {};
     if ('offer' in decision) return { offer: decision.offer };
     this.leave(decision.go);
@@ -36,7 +35,7 @@ export class LanguageChoice {
 
   choose(lang: Lang): void {
     this.deps.store.setItem(CHOSEN, lang);
-    if (lang !== pathLanguage(this.deps.path)) this.leave(lang);
+    if (lang !== pathLanguage(this.deps.at.pathname)) this.leave(lang);
   }
 
   decline(): void {
@@ -49,6 +48,6 @@ export class LanguageChoice {
   }
 
   private leave(lang: Lang): void {
-    this.deps.go(addressOf(lang) + this.deps.search + this.deps.hash);
+    this.deps.go(addressOf(lang) + this.deps.at.search + this.deps.at.hash);
   }
 }

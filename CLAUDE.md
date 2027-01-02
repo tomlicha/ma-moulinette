@@ -20,7 +20,7 @@ L'écran « Nouveautés » (carte après une mise à jour, journal sur l'accueil
 
 ## Langues : tout texte visible passe par `tr`
 
-L'application s'ouvre à l'anglais, puis à l'allemand et à l'espagnol ([design](docs/superpowers/specs/2026-12-31-langues-design.md)). **Tout nouveau texte que le cycliste lit** s'écrit en français dans `tr('…')` ou `trn(n, '…', '…')` ([`src/shared/i18n/tr.ts`](src/shared/i18n/tr.ts)), en toutes lettres (valeurs en `{nom}`), et sa traduction anglaise va dans `src/shared/i18n/en.json` ; un texte écrit dans `index.html` n’a besoin que de cette traduction. `tools/i18n/complete.test.ts` échoue sinon. Dates, heures et nombres : `locale()` et `decimalMark()`, jamais `'fr-FR'`.
+L'application est publiée en français, anglais, allemand et espagnol ([état](docs/langues/README.md), [design](docs/superpowers/specs/2026-12-31-langues-design.md)). **Tout nouveau texte que le cycliste lit** s'écrit en français dans `tr('…')` ou `trn(n, '…', '…')` ([`src/shared/i18n/tr.ts`](src/shared/i18n/tr.ts)), en toutes lettres (valeurs en `{nom}`), et **ses trois traductions** vont dans `src/shared/i18n/en.json`, `de.json` et `es.json` ; un texte écrit dans `index.html` n’a besoin que de ces traductions. `tools/i18n/complete.test.ts` échoue sinon. Une entrée de nouveauté porte aussi `i18n: { en, de, es }` (titre, texte, bouton). Une page de `public/` existe dans les quatre langues (`tools/i18n/pages.test.ts`). Dates, heures et nombres : `locale()` et `decimalMark()`, jamais `'fr-FR'`.
 
 ## Design : itérer avant de montrer
 
