@@ -47,6 +47,8 @@ module.exports = async function casque({ browser, url }) {
         // Sur un téléphone couché, les icônes d'emplacement sont volontairement basses (36 px, `home.css`).
         small: targets.filter((e) => Math.min(e.getBoundingClientRect().width, e.getBoundingClientRect().height) < (e.classList.contains('gw-slot') && innerHeight < 500 ? 35.5 : 43.5)).map((e) => e.dataset.slot ?? e.dataset.piece).join(','),
         clipped: targets.filter((e) => e.getBoundingClientRect().bottom > innerHeight + 1).map((e) => e.dataset.slot ?? e.dataset.piece).join(','),
+        // Un nom de pièce se lit en entier, sur une ou deux lignes.
+        cut: [...body.querySelectorAll('.gw-piece .gw-name')].filter((e) => vis(e) && (e.scrollWidth > e.clientWidth + 1 || e.scrollHeight > e.clientHeight + 3)).map((e) => e.textContent).join(','),
         slots: [...body.querySelectorAll('.gw-slot')].filter(vis).map((e) => e.dataset.slot).join(','),
         parts: [...body.querySelectorAll('.gw-slot-head .gw-switch button')].filter(vis).map((e) => e.dataset.key).join(','),
         pieces: [...body.querySelectorAll('.gw-piece')].filter(vis).map((e) => e.dataset.piece).join(','),
@@ -92,7 +94,7 @@ module.exports = async function casque({ browser, url }) {
   await settled();
   await part('helmetmodel');
   await settled();
-  await steps.mark('les casques', { parts: 'helmet,helmetmodel', pieces: 'origine,casque-grimpeur,groupe-chrono,casque-boudins,casque-80', photos: true, fits: true, small: '', clipped: '' });
+  await steps.mark('les casques', { parts: 'helmet,helmetmodel', pieces: 'origine,casque-grimpeur,groupe-chrono,casque-boudins,casque-80', photos: true, fits: true, cut: '', small: '', clipped: '' });
   await piece('casque-grimpeur');
   await settled();
   await sleep(1500);
@@ -102,7 +104,7 @@ module.exports = async function casque({ browser, url }) {
   // Les chronos tiennent en une case : l'ouvrir ne change pas la tenue.
   await piece('groupe-chrono');
   await settled();
-  await steps.mark('les casques de chrono', { pieces: 'groupe-retour,casque-chrono,casque-ecran,casque-1989', outfit: 'helmetmodel:casque-grimpeur', photos: true, fits: true, small: '', clipped: '' });
+  await steps.mark('les casques de chrono', { pieces: 'groupe-retour,casque-chrono,casque-ecran,casque-1989', outfit: 'helmetmodel:casque-grimpeur', photos: true, fits: true, cut: '', small: '', clipped: '' });
   await shot('chronos');
   await piece('casque-chrono');
   await settled();
