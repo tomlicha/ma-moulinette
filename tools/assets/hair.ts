@@ -310,7 +310,7 @@ function ponytail(b: MeshBuilder, tie: V3[], { vert, ribbon, rand, jit }: Brush)
     const th = (k / 24) * 2 * Math.PI;
     const n = u.clone().multiplyScalar(Math.cos(th)).addScaledVector(v, Math.sin(th));
     // Juste par-dessus les mèches, pour se voir tout autour.
-    const p = base.clone().addScaledVector(n, ponytailRadius(1 / (pts.length - 1)));
+    const p = base.clone().addScaledVector(n, ponytailRadius(1 / (pts.length - 1)) + 0.0016);
     for (const s of [-1, 1]) vs.push(vert(p.clone().addScaledVector(tan, s * 0.0035), n, [-0.8, -0.8, -0.8]));
   }
   for (let k = 0; k < 24; k++) is.push(k * 2, k * 2 + 3, k * 2 + 1, k * 2, k * 2 + 2, k * 2 + 3);

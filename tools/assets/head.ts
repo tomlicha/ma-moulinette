@@ -14,7 +14,7 @@ import type { Pose } from '../../src/render/riders/rider-pose.ts';
 import { MeshBuilder, oval, polyline, smooth, type Skin } from './mesh.ts';
 import { Body, largestPiece, polygonize, simplify, smax, smin, splitRegions, toPolyline, Tube, type Shape, type V3 } from './sdf.ts';
 import { AERO, helmetShell, type Helmet } from './helmet.ts';
-import { capSdf, runningCap } from './cap.ts';
+import { capSdf, HAIR_PRESS, runningCap } from './cap.ts';
 import { hairstyle, ponytailRadius } from './hair.ts';
 import { dropHidden } from './hidden-faces.ts';
 import { buildGlasses, type GlassesModel } from './glasses.ts';
@@ -476,7 +476,7 @@ export async function buildHead(b: MeshBuilder, pose: Pose, neck: Tube, headBone
   const skinFrom = b.triangleCount;
   const headTris = await extract(head, F, HEAD_BOX[0], HEAD_BOX[1], 0.001, HEAD_TRIANGLES, 0.002, b, skinOf, HEAD_NORMAL_WEIGHT, 0.0015, true, paint);
   // Sous le casque ou la casquette, les cheveux s'écrasent contre la coiffure au lieu de la traverser.
-  const gear = opts.bare ? undefined : opts.cap ? (x: number, y: number, z: number) => capSdf(x, y, z, f) : hairCover;
+  const gear = opts.bare ? undefined : opts.cap ? (x: number, y: number, z: number) => capSdf(x, y, z, f, HAIR_PRESS) : hairCover;
   buildEyes(b, F, headBone, gazeFor(F), f);
   const tie = ponytailOf(F, f, (p) => Math.min(neckShape.sdf(p.x, p.y, p.z), bodyClear ? bodyClear(p) : Infinity));
   const strands = hairstyle(b, F, f, gear, tie, headBone);

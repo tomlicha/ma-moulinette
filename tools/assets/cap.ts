@@ -21,8 +21,11 @@ export const rimY = curve1([[0, 0.047], [0.55, 0.045], [1.1, 0.034], [1.57, 0.02
  * Ce que la casquette recouvre : dessous, les cheveux sont plaqués ; les lunettes et la queue de cheval l'évitent.
  * Négatif à l'intérieur.
  */
-export const capSdf = (x: number, y: number, z: number, f: FaceShape = FIGURE.m.face) =>
-  Math.max(skinSdf(x, y, z, f) - 0.009, rimY(Math.abs(Math.atan2(x, z - C[2]))) - y);
+export const capSdf = (x: number, y: number, z: number, f: FaceShape = FIGURE.m.face, below = 0) =>
+  Math.max(skinSdf(x, y, z, f) - 0.009, rimY(Math.abs(Math.atan2(x, z - C[2]))) - below - y);
+
+/** Les cheveux se plaquent aussi juste sous le bord : un ruban parti de là repassait en pointe par-dessus la ganse. */
+export const HAIR_PRESS = 0.012;
 
 /** Pas autour de la tête et du bord au sommet où la forme est calculée ; la toile n'en dessine qu'un rang sur deux. */
 const NP = 144;

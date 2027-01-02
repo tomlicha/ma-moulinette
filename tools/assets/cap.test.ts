@@ -3,8 +3,9 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import { REGION } from '../../src/render/core/asset-contract.ts';
 import { solveBindPose } from '../../src/render/riders/run-pose.ts';
 import { LOGO_LAYERS, logoPaint } from './badge.ts';
-import { runningCap } from './cap.ts';
+import { capSdf, HAIR_PRESS, rimY, runningCap } from './cap.ts';
 import { FIGURE } from './figure.ts';
+import { hairPoints } from './hair.ts';
 import { headFrame, skinSdf, toLocal } from './head.ts';
 import { dropHidden } from './hidden-faces.ts';
 import { MeshBuilder } from './mesh.ts';
@@ -52,4 +53,16 @@ describe.each([['homme', FIGURE.m.face], ['femme', FIGURE.f.face]] as const)('la
     const inside = [...new Set(b.indices)].map((v) => local(new Vector3().fromArray(b.positions, v * 3))).filter((p) => skinSdf(...p, face) < -0.001);
     expect(inside).toEqual([]);
   });
+});
+
+describe.each([['homme', FIGURE.m.face], ['femme', FIGURE.f.face]] as const)('les cheveux sous la casquette (%s)', (_name, face) => {
+  it('restent sous la toile au ras du bord : aucune mèche ne repasse par-dessus la ganse', () => {
+    const points = hairPoints(face, (x, y, z) => capSdf(x, y, z, face, HAIR_PRESS));
+    const atRim = points.filter(([x, y, z]) => {
+      const rim = rimY(Math.abs(Math.atan2(x, z + 0.008)));
+      return y > rim - 0.002 && y < rim + 0.02;
+    });
+    expect(atRim.length).toBeGreaterThan(50);
+    expect(atRim.filter((p) => skinSdf(...p, face) > 0.0048)).toEqual([]);
+  }, 240_000);
 });
