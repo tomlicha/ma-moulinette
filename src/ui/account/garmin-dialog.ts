@@ -55,11 +55,12 @@ export function setupGarminDialog(options: { log: (message: string) => void }): 
   function login() {
     const popup = window.open(garminLoginUrl(), 'garmin-login', 'popup,width=520,height=720');
     if (!popup) { window.location.assign(garminLoginUrl()); return; }
-    say(tr('Termine la connexion dans la fenêtre Garmin.'));
+    const waiting = tr('Termine la connexion dans la fenêtre Garmin.');
+    say(waiting);
     const timer = window.setInterval(() => {
       if (!popup.closed) return;
       window.clearInterval(timer);
-      void refresh().then(() => { if (status.textContent?.startsWith('Termine')) say(''); });
+      void refresh().then(() => { if (status.textContent === waiting) say(''); });
     }, 600);
   }
   window.addEventListener('message', (event) => {

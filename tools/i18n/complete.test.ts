@@ -1,17 +1,25 @@
-/** Aucun texte oublié, dans le code comme dans la page, pour les langues en cours de traduction ou publiées. */
+/**
+ * Aucun texte oublié, dans le code comme dans la page, pour les langues en cours de traduction ou publiées : ni traduction
+ * manquante, ni texte français écrit hors de `tr`.
+ */
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { TRANSLATING } from '../../src/shared/i18n/lang.ts';
 import { problems } from './check.ts';
+import { frenchOutsideTr, textsOutsideTr, vocabulary } from './french.ts';
 import { translateHtml } from './html.ts';
 import { keysIn } from './keys.ts';
 
 const root = new URL('../../', import.meta.url);
 const read = (path: string) => readFileSync(new URL(path, root), 'utf8');
-const code = readdirSync(new URL('src/', root), { recursive: true, encoding: 'utf8' })
-  .map((f) => f.replaceAll('\\', '/'))
-  .filter((f) => f.endsWith('.ts') && !f.endsWith('.test.ts') && !f.startsWith('shared/i18n/'))
-  .map((f) => keysIn(read(`src/${f}`), f));
+/** Les sources qui écrivent des textes : l'application et le Worker, sans les tests, leurs doublures ni les nouveautés. */
+const sources = ['src', 'worker'].flatMap((dir) =>
+  readdirSync(new URL(`${dir}/`, root), { recursive: true, encoding: 'utf8' })
+    .map((f) => `${dir}/${f.replaceAll('\\', '/')}`)
+    .filter((f) => f.endsWith('.ts') && !f.endsWith('.test.ts') && !/\/(testing|__tests__)\/|^src\/shared\/i18n\//.test(f))
+    .map((f) => ({ file: f, source: read(f) })),
+);
+const code = sources.map((s) => keysIn(s.source, s.file));
 const codeKeys = [...new Set(code.flatMap((c) => c.keys))];
 const home = read('index.html');
 const pageKeys = translateHtml(home, {}, 'fr').keys;
@@ -32,5 +40,23 @@ describe('traductions', () => {
     const all = Object.fromEntries(pageKeys.map((k) => [k, 'x']));
     const left = translateHtml(home, all, 'en').html.replace(/<!--[\s\S]*?-->|<(script|style)\b[\s\S]*?<\/\1>/g, '');
     expect(left.split('\n').filter((line) => /[àâçéèêëîïôùûœ]/i.test(line)).map((line) => line.trim().slice(0, 120))).toEqual([]);
+  });
+});
+
+describe('textes français hors de `tr`', () => {
+  // Les exceptions connues, fichier par fichier : journaux passés par un autre chemin, noms de lieux, décor, erreurs internes.
+  const kept = JSON.parse(read('tools/i18n/french-kept.json')) as Record<string, string[]>;
+  // Les anciennes nouveautés ne se traduisent pas (design des langues).
+  const checked = sources.filter((s) => !s.file.startsWith('src/domain/whatsnew/catalog/'));
+  const words = vocabulary(JSON.parse(read('src/shared/i18n/en.json')) as Record<string, string>);
+
+  it('aucun nouveau : passe-le à `tr`, ou, si le cycliste ne le lit jamais, ajoute-le à tools/i18n/french-kept.json', () => {
+    const added = checked.flatMap(({ file, source }) => frenchOutsideTr(source, file, words).filter((t) => !kept[file]?.includes(t)).map((t) => `${file} : « ${t} »`));
+    expect([...new Set(added)]).toEqual([]);
+  });
+
+  it('aucune exception périmée : retire de french-kept.json ce qui n’est plus dans le code', () => {
+    const texts = new Map(checked.map(({ file, source }) => [file, new Set(textsOutsideTr(source, file))]));
+    expect(Object.entries(kept).flatMap(([file, list]) => list.filter((t) => !texts.get(file)?.has(t)).map((t) => `${file} : « ${t} »`))).toEqual([]);
   });
 });
