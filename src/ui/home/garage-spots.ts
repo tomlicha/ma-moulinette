@@ -29,7 +29,7 @@ export const SPOTS: Record<GarageSpot, SpotSpec> = {
   posterNext: { label: tr('Parcours suivant'), tag: tr('Suivant') },
   rides: { label: tr('Les affiches : les sorties'), tag: tr('Sorties') },
   computer: { label: tr('L’ordinateur : tes comptes reliés'), tag: tr('Comptes reliés') },
-  door: { label: tr('La porte du garage : rouler avec d’autres'), tag: tr('Amis') },
+  door: { label: tr('La porte du garage : les sorties'), tag: tr('Sorties') },
   envelope: { label: tr('Nouveautés'), tag: tr('Nouveautés') },
   shoes: { label: tr('Les chaussures de course'), tag: tr('Tapis') },
   bike: { label: tr('Le vélo'), tag: tr('Home trainer') },

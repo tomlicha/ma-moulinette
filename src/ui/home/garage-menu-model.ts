@@ -4,8 +4,8 @@ import type { GarageSpot } from './garage-spots';
 /** Les entrées du menu du garage, de gauche à droite. */
 export type MenuEntry = 'friends' | 'challenges' | 'records' | 'outfit' | 'me' | 'settings';
 
-/** L'objet de la scène qui mène au même endroit ; « Réglages » n'en a pas. */
-export const MENU_SPOTS: Record<Exclude<MenuEntry, 'settings'>, GarageSpot> = { friends: 'door', challenges: 'showcase', records: 'records', outfit: 'wardrobe', me: 'rider' };
+/** L'objet de la scène qui mène au même endroit ; « Amis » (la liste) et « Réglages » n'en ont pas. */
+export const MENU_SPOTS: Record<Exclude<MenuEntry, 'friends' | 'settings'>, GarageSpot> = { challenges: 'showcase', records: 'records', outfit: 'wardrobe', me: 'rider' };
 
 const NAMES: Record<MenuEntry, string> = { friends: tr('Amis'), challenges: tr('Défis'), records: tr('Records'), outfit: tr('Tenue'), me: tr('Moi'), settings: tr('Réglages') };
 
@@ -13,14 +13,14 @@ const NAMES: Record<MenuEntry, string> = { friends: tr('Amis'), challenges: tr('
 export interface MenuSign {
   badge?: string;
   dot?: true;
+  /** La couleur du signe : relié à la salle (vert) ou non (gris). */
+  tone?: 'online' | 'offline';
   says?: string;
 }
 
 export interface MenuFacts {
-  /** Mes amis en sortie en ce moment. */
-  riding: number;
-  /** Un rendez-vous aujourd'hui. */
-  rendezvous: boolean;
+  /** Les autres coureurs connectés ; `undefined` : je suis hors ligne. */
+  online: number | undefined;
   /** Une pièce de tenue attend un choix. */
   piece: boolean;
   /** Mon niveau ; inconnu tant que le carnet n'est pas lu. */
@@ -31,10 +31,16 @@ export interface MenuFacts {
 
 const dot = (on: boolean, says: string): MenuSign => (on ? { dot: true, says } : {});
 
+/** « Amis » : hors ligne, un point ; en ligne, le nombre des autres, zéro compris. */
+function presence(n: number | undefined): MenuSign {
+  if (n === undefined) return { dot: true, tone: 'offline', says: tr('hors ligne') };
+  const who = n === 0 ? tr('personne d’autre') : n === 1 ? tr('1 connecté') : tr('{n} connectés', { n });
+  return { badge: String(n), tone: 'online', says: `${tr('en ligne')}, ${who}` };
+}
+
 export function menuSigns(f: MenuFacts): Record<MenuEntry, MenuSign> {
-  const soon = tr('un rendez-vous aujourd’hui');
   return {
-    friends: f.riding ? { badge: String(f.riding), says: tr('{riding} en sortie', { riding: f.riding }) + (f.rendezvous ? `, ${soon}` : '') } : dot(f.rendezvous, soon),
+    friends: presence(f.online),
     challenges: {},
     records: {},
     outfit: dot(f.piece, tr('une pièce à choisir')),
