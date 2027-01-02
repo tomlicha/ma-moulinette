@@ -64,7 +64,7 @@ describe('textes français hors de `tr`', () => {
 
 describe('nouveautés', () => {
   // Les entrées écrites avant cette règle restent en français (design des langues) : cette liste ne s'allonge pas.
-  const old = new Set(JSON.parse(read('tools/i18n/old-news.json')) as string[]);
+  const old = new Set(JSON.parse(read('src/domain/whatsnew/french-only.json')) as string[]);
   const added = sources.filter((s) => s.file.startsWith('src/domain/whatsnew/catalog/') && !old.has(s.file.slice('src/domain/whatsnew/catalog/'.length, -'.ts'.length)));
 
   it('toute nouvelle entrée écrit son titre, son texte et son bouton avec `tr` : ils sont alors exigés dans les trois langues', () => {

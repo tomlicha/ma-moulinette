@@ -66,6 +66,18 @@ export function asksFullscreen(target: EventTarget | null): boolean {
   return !(target as Element | null)?.closest?.('[data-no-fullscreen]');
 }
 
+/**
+ * L'application installée ou la coquille native, pas un onglet. `navigator.standalone` : seul signal fiable sur les
+ * anciens iOS, où `display-mode` n'est pas renseigné.
+ */
+export function isInstalledApp(): boolean {
+  return (
+    isNativeShell() ||
+    matchMedia('(display-mode: fullscreen), (display-mode: standalone)').matches ||
+    (navigator as Navigator & { standalone?: boolean }).standalone === true
+  );
+}
+
 export function setupAppShell() {
   const touch = matchMedia('(pointer: coarse)');
   const portrait = matchMedia('(orientation: portrait)');
@@ -73,11 +85,7 @@ export function setupAppShell() {
   const btn = document.getElementById('fs-btn') as HTMLButtonElement | null;
   const install = document.getElementById('install-hint');
   const skip = document.getElementById('install-skip');
-  // `navigator.standalone` : seul signal fiable sur les anciens iOS, où `display-mode` n'est pas renseigné.
-  const standalone = () =>
-    isNativeShell() ||
-    matchMedia('(display-mode: fullscreen), (display-mode: standalone)').matches ||
-    (navigator as Navigator & { standalone?: boolean }).standalone === true;
+  const standalone = isInstalledApp;
   const canFullscreen = !!document.documentElement.requestFullscreen;
   const bluetoothBrowser = isBluetoothBrowserOnApple(browserUa(), 'bluetooth' in navigator, isNativeShell());
 

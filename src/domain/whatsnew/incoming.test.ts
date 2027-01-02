@@ -54,8 +54,8 @@ describe('incomingNews dans une autre langue', () => {
     expect(incomingNews(published, [], undefined, NOW)?.shown[0]).toMatchObject({ title: 'Ein Titel', text: 'Ein Text' });
   });
 
-  it('la laisse en français quand elle n’est pas traduite dans cette langue', () => {
+  it('ne l’annonce pas quand elle n’est pas traduite dans cette langue', () => {
     globalThis.__mmLang = { lang: 'es', dict: {} };
-    expect(incomingNews(published, [], undefined, NOW)?.shown[0]).toMatchObject({ title: 'Un titre', text: 'Un texte' });
+    expect(incomingNews(published, [], undefined, NOW)).toBeUndefined();
   });
 });
