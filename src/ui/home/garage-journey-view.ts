@@ -81,13 +81,13 @@ export class GarageJourneyView {
 
     this.hub = add(root, 'div', 'journey-hub', WHEEL);
     this.caption = add(root, 'p', 'journey-caption', '<b>Ma Moulinette</b><small></small>');
-    this.start = add(root, 'div', 'journey-start', `${WHEEL}<b>Commence par Strava</b>`);
-    this.unavailable = add(root, 'p', 'journey-note journey-unavailable', 'Comptes indisponibles pour l’instant');
+    this.start = add(root, 'div', 'journey-start', `${WHEEL}<b>${tr('Commence par Strava')}</b>`);
+    this.unavailable = add(root, 'p', 'journey-note journey-unavailable', tr('Comptes indisponibles pour l’instant'));
     this.foot = add(
       root,
       'footer',
       'journey-foot',
-      '<button type="button" data-journey="name">Changer de nom</button><button type="button" data-journey="data">Mes données</button><span>Compatible with Strava</span>',
+      `<button type="button" data-journey="name">${tr('Changer de nom')}</button><button type="button" data-journey="data">${tr('Mes données')}</button><span>Compatible with Strava</span>`,
     );
     this.mention = this.foot.querySelector('span')!;
     // La dernière sortie, écrite dans la page : ui/home/last-ride-view.ts la montre et l'écoute.

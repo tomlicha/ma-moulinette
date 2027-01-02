@@ -1,3 +1,4 @@
+import { tr } from '../../shared/i18n/tr';
 import type { Level } from '../../domain/progress/level';
 
 /** L'anneau d'un niveau : sa part parcourue en ocre brillant. Dessin issu de nos seuls nombres. */
@@ -17,5 +18,5 @@ ${done > 0 ? `<circle class="lv-done" cx="50" cy="50" r="${R}" stroke="url(#${id
 
 /** L'anneau avec « NIVEAU n » en son cœur. */
 export function levelMedal(level: Level): string {
-  return `${levelRing(level)}<span class="lv-core"><small>Niveau</small><b>${Math.trunc(level.level)}</b></span>`;
+  return `${levelRing(level)}<span class="lv-core"><small>${tr('Niveau')}</small><b>${Math.trunc(level.level)}</b></span>`;
 }
