@@ -1,6 +1,6 @@
 # Course à pied : le modèle du coureur
 
-Première pierre de la course à pied (seconde vague de [l'analyse technique](../analyse-technique.md#course-à-pied-seconde-vague)) : le modèle du coureur, dans `src/domain/run/`. Pur, sans DOM ni horloge, testé ; les capteurs sont lus (voir « Les capteurs ») ; rien n'est encore branché à l'écran ni à la vue 3D.
+Première pierre de la course à pied (seconde vague de [l'analyse technique](../analyse-technique.md#course-à-pied-seconde-vague)) : le modèle du coureur, dans `src/domain/run/`. Pur, sans DOM ni horloge, testé. La course est proposée à tous depuis le 2 décembre 2026 : garage, monde virtuel, récapitulatif et séances en allure (plus bas).
 
 ## Le principe : la bande impose la vitesse
 
