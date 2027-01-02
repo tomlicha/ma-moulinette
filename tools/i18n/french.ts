@@ -5,6 +5,7 @@
  */
 import ts from 'typescript';
 import type { Dictionary } from '../../src/shared/i18n/tr.ts';
+import { removeAll } from '../../src/shared/util/remove-all.ts';
 
 const wordsOf = (s: string) => (s.match(/\p{L}{3,}/gu) ?? []).map((w) => w.toLowerCase());
 
@@ -35,7 +36,7 @@ const READ_ATTRIBUTES = /\s(?:aria-label|title|alt|placeholder)="([^"]*)"/g;
 /** Ce qu'un cycliste lirait de ce texte : lui-même, ou pour du HTML, ses textes et ses attributs lus. */
 function visible(text: string): string[] {
   const parts = /<\/?[a-zA-Z!]/.test(text)
-    ? [...[...text.matchAll(READ_ATTRIBUTES)].map((m) => m[1]!), ...text.replace(/<!--[\s\S]*?-->|<style\b[\s\S]*?<\/style>/g, '').split(/<[^<>]*>?/)]
+    ? [...[...text.matchAll(READ_ATTRIBUTES)].map((m) => m[1]!), ...removeAll(text, /<!--[\s\S]*?-->|<style\b[\s\S]*?<\/style>/g).split(/<[^<>]*>?/)]
     : [text];
   return parts.map((p) => p.replaceAll(HOLE, '{}').replace(/\s+/g, ' ').trim()).filter((p) => p.replaceAll('{}', '').trim());
 }
