@@ -8,6 +8,10 @@ Le code de `src/` est rangé en couches (`shared < domain < infra < app < ui, re
 - Une classe, une responsabilité ; horloge, stockage et réseau injectés par le constructeur ; un test à côté.
 - Une Vue (`src/ui/<écran>/`) affiche et signale des intentions, sans règle métier.
 
+## Attendre : jamais de `sleep`
+
+**Pas de `sleep` pour attendre** (consigne de Tom). Une commande longue (modèles 3D, build) part en arrière-plan (`run_in_background`) : la notification de fin fait reprendre ; d'ici là, avancer sur autre chose ou terminer le tour. Le hook [`tools/hooks/no-sleep.mjs`](tools/hooks/no-sleep.mjs) (`.claude/settings.json`) refuse un `sleep` de plus de 5 s hors d'une boucle.
+
 ## Nouveautés : une entrée pour chaque fonctionnalité utile à l'utilisateur
 
 L'écran « Nouveautés » (carte après une mise à jour, journal sur l'accueil) lit un catalogue écrit à la main, **un fichier par entrée** dans [`src/domain/whatsnew/catalog/`](src/domain/whatsnew/catalog/). Spec : [docs/design/nouveautes.md](docs/design/nouveautes.md). **Quand un changement apporte à l'utilisateur quelque chose qu'il voit, peut faire de nouveau ou ressent à l'usage** (nouvelle fonction, écran ou parcours, comportement qui change, amélioration visible, réglage qui suit le compte), **ajoute son fichier dans ce dossier, dans le même changement**, avant de commiter ou d'ouvrir la PR.
