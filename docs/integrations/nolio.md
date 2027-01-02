@@ -1,6 +1,6 @@
 # Intégration Nolio
 
-Codée le 29 novembre 2026 d'après l'[API v2](https://www.nolio.io/api/v2/docs/) (schéma : `https://www.nolio.io/api/v2/openapi.json`). **Jamais essayée contre Nolio** : aucune application n'est encore ouverte chez eux (voir la [demande d'accès](nolio-demande.md)). La v1 (wiki GitHub `NolioApp`) s'arrête le 30 juin 2027 et n'est pas utilisée.
+Codée le 29 novembre 2026 d'après l'[API v2](https://www.nolio.io/api/v2/docs/) (schéma : `https://www.nolio.io/api/v2/openapi.json`). **Jamais essayée sur un vrai compte** : les identifiants sont posés en production (voir « Avant la mise en production » ; la [demande d'accès](nolio-demande.md) garde la démarche). La v1 (wiki GitHub `NolioApp`) s'arrête le 30 juin 2027 et n'est pas utilisée.
 
 | Geste | Comment |
 |---|---|

@@ -1,6 +1,6 @@
 # Demande d'accès Nolio
 
-Préparée le 29 novembre 2026. L'intégration est codée ([nolio.md](nolio.md)) mais reste cachée tant que Nolio n'a pas ouvert l'application.
+Préparée le 29 novembre 2026. L'intégration est codée ([nolio.md](nolio.md)). Des identifiants sont posés en production depuis : ce document garde la démarche telle qu'elle a été préparée.
 
 ## Ce que disent les [conditions de l'API](https://www.nolio.io/en/api-terms/)
 

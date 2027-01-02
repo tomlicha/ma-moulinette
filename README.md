@@ -48,7 +48,7 @@ Le protocole Wahoo est repris du code de GoldenCheetah, sans documentation offic
 
 Envoi à Strava, pour un coureur connecté avec Strava (voir « Multijoueur ») : sa sortie part sur son propre compte, avec les jetons obtenus à la connexion. **Sans compte**, l'application marche entièrement, seule et sans serveur : on roule seul, et « Exporter FIT » télécharge le fichier, à déposer soi-même où l'on veut.
 
-1. Créer une application sur https://www.strava.com/settings/api avec « Authorization Callback Domain » = `localhost` (le domaine de l'application en ligne).
+1. Créer une application sur https://www.strava.com/settings/api avec « Authorization Callback Domain » = `localhost` (en ligne : `mamoulinette.com`).
 2. Copier `.dev.vars.example` en `.dev.vars` et renseigner `STRAVA_CLIENT_ID` et `STRAVA_CLIENT_SECRET`.
 3. `npm run dev:api` et `npm run dev`, « Connect with Strava » en haut à droite, puis « Envoyer à Strava » à la fin de la sortie.
 
@@ -56,7 +56,7 @@ Strava exige le `client_secret` pour l'échange et le rafraîchissement des jeto
 
 Depuis le 1er juin 2026, un compte Strava avec abonnement payant est exigé pour créer une nouvelle application (niveau Standard ; les anciennes applications dès le 30 juin). Plusieurs médias le rapportent, avec un prix de 11,99 $ par mois aux États-Unis ; nous ne l'avons pas relu dans la documentation officielle. Une application Standard sert un athlète par défaut, et jusqu'à dix selon les sources : le palier réel de l'application s'affiche sur https://www.strava.com/settings/api.
 
-Validé : l'export FIT dans la vraie page (fichier relu avec le décodeur de Garmin : intégrité, 0 erreur, puissance, cadence, cardio, vitesse, distance, altitude, sport `cycling` et sous-sport `virtualActivity`). Non validé : l'envoi lui-même, jamais lancé avec de vrais identifiants.
+Validé : l'export FIT dans la vraie page (fichier relu avec le décodeur de Garmin : intégrité, 0 erreur, puissance, cadence, cardio, vitesse, distance, altitude, sport `cycling` et sous-sport `virtualActivity`). Validés par Tom le 17 novembre 2026 : l'envoi à Strava, et l'ouverture du fichier dans Strava.
 
 ### Séances structurées
 
@@ -88,7 +88,7 @@ Chaque coureur se connecte avec Strava ; il voit les autres rouler dans le monde
 - `src/server/room.ts` : la salle (arrivées, départs, états vérifiés, instantanés à 4 Hz) ; `worker/world-room.ts` la branche sur un Durable Object Cloudflare, avec mise en veille quand personne ne roule.
 - `src/infra/net/` : protocole binaire (19 octets par état, pas de fréquence cardiaque), lissage des autres coureurs, client avec reconnexion. `src/domain/course/remote-track.ts` reconstruit la trajectoire d'un autre coureur.
 
-Le compte est **facultatif** : sans lui, on roule seul et l'export FIT reste là. Il se montre en haut à droite des écrans Accueil, Appareils et Séances, en face de la marque : le bouton officiel « Connect with Strava », puis, une fois connecté, une pastille (initiale, nom, « En ligne · 3 autres coureurs ») qui ouvre « Changer de nom » et « Se déconnecter ». Spécification : [docs/design/compte.md](docs/design/compte.md).
+Le compte est **facultatif** : sans lui, on roule seul et l'export FIT reste là. Il se montre dans l'ordinateur du garage sur l'accueil, et en haut à droite des écrans Appareils et Séances, en face de la marque : le bouton officiel « Connect with Strava », puis, une fois connecté, une pastille (initiale, nom, « En ligne · 3 autres coureurs ») qui ouvre « Changer de nom » et « Se déconnecter ». Spécification : [docs/design/compte.md](docs/design/compte.md).
 
 En local :
 
@@ -116,6 +116,14 @@ Au garage, le réseau est souvent faible : l'application se lance depuis le navi
 - **Service worker** (build de production seulement) : `dist/sw.js` est généré au build avec la liste des fichiers de la version (page, JS, CSS, polices woff2, modèles 3D, icônes : ~1 Mio compressé). Tout est téléchargé à la première visite ; ensuite la page et les fichiers viennent du cache. Gabarit et règles : [`tools/offline/sw.js`](tools/offline/sw.js) ; génération : [`tools/offline/service-worker.ts`](tools/offline/service-worker.ts).
 - **Mise à jour** : le navigateur revérifie `sw.js` à chaque lancement. Une nouvelle version s'installe en arrière-plan et prend le relais au lancement suivant, une fois l'application fermée : une page ouverte garde tous les fichiers de sa version, même ceux qu'elle charge plus tard. Sur iPhone, l'application installée peut rester en mémoire : la nouvelle version arrive alors après l'avoir fermée depuis le sélecteur d'apps.
 - **Cache HTTP** : tout ce qui est sous `/assets/` porte une empreinte dans son nom (y compris `avatar.glb`, `bike.glb` et le portrait de repli, importés depuis `src/assets/`), et [`public/_headers`](public/_headers) le garde un an (`immutable`).
+
+### En-têtes de sécurité
+
+[`public/_headers`](public/_headers) pose sur les fichiers du site (pas sur les réponses `/api/*`) `nosniff`, `Referrer-Policy`, HSTS, `X-Frame-Options: DENY` et `frame-ancestors 'none'`. La CSP complète est **en observation** (`Content-Security-Policy-Report-Only`) : elle ne bloque rien, et ce qu'elle refuserait part dans les journaux d'erreurs ci-dessous ([`csp-violations.ts`](src/infra/telemetry/csp-violations.ts)). Pour l'appliquer, renommer l'en-tête quand ces rapports restent vides. Elle contient les empreintes des scripts en ligne d'`index.html` et d'`offline.html` : [`tools/headers/headers.test.ts`](tools/headers/headers.test.ts) dit quand les recalculer.
+
+### Langues
+
+Le français est la langue source : tout texte que le cycliste lit passe par `tr` ou `trn` ([`src/shared/i18n/tr.ts`](src/shared/i18n/tr.ts)), avec sa traduction dans `src/shared/i18n/en.json` ; `tools/i18n/complete.test.ts` échoue s'il en manque une. **Aucune autre langue n'est encore publiée** (`PUBLISHED` dans [`lang.ts`](src/shared/i18n/lang.ts)) : l'anglais sortira d'abord, puis l'allemand et l'espagnol, dont les dictionnaires et les pages sont déjà préparés. Hors français, la page annonce sa langue par le cookie `mm_lang` et le Worker répond dans cette langue (anglais seulement pour l'instant, [`worker/language.ts`](worker/language.ts)). Pour essayer une langue non publiée : `MM_LANGUES=en npm run build` (ou `de`, `es`). Une fiche par langue : [docs/langues/](docs/langues/README.md).
 
 ### Journaux d'erreurs à distance
 
@@ -167,7 +175,7 @@ npx wrangler secret put READ_TOKEN          # jeton de lecture, jamais dans l'ap
 npx wrangler deploy                         # affiche https://ma-moulinette-logs.<compte>.workers.dev
 ```
 
-Puis `VITE_LOG_ENDPOINT=https://ma-moulinette-logs.<compte>.workers.dev/api/logs/ingest` au build de l'application, et `ALLOWED_ORIGIN` de `wrangler.toml` au domaine de l'application. La relecture par `curl` est la même que ci-dessus. Le jeton d'envoi étant public, une règle de limitation de débit (Cloudflare, tableau de bord > Sécurité > WAF) protège le quota gratuit d'un envoi massif. Vérifié en local avec `wrangler dev` (D1 simulé) et par tests ; pas encore déployé sur un vrai compte.
+Puis `VITE_LOG_ENDPOINT=https://ma-moulinette-logs.<compte>.workers.dev/api/logs/ingest` au build de l'application, et `ALLOWED_ORIGIN` de `wrangler.toml` au domaine de l'application. La relecture par `curl` est la même que ci-dessus. Le jeton d'envoi étant public, une règle de limitation de débit (Cloudflare, tableau de bord > Sécurité > WAF) protège le quota gratuit d'un envoi massif. Déployé : la production envoie ses rapports à `https://ma-moulinette-logs.moulinette-ride.workers.dev` (adresse donnée au build par `deploy-production.yml`). Vérifié aussi en local avec `wrangler dev` (D1 simulé) et par tests.
 
 Le récepteur (`receiver.ts`) reste un gestionnaire `Request` vers `Response` indépendant de Node et de Cloudflare : un autre `LogStore` suffit pour l'héberger ailleurs. Les rapports contiennent le nom de l'appareil Bluetooth et le navigateur, pas de position ni de compte ; le rapport est lisible par quiconque détient le jeton de lecture. Vérifié : tests unitaires, serveur autonome et serveur de dev avec `curl`. Non vérifié : un envoi réel depuis la page avec un vrai trainer.
 
