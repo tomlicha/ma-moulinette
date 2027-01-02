@@ -1,3 +1,4 @@
+import { tr } from '../../../shared/i18n/tr';
 import type { StepKind, Target, Workout, WorkoutStep } from '../../../domain/workout/model.ts';
 import type { MappedNolioWorkout, NolioRecord, NolioSport } from './types.ts';
 
@@ -74,7 +75,7 @@ function toLeaf(step: NolioRecord, warnings: string[]): Leaf | undefined {
   const durationS = seconds(step.duration);
   if (durationS === undefined) {
     // Sans durée ni distance, c'est une note : rien à rouler.
-    if (isRecord(step.distance)) warnings.push('Une étape en distance a été ignorée : seule la durée est lue.');
+    if (isRecord(step.distance)) warnings.push(tr('Une étape en distance a été ignorée : seule la durée est lue.'));
     return undefined;
   }
   const targets = Array.isArray(step.targets) ? step.targets.filter(isRecord) : [];
@@ -85,11 +86,11 @@ function toLeaf(step: NolioRecord, warnings: string[]): Leaf | undefined {
   const power = targets.map(powerOf).find((p) => p !== undefined);
   if (!power) {
     if (targets.some((t) => t.type !== 'no_target' && !isCadence(t))) {
-      warnings.push('Une cible qui n’est pas une puissance (fréquence cardiaque, ressenti, allure…) a été remplacée par un palier libre.');
+      warnings.push(tr('Une cible qui n’est pas une puissance (fréquence cardiaque, ressenti, allure…) a été remplacée par un palier libre.'));
     }
     return { ...base, kind: 'free', target: { kind: 'free' } };
   }
-  if (power.zone) warnings.push('Une zone de puissance a été convertie en % de FTP (zones usuelles).');
+  if (power.zone) warnings.push(tr('Une zone de puissance a été convertie en % de FTP (zones usuelles).'));
   const { kind, low, high } = power;
   if (intensity === 'ramp_up' || intensity === 'ramp_down') {
     const down = intensity === 'ramp_down';
@@ -100,7 +101,7 @@ function toLeaf(step: NolioRecord, warnings: string[]): Leaf | undefined {
 }
 
 function expand(nodes: unknown[], out: Leaf[], warnings: string[], depth = 0): void {
-  if (depth > 8) { warnings.push('Imbrication de répétitions trop profonde : séance tronquée.'); return; }
+  if (depth > 8) { warnings.push(tr('Imbrication de répétitions trop profonde : séance tronquée.')); return; }
   for (const node of nodes) {
     if (!isRecord(node) || out.length >= MAX_STEPS) continue;
     if (node.kind === 'step') {
@@ -108,7 +109,7 @@ function expand(nodes: unknown[], out: Leaf[], warnings: string[], depth = 0): v
       if (leaf) out.push(leaf);
     } else if (node.kind === 'repeat' && Array.isArray(node.steps)) {
       const asked = Math.floor(num(node.times) ?? 1);
-      if (asked > MAX_REPEAT) warnings.push(`Un groupe de ${asked} répétitions a été limité à ${MAX_REPEAT}.`);
+      if (asked > MAX_REPEAT) warnings.push(tr('Un groupe de {asked} répétitions a été limité à {MAX_REPEAT}.', { asked, MAX_REPEAT }));
       const times = Math.min(Math.max(asked, 1), MAX_REPEAT);
       const last: unknown = node.steps.at(-1);
       for (let i = 0; i < times; i += 1) {
@@ -117,7 +118,7 @@ function expand(nodes: unknown[], out: Leaf[], warnings: string[], depth = 0): v
         expand(skip ? node.steps.slice(0, -1) : node.steps, out, warnings, depth + 1);
       }
     } else {
-      warnings.push('Un bloc qui n’est pas du vélo (renforcement, circuit) a été ignoré.');
+      warnings.push(tr('Un bloc qui n’est pas du vélo (renforcement, circuit) a été ignoré.'));
     }
   }
 }
@@ -155,6 +156,6 @@ export function mapNolioWorkout(training: NolioRecord): MappedNolioWorkout {
   const id = text(training.id);
   const day = text(training.date_start)?.slice(0, 10);
   const description = text(training.description);
-  const workout: Workout = { name: text(training.name) ?? 'Séance Nolio', ...(description ? { description } : {}), steps, messages: [], warnings };
+  const workout: Workout = { name: text(training.name) ?? tr('Séance Nolio'), ...(description ? { description } : {}), steps, messages: [], warnings };
   return { workout, source: { provider: 'nolio', ...(id ? { workoutKey: id } : {}), ...(day ? { scheduledAt: day } : {}) } };
 }

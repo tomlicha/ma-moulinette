@@ -13,7 +13,7 @@ const SERVICE: Record<Destination, string> = { strava: 'Strava', ...LOG_PLATFORM
 function say({ to, outcome }: SavedSend): string {
   const done = () => ('duplicate' in outcome && outcome.duplicate ? tr('déjà reçue') : 'processing' in outcome && outcome.processing ? tr('reçue, en traitement') : tr('envoyée'));
   // Strava connaît déjà la sortie : le détail de sa réponse n'apprend rien.
-  return `${SERVICE[to]} : ${outcome.ok ? done() : outcome.message.startsWith('déjà envoyée') ? tr('déjà envoyée') : outcome.message}`;
+  return `${SERVICE[to]} : ${outcome.ok ? done() : outcome.message.startsWith(tr('déjà envoyée')) ? tr('déjà envoyée') : outcome.message}`;
 }
 
 export interface LastRideViewDeps {

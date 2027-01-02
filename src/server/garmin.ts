@@ -7,6 +7,8 @@
  * l'application (Garmin n'offre pas de flux sans secret). Les jetons sont chiffrés (AES-GCM) avant d'aller en base.
  * Routes (toutes sous `/api/garmin/`) : status, login, callback, send, disconnect, webhook.
  */
+import { homePath } from './home';
+import { tr } from '../shared/i18n/tr';
 import { GarminConversionError, toGarminWorkout } from '../domain/workout/garmin.ts';
 import { readWireWorkout } from '../domain/workout/wire.ts';
 import { cookie, randomToken, readCookie, safeEqual, type User } from './accounts.ts';
@@ -81,7 +83,7 @@ function validDate(v: unknown): v is string {
 const closePage = (message: string, status: number, connected: boolean) =>
   new Response(
     `<!doctype html><meta charset="utf-8"><title>Garmin Connect</title><body style="font:16px system-ui;padding:2rem">` +
-      `<p>${message}</p><p><a href="/">Revenir à l’application</a></p>` +
+      `<p>${message}</p><p><a href="${homePath()}">${tr('Revenir à l’application')}</a></p>` +
       `<script>window.opener&&window.opener.postMessage(${JSON.stringify(connected ? 'garmin-connected' : 'garmin-failed')},location.origin);${connected ? 'setTimeout(()=>window.close(),800)' : ''}</script>`,
     { status, headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' } },
   );
@@ -140,13 +142,13 @@ export function createGarmin(accounts: Accounts, store: GarminStore, cfg: Garmin
     const clear = cookie(OAUTH_COOKIE, '', 0, GARMIN_PREFIX);
     const fail = (message: string, status: number) => { const r = closePage(message, status, false); r.headers.append('set-cookie', clear); return r; };
     const state = url.searchParams.get('state') ?? '';
-    if (!expected || !verifier || !safeEqual(state, expected)) return fail('Connexion non terminée : la demande est expirée ou a été ouverte dans un autre navigateur. Reviens dans Ma Moulinette et recommence.', 400);
+    if (!expected || !verifier || !safeEqual(state, expected)) return fail(tr('Connexion non terminée : la demande est expirée ou a été ouverte dans un autre navigateur. Reviens dans Ma Moulinette et recommence.'), 400);
     const code = url.searchParams.get('code');
-    if (url.searchParams.get('error') || !code) return fail('Tu n’as pas autorisé Ma Moulinette à accéder à Garmin Connect.', 400);
+    if (url.searchParams.get('error') || !code) return fail(tr('Tu n’as pas autorisé Ma Moulinette à accéder à Garmin Connect.'), 400);
     try {
       const tokens = await tokenRequest({ grant_type: 'authorization_code', code, code_verifier: verifier, redirect_uri: redirectUri(req) });
       const id = await api<{ userId?: string }>(`${GATEWAY}/id`, tokens.accessToken);
-      if (!id?.userId) return fail('Garmin n’a pas donné d’identifiant de compte.', 502);
+      if (!id?.userId) return fail(tr('Garmin n’a pas donné d’identifiant de compte.'), 502);
       const granted = await api<{ permissions?: string[] }>(`${GATEWAY}/permissions`, tokens.accessToken);
       await store.save(user.id, {
         encrypted: await seal(JSON.stringify(tokens), cfg.secret!, SECRET_NAME),
@@ -154,9 +156,9 @@ export function createGarmin(accounts: Accounts, store: GarminStore, cfg: Garmin
         permissions: Array.isArray(granted?.permissions) ? granted.permissions.filter((p) => typeof p === 'string') : [],
       });
     } catch (e) {
-      return fail(`Connexion Garmin impossible${e instanceof GarminHttpError ? ` (code ${e.status})` : ''}. Réessaie dans un instant.`, 502);
+      return fail(tr('Connexion Garmin impossible{n}. Réessaie dans un instant.', { n: e instanceof GarminHttpError ? ` (code ${e.status})` : '' }), 502);
     }
-    const ok = closePage('Garmin Connect est connecté. Cette fenêtre va se fermer.', 200, true);
+    const ok = closePage(tr('Garmin Connect est connecté. Cette fenêtre va se fermer.'), 200, true);
     ok.headers.append('set-cookie', clear);
     return ok;
   }
@@ -169,7 +171,7 @@ export function createGarmin(accounts: Accounts, store: GarminStore, cfg: Garmin
     const ftpW = typeof body.ftpW === 'number' && Number.isFinite(body.ftpW) && body.ftpW > 0 && body.ftpW < 2000 ? body.ftpW : 0;
     let converted: ReturnType<typeof toGarminWorkout>;
     try { converted = toGarminWorkout(workout, ftpW); }
-    catch (e) { return json({ error: 'cannot_convert', message: e instanceof GarminConversionError ? e.message : 'Séance non convertible.' }, 422); }
+    catch (e) { return json({ error: 'cannot_convert', message: e instanceof GarminConversionError ? e.message : tr('Séance non convertible.') }, 422); }
 
     const record = await store.load(user.id);
     if (!record) return json({ error: 'not_connected' }, 409);
@@ -231,7 +233,7 @@ export function createGarmin(accounts: Accounts, store: GarminStore, cfg: Garmin
     if (route === 'webhook' && req.method === 'POST') return configured ? webhook(req) : json({}, 503);
     if (req.method !== 'GET' && !accounts.mutating(req)) return json({ error: 'forbidden' }, 403);
     const user = await accounts.userOf(req);
-    if ((route === 'callback' || route === 'login') && req.method === 'GET' && !user) return closePage('Ta session Ma Moulinette a expiré : reconnecte-toi, puis recommence.', 401, false);
+    if ((route === 'callback' || route === 'login') && req.method === 'GET' && !user) return closePage(tr('Ta session Ma Moulinette a expiré : reconnecte-toi, puis recommence.'), 401, false);
     if (!user) return json({ error: 'not_signed_in' }, 401);
     if (route === 'status' && req.method === 'GET') {
       if (!configured) return json({ configured: false, connected: false, canSend: false });

@@ -1,3 +1,4 @@
+import { tr } from '../shared/i18n/tr';
 import { ExportButtons, browserExportPlatform } from '../ui/ride/export-buttons';
 import { RideExport } from '../app/ride-export';
 import { GarminExport } from '../app/garmin-export';
@@ -159,7 +160,7 @@ export function composeRecap(w: Wiring): void {
       summary: run
         ? summarizeRun(rec, { thresholdPaceSPerKm: w.settings.runPace() })
         : summarize(rec, { ftpW, ...(done ? { workout: done.workout } : {}) }),
-      eyebrow: done ? 'Séance terminée' : run ? 'Course terminée' : 'Sortie terminée',
+      eyebrow: done ? tr('Séance terminée') : run ? tr('Course terminée') : tr('Sortie terminée'),
       title: done?.workout.name ?? w.journey.name,
       place: w.journey.name,
       startMs: rec.startMs,

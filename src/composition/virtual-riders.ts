@@ -1,3 +1,4 @@
+import { tr } from '../shared/i18n/tr';
 import { setVirtualRiders } from '../render/riders/group-formation';
 import { byId as $ } from '../ui/shared/dom';
 
@@ -14,7 +15,7 @@ export function setupVirtualRiders(): void {
   input.addEventListener('input', () => {
     const count = Number(input.value);
     setVirtualRiders(count);
-    $('virtual-out').textContent = count ? `${count}` : 'aucun';
+    $('virtual-out').textContent = count ? `${count}` : tr('aucun');
   });
   $('virtual-row').hidden = false;
 }

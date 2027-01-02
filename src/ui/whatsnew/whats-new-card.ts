@@ -1,3 +1,4 @@
+import { tr } from '../../shared/i18n/tr';
 import type { WhatsNewEntry } from '../../domain/whatsnew/entries';
 import type { Selection } from '../../domain/whatsnew/unseen';
 import { fillNewsCardBody, newsCardBody } from './news-card-body';
@@ -30,16 +31,16 @@ export interface CardContext {
 const TEMPLATE = `
 <div class="wn-card">
   <header class="wn-head">
-    <p class="wn-eyebrow">Nouveautés<span class="wn-since" data-w="since"></span></p>
-    <h2 id="wn-card-title" class="wn-title">Depuis ta dernière visite</h2>
+    <p class="wn-eyebrow">${tr('Nouveautés')}<span class="wn-since" data-w="since"></span></p>
+    <h2 id="wn-card-title" class="wn-title">${tr('Depuis ta dernière visite')}</h2>
     <p class="wn-sub" data-w="sub"></p>
-    <button class="wn-close" type="button" data-w="close" aria-label="Fermer">${ICON_CLOSE}</button>
+    <button class="wn-close" type="button" data-w="close" aria-label="${tr('Fermer')}">${ICON_CLOSE}</button>
   </header>
   ${newsCardBody('wn', `
     <button class="wn-try" type="button" data-w="try"><span data-w="tryLabel"></span>${ICON_ARROW}</button>`)}
   <footer class="wn-foot">
     <button class="wn-all" type="button" data-w="all"><span data-w="allLabel"></span>${ICON_ARROW}</button>
-    <button class="wn-go" type="button" data-w="go">C'est parti</button>
+    <button class="wn-go" type="button" data-w="go">${tr('C\'est parti')}</button>
   </footer>
 </div>`;
 
@@ -84,7 +85,7 @@ export function setupWhatsNewCard(dialog: HTMLDialogElement, actions: CardAction
       if (dialog.open) return;
       hero = selection.featured;
       const since = visitedAt === undefined ? '' : sinceLabel(visitedAt, now);
-      w('sub').textContent = [since && `Dernière visite : ${since}`, countLabel(selection.total)].filter(Boolean).join(' · ');
+      w('sub').textContent = [since && tr('Dernière visite : {since}', { since }), countLabel(selection.total)].filter(Boolean).join(' · ');
       w('since').textContent = since ? ` · ${since}` : '';
 
       fillNewsCardBody(dialog, hero, selection.rest);
@@ -92,7 +93,7 @@ export function setupWhatsNewCard(dialog: HTMLDialogElement, actions: CardAction
       w('tryLabel').textContent = hero.target?.label ?? '';
 
       // « Tout voir (8) » : le total, héros compris ; sans autre entrée, le journal garde son intérêt (l'historique).
-      w('allLabel').textContent = `Tout voir (${selection.total})`;
+      w('allLabel').textContent = tr('Tout voir ({total})', { total: selection.total });
       outcome = undefined;
       dialog.showModal();
       w('go').focus();
