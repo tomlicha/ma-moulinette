@@ -7,6 +7,8 @@ description: À utiliser pour tout travail d'apparence dans Ma moulinette (modè
 
 **Principe : un design se juge sur l'image, vue de près, pas sur le code ni sur des tests verts.** On ne montre à l'utilisateur qu'un résultat qu'on jugerait satisfaisant à côté de sa référence.
 
+**Standards : lire [standards.md](standards.md) avant de commencer.** Tout retour de Tom sur l'apparence s'y ajoute dans le même changement.
+
 ## Marche à suivre
 
 1. **Capturer l'état de départ** (ce sera le « avant »).
@@ -43,6 +45,7 @@ Supprimer les scripts d'essai et `tools/preview/essais/` avant de commiter. Ne p
 
 ## Avant de montrer
 
+- [ ] Chaque règle de [standards.md](standards.md) vérifiée sur les captures ; les retours reçus y sont notés.
 - [ ] Modèles reconstruits (`npm run assets -- …`), tests des modèles, `tsc`, lint, `npm run budget`.
 - [ ] Triangles ajoutés : mesurer avant et après (skill `scenes-animees`).
 - [ ] Scénarios sur les cinq appareils, ou l'écart dit.

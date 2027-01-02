@@ -24,7 +24,7 @@ L'application s'ouvre à l'anglais, puis à l'allemand et à l'espagnol ([design
 
 ## Design : itérer avant de montrer
 
-Pour tout travail d’apparence (modèles 3D, écrans, icônes, illustrations), suivre le skill [`design-iteratif`](.claude/skills/design-iteratif/SKILL.md) : captures de près sous plusieurs angles, comparaison à la référence, corrections répétées jusqu’à un résultat satisfaisant, puis seulement le montrer.
+Pour tout travail d’apparence (modèles 3D, écrans, icônes, illustrations), suivre le skill [`design-iteratif`](.claude/skills/design-iteratif/SKILL.md) : captures de près sous plusieurs angles, comparaison à la référence, corrections répétées jusqu’à un résultat satisfaisant, puis seulement le montrer. Les [standards de qualité](.claude/skills/design-iteratif/standards.md) s’appliquent à chaque fois, et **chaque retour de Tom sur l’apparence s’y ajoute dans le même changement, sans qu’il le demande**.
 
 ## Tests : chaque fonctionnalité, sur les cinq appareils
 
