@@ -47,10 +47,10 @@ async function avatar(name: string) {
 const LEG_BONES = ['thigh_l', 'shin_l', 'thigh_r', 'shin_r'];
 
 describe.each(['avatar', 'avatar-f'])('%s.glb : le skinning des jambes est conservé après export', (name) => {
-  it.each(LEG_BONES)('%s déforme réellement les sommets du maillage', async (name) => {
+  it.each(LEG_BONES)('%s déforme réellement les sommets du maillage', async (boneName) => {
     const { root, mesh, bones } = await avatar(name);
-    const boneIndex = bones.findIndex((bone) => bone.name === name);
-    expect(boneIndex, `os ${name} absent du GLB`).toBeGreaterThanOrEqual(0);
+    const boneIndex = bones.findIndex((bone) => bone.name === boneName);
+    expect(boneIndex, `os ${boneName} absent du GLB`).toBeGreaterThanOrEqual(0);
 
     const indices = mesh.geometry.getAttribute('skinIndex');
     const weights = mesh.geometry.getAttribute('skinWeight');
@@ -62,7 +62,7 @@ describe.each(['avatar', 'avatar-f'])('%s.glb : le skinning des jambes est conse
       }
       if (influence > 0.05) affected.push(vertex);
     }
-    expect(affected.length, `aucun sommet n'est pondéré par ${name}`).toBeGreaterThan(20);
+    expect(affected.length, `aucun sommet n'est pondéré par ${boneName}`).toBeGreaterThan(20);
 
     const before = affected.map((vertex) => mesh.getVertexPosition(vertex, new THREE.Vector3()));
     const original = bones[boneIndex]!.quaternion.clone();
@@ -74,7 +74,7 @@ describe.each(['avatar', 'avatar-f'])('%s.glb : le skinning des jambes est conse
     bones[boneIndex]!.quaternion.copy(original);
     root.updateMatrixWorld(true);
 
-    expect(Math.max(...movement), `les sommets pondérés par ${name} ne bougent pas`).toBeGreaterThan(0.01);
+    expect(Math.max(...movement), `les sommets pondérés par ${boneName} ne bougent pas`).toBeGreaterThan(0.01);
     expect(movement.filter((distance) => distance > 0.001).length).toBeGreaterThan(10);
   });
 });
