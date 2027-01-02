@@ -495,6 +495,15 @@ module.exports = async function progress({ browser, url }) {
   const pickSport = (sport) => page.evaluate((sport) => document.querySelector(`#garage-sport [data-sport="${sport}"]`)?.click(), sport);
   await closeOutfit();
   await closet.mark('retour avant la course', { open: false });
+  // Fermé puis rouvert aussitôt : l'évènement « close » de la fermeture, en retard, ne referme pas l'écran rouvert.
+  await openOutfit();
+  await page.evaluate(() => {
+    document.querySelector('dialog.wardrobe-screen [data-w="close"]').click();
+    document.querySelector('dialog.progress-screen [data-p="outfit"]').click();
+  });
+  await sleep(1000);
+  await closet.mark('rouvert aussitôt', { open: true, view: 'outfit', outside: '' });
+  await closeOutfit();
   await pickSport('run');
   await openOutfit();
   await closet.mark('tenue de course', { open: true, view: 'outfit', slots: 6, slotTitle: 'Maillot', worn: 'jersey-corail', runWorn: '', figurePressed: 'f', outside: '' });

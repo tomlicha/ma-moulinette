@@ -15,6 +15,7 @@ export function composeWardrobeScreen(closet: ClosetAccess, chooseSport: (s: War
   const screen = setupWardrobeScreen({
     rider: async (canvas, kit, sport, figure) => (await import('../render/riders/rider-stage')).createRiderStage(canvas, kit, sport, figure),
     closed: () => dressing.close(),
+    left: () => void shotsLoading?.then((m) => m.releaseShots()),
   });
   // Les photos des cases : le studio ne se charge qu'à la première demande.
   let shots: typeof import('../render/riders/piece-shots') | undefined;
@@ -51,10 +52,7 @@ export function composeWardrobeScreen(closet: ClosetAccess, chooseSport: (s: War
         const c = s.content;
         screen.show(trial?.[c.sport] ?? paintsOf(withRecordJersey(c.outfit, c.record)), c.sport, c.figure);
       },
-      hide() {
-        screen.hide();
-        void shotsLoading?.then((m) => m.releaseShots());
-      },
+      hide: () => screen.hide(),
     },
   });
   return {

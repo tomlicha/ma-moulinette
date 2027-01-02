@@ -3,12 +3,15 @@ import { tr } from '../../shared/i18n/tr';
 import type { Paints, WardrobeSport } from '../../domain/progress/wardrobe/pieces';
 import type { Figure } from '../../shared/figure';
 import { ClosetTurn } from './closet-turn';
+import { DialogLife } from './dialog-life';
 import { MirrorStage, type MirrorRider } from './mirror-stage';
 
 export interface WardrobeScreenDeps {
-  rider: (canvas: HTMLCanvasElement, kit: Paints, sport: WardrobeSport, figure: Figure) => Promise<MirrorRider>;
+  rider: (canvas: HTMLCanvasElement, kit: Paints, sport: WardrobeSport, figure: Figure) => Promise<Omit<MirrorRider, 'reveal'>>;
   /** L'écran vient de se fermer (croix, Échap, sortie qui démarre). */
   closed: () => void;
+  /** On quitte la page : ce qui était gardé pour une réouverture se libère. */
+  left: () => void;
 }
 
 // Gabarit statique. Le panneau reprend les classes de celui du garage (index.html, home.css) : un seul et même menu.
@@ -18,7 +21,7 @@ const TEMPLATE = `
   <button type="button" class="ws-turn" data-w="turnLeft" aria-label="${tr('Tourner le coureur vers la gauche')}">‹</button>
   <button type="button" class="ws-turn" data-w="turnRight" aria-label="${tr('Tourner le coureur vers la droite')}">›</button>
 </div>
-<aside class="garage-panel garage-wardrobe" data-side="right" data-open tabindex="-1" autofocus>
+<aside class="garage-panel garage-wardrobe" data-side="right" tabindex="-1" autofocus>
   <header class="garage-panel-head">
     <div><span class="home-kicker" data-w="kicker"></span><h2 id="ws-title" data-w="title"></h2></div>
     <span data-w="drops" hidden></span>
@@ -47,6 +50,7 @@ export function setupWardrobeScreen(deps: WardrobeScreenDeps) {
       stage.prepend(canvas);
       return deps.rider(canvas, kit, sport, figure).then(
         (rider) => ({
+          reveal: (on) => void (canvas.hidden = !on),
           paint: (next) => rider.paint(next),
           turn: (degrees) => rider.turn(degrees),
           setFigure: (f) => rider.setFigure(f),
@@ -86,26 +90,36 @@ export function setupWardrobeScreen(deps: WardrobeScreenDeps) {
     e.preventDefault();
     turn.step(e.key === 'ArrowLeft' ? -1 : 1);
   });
-  el('close').addEventListener('click', () => dialog.close());
-  dialog.addEventListener('close', () => {
-    mirror.close();
-    turn.reset();
-    delete stage.dataset.turn;
-    deps.closed();
+  const panel = dialog.querySelector('.garage-panel')!;
+  const life = new DialogLife({
+    dialog,
+    mark: (open) => void panel.toggleAttribute('data-open', open),
+    tidy() {
+      mirror.close();
+      turn.reset();
+      delete stage.dataset.turn;
+      deps.closed();
+    },
   });
+  el('close').addEventListener('click', () => life.shut());
+  dialog.addEventListener('close', () => life.settle());
   // La sortie peut démarrer d'elle-même (au pédalage) : l'écran ne reste pas par-dessus.
-  addEventListener('hashchange', () => dialog.open && dialog.close());
+  addEventListener('hashchange', () => {
+    life.shut();
+    mirror.release();
+    deps.left();
+  });
 
   return {
     /** Où `GarageWardrobeView` écrit le panneau. */
     body: el('body'),
     heading: { kicker: el('kicker'), title: el('title'), balance: el('drops') },
     show(kit: Paints, sport: WardrobeSport, figure: Figure): void {
-      if (!dialog.open) dialog.showModal();
+      life.show();
       mirror.show(kit, sport, figure);
     },
     hide(): void {
-      if (dialog.open) dialog.close();
+      life.shut();
     },
   };
 }
