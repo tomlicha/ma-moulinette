@@ -161,6 +161,8 @@ const roll = (s: number) =>
 // `pret=1` : attendre, à l'arrêt, que tous les programmes soient préparés (`compileRest`), comme quand la vue a été
 // préparée avant le départ.
 if (params.has('pret')) while (Number.isNaN(mark('ride:rest'))) await new Promise((resolve) => setTimeout(resolve, 200));
+// `attente=N` : N secondes de plus à l'arrêt après `pret`, pour laisser la préparation des lots proches se faire.
+if (params.has('attente')) await new Promise((resolve) => setTimeout(resolve, Number(params.get('attente')) * 1000));
 await roll(5); // la fin de la construction en tâche de fond, les caches chauds
 
 // `gpu=1` : à l'arrêt en `from`, une fois le monde complet autour (voir `gpu-passes.ts`).

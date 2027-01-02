@@ -240,7 +240,7 @@ export async function compileNearbyLots(
   scene: THREE.Scene,
   camera: THREE.Camera,
   alive: () => boolean,
-  options: { wait?: () => Promise<void>; idle?: () => Promise<void>; reach?: number; background?: Background } = {},
+  options: { wait?: () => Promise<void>; idle?: () => Promise<void>; reach?: number; background?: Background; untilIdle?: boolean } = {},
 ): Promise<void> {
   const wait = options.wait ?? (() => new Promise<void>((resolve) => setTimeout(resolve, GAP_MS)));
   const idle = options.idle ?? (() => new Promise<void>((resolve) => setTimeout(resolve, IDLE_MS)));
@@ -249,6 +249,7 @@ export async function compileNearbyLots(
   while (alive()) {
     const near = await background.run(instancedSteps(scene, camera.position, done, options.reach ?? LOTS_REACH_M));
     if (near.length === 0) {
+      if (options.untilIdle) return; // tout ce qui est à portée est prêt
       await idle();
       continue;
     }

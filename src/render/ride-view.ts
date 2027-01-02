@@ -107,6 +107,8 @@ export interface RenderStats {
 }
 
 /** Calcul des coureurs proches, en ms. */
+/** Jusqu'où, autour du départ, les lots d'instances se préparent avant le reste du monde, en m. */
+const FIRST_LOTS_REACH_M = 350;
 const NEARBY_EVERY_MS = 250;
 /** Place des coureurs pour le son, en ms : au rythme de la sortie. */
 const TRAFFIC_EVERY_MS = 100;
@@ -613,6 +615,10 @@ export class RideView {
   /** Le monde complet, les programmes de ce qu'on n'a pas encore vu : plus rien à compiler en route (`compileRest`). */
   private async compileTheRest() {
     const alive = () => !this.disposed && !this.lost;
+    // D'abord les lots des premières secondes de route (350 m : une trentaine de secondes à 45 km/h) : le premier dessin d'un
+    // lot fige l'image 40 ms sur un téléphone, et préparer le reste du monde dure plus de dix secondes. Pixel 9, Col, Noël +
+    // hiver, 45 km/h : 15 à 21 images de plus de 100 ms sur 40 s avant, 3 à 6 après.
+    await compileNearbyLots(this.renderer, this.scene, this.camera, alive, { reach: FIRST_LOTS_REACH_M, untilIdle: true });
     await compileRest(this.renderer, this.scene, this.camera, alive);
     performance.mark('ride:rest');
     // Les lots du décor proche, vides à cet endroit du monde, que le lancement n'a pas préparés.

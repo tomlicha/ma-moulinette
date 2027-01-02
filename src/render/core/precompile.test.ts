@@ -176,6 +176,15 @@ describe('compileNearbyLots', () => {
     warn.mockRestore();
   });
 
+  it('avec `untilIdle`, rend la main quand tout ce qui est à portée est prêt, sans attendre ni rien relever de plus loin', async () => {
+    const [near, far] = [lot(100), lot(900)] as const;
+    const compileAsync = vi.fn().mockResolvedValue(undefined);
+    const idle = vi.fn(() => Promise.resolve());
+    await compileNearbyLots({ compileAsync }, sceneOf(near, far), camera, () => true, { wait, idle, reach: 350, untilIdle: true });
+    expect(compileAsync.mock.calls.map((c) => c[0])).toEqual([near]);
+    expect(idle).not.toHaveBeenCalled();
+  });
+
   it('s’arrête dès que la vue n’est plus là', async () => {
     const compileAsync = vi.fn().mockResolvedValue(undefined);
     let left = 2; // la boucle, puis le premier lot
