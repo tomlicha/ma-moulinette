@@ -19,4 +19,11 @@ describe('sockColours : les deux tons tirés de la couleur d’une chaussette', 
       expect(Math.abs(sum(shade) - sum(colour))).toBeLessThan(Math.abs(sum(accent) - sum(colour)) / 2);
     }
   });
+
+  it('reste dans la teinte de la chaussette : sur une couleur claire, le ton foncé n’emprunte rien à une autre pièce', () => {
+    for (const colour of [0x5be3c9, 0xf2c230, 0xf3f6e8]) {
+      const { accent } = sockColours(colour);
+      for (const shift of [16, 8, 0]) expect(((accent >> shift) & 255) / ((colour >> shift) & 255)).toBeCloseTo(0.35, 1);
+    }
+  });
 });
