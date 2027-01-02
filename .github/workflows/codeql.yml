@@ -1,0 +1,75 @@
+# Analyse de sécurité CodeQL (onglet « Security and quality » > Code scanning). Configuration « avancée » : la configuration
+# par défaut de GitHub ne sait pas compiler la coquille iOS (les paquets Swift de Capacitor viennent de node_modules), et
+# les deux ne coexistent pas : la configuration par défaut doit rester désactivée dans les réglages du dépôt.
+name: CodeQL
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  # Les requêtes de CodeQL évoluent : le lundi, même sans poussée.
+  schedule:
+    - cron: '23 3 * * 1'
+  workflow_dispatch:
+
+concurrency:
+  group: codeql-${{ github.ref }}
+  # Sur main, chaque analyse va au bout ; sur une PR, la dernière poussée suffit.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+jobs:
+  analyze:
+    name: Analyze (${{ matrix.language }})
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      actions: read
+      security-events: write
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { language: actions, build-mode: none, runner: ubuntu-latest }
+          - { language: javascript-typescript, build-mode: none, runner: ubuntu-latest }
+          - { language: python, build-mode: none, runner: ubuntu-latest }
+          # Pas la machine « xcode-27 » des autres workflows iOS : CodeQL lit Swift jusqu'à 6.3, donc Xcode 26.
+          - { language: swift, build-mode: manual, runner: macos-26 }
+    steps:
+      - uses: actions/checkout@v5
+
+      # Swift seulement : l'application web et les paquets Capacitor, dont la compilation a besoin. Avant « init », pour
+      # que CodeQL n'observe que la compilation.
+      - if: matrix.language == 'swift'
+        uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+      - if: matrix.language == 'swift'
+        run: |
+          npm ci
+          npm run ios:sync
+          xcodebuild -version
+          xcodebuild -resolvePackageDependencies -project ios/App/App.xcodeproj -scheme App -derivedDataPath "$RUNNER_TEMP/dd"
+
+      - uses: github/codeql-action/init@v4
+        with:
+          languages: ${{ matrix.language }}
+          build-mode: ${{ matrix.build-mode }}
+
+      # Une seule architecture, sans cache de compilation ni pilote intégré : CodeQL doit voir passer chaque fichier Swift.
+      - if: matrix.language == 'swift'
+        name: Compiler pour le simulateur
+        run: |
+          xcodebuild build -project ios/App/App.xcodeproj -scheme App -configuration Debug \
+            -destination 'generic/platform=iOS Simulator' -derivedDataPath "$RUNNER_TEMP/dd" \
+            ARCHS=arm64 CODE_SIGNING_REQUIRED=NO CODE_SIGNING_ALLOWED=NO \
+            COMPILATION_CACHE_ENABLE_CACHING=NO SWIFT_ENABLE_COMPILE_CACHE=NO SWIFT_USE_INTEGRATED_DRIVER=NO
+
+      - uses: github/codeql-action/analyze@v4
+        with:
+          category: /language:${{ matrix.language }}
