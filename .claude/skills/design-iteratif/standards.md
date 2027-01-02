@@ -18,7 +18,8 @@ Tout retour de Tom sur l'apparence (reproche, préférence, « j'aime ») devien
 ### Ensemble
 
 - **E1. Tient de près.** L'objet se regarde au garage en gros plan : un rendu correct de loin ne suffit pas.
-- **E2. Les détails qui font l'objet.** Une forme lisse d'une seule couleur est grossière : un objet montre les pièces du vrai (chaussette : revers côtelé, bandes, talon, pointe, maintien de la voûte, ouverture creuse), en contrastes qui se lisent encore à la taille d'une case et sur toutes les couleurs, noir compris. Le dessin de secours les montre aussi.
+- **E2. Les détails qui font l'objet.** Une forme lisse d'une seule couleur est grossière : un objet montre les pièces du vrai (chaussette : liseré, côtes, maille du pied, talon, pointe, maintien de la voûte, ouverture creuse), en contrastes qui se lisent encore à la taille d'une case et sur toutes les couleurs, noir compris. Le dessin de secours les montre aussi.
+- **E3. Proportions relevées sur le vrai.** Avant de modéliser un objet du réel, trouver une photo de profil d'un vrai produit, en relever le contour (hauteurs, largeurs, angles), puis mettre le rendu **côte à côte** avec elle avant de montrer. De mémoire, les proportions sont fausses.
 
 ## Journal des retours
 
@@ -26,4 +27,5 @@ Tout retour de Tom sur l'apparence (reproche, préférence, « j'aime ») devien
 |---|---|---|
 | 2027-01-02 | « La peinture du vélo aux jonctions semble étrange » (raccords de La Classique) | J1 à J4, E1 |
 | 2027-01-02 | « Il faut revoir le design de la chaussette dans la penderie, trop grossière » | E2 |
+| 2027-01-02 | « Ce n'est toujours pas satisfaisant » puis « les proportions sont mauvaises » (la chaussette refaite de mémoire : trop épaisse, revers en bourrelet, bandes de tennis) | E3 |
 | 2027-01-02 | « Assure-toi d'avoir des standards de qualité des designs, que tu suivras et mettras à jour avec mes retours » | ce fichier |

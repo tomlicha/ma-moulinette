@@ -69,17 +69,17 @@ export function pursuitArt(colour: string, band: string): string {
 // La Classique : cadre à tube horizontal, roues fines et cintre recourbé.
 const CLASSIC_BIKE = '<path d="M10 33 m-9 0 a9 9 0 1 0 18 0 a9 9 0 1 0 -18 0 M38 33 m-9 0 a9 9 0 1 0 18 0 a9 9 0 1 0 -18 0 M10 33 L22 33 L18 17 L34 17 L22 33 M10 33 L18 17 M34 17 L38 33 M18 17 L17 13 M14 12.5 L21 12.5 M34 17 L33.5 13 L38 13 Q43 13.5 41.5 17.5 Q40.5 20.5 37.5 19" fill="none" stroke-width="2"/>';
 
-const SOCK = 'M14 4 L29 4 L28.5 9 Q27.5 18 27 22 Q27 26 29 28 Q33 31 39 33 Q45 35.5 44 40 Q42.5 45 35 43.5 Q29 41.5 24 41 Q20 42.5 17 42 Q11 41 11 34.5 Q11 30 14 27 Q16 23.5 15.5 20 Q14.5 14 14 9 Z';
+/** La chaussette de profil, aux mêmes proportions que sa photo (render/riders/generic-sock.ts). */
+const SOCK = 'M9 3.4 L24.4 4.8 Q22.5 13 21 17.4 Q20 21 20.8 23.8 Q23 28.5 28.7 33.7 Q34 38.4 39 40.7 Q43.5 42.4 42.9 43.6 Q41.5 45.2 36 45.3 Q27 45.4 24 44 Q19 41.5 14 38.3 Q9 35.7 6.6 35 Q4.6 33.6 5.2 31.5 Q7.5 27 8 23 Q9 17 8.8 11 Z';
 
-/** La chaussette de profil : la maille `colour`, les deux bandes du revers, le talon et la pointe d'un ton qui tranche. */
+/** La chaussette : la maille `colour`, le liseré du bord, le talon et la pointe d'un ton qui tranche. */
 export function sockArt(colour: string): string {
   const { accent, shade } = sockColours(parseInt(colour.slice(1), 16));
-  const a = hex(accent);
   return [
     `<path d="${SOCK}" fill="${colour}"/>`,
-    `<g fill="${a}" stroke="none"><path d="M14.1 6 L28.9 6 L28.7 8.8 L14.2 8.8 Z M14.4 10.5 L28.6 10.5 L28.4 12 L14.5 12 Z"/>`,
-    `<path d="M12.6 28.6 Q19 29 20.5 34 Q21 38.5 18.2 41.9 Q11 41 11 34.5 Q11 31 12.6 28.6 Z M37.5 32.6 Q45 35 44 40 Q42.5 45 35.5 43.6 Q34.5 37 37.5 32.6 Z"/></g>`,
-    `<path d="M27.5 31 Q25.5 36 25.5 41 L30 41.8 Q29.5 36.5 32 32.8 Z" fill="${hex(shade)}" stroke="none"/>`,
+    `<g fill="${hex(accent)}" stroke="none"><path d="M9 3.4 L24.4 4.8 L24 7.2 L9 5.9 Z"/>`,
+    '<path d="M5.6 29.6 Q12 30 14.6 34 Q15.5 36.5 13 37.8 Q9 35.7 6.6 35 Q4.6 33.6 5.2 31.5 Z M38 40.2 Q43.5 42.4 42.9 43.6 Q41.5 45.2 36.5 45.3 Q35.8 42.5 38 40.2 Z"/></g>',
+    `<g fill="none" stroke="${hex(shade)}" stroke-width="1"><path d="M9.2 8 L23.8 9.3 M13 8.5 L12.5 25 M17 9 L16.5 24 M8 28 Q15 27.5 21.5 25"/><path d="M22.5 41.5 Q26 38 29.5 34.8 M27 44 Q30 40.5 33.8 37.8"/></g>`,
     `<path d="${SOCK}" fill="none"/>`,
   ].join('');
 }

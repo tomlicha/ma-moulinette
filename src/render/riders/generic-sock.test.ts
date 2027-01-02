@@ -8,7 +8,7 @@ describe('sockGeometry : une chaussette générique', () => {
 
   it('une jambe debout et un pied vers l’avant (+Z), posés sur le sol', () => {
     const size = box.getSize(new THREE.Vector3());
-    expect(size.y).toBeGreaterThan(0.25);
+    expect(size.y).toBeGreaterThan(0.23);
     expect(size.z).toBeGreaterThan(0.18);
     expect(box.min.y).toBeGreaterThanOrEqual(-0.001);
     expect(box.max.z).toBeGreaterThan(0.15);
@@ -28,16 +28,26 @@ describe('sockGeometry : une chaussette générique', () => {
     expect(g.getIndex()!.count).toBeGreaterThan(300);
   });
 
-  it('a la silhouette d’une chaussette : la cheville plus fine que le mollet et que le talon qui ressort derrière', () => {
+  it('a les proportions d’une chaussette de cycliste : jambe haute, cheville resserrée, talon qui ressort', () => {
     const p = g.getAttribute('position');
-    /** La profondeur la plus reculée à la hauteur `y`. */
-    const back = (y: number) => {
-      let z = Infinity;
-      for (let i = 0; i < p.count; i++) if (Math.abs(p.getY(i) - y) < 0.004) z = Math.min(z, p.getZ(i));
-      return z;
+    /** L'arrière et l'avant de la coupe à la hauteur `y`. */
+    const slice = (y: number) => {
+      let back = Infinity;
+      let front = -Infinity;
+      for (let i = 0; i < p.count; i++)
+        if (Math.abs(p.getY(i) - y) < 0.004) {
+          back = Math.min(back, p.getZ(i));
+          front = Math.max(front, p.getZ(i));
+        }
+      return { back, depth: front - back };
     };
-    expect(back(0.105)).toBeGreaterThan(back(0.2) + 0.008);
-    expect(back(0.105)).toBeGreaterThan(back(0.04) + 0.012);
+    const size = box.getSize(new THREE.Vector3());
+    expect(size.z / size.y).toBeGreaterThan(0.75);
+    expect(size.z / size.y).toBeLessThan(1);
+    expect(size.x / size.y).toBeLessThan(0.4);
+    const top = slice(0.235).depth;
+    expect(slice(0.13).depth).toBeLessThan(top * 0.85);
+    expect(slice(0.079).back).toBeLessThan(slice(0.13).back - 0.012);
   });
 
   it('se peint en trois groupes, qui couvrent toutes les faces : la maille, le ton qui tranche, le ton en retrait', () => {

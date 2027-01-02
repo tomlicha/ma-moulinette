@@ -9,7 +9,8 @@ import { releasable } from '../core/release';
 import { createRenderer } from '../core/renderer';
 import { loadHelmet } from '../core/helmet-assets';
 import { preloadLogo } from './chest-logo';
-import { sockGeometry } from './generic-sock';
+import { SOCK_END, sockGeometry } from './generic-sock';
+import { knitTexture } from './sock-knit';
 import { sockColours } from '../../domain/progress/wardrobe/sock-colours';
 import { shotPose, sphereOf, type Framing } from './piece-framing';
 import { loadPosedFigure, type PosedFigure } from './posed-figure';
@@ -133,7 +134,8 @@ export class PieceStudio {
       const geometry = sockGeometry();
       geometry.computeBoundingSphere();
       // Une matière par groupe : la couleur de la tenue, le ton qui tranche, le ton en retrait.
-      this.sock = new THREE.Mesh(geometry, [0, 1, 2].map(() => new THREE.MeshStandardMaterial({ side: THREE.DoubleSide })));
+      const map = knitTexture(SOCK_END);
+      this.sock = new THREE.Mesh(geometry, [0, 1, 2].map(() => new THREE.MeshStandardMaterial({ side: THREE.DoubleSide, map })));
       this.scene.add(this.sock);
     }
     const finish = finishesOf(kit)[REGION[framing.regions[0]!]]!;
@@ -142,7 +144,8 @@ export class PieceStudio {
     [colour, accent, shade].forEach((hex, i) => {
       const material = this.sock!.material[i]!;
       material.color.setHex(hex);
-      material.roughness = finish.roughness;
+      // Un tissu : jamais plus lisse que cela, même peint brillant.
+      material.roughness = Math.max(0.85, finish.roughness);
       material.metalness = finish.metalness;
     });
     this.solo(this.sock);

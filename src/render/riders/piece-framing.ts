@@ -53,7 +53,7 @@ const OWN: Record<Slot, Own> = {
   lens: { regions: GLASSES, figure: 'sport', view: [0.3, 0.05, 1] },
   // Toute la chaussure du pied droit : ses accents au maillot, son contrefort, ses câbles et molettes.
   shoe: { regions: ['shoe', 'sole', 'jersey', 'carbon', 'steel', 'alloy', 'runUpper', 'runFoam'], figure: 'sport', view: [-1, 0.35, 0.25], bones: [BONE.footR] },
-  sock: { regions: ['sock'], figure: 'run', view: [-1, 0.3, 0.55], stand: 'sock' },
+  sock: { regions: ['sock'], figure: 'run', view: [-1, 0.2, 0.28], stand: 'sock' },
   glove: { regions: ['glove'], figure: 'bike', view: [-0.6, 0.5, 1], bones: [BONE.handR] },
   // Le vélo entier : route ou triathlon.
   bike: { regions: [...BIKE_REGIONS, 'tape', 'saddle'], figure: 'bike', view: [-1, 0.12, 0.05] },
