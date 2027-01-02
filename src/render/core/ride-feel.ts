@@ -1,4 +1,4 @@
-import { smoothstep } from './noise';
+import { smoothstep, valueNoise } from './noise';
 
 /**
  * Ce qui fait sentir la pente et l'effort dans la vue de poursuite. Tout est calculé ici, sans GPU : la vue ne fait
@@ -80,6 +80,19 @@ const SWAY_LOW = 0.7;
 export function swayVariation(tS: number, seed: number): number {
   const wave = 0.6 * Math.sin((2 * Math.PI * tS) / 5.3 + seed) + 0.4 * Math.sin((2 * Math.PI * tS) / 3.1 + 2.7 * seed);
   return SWAY_LOW + (1 - SWAY_LOW) * (0.5 + 0.5 * wave);
+}
+
+/** Part la plus faible de l’inclinaison du vélo et du mouvement du corps en danseuse, d’un coup de pédale à l’autre. */
+export const DANCE_LEAN_LOW = 0.65;
+export const DANCE_BODY_LOW = 0.75;
+
+/**
+ * Part de l’ampleur de la danseuse au coup de pédale `stroke` (compté en demi-tours), entre `low` et 1 : chaque coup a la
+ * sienne, tirée de `seed`, et l’on passe en douceur de l’une à la suivante. Aux valeurs entières, au plus fort d’un coup,
+ * c’est la sienne exactement. Sans tirage au sort, comme {@link swayVariation}.
+ */
+export function strokeVariation(stroke: number, seed: number, low: number): number {
+  return low + (1 - low) * (0.5 + 0.5 * valueNoise(stroke, seed));
 }
 
 /** Pente à partir de laquelle on se met en danseuse, en %, et pente en dessous de laquelle on se rassoit. */

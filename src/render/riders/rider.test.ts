@@ -123,6 +123,22 @@ describe('danseuse', () => {
     expect(lean(r, 1, 90, false)).toBe(0);
   });
 
+  it('d’un coup de pédale à l’autre, le vélo ne se couche pas autant, sans jamais sauter', () => {
+    const r = new Rider(a);
+    lean(r, 3, 90, true);
+    // 90 tr/min à 60 images par seconde : un coup de pédale toutes les 20 images.
+    const strokes = Array.from({ length: 30 }, () => lean(r, 20 / 60, 90, true));
+    expect(Math.max(...strokes) - Math.min(...strokes)).toBeGreaterThan((1.2 * Math.PI) / 180);
+    expect(Math.min(...strokes)).toBeGreaterThan((4.5 * Math.PI) / 180);
+    let before = r.group.children[0]!.rotation.z;
+    for (let i = 0; i < 600; i++) {
+      r.animate(1 / 60, 90, 8, true, 0, 1);
+      const now = r.group.children[0]!.rotation.z;
+      expect(Math.abs(now - before)).toBeLessThan((3 * Math.PI) / 180);
+      before = now;
+    }
+  });
+
   it('le vélo se couche moins quand il appuie moins, et pas du tout sans pédaler', () => {
     const [hard, easy, idle] = [new Rider(a), new Rider(a), new Rider(a)];
     for (const r of [hard, easy, idle]) lean(r, 2, 90, true);

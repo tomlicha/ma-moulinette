@@ -5,12 +5,12 @@ import type { RiderAssets } from '../core/assets';
 import { showBikeOptions } from '../core/bike-options';
 import { RegionMaterial, type Kit } from '../core/region-material';
 import { smoothstep } from '../core/noise';
-import { pelvisSway, swayVariation } from '../core/ride-feel';
+import { DANCE_BODY_LOW, DANCE_LEAN_LOW, pelvisSway, strokeVariation, swayVariation } from '../core/ride-feel';
 import { ChestLogo, type Prepare } from './chest-logo';
 import { groundedCrank, solveStraddlePose } from './garage-pose';
 import { HelmetSwap } from './helmet-swap';
 import { HeadLook } from './head-look';
-import { bikeLean, footPitch, SKELETON, solvePose, solveTorsoAngle, SEATED, SEATED_STILL, STANDING, STANDING_STILL, type Basis, type BikeFit, type Pose, type Stance } from './rider-pose';
+import { bikeLean, footPitch, LEAN_PEAK, SKELETON, solvePose, solveTorsoAngle, SEATED, SEATED_STILL, STANDING, STANDING_STILL, type Basis, type BikeFit, type Pose, type Stance } from './rider-pose';
 
 /** Poses précalculées par tour de pédale : 5° d'écart, interpolées entre deux échantillons. */
 const SAMPLES = 72;
@@ -108,6 +108,8 @@ export class Rider {
   /** Vélo et avatar : penché autour de la ligne de contact des pneus, sans toucher au placement de `group`. */
   private readonly rig = new THREE.Group();
   private crank = Math.PI / 2;
+  /** Tours de pédalier bouclés : avec `crank`, ils disent quel coup de pédale est en cours. */
+  private turns = 0;
   /** Où il regarde dans les virages. */
   readonly gaze = new HeadLook();
   /** Part de danseuse, 0 assis à 1 debout sur les pédales. */
@@ -117,9 +119,10 @@ export class Rider {
   /** Ampleur du balancier du bassin, 0 immobile à 1 plein : entre les poses `stillTable` et `table`. */
   private sway = 0;
   private stillTable!: PoseTable;
-  /** Temps de route et décalage propre à ce coureur, pour la variation du balancier (`swayVariation`). */
+  /** Temps de route et rang propre à ce coureur, pour les variations du balancier (`swayVariation`, `strokeVariation`). */
   private swayClock = 0;
-  private readonly swaySeed = 2.4 * riders++;
+  private readonly rank = riders++;
+  private readonly swaySeed = 2.4 * this.rank;
   /** Part de pied à terre, 0 sur les pédales à 1 posé (au départ du parcours). */
   private grounded = 0;
   private straddleTable: PoseTable | null = null;
@@ -272,7 +275,12 @@ export class Rider {
     this.swayClock += dtS;
     this.sway += Math.sign(sway - this.sway) * Math.min(Math.abs(sway - this.sway), dtS * SWAY_RATE);
     // Le pied qui se pose arrête le pédalage et amène la manivelle à sa place.
-    this.crank = grounded > 0 ? groundedCrank(this.crank, grounded) : (this.crank + (cadenceRpm / 60) * TAU * dtS) % TAU;
+    if (grounded > 0) this.crank = groundedCrank(this.crank, grounded);
+    else {
+      const next = this.crank + (cadenceRpm / 60) * TAU * dtS;
+      this.turns += Math.floor(next / TAU);
+      this.crank = next % TAU;
+    }
     if (grounded > 0 && !this.straddleTable) {
       let t = straddleTables.get(this.model);
       if (!t) straddleTables.set(this.model, (t = poseTable([solveStraddlePose(readBikeFit(this.model))])));
@@ -318,8 +326,12 @@ export class Rider {
     const sway = this.sway * swayVariation(this.swayClock, this.swaySeed);
     const up = this.standTables;
     const w = up ? smoothstep(0, 1, this.stand) : 0;
+    // En danseuse, aucun coup de pédale ne ressemble au précédent : le vélo et le corps ont chacun leur ampleur.
+    const stroke = 2 * this.turns + (a - LEAN_PEAK) / Math.PI;
+    const tilt = this.sway * strokeVariation(stroke, 2 * this.rank, DANCE_LEAN_LOW);
+    const dance = this.sway * strokeVariation(stroke, 2 * this.rank + 1, DANCE_BODY_LOW);
     // Assis, le vélo reste droit ; en danseuse, il se couche sous le coureur, d'autant plus que celui-ci appuie.
-    this.rig.rotation.z = w * sway * bikeLean(a);
+    this.rig.rotation.z = w * tilt * bikeLean(a);
     this.crankset.rotation.x = a;
     // Les pédales suivent l'inclinaison du pied ; elles sont portées par le pédalier, d'où la soustraction.
     this.pedalL.rotation.x = footPitch(a) + w * STANDING.dance.toe - a;
@@ -341,7 +353,7 @@ export class Rider {
       if (sway > 0) this.qa.slerp(sample(this.table, i, this.qc), sway);
       if (up && w > 0) {
         sample(up.still, i, this.qd);
-        if (sway > 0) this.qd.slerp(sample(up.full, i, this.qc), sway);
+        if (dance > 0) this.qd.slerp(sample(up.full, i, this.qc), dance);
         this.qa.slerp(this.qd, w);
       }
       if (down) this.qa.slerp(this.qc.fromArray(down.quats, i * 4), this.grounded);
@@ -350,16 +362,17 @@ export class Rider {
     this.gaze.apply(this.bones);
     const p = this.bones[0]!.position;
     /** La position du bassin, coordonnée `axis`, entre la table immobile et la table à pleine ampleur. */
-    const root = (still: PoseTable, full: PoseTable, axis: 0 | 1 | 2) => {
+    const root = (still: PoseTable, full: PoseTable, amount: number, axis: 0 | 1 | 2) => {
       const at = ({ roots }: PoseTable) => roots[k0 * 3 + axis]! + (roots[k1 * 3 + axis]! - roots[k0 * 3 + axis]!) * t;
       const from = at(still);
-      return from + (at(full) - from) * sway;
+      return from + (at(full) - from) * amount;
     };
-    p.set(root(this.stillTable, this.table, 0), root(this.stillTable, this.table, 1), root(this.stillTable, this.table, 2));
+    const { stillTable, table } = this;
+    p.set(root(stillTable, table, sway, 0), root(stillTable, table, sway, 1), root(stillTable, table, sway, 2));
     if (up && w > 0) {
-      p.x += (root(up.still, up.full, 0) - p.x) * w;
-      p.y += (root(up.still, up.full, 1) - p.y) * w;
-      p.z += (root(up.still, up.full, 2) - p.z) * w;
+      p.x += (root(up.still, up.full, dance, 0) - p.x) * w;
+      p.y += (root(up.still, up.full, dance, 1) - p.y) * w;
+      p.z += (root(up.still, up.full, dance, 2) - p.z) * w;
     }
     if (down) {
       const g = this.grounded;

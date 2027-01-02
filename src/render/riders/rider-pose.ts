@@ -333,6 +333,8 @@ export const STANDING_STILL: Stance = still(STANDING);
 
 /** Le vélo se couche un peu après la mi-descente de la pédale, comme le bras finit de tirer. */
 const LEAN_LAG = 10 * DEG;
+/** Angle de pédalier où le vélo est au plus couché, la jambe gauche en poussée ; un demi-tour plus loin, la droite. */
+export const LEAN_PEAK = Math.PI / 2 + LEAN_LAG;
 /** +1 au plus fort de la poussée gauche, -1 de la droite. */
 const pushing = (crank: number) => Math.sin(crank - LEAN_LAG);
 /** Inclinaison du vélo en danseuse (`rotation.z`, radians) : à gauche on pousse (positif), le haut du vélo part à droite. */
