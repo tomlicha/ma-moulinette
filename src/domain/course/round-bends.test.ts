@@ -36,3 +36,64 @@ describe('roundBends', () => {
     expect(tight).toEqual([]);
   });
 });
+
+/** Le calcul d'origine, point par point, gardé ici pour prouver que `roundBends` rend exactement les mêmes points. */
+function roundBendsReference(pts: readonly Pt[], minRadiusM: number): Pt[] {
+  const out = [...pts];
+  const last = out.length - 1;
+  let check: Iterable<number> = out.keys();
+  for (let pass = 0; pass < 300; pass++) {
+    const moving = new Set<number>();
+    for (const i of check) {
+      if (i <= 0 || i >= last || bendRadius(out, i) >= minRadiusM) continue;
+      for (let j = Math.max(1, i - 2); j <= Math.min(last - 1, i + 2); j++) moving.add(j);
+    }
+    if (!moving.size) break;
+    const next = [...moving].map((i): [number, Pt] => {
+      const [p, q, r] = [out[i - 1]!, out[i]!, out[i + 1]!];
+      return [i, [q[0] / 2 + (p[0] + r[0]) / 4, q[1] / 2 + (p[1] + r[1]) / 4]];
+    });
+    const touched = new Set<number>();
+    for (const [i, point] of next) {
+      out[i] = point;
+      for (let j = i - 16; j <= i + 16; j++) touched.add(j);
+    }
+    check = touched;
+  }
+  return out;
+}
+
+describe('roundBends : mêmes points que le calcul d’origine', () => {
+  // Générateur pseudo-aléatoire fixe (mulberry32) : les tracés d'essai sont les mêmes à chaque lancement.
+  const rng = (seed: number) => () => {
+    seed = (seed + 0x6d2b79f5) | 0;
+    let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+  const walk = (seed: number, n: number, turn: number, step: number): Pt[] => {
+    const r = rng(seed);
+    let [x, z, h] = [0, 0, 0];
+    return Array.from({ length: n }, (): Pt => {
+      h += (r() - 0.5) * turn;
+      x += Math.cos(h) * step * (0.5 + r());
+      z += Math.sin(h) * step * (0.5 + r());
+      return [x, z];
+    });
+  };
+  const cases: [string, Pt[]][] = [
+    ['coude droit', corner],
+    ['ligne', Array.from({ length: 50 }, (_, i): Pt => [i * 3, 0])],
+    ['deux points', [[0, 0], [10, 3]]],
+    ['trois points en épingle', [[0, 0], [20, 0], [0, 1]]],
+    ...[1, 2, 3, 4, 5, 6].map((k): [string, Pt[]] => [`marche sinueuse ${k}`, walk(k, 300 + k * 90, 0.4 + k * 0.25, 2 + k)]),
+    ['zigzag', Array.from({ length: 120 }, (_, i): Pt => [i * 2, i % 2 ? 6 : -6])],
+    ['épingles en série', Array.from({ length: 400 }, (_, i): Pt => [Math.cos(i / 6) * 40 + i * 0.7, Math.sin(i / 6) * 40])],
+  ];
+  it.each(cases)('%s', (_name, pts) => {
+    expect(roundBends(pts, 12)).toEqual(roundBendsReference(pts, 12));
+  });
+  it('les routes du jeu : mêmes points avec le rayon du jeu et un rayon plus grand', () => {
+    for (const r of [12, 25]) for (const [, pts] of cases.slice(4, 10)) expect(roundBends(pts, r)).toEqual(roundBendsReference(pts, r));
+  });
+});
