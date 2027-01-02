@@ -1,6 +1,6 @@
 import * as THREE from 'three/webgpu';
 import { describe, expect, it } from 'vitest';
-import { legsOf } from './sock-print';
+import { legsOf, SOCK_OF_SHIN } from './sock-print';
 
 /** Un maillage à squelette réduit à ses jambes : chevilles à ±10 cm, genoux 40 cm au-dessus. */
 function legged(): THREE.SkinnedMesh {
@@ -24,6 +24,13 @@ describe('le motif des chaussettes', () => {
     expect(ankleR.x).toBeCloseTo(-0.1);
     expect(axisL.y).toBeCloseTo(1);
     expect(axisR.y).toBeCloseTo(1);
+  });
+
+  it('monte d’une part du tibia, quelle que soit l’échelle du modèle', () => {
+    expect(legsOf(legged()).height).toBeCloseTo(SOCK_OF_SHIN * 0.4);
+    const small = legged();
+    for (const inverse of small.skeleton.boneInverses) inverse.premultiply(new THREE.Matrix4()).multiply(new THREE.Matrix4().makeScale(2, 2, 2));
+    expect(legsOf(small).height).toBeCloseTo(SOCK_OF_SHIN * 0.2);
   });
 
   it('ne s’imprime pas sur un modèle sans jambes (le vélo, les chaussures à part)', () => {

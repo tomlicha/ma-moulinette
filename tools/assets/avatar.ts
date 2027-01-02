@@ -159,7 +159,7 @@ export function legTube(pose: Pose, s: 'l' | 'r', mirror: 1 | -1, kneeSlim = 0):
     radius: (ss, th) =>
       lerp(0.059, r(ss, th), smooth(0, sh + 0.04, ss)) * lerp(1.03, CHUNK.leg, smooth(sh, sh + 0.14, ss)) *
       (1 - kneeSlim * (0.6 + 1.0 * Math.max(0, Math.cos(th))) * Math.exp(-(((ss - sk + 0.008) / 0.058) ** 2))) +
-      plateau(ss, band, shortsEnd, 0.0012) + ridge(ss, shortsEnd - 0.002) + ridge(ss, sockTop + 0.002, 0.0015),
+      plateau(ss, band, shortsEnd, 0.0012) + ridge(ss, shortsEnd - 0.002),
     region: (ss, th) => {
       // Bande latérale de la couleur du maillot sur le cuissard, côté extérieur.
       if (ss > sh + 0.1 && ss < band && Math.abs(angleDiff(th, Math.PI / 2)) < 0.34) return REGION.jersey;

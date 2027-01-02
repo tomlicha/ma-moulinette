@@ -7,8 +7,11 @@ import * as THREE from 'three/webgpu';
 import { atan, dot, float, fract, mix, positionGeometry, select, smoothstep, texture, uniform, vec2, vec3, vec4 } from 'three/tsl';
 import type { SockDesign } from '../../domain/progress/wardrobe/sock-design';
 
-/** Hauteur de la chaussette au-dessus de la cheville, en m (`tools/assets/avatar.ts`, `sockTop`). */
-export const SOCK_HEIGHT_M = 0.15;
+/**
+ * Hauteur de la chaussette au-dessus de la cheville, en part du tibia (`tools/assets/avatar.ts`, `sockTop`). En part et
+ * non en mètres : la compression des modèles met chacun à sa propre échelle, que ses os suivent.
+ */
+export const SOCK_OF_SHIN = 0.35;
 /** Les motifs dans le numéro que lit le shader. */
 export const SOCK_DESIGNS: readonly SockDesign[] = ['wordmark', 'band', 'aero'];
 
@@ -19,6 +22,8 @@ export interface Legs {
   ankleR: THREE.Vector3;
   axisL: THREE.Vector3;
   axisR: THREE.Vector3;
+  /** Hauteur de la chaussette, dans l'unité du maillage. */
+  height: number;
 }
 
 const known = new WeakMap<THREE.Object3D, Legs>();
@@ -35,14 +40,15 @@ export function legsOf(object: THREE.Object3D): Legs {
   const far = new THREE.Vector3(0, -100, 0);
   const [ankleL, ankleR, kneeL, kneeR] = [at('foot_l') ?? far, at('foot_r') ?? far, at('shin_l'), at('shin_r')];
   const axis = (knee: THREE.Vector3 | undefined, ankle: THREE.Vector3) => knee?.clone().sub(ankle).normalize() ?? new THREE.Vector3(0, 1, 0);
-  legs = { toBind: mesh.isSkinnedMesh ? mesh.bindMatrix : new THREE.Matrix4(), ankleL, ankleR, axisL: axis(kneeL, ankleL), axisR: axis(kneeR, ankleR) };
+  const height = kneeL ? SOCK_OF_SHIN * kneeL.distanceTo(ankleL) : 1;
+  legs = { toBind: mesh.isSkinnedMesh ? mesh.bindMatrix : new THREE.Matrix4(), ankleL, ankleR, axisL: axis(kneeL, ankleL), axisR: axis(kneeR, ankleR), height };
   known.set(object, legs);
   return legs;
 }
 
 /* Le dessin en blanc sur noir, une couche par motif : rouge le nom sur la jambe, vert le nom du revers, bleu la marque. */
-const W = 512;
-const H = 256;
+const W = 1024;
+const H = 512;
 
 function masks(): THREE.Texture {
   // Sans page (les tests) : rien d'imprimé.
@@ -67,14 +73,14 @@ function masks(): THREE.Texture {
     g.fillText('MOULINETTE', 0, 0);
     g.restore();
   };
-  word('#f00', 0.5, 0.4, 50, 0.56 * H, Math.PI / 2);
-  word('#0f0', 0.5, 0.056, 22, 0.36 * W, 0);
+  word('#f00', 0.5, 0.45, 100, 0.54 * H, Math.PI / 2);
+  word('#0f0', 0.5, 0.07, 52, 0.4 * W, 0);
   // Notre marque : deux cols, comme un M.
   g.strokeStyle = '#00f';
-  g.lineWidth = 9;
+  g.lineWidth = 18;
   g.lineCap = g.lineJoin = 'round';
   g.beginPath();
-  [[0, 1], [0.32, 0.15], [0.47, 0.6], [0.65, 0], [1, 1]].forEach(([x, y], i) => g[i ? 'lineTo' : 'moveTo']((0.39 + 0.22 * x!) * W, (0.2 + 0.14 * y!) * H));
+  [[0, 1], [0.32, 0.15], [0.47, 0.6], [0.65, 0], [1, 1]].forEach(([x, y], i) => g[i ? 'lineTo' : 'moveTo']((0.39 + 0.22 * x!) * W, (0.29 + 0.14 * y!) * H));
   g.stroke();
   const made = new THREE.CanvasTexture(canvas);
   made.flipY = false;
@@ -104,15 +110,18 @@ export function sockNode(base: Vec3Node, accent: Vec3Node, design: ReturnType<ty
   const round = rel.sub(axis.mul(h));
   // Le flanc extérieur au milieu du dessin ; vers la droite de qui le regarde, pour que le nom ne se lise pas à l'envers.
   const u = atan(dot(round, axis.cross(outer)), dot(round, outer)).div(2 * Math.PI).add(0.5);
-  const v = float(SOCK_HEIGHT_M).sub(h).div(SOCK_HEIGHT_M);
+  const height = uniform(1).onObjectUpdate(({ object }) => legsOf(object!).height);
+  const v = float(1).sub(h.div(height));
   const ink = texture(drawn, vec2(u, v));
   /** 1 entre les hauteurs `from` et `to` (0 : le haut de la chaussette), bords adoucis. */
   const between = (from: number, to: number) => smoothstep(from - 0.006, from + 0.006, v).mul(float(1).sub(smoothstep(to - 0.006, to + 0.006, v)));
-  const wordmark = mix(base, accent, ink.r);
-  const band = between(0.14, 0.42);
-  const banded = mix(mix(base, accent, band), base, ink.b.mul(band));
-  const cuff = float(1).sub(smoothstep(0.11, 0.122, v));
-  const ribs = between(0.14, 0.8).mul(float(1).sub(smoothstep(0.14, 0.22, fract(u.mul(34)))));
+  const band = between(0.22, 0.5);
+  /** Le bas du revers plat, comme sur la case : un trait plus sombre. */
+  const hem = float(1).sub(between(0.125, 0.145).mul(0.3));
+  const wordmark = mix(base, accent, ink.r).mul(hem);
+  const banded = mix(mix(base, accent, band), base, ink.b.mul(band)).mul(hem);
+  const cuff = float(1).sub(smoothstep(0.134, 0.146, v));
+  const ribs = between(0.16, 0.8).mul(float(1).sub(smoothstep(0.14, 0.22, fract(u.mul(34)))));
   const aero = mix(mix(base.mul(float(1).sub(ribs.mul(0.3))), base.mul(0.3), cuff), vec3(0.9, 0.9, 0.87), ink.g.mul(cuff));
   return select(design.lessThan(0.5), wordmark, select(design.lessThan(1.5), banded, aero)) as unknown as Vec3Node;
 }
