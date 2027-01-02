@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { FIGURE } from './figure.ts';
-import { hairCover, hairPoints } from './head.ts';
+import { hairPoints } from './hair.ts';
+import { hairCover } from './head.ts';
 import { LEATHER, LEATHER_STRIPS } from './helmet-cage.ts';
 import { AERO, CHRONO, CLIMB, PURSUIT, RETRO, SCREEN, helmetShell } from './helmet.ts';
 import { REGION } from '../../src/render/core/asset-contract.ts';

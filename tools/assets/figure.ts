@@ -107,7 +107,7 @@ const MALE: FigureShape = {
     // Bras d'un cycliste bien bâti (tour de bras d'environ 33 cm) : Tom le veut nettement épais.
     arm: { inset: 0.015, upper: 1.16, forearm: 1.28, wrist: 1 },
   },
-  face: { head: 'm', eye: { x: 0.0323, radius: 0.01364, iris: 0.539, colour: 0x407a86 }, mouth: { y: -0.0616, half: 0.0262, smile: 0.004 }, hairColour: 0x62361e, ponytail: false, nape: [-0.03, 0.02] },
+  face: { head: 'm', eye: { x: 0.0323, radius: 0.01364, iris: 0.539, colour: 0x407a86 }, mouth: { y: -0.0616, half: 0.0262, smile: 0.004 }, hairColour: 0x3f2717, ponytail: false, nape: [-0.03, 0.02] },
 };
 
 const FEMALE: FigureShape = {
@@ -135,7 +135,7 @@ const FEMALE: FigureShape = {
     cage: TORSO_F,
     arm: { inset: 0.023, upper: 0.94, forearm: 1.04, wrist: 0.91 }, // plus fins que ceux de l'homme (Tom : trop costauds pour une femme)
   },
-  face: { head: 'f', eye: { x: 0.0329, radius: 0.01452, iris: 0.535, colour: 0x7a502a }, mouth: { y: -0.0536, half: 0.0245, smile: 0.0035 }, hairColour: 0x6c3a1e, ponytail: true, nape: [-0.012, 0.045] },
+  face: { head: 'f', eye: { x: 0.0329, radius: 0.01452, iris: 0.535, colour: 0x7a502a }, mouth: { y: -0.0536, half: 0.0245, smile: 0.0035 }, hairColour: 0x4e2d1a, ponytail: true, nape: [-0.012, 0.045] },
 };
 
 export const FIGURE: Record<Figure, FigureShape> = { m: MALE, f: FEMALE };

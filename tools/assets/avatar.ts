@@ -12,6 +12,7 @@ import { Matrix4, Quaternion, Vector3 } from 'three';
 import { REGION } from '../../src/render/core/asset-contract.ts';
 import { BIND_CRANK, DEFAULT_BODY, footPitch, SKELETON, SEATED_STILL, solvePose, solveTorsoAngle, type Pose, type V3 } from '../../src/render/riders/rider-pose.ts';
 import { bakeAo } from './ao.ts';
+import { compact } from './hidden-faces.ts';
 import { BIKE_FIT } from './bike.ts';
 import { GlbWriter } from './gltf.ts';
 import { angleDiff, bumps, buriedEnd, keys, loop, MeshBuilder, oval, polyline, roundEnds, smooth, type Bump, type Skin } from './mesh.ts';
@@ -792,6 +793,7 @@ export async function buildAvatar(out: string, opts: AvatarOptions = {}) {
   collarTrim(b, pose, implicit.implicit, implicit.torso, implicit.collared);
   // Occlusion ambiante dans la pose de référence, du corps par lui-même. Le vélo n'y entre pas : la selle traverse
   // le cuissard et y laisserait des taches.
+  compact(b);
   bakeAo({ mesh: b }, [{ mesh: b }], { radius: 0.11 });
 
   const w = new GlbWriter();

@@ -25,36 +25,41 @@ function bvh(P: ArrayLike<number>, I: ArrayLike<number>, tris: number[]): Node {
   return { lo, hi, left: bvh(P, I, sorted.slice(0, half)), right: bvh(P, I, sorted.slice(half)) };
 }
 
-/** Le rayon (o, d) rencontre-t-il une face tournée vers celui qui regarde (le jeu ne dessine que l'avant) ? */
-function blocked(node: Node, P: ArrayLike<number>, I: ArrayLike<number>, o: number[], d: number[], self: number): boolean {
+/** La face `t`, tournée vers celui qui regarde (le jeu ne dessine que l'avant), coupe-t-elle le rayon (o, d) ? */
+function hits(t: number, P: ArrayLike<number>, I: ArrayLike<number>, o: number[], d: number[]): boolean {
+  const a = I[t * 3]! * 3, b = I[t * 3 + 1]! * 3, c = I[t * 3 + 2]! * 3;
+  const e1x = P[b]! - P[a]!, e1y = P[b + 1]! - P[a + 1]!, e1z = P[b + 2]! - P[a + 2]!;
+  const e2x = P[c]! - P[a]!, e2y = P[c + 1]! - P[a + 1]!, e2z = P[c + 2]! - P[a + 2]!;
+  // Normale · d > 0 : la face regarde vers l'observateur, au bout du rayon.
+  const nx = e1y * e2z - e1z * e2y, ny = e1z * e2x - e1x * e2z, nz = e1x * e2y - e1y * e2x;
+  if (nx * d[0]! + ny * d[1]! + nz * d[2]! <= 0) return false;
+  const px = d[1]! * e2z - d[2]! * e2y, py = d[2]! * e2x - d[0]! * e2z, pz = d[0]! * e2y - d[1]! * e2x;
+  const det = e1x * px + e1y * py + e1z * pz;
+  if (Math.abs(det) < 1e-14) return false;
+  const sx = o[0]! - P[a]!, sy = o[1]! - P[a + 1]!, sz = o[2]! - P[a + 2]!;
+  const u = (sx * px + sy * py + sz * pz) / det;
+  if (u < -1e-6 || u > 1 + 1e-6) return false;
+  const qx = sy * e1z - sz * e1y, qy = sz * e1x - sx * e1z, qz = sx * e1y - sy * e1x;
+  const v = (d[0]! * qx + d[1]! * qy + d[2]! * qz) / det;
+  if (v < -1e-6 || u + v > 1 + 1e-6) return false;
+  return (e2x * qx + e2y * qy + e2z * qz) / det > 1e-6;
+}
+
+/** Une face qui arrête le rayon (o, d), autre que `self` ; -1 s'il n'y en a pas. */
+function blocker(node: Node, P: ArrayLike<number>, I: ArrayLike<number>, o: number[], d: number[], self: number): number {
   let t0 = 0, t1 = Infinity;
   for (let k = 0; k < 3; k++) {
     const a = (node.lo[k]! - o[k]!) / d[k]!, b = (node.hi[k]! - o[k]!) / d[k]!;
     t0 = Math.max(t0, Math.min(a, b));
     t1 = Math.min(t1, Math.max(a, b));
   }
-  if (t0 > t1) return false;
-  if (!node.tris) return blocked(node.left!, P, I, o, d, self) || blocked(node.right!, P, I, o, d, self);
-  for (const t of node.tris) {
-    if (t === self) continue;
-    const a = I[t * 3]! * 3, b = I[t * 3 + 1]! * 3, c = I[t * 3 + 2]! * 3;
-    const e1x = P[b]! - P[a]!, e1y = P[b + 1]! - P[a + 1]!, e1z = P[b + 2]! - P[a + 2]!;
-    const e2x = P[c]! - P[a]!, e2y = P[c + 1]! - P[a + 1]!, e2z = P[c + 2]! - P[a + 2]!;
-    // Normale · d > 0 : la face regarde vers l'observateur, au bout du rayon.
-    const nx = e1y * e2z - e1z * e2y, ny = e1z * e2x - e1x * e2z, nz = e1x * e2y - e1y * e2x;
-    if (nx * d[0]! + ny * d[1]! + nz * d[2]! <= 0) continue;
-    const px = d[1]! * e2z - d[2]! * e2y, py = d[2]! * e2x - d[0]! * e2z, pz = d[0]! * e2y - d[1]! * e2x;
-    const det = e1x * px + e1y * py + e1z * pz;
-    if (Math.abs(det) < 1e-14) continue;
-    const sx = o[0]! - P[a]!, sy = o[1]! - P[a + 1]!, sz = o[2]! - P[a + 2]!;
-    const u = (sx * px + sy * py + sz * pz) / det;
-    if (u < -1e-6 || u > 1 + 1e-6) continue;
-    const qx = sy * e1z - sz * e1y, qy = sz * e1x - sx * e1z, qz = sx * e1y - sy * e1x;
-    const v = (d[0]! * qx + d[1]! * qy + d[2]! * qz) / det;
-    if (v < -1e-6 || u + v > 1 + 1e-6) continue;
-    if ((e2x * qx + e2y * qy + e2z * qz) / det > 1e-6) return true;
+  if (t0 > t1) return -1;
+  if (!node.tris) {
+    const left = blocker(node.left!, P, I, o, d, self);
+    return left >= 0 ? left : blocker(node.right!, P, I, o, d, self);
   }
-  return false;
+  for (const t of node.tris) if (t !== self && hits(t, P, I, o, d)) return t;
+  return -1;
 }
 
 const DIRS = Array.from({ length: 192 }, (_, i) => {
@@ -63,7 +68,8 @@ const DIRS = Array.from({ length: 192 }, (_, i) => {
 });
 const SAMPLES = [[1 / 3, 1 / 3, 1 / 3], [0.92, 0.04, 0.04], [0.04, 0.92, 0.04], [0.04, 0.04, 0.92], [0.48, 0.48, 0.04], [0.04, 0.48, 0.48], [0.48, 0.04, 0.48]];
 
-function visible(root: Node, P: ArrayLike<number>, I: ArrayLike<number>, t: number): boolean {
+/** `last` retient, par direction, la face qui a arrêté le dernier rayon : voisine, elle arrête souvent le suivant. */
+function visible(root: Node, P: ArrayLike<number>, I: ArrayLike<number>, t: number, last: Int32Array): boolean {
   const v = [0, 1, 2].map((c) => [0, 1, 2].map((k) => P[I[t * 3 + c]! * 3 + k]!));
   const e1 = [0, 1, 2].map((k) => v[1]![k]! - v[0]![k]!), e2 = [0, 1, 2].map((k) => v[2]![k]! - v[0]![k]!);
   const n = [e1[1]! * e2[2]! - e1[2]! * e2[1]!, e1[2]! * e2[0]! - e1[0]! * e2[2]!, e1[0]! * e2[1]! - e1[1]! * e2[0]!];
@@ -71,22 +77,34 @@ function visible(root: Node, P: ArrayLike<number>, I: ArrayLike<number>, t: numb
   if (len < 1e-12) return false;
   for (const w of SAMPLES) {
     const o = [0, 1, 2].map((k) => w[0]! * v[0]![k]! + w[1]! * v[1]![k]! + w[2]! * v[2]![k]! + (n[k]! / len) * 2e-5);
-    for (const d of DIRS) {
+    for (let i = 0; i < DIRS.length; i++) {
+      const d = DIRS[i]!;
       if ((d[0]! * n[0]! + d[1]! * n[1]! + d[2]! * n[2]!) / len < 0.06) continue;
-      if (!blocked(root, P, I, o, d, t)) return true;
+      const known = last[i]!;
+      if (known >= 0 && known !== t && hits(known, P, I, o, d)) continue;
+      const found = blocker(root, P, I, o, d, t);
+      if (found < 0) return true;
+      last[i] = found;
     }
   }
   return false;
 }
 
 /* ---------- Retrait ---------- */
-export interface Range { from: number; to: number; /** Ce qui peut la cacher : elle-même, ou tout ce qui précède `to`. */ occluders: 'self' | 'all' }
+export interface Range {
+  from: number;
+  to: number;
+  /** Ce qui peut la cacher : elle-même, ou tout ce qui précède `to` (depuis `since`, pour ne pas chercher plus loin). */
+  occluders: 'self' | 'all';
+  since?: number;
+}
 
 /** Retire de `[from, to[` les triangles qu'aucun regard n'atteint. Traiter les plages de la fin vers le début. */
 export function dropHidden(b: MeshBuilder, r: Range): { before: number; after: number } {
   const P = b.positions, I = b.indices;
-  const root = bvh(P, I, r.occluders === 'self' ? range(r.from, r.to) : range(0, r.to));
-  const kept = range(r.from, r.to).filter((t) => visible(root, P, I, t)).flatMap((t) => [I[t * 3]!, I[t * 3 + 1]!, I[t * 3 + 2]!]);
+  const root = bvh(P, I, range(r.occluders === 'self' ? r.from : (r.since ?? 0), r.to));
+  const last = new Int32Array(DIRS.length).fill(-1);
+  const kept = range(r.from, r.to).filter((t) => visible(root, P, I, t, last)).flatMap((t) => [I[t * 3]!, I[t * 3 + 1]!, I[t * 3 + 2]!]);
   const head = I.slice(0, r.from * 3), tail = I.slice(r.to * 3);
   I.length = 0;
   for (const part of [head, kept, tail]) for (const i of part) I.push(i);

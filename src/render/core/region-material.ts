@@ -107,6 +107,8 @@ const VISOR_SHEEN = 0.3;
 const LENS_SHEEN = { face: 0.45, edge: 0.3 };
 /** Part du liseré gardée sur la peau. */
 const SKIN_RIM = 0.3;
+/** Part du liseré gardée sur les cheveux. */
+const HAIR_RIM = 0.12;
 const LENSES = new Set<RegionName>(['lens', 'lensHalf', 'lensRound', 'visor']);
 
 /**
@@ -249,7 +251,9 @@ export class RegionMaterial extends THREE.MeshStandardNodeMaterial {
     const tint = mix(toned, this.rimColor, 0.55);
     // Sur la peau, un liseré plus discret : fort, il traçait des traits clairs sur les arêtes vives du visage (flancs
     // du nez, angle de la mâchoire).
-    const rim = tint.mul(grazing.mul(skyward).mul(ao).mul(RIM_STRENGTH).mul(mix(float(1), float(SKIN_RIM), onSkin)));
+    const hairs = uniformArray(REGION_NAMES.map((n) => (n === 'hair' ? 1 : 0)), 'float').element(region) as unknown as ReturnType<typeof float>;
+    // Sur les cheveux, presque éteint : il grisait le contour de chaque mèche.
+    const rim = tint.mul(grazing.mul(skyward).mul(ao).mul(RIM_STRENGTH).mul(mix(float(1), float(SKIN_RIM), onSkin)).mul(mix(float(1), float(HAIR_RIM), hairs)));
     // Verres : un reflet de Fresnel, plus fort vers les bords et sur les faces tournées vers le ciel, teinté du verre et
     // du ciel : le verre se lit comme un verre, même sans carte d'environnement.
     const glassy = uniformArray(REGION_NAMES.map((n) => (n === 'visor' ? VISOR_SHEEN : LENSES.has(n) ? 1 : 0)), 'float').element(region) as unknown as ReturnType<typeof float>;
@@ -257,7 +261,6 @@ export class RegionMaterial extends THREE.MeshStandardNodeMaterial {
     // Le ciel reflété : clair quand le verre renvoie vers le haut, sombre vers le sol ; un dégradé sur toute la largeur.
     const sky = smoothstep(-0.9, 0.5, reflectVector.y);
     const sheen = mix(base, this.rimColor, 0.75).mul(fresnel.mul(LENS_SHEEN.edge).add(LENS_SHEEN.face).mul(sky).mul(glassy));
-    const hairs = uniformArray(REGION_NAMES.map((n) => (n === 'hair' ? 1 : 0)), 'float').element(region) as unknown as ReturnType<typeof float>;
     const fill = toned.mul(onSkin.mul(SOFT.fill).add(eyes.mul(SOFT.eyeFill)).add(hairs.mul(SOFT.hairFill)).mul((this.rimColor as unknown as ReturnType<typeof vec3>).dot(vec3(...LUMA))));
     const glow = (this.dotColor as unknown as ReturnType<typeof vec3>).mul(dotted.mul(DOT_GLOW));
     this.emissiveNode = rim.add(sheen).add(fill).add(glow) as unknown as ColorNode;

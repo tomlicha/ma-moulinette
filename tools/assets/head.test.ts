@@ -10,10 +10,10 @@ import { solveBindPose } from '../../src/render/riders/run-pose.ts';
 import { neckTube } from './avatar.ts';
 import { BIKE_FIT } from './bike.ts';
 import { FIGURE, type FaceShape } from './figure.ts';
-import { buildEyes, cap, EYE_C, GAZE_UP, gazeFor, hairCover, hairPoints, headFrame, headSdf, helmetCover, neckedHead, skinPaint, skinSdf, strapPaths, toLocal } from './head.ts';
+import { hairPoints } from './hair.ts';
+import { buildEyes, cap, EYE_C, GAZE_UP, gazeFor, hairCover, headFrame, headSdf, helmetCover, neckedHead, skinPaint, skinSdf, strapPaths, toLocal } from './head.ts';
 import { HEADS, type HeadPart } from './heads/heads.ts';
 import { MeshBuilder } from './mesh.ts';
-import { nearestOnMesh } from './mesh-sdf.ts';
 import { Tube, type Body } from './sdf.ts';
 
 const mm = (v: number) => Math.round(v * 10000) / 10;
@@ -157,17 +157,15 @@ describe.each([
     });
 
   for (const [name, gear] of [['casque', hairCover], ['casquette', (x: number, y: number, z: number) => cap(x, y, z, f)]] as const)
-    it(`${name} : les cheveux couverts se rabattent sous la coque, sans entrer dans la tête`, () => {
+    it(`${name} : les cheveux couverts sont plaqués au crâne, sans entrer dans la tête`, () => {
       const free = hairPoints(f);
       const worn = hairPoints(f, gear);
-      const near = nearestOnMesh(asset.skin);
       let moved = 0;
       worn.forEach((p, i) => {
         if (p.every((v, c) => v === free[i]![c])) return;
         moved++;
-        const under = gear(...p) <= -0.0031;
-        const flat = near(...p).distance <= 0.0012;
-        expect(under || flat, `${p}`).toBe(true);
+        expect(skinSdf(...p, f), `${p}`).toBeGreaterThan(-0.001);
+        expect(skinSdf(...p, f), `${p}`).toBeLessThan(0.006);
       });
       expect(moved).toBeGreaterThan(200);
     });
