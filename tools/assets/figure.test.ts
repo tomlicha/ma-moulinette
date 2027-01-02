@@ -3,7 +3,8 @@ import { BIND_CRANK, solvePose, solveTorsoAngle } from '../../src/render/riders/
 import { neckTube, torsoTube } from './avatar.ts';
 import { BIKE_FIT } from './bike.ts';
 import { FIGURE } from './figure.ts';
-import { cap, helmet, ponytailLine, skinSdf } from './head.ts';
+import { capSdf } from './cap.ts';
+import { helmet, ponytailLine, skinSdf } from './head.ts';
 
 const pose = solvePose(BIKE_FIT, BIND_CRANK, solveTorsoAngle(BIKE_FIT));
 const M = FIGURE.m;
@@ -80,7 +81,7 @@ describe('queue de cheval', () => {
     expect(Math.abs(x0)).toBeLessThan(1e-9);
     for (const p of line.slice(1)) {
       expect(helmet(...p)).toBeGreaterThan(0);
-      expect(cap(...p)).toBeGreaterThan(0);
+      expect(capSdf(...p)).toBeGreaterThan(0);
     }
   });
 

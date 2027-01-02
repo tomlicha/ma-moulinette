@@ -29,7 +29,7 @@ export interface Framing {
 const GLASSES: readonly RegionName[] = ['lens', 'eyewear', 'lensHalf', 'eyewearHalf', 'lensRound', 'eyewearRound'];
 
 /** La coque d'origine et les autres, avec les sangles. */
-const HELMET: readonly RegionName[] = ['helmet', 'helmetAlt', 'liner', 'helmetLiner', 'shell', 'shellAlt', 'shellCore', 'visor', 'leather', 'thread', 'fluoPink', 'fluoYellow'];
+const HELMET: readonly RegionName[] = ['helmet', 'helmetAlt', 'badge', 'liner', 'helmetLiner', 'shell', 'shellAlt', 'shellCore', 'visor', 'leather', 'thread', 'fluoPink', 'fluoYellow'];
 
 const UPPER = [BONE.pelvis, BONE.spine, BONE.chest, BONE.neck, BONE.upperArmL, BONE.forearmL, BONE.upperArmR, BONE.forearmR];
 
@@ -74,7 +74,9 @@ export function framingOf(slot: ShotSlot, sport: WardrobeSport, helmetModel?: Ki
   const { figure, ...own } = OWN[slot];
   // La queue pointue du casque de 1989 ne se voit que de profil.
   const view = own.regions === HELMET && helmetModel === 'tt89' ? ([1, 0.3, 0.2] as const) : own.view;
-  return { ...own, view, figure: figure === 'sport' ? sport : figure, logo: slot === 'jersey' };
+  // À pied, `liner` est la doublure des chaussures : la casquette s'y photographiait en pied, grosse comme un point.
+  const regions = own.regions === HELMET && sport === 'run' ? own.regions.filter((r) => r !== 'liner') : own.regions;
+  return { ...own, regions, view, figure: figure === 'sport' ? sport : figure, logo: slot === 'jersey' };
 }
 
 /**

@@ -1,7 +1,7 @@
 import * as THREE from 'three/webgpu';
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_FINISH, GLASSES_REGIONS, REGION, type RegionName } from './asset-contract';
-import { chestFrameOf, DOTS_FLOOR_M, dottedOf, finishesOf, fleshOf, shownOf, type Kit } from './region-material';
+import { chestFrameOf, DOTS_FLOOR_M, dottedOf, finishesOf, fleshOf, roughnessOf, shownOf, wearsCap, type Kit } from './region-material';
 
 const upper = (kit: Parameters<typeof finishesOf>[0]) => finishesOf(kit)[REGION.runUpper]!.color;
 
@@ -89,5 +89,26 @@ describe('maillot à pois', () => {
 
   it('un maillage sans buste (le vélo, les chaussures) reste sous le plancher des pois', () => {
     expect(new THREE.Vector3(0, 1, 0).applyMatrix4(chestFrameOf(new THREE.Mesh())).y).toBeLessThan(DOTS_FLOOR_M);
+  });
+});
+
+describe('casquette', () => {
+  const model = (zone: number) => {
+    const g = new THREE.BoxGeometry();
+    g.setAttribute('_region', new THREE.BufferAttribute(new Float32Array(g.getAttribute('position').count).fill(zone), 1));
+    return new THREE.Group().add(new THREE.Mesh(g));
+  };
+
+  it('se reconnaît à son écusson', () => {
+    expect(wearsCap(model(REGION.badge))).toBe(true);
+    expect(wearsCap(model(REGION.helmet))).toBe(false);
+  });
+
+  it('reste en tissu quel que soit le vernis du casque choisi ; le casque, lui, le garde', () => {
+    const kit: Kit = { helmet: { color: 1, roughness: 0.2 } };
+    expect(roughnessOf(kit, true)[REGION.helmet]).toBeGreaterThan(0.8);
+    expect(roughnessOf(kit, true)[REGION.helmetAlt]).toBeGreaterThan(0.8);
+    expect(roughnessOf(kit, false)[REGION.helmet]).toBe(0.2);
+    expect(roughnessOf(kit, true)[REGION.jersey]).toBe(DEFAULT_FINISH.jersey.roughness);
   });
 });

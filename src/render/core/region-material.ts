@@ -1,6 +1,8 @@
 import * as THREE from 'three/webgpu';
 import { abs, atan, attribute, float, fract, fwidth, int, length, mix, normalGeometry, normalView, normalWorld, positionGeometry, positionLocal, positionViewDirection, reflectVector, select, smoothstep, uniform, uniformArray, vec2, vec3, vec4 } from 'three/tsl';
 import type { Logo, Shape } from '../../domain/progress/wardrobe/pieces';
+import { sockAccent } from '../../domain/progress/wardrobe/sock-colours';
+import { SOCK_DESIGNS, sockNode } from './sock-print';
 import { DEFAULT_FINISH, GLASSES_REGIONS, REGION, REGION_NAMES, type Finish, type RegionName } from './asset-contract';
 
 /**
@@ -15,6 +17,25 @@ export type Kit = Partial<Record<RegionName, Partial<Finish>>> &
     /** Le nom au dos de la combinaison, pour un autre coureur ; absent : le mien (`wearer-name.ts`). */
     wearer?: string;
   };
+
+/** La casquette prend les couleurs du casque, pas son vernis : c'est du tissu. */
+const CLOTH_ROUGHNESS = 0.84;
+const CAP_CLOTH = new Set<RegionName>(['helmet', 'helmetAlt']);
+
+/** La rugosité de chaque zone ; `cap` : le modèle porte une casquette et non un casque. */
+export function roughnessOf(kit: Kit, cap: boolean): number[] {
+  return finishesOf(kit).map((f, i) => (cap && CAP_CLOTH.has(REGION_NAMES[i]!) ? Math.max(f.roughness, CLOTH_ROUGHNESS) : f.roughness));
+}
+
+/** Un modèle coiffé d'une casquette : il porte son écusson. */
+export function wearsCap(model: THREE.Object3D): boolean {
+  let found = false;
+  model.traverse((o) => {
+    const region = (o as THREE.Mesh).geometry?.getAttribute('_region');
+    for (let i = 0; region && !found && i < region.count; i++) found = Math.round(region.getX(i)) === REGION.badge;
+  });
+  return found;
+}
 
 /** Zones qui suivent la couleur choisie pour une autre : les lunettes pour le grand écran, les autres coques pour le casque. */
 export const FOLLOWS: Partial<Record<RegionName, RegionName>> = { lensHalf: 'lens', lensRound: 'lens', eyewearHalf: 'eyewear', shell: 'helmet', shellAlt: 'helmetAlt', visor: 'lens' };
@@ -107,6 +128,8 @@ const VISOR_SHEEN = 0.3;
 const LENS_SHEEN = { face: 0.45, edge: 0.3 };
 /** Part du liseré gardée sur la peau. */
 const SKIN_RIM = 0.3;
+/** Part du liseré gardée sur les cheveux. */
+const HAIR_RIM = 0.12;
 const LENSES = new Set<RegionName>(['lens', 'lensHalf', 'lensRound', 'visor']);
 
 /**
@@ -166,11 +189,15 @@ export class RegionMaterial extends THREE.MeshStandardNodeMaterial {
   private readonly regionSkin: number[];
   private readonly regionDotted: number[];
   private readonly dotColor = uniform(new THREE.Color());
+  /** Le ton qui tranche sur la chaussette et le rang de son motif. */
+  private readonly sockInk = uniform(new THREE.Color());
+  private readonly sockPrint = uniform(0);
   /** Prévenu à chaque repeinte (avec les zones seules dessinées, le cas échéant) : l'écusson du maillot suit la tenue (`ChestLogo`). */
   onPaint?: (kit: Kit, only?: readonly RegionName[]) => void;
   /** Prévenu à chaque repeinte : la coque d'un autre modèle de casque suit la tenue (`HelmetSwap`). */
   onShape?: (kit: Kit) => void;
   private kit: Kit = {};
+  private cap = false;
 
   /** La dernière tenue peinte : un personnage qui change de modèle la remet sur le nouveau (écusson compris). */
   get worn(): Kit {
@@ -185,15 +212,27 @@ export class RegionMaterial extends THREE.MeshStandardNodeMaterial {
     this.kit = kit;
     finishesOf(kit).forEach((f, i) => {
       this.regionColors[i]!.set(f.color);
-      this.regionRoughness[i] = f.roughness;
       this.regionMetalness[i] = f.metalness;
     });
+    roughnessOf(kit, this.cap).forEach((r, i) => (this.regionRoughness[i] = r));
     shownOf(kit, only).forEach((s, i) => (this.regionShown[i] = s));
     fleshOf(kit).forEach((s, i) => (this.regionSkin[i] = s));
     dottedOf(kit).forEach((s, i) => (this.regionDotted[i] = s));
     if (kit.dots !== undefined) this.dotColor.value.set(kit.dots);
+    this.dressSocks(kit);
     this.onPaint?.(kit, only);
     this.onShape?.(kit);
+  }
+
+  private dressSocks(kit: Kit): void {
+    this.sockInk.value.set(sockAccent(finishesOf(kit)[REGION.sock]!.color));
+    this.sockPrint.value = SOCK_DESIGNS.indexOf(kit.sockDesign ?? 'wordmark');
+  }
+
+  /** Habille `model` : sa casquette, s'il en porte une, reste en tissu quelle que soit la tenue. */
+  fit(model: THREE.Object3D): void {
+    this.cap = wearsCap(model);
+    roughnessOf(this.kit, this.cap).forEach((r, i) => (this.regionRoughness[i] = r));
   }
 
   /** Cache des zones jusqu'à la prochaine repeinte : la coque d'origine sous celle d'un autre modèle. */
@@ -217,6 +256,7 @@ export class RegionMaterial extends THREE.MeshStandardNodeMaterial {
     this.regionSkin = fleshOf(kit);
     this.regionDotted = dottedOf(kit);
     if (kit.dots !== undefined) this.dotColor.value.set(kit.dots);
+    this.dressSocks(kit);
     const region = int(attribute('_region', 'float').add(0.5));
     // Les lunettes qu'on ne porte pas : leurs sommets sont repliés sur un point (ni dessin, ni ombre portée).
     type PositionNode = NonNullable<THREE.MeshStandardNodeMaterial['positionNode']>;
@@ -228,7 +268,9 @@ export class RegionMaterial extends THREE.MeshStandardNodeMaterial {
     const plain = colors.element(region) as unknown as ReturnType<typeof vec3>;
     const onDots = uniformArray(this.regionDotted, 'float').element(region) as unknown as ReturnType<typeof float>;
     const dotted = dotsNode().mul(onDots);
-    const base = mix(plain, this.dotColor as unknown as ReturnType<typeof vec3>, dotted);
+    const onSock = uniformArray(REGION_NAMES.map((n) => (n === 'sock' ? 1 : 0)), 'float').element(region) as unknown as ReturnType<typeof float>;
+    const socked = sockNode(plain, this.sockInk as unknown as ReturnType<typeof vec3>, this.sockPrint as unknown as ReturnType<typeof float>);
+    const base = mix(mix(plain, socked, onSock), this.dotColor as unknown as ReturnType<typeof vec3>, dotted);
     const ao = attribute('_ao', 'float');
     // Peinture (tools/assets/mesh.ts, `paint`) : lèvres, sourcils, joues, iris, mèches. Un écart relatif à la couleur de
     // la zone : à zéro, la zone garde la sienne.
@@ -249,7 +291,9 @@ export class RegionMaterial extends THREE.MeshStandardNodeMaterial {
     const tint = mix(toned, this.rimColor, 0.55);
     // Sur la peau, un liseré plus discret : fort, il traçait des traits clairs sur les arêtes vives du visage (flancs
     // du nez, angle de la mâchoire).
-    const rim = tint.mul(grazing.mul(skyward).mul(ao).mul(RIM_STRENGTH).mul(mix(float(1), float(SKIN_RIM), onSkin)));
+    const hairs = uniformArray(REGION_NAMES.map((n) => (n === 'hair' ? 1 : 0)), 'float').element(region) as unknown as ReturnType<typeof float>;
+    // Sur les cheveux, presque éteint : il grisait le contour de chaque mèche.
+    const rim = tint.mul(grazing.mul(skyward).mul(ao).mul(RIM_STRENGTH).mul(mix(float(1), float(SKIN_RIM), onSkin)).mul(mix(float(1), float(HAIR_RIM), hairs)));
     // Verres : un reflet de Fresnel, plus fort vers les bords et sur les faces tournées vers le ciel, teinté du verre et
     // du ciel : le verre se lit comme un verre, même sans carte d'environnement.
     const glassy = uniformArray(REGION_NAMES.map((n) => (n === 'visor' ? VISOR_SHEEN : LENSES.has(n) ? 1 : 0)), 'float').element(region) as unknown as ReturnType<typeof float>;
@@ -257,7 +301,6 @@ export class RegionMaterial extends THREE.MeshStandardNodeMaterial {
     // Le ciel reflété : clair quand le verre renvoie vers le haut, sombre vers le sol ; un dégradé sur toute la largeur.
     const sky = smoothstep(-0.9, 0.5, reflectVector.y);
     const sheen = mix(base, this.rimColor, 0.75).mul(fresnel.mul(LENS_SHEEN.edge).add(LENS_SHEEN.face).mul(sky).mul(glassy));
-    const hairs = uniformArray(REGION_NAMES.map((n) => (n === 'hair' ? 1 : 0)), 'float').element(region) as unknown as ReturnType<typeof float>;
     const fill = toned.mul(onSkin.mul(SOFT.fill).add(eyes.mul(SOFT.eyeFill)).add(hairs.mul(SOFT.hairFill)).mul((this.rimColor as unknown as ReturnType<typeof vec3>).dot(vec3(...LUMA))));
     const glow = (this.dotColor as unknown as ReturnType<typeof vec3>).mul(dotted.mul(DOT_GLOW));
     this.emissiveNode = rim.add(sheen).add(fill).add(glow) as unknown as ColorNode;

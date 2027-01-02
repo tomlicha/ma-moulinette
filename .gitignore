@@ -2,6 +2,7 @@ node_modules
 dist
 .claude/*
 !.claude/skills/
+!.claude/settings.json
 .env.local
 .env.*.local
 .strava-tokens.json

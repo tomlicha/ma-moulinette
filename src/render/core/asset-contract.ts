@@ -128,6 +128,8 @@ export const REGION = {
   gum: 44,
   /** Métal chromé et poli du vélo à l'ancienne : clair sans carte d'environnement. */
   chrome: 45,
+  /** L'écusson cousu sur la casquette : blanc, ses couleurs peintes (tools/assets/badge.ts). */
+  badge: 46,
 } as const;
 
 export type RegionName = keyof typeof REGION;
@@ -185,6 +187,7 @@ export const DEFAULT_FINISH: Record<RegionName, Finish> = {
   rubber: f(0x141518, 0.85),
   gum: f(0xc9a06a, 0.8),
   chrome: f(0xe6e9ee, 0.22, 0.35),
+  badge: f(0xffffff, 0.75),
   tape: f(0x16181d, 0.8),
   saddle: f(0x16181d, 0.55),
   decal: f(0xf4f4f0, 0.35),

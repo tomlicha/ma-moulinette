@@ -1,4 +1,5 @@
 import * as THREE from 'three/webgpu';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { describe, expect, it } from 'vitest';
 import { REGION } from '../core/asset-contract';
 import { lightRiderAssets, lightRunnerModel } from './light-assets';
@@ -76,12 +77,49 @@ describe('lightRunnerModel : le coureur à pied', () => {
     expect(meshOf(full).geometry.index!.count).toBe(before);
   });
 
-  it('garde la casquette entière : allégée, les cheveux passaient au travers', async () => {
+  /** Des mèches (des rubans détachés) au-dessus d'une calotte, de la zone des cheveux. */
+  function haired(): THREE.Group {
+    const zoned = (g: THREE.BufferGeometry) => {
+      g.setAttribute('_region', new THREE.BufferAttribute(new Float32Array(g.getAttribute('position').count).fill(REGION.hair), 1));
+      return g;
+    };
+    const scalp = zoned(new THREE.SphereGeometry(0.1, 24, 16).translate(0, 1, 0));
+    const strands = Array.from({ length: 50 }, (_, i) => zoned(new THREE.PlaneGeometry(0.005, 0.04, 1, 3).translate(Math.cos(i) / 8, 1.12, Math.sin(i) / 8)));
+    const mesh = new THREE.Mesh(mergeGeometries([scalp, ...strands])!);
+    mesh.name = 'body';
+    return new THREE.Group().add(mesh);
+  }
+
+  it('retire les mèches et garde la calotte : de loin, elle porte la coupe', async () => {
+    const full = haired();
+    const light = await lightRunnerModel(full);
+    const g = meshOf(light).geometry;
+    const heights = Array.from(g.index!.array, (v) => g.getAttribute('position').getY(v));
+    expect(heights.length).toBeGreaterThan(0);
+    // Les mèches sont toutes au-dessus de 1,1 : aucune n'est plus dessinée.
+    expect(Math.max(...heights)).toBeLessThan(1.101);
+  });
+
+  it('allège la casquette sans la déformer : les cheveux passeraient au travers', async () => {
     const full = capped();
     const light = await lightRunnerModel(full);
     const [was, is] = [meshOf(full).geometry, meshOf(light).geometry];
-    // Ses triangles d'un seul tenant (hors du raccord, où un sommet de casquette touche l'autre zone) sont tous là.
-    expect(inZone(is, REGION.helmet)).toBeGreaterThan(inZone(was, REGION.helmet) * 0.97);
-    expect(inZone(is, 2)).toBeLessThan(inZone(was, 2) * 0.3);
+    expect(inZone(is, REGION.helmet)).toBeGreaterThan(0);
+    expect(inZone(is, REGION.helmet)).toBeLessThan(inZone(was, REGION.helmet) * 0.6);
+    const p = is.getAttribute('position');
+    for (let t = 0; t < is.index!.count; t += 3) {
+      const ids = [0, 1, 2].map((k) => is.index!.getX(t + k));
+      if (is.getAttribute('_region').getX(ids[0]!) !== REGION.helmet) continue;
+      const mid = ids.reduce((sum, v) => sum.add(new THREE.Vector3().fromBufferAttribute(p, v)), new THREE.Vector3()).divideScalar(3);
+      expect(mid.length()).toBeGreaterThan(0.49);
+    }
+  });
+
+  it('garde l’écusson de la casquette', async () => {
+    const full = capped();
+    const region = meshOf(full).geometry.getAttribute('_region') as THREE.BufferAttribute;
+    for (let i = 0; i < region.count; i++) if (region.getX(i) === REGION.helmet) region.setX(i, REGION.badge);
+    const light = await lightRunnerModel(full);
+    expect(inZone(meshOf(light).geometry, REGION.badge)).toBeGreaterThan(0);
   });
 });

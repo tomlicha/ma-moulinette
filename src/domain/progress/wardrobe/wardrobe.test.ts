@@ -404,3 +404,12 @@ describe('le triathlon garde ses roues', () => {
     expect(put(wheels, 'bike', 'velo-classique').outfit.wheels).toBe('roues-carbone');
   });
 });
+
+describe('motif des chaussettes', () => {
+  it('celui de la case suit la tenue jusqu’au personnage', () => {
+    expect(paintsOf({ sock: 'chaussettes-erable' }).sockDesign).toBe('band');
+    expect(paintsOf({ sock: 'chaussettes-vertes' }).sockDesign).toBe('aero');
+    // Le nom à la verticale est le motif de qui n'a rien choisi.
+    expect(paintsOf({}).sockDesign).toBeUndefined();
+  });
+});

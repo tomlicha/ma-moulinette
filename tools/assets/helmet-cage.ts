@@ -6,7 +6,8 @@
  */
 import { REGION } from '../../src/render/core/asset-contract.ts';
 import { FIGURE } from './figure.ts';
-import { hairCover, hairPoints } from './head.ts';
+import { hairPoints } from './hair.ts';
+import { hairCover } from './head.ts';
 import { curve, smoothLine, type Helmet, type Patch } from './helmet.ts';
 import { smooth } from './mesh.ts';
 import { smin, type V3 } from './sdf.ts';

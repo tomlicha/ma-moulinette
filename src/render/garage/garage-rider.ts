@@ -240,6 +240,7 @@ export class GarageRider {
       mesh.frustumCulled = false; // les bras sortent de la boîte de la pose de liaison
     });
     this.group.add(avatar);
+    this.material.fit(avatar);
     this.bones = SKELETON.map((b) => {
       const o = avatar.getObjectByName(b.bone);
       if (!o) throw new Error(`modèle incomplet : ${b.bone} absent`);

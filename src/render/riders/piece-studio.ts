@@ -71,6 +71,7 @@ export class PieceStudio {
       posed = loadPosedFigure(sport, { bike, wheels }, this.figure).then(async (p) => {
         // Vue de près et seule, une pièce montre son envers (l'intérieur du maillot par l'encolure).
         p.material.side = THREE.DoubleSide;
+        p.material.fit(p.group);
         this.scene.add(p.group);
         p.group.updateMatrixWorld(true);
         // Matières compilées d'avance : sinon la première copie attend le GPU.

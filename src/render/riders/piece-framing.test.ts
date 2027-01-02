@@ -20,6 +20,13 @@ describe('framingOf : la photo d’une pièce seule', () => {
     expect(framingOf('glasses', 'bike', 'tt89').view).toEqual(framingOf('glasses', 'bike').view);
   });
 
+  it('à pied, la casquette ne ramasse pas la doublure des chaussures : elle serait toute petite dans sa case', () => {
+    for (const slot of ['helmet', 'helmetmodel'] as const) {
+      expect(framingOf(slot, 'run').regions).not.toContain('liner');
+      expect(framingOf(slot, 'bike').regions).toContain('liner');
+    }
+  });
+
   it('le maillot seul : ses trois zones, sur le personnage debout, même à vélo', () => {
     expect(framingOf('jersey', 'bike')).toMatchObject({ regions: ['jersey', 'jerseyAlt', 'jerseyAccent'], figure: 'run', logo: true });
     expect(framingOf('shorts', 'bike').logo).toBe(false);
