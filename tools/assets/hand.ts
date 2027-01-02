@@ -317,15 +317,15 @@ const RELAXED: HandPose = {
 };
 
 /**
- * Sur la cocotte (photographie de référence : main droite d'une cycliste sur sa cocotte) : la main la serre, paume
- * posée derrière le bec, le dos tourné vers le dehors (1,05 rad) et dévié vers l'extérieur ; les quatre doigts
- * descendent sur le flanc extérieur et passent dessous, le pouce tient le flanc intérieur. Ce sont des flexions visées :
- * le poignet, chaque articulation et le pouce sont ensuite réglés au contact (`closeOn`).
+ * Sur la cocotte (photographies de référence : coureurs assis dans le peloton) : le poignet droit, la paume posée sur
+ * le dessus derrière le bec, le dos tourné vers le haut et le dehors (1 rad) ; les quatre doigts se referment devant
+ * et sur le flanc extérieur, le pouce tient le flanc intérieur. Ce sont des flexions visées : le poignet (à peine),
+ * chaque articulation et le pouce sont ensuite réglés au contact (`closeOn`).
  */
 const HOOD: HandPose = {
-  dev: 0.3,
+  dev: 0.1,
   flex: 0,
-  roll: 1.05,
+  roll: 1,
   fingers: [
     { splay: -0.05, flex: [1.1, 1.35, 0.85] },
     { splay: -0.01, flex: [1.15, 1.35, 0.95] },
@@ -503,9 +503,10 @@ function onHood(wr: Vector3, d: Vector3, back: Vector3, lat: Vector3, mirror: 1 
   const dist = hoodDistance(mirror);
   const frameAt = (flex: number) => Frame.wrist(wr, d, back, lat, HOOD.dev, flex, HOOD.roll);
   const palmGap = (flex: number) => Math.min(...palmUnderside(frameAt(flex)).map(dist));
-  // Le poignet part tendu (paume levée) et fléchit jusqu'à poser la paume ; le pouce vise le flanc intérieur de la cocotte.
-  const inner = new Vector3(mirror * (HOOD_X - 0.03), 0.845, 0.6);
-  return poseHand(frameAt(closeOn(palmGap, -0.6, -0.6, 0.8, 1.4)), HOOD, dist, inner);
+  // Le poignet reste droit (Tom : « très cassés ») : il ne bouge que de quelques degrés pour poser la paume ; c'est la
+  // place du poignet (`handTargets`) qui met la main sur la cocotte. Le pouce vise le flanc intérieur.
+  const inner = new Vector3(mirror * (HOOD_X - 0.03), 0.855, 0.62);
+  return poseHand(frameAt(closeOn(palmGap, -0.15, -0.15, 0.22, 0.37)), HOOD, dist, inner);
 }
 
 /** Où sont la main et ses doigts : le repère de la paume, le bout de chaque doigt (de l'index à l'auriculaire), du pouce, et le milieu des jointures. */
@@ -563,6 +564,9 @@ export async function addHand(
   };
 
   const shapes: Shape[] = [palm, wrist, thenar, hypothenar, thumb, ...fingers];
+  // Sur la cocotte, la chair s'y écrase : la peau n'y entre pas de plus de 2 mm (les fondus entre doigts, si).
+  const pressed = opts.grip === 'hood' ? hoodDistance(mirror) : undefined;
+  const at = new Vector3();
   const body = new Body(shapes, ([dp, dw, dt, dh, dth, ...df], x, y, z) => {
     let hand = smin(dp!, dt!, 0.012);
     hand = smin(hand, dh!, 0.01);
@@ -574,6 +578,7 @@ export async function addHand(
     hand = smin(hand, fing, 0.009);
     hand = smin(hand, dth!, 0.012);
     // Coupé net en travers du poignet : la surface s'arrête sur un plan, qui se perd dans l'avant-bras.
+    if (pressed) hand = Math.max(hand, -0.002 - pressed(at.set(x, y, z)));
     return Math.max(hand, HAND_START - u0(x, y, z));
   });
   // La zone de couleur suit la forme la plus proche, sauf au poignet : là, c'est la manchette du gant qui décide.

@@ -62,7 +62,7 @@ Aucun essai contre le vrai Garmin n'a eu lieu : tout ce qui précède est testé
 
 ## Obligations qui ne sont pas du code
 
-- **Politique de confidentialité publiée**, avec la déclaration sur l'intelligence artificielle que la licence exige. À écrire (aussi demandée par Strava).
+- **Politique de confidentialité publiée** (aussi demandée par Strava) : en ligne ([`public/confidentialite.html`](../../public/confidentialite.html)), elle dit qu'aucune donnée ne sert à entraîner une intelligence artificielle. La licence Garmin exige une déclaration sur ce sujet ; son texte n'est pas dans le dépôt, la formulation reste à comparer.
 - **Marque** : la pastille officielle de Garmin Connect (`public/garmin/`) est affichée telle quelle, jamais déformée ni recolorée, et le nom s'écrit « Garmin Connect™ » en entier. Si un jour on affiche des données Garmin (aujourd'hui aucune), il faudra l'attribution « Garmin [modèle] ».
 - **Pas de partage** de la clé, du secret ni de la documentation : seuls les membres déclarés dans le portail y ont droit.
 - **Palier Starter** : l'application s'affiche « non vérifiée » chez Garmin et le nombre de comptes reliés est plafonné.

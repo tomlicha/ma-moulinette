@@ -98,7 +98,8 @@ function kneeFrame(knee: Vector3, thighDir: Vector3, shinDir: Vector3) {
   return { at, fillet };
 }
 
-export function legTube(pose: Pose, s: 'l' | 'r', mirror: 1 | -1): TubeSpec {
+/** Jambe, du bassin à la cheville ; `kneeSlim` affine le genou (`TorsoShape.kneeSlim`), surtout devant. */
+export function legTube(pose: Pose, s: 'l' | 'r', mirror: 1 | -1, kneeSlim = 0): TubeSpec {
   const J = pose.joints;
   const hip = vec(J[`hip_${s}`]);
   const knee = vec(J[`knee_${s}`]);
@@ -155,7 +156,8 @@ export function legTube(pose: Pose, s: 'l' | 'r', mirror: 1 | -1): TubeSpec {
     mirror,
     // Exactement ronde à sa naissance : la section un peu carrée (2,15) y dessinait une étoile à quatre branches.
     radius: (ss, th) =>
-      lerp(0.059, r(ss, th), smooth(0, sh + 0.04, ss)) * lerp(1.03, CHUNK.leg, smooth(sh, sh + 0.14, ss)) +
+      lerp(0.059, r(ss, th), smooth(0, sh + 0.04, ss)) * lerp(1.03, CHUNK.leg, smooth(sh, sh + 0.14, ss)) *
+      (1 - kneeSlim * (0.6 + 1.0 * Math.max(0, Math.cos(th))) * Math.exp(-(((ss - sk + 0.008) / 0.058) ** 2))) +
       plateau(ss, band, shortsEnd, 0.0012) + ridge(ss, shortsEnd - 0.002) + ridge(ss, sockTop + 0.002, 0.0015),
     region: (ss, th) => {
       // Bande latérale de la couleur du maillot sur le cuissard, côté extérieur.
@@ -613,8 +615,8 @@ export function bodyImplicit(pose: Pose, seated: boolean, hands: HandOptions, sh
   const torso = new Tube(torsoTube(pose, shape));
   const trunkShape: Shape = shape.cage ? cageTorso(torso, shape.cage) : torso;
   const pelvis = pelvisMass(pose, seated);
-  const legL = new Tube(legTube(pose, 'l', 1));
-  const legR = new Tube(legTube(pose, 'r', -1));
+  const legL = new Tube(legTube(pose, 'l', 1, shape.kneeSlim));
+  const legR = new Tube(legTube(pose, 'r', -1, shape.kneeSlim));
   const armL = new Tube(armTube(pose, 'l', 1, !hands.glove, shape.arm, hands.grip));
   const armR = new Tube(armTube(pose, 'r', -1, !hands.glove, shape.arm, hands.grip));
   // L'avant-bras s'arrête 3 cm avant le poignet : la main (hand.ts), une surface plus fine, reprend de là.

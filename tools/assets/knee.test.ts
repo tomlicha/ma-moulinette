@@ -3,6 +3,7 @@ import { Vector3 } from 'three';
 import { BIND_CRANK, DEFAULT_BODY, SKELETON, solvePose, solveTorsoAngle, type V3 } from '../../src/render/riders/rider-pose.ts';
 import { legTube } from './avatar.ts';
 import { BIKE_FIT } from './bike.ts';
+import { FIGURE } from './figure.ts';
 import { Tube } from './sdf.ts';
 
 const vec = (p: V3) => new Vector3(p.x, p.y, p.z);
@@ -58,6 +59,18 @@ describe('le genou', () => {
     for (const a of [-0.03, 0, 0.03]) {
       const p = surface(a, fwd);
       expect(Math.abs(plain.sdf(p.x, p.y, p.z))).toBeLessThan(0.0005);
+    }
+  });
+
+  it('affiné (celui de l’homme), la rotule ressort moins ; le haut de la cuisse et la cheville ne bougent pas', () => {
+    const slim = new Tube(legTube(pose, 'l', 1, FIGURE.m.torso.kneeSlim));
+    const front = surface(0, fwd);
+    // La rotule rentre d'environ 1 cm : la peau d'avant est maintenant en dehors de la jambe.
+    expect(slim.sdf(front.x, front.y, front.z)).toBeGreaterThan(0.007);
+    expect(slim.sdf(front.x, front.y, front.z)).toBeLessThan(0.015);
+    for (const joint of [pose.joints.hip_l, pose.joints.ankle_l]) {
+      const p = vec(joint).lerp(knee, 0.15).addScaledVector(fwd, 0.03);
+      expect(Math.abs(slim.sdf(p.x, p.y, p.z) - leg.sdf(p.x, p.y, p.z))).toBeLessThan(0.0005);
     }
   });
 });
