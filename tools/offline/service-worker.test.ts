@@ -1,4 +1,4 @@
-import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
@@ -322,4 +322,11 @@ describe('precacheManifest : les autres langues', () => {
   it('une traduction retouchée change la version', () => {
     expect(precacheManifest({ ...bundle, 'en/index.html': '<html>2</html>' }, pub).version).not.toBe(precacheManifest(bundle, pub).version);
   });
+});
+
+// Le scénario « demenagement » sert sw.js avec ses propres constantes : il en manque une, et le worker ne s'installe pas.
+it('le scénario « demenagement » déclare toutes les constantes que sw.js attend', () => {
+  const expected = /\/\* global (.+) \*\//.exec(readFileSync('tools/offline/sw.js', 'utf8'))![1]!.split(', ');
+  const scenario = readFileSync('tools/e2e/scenarios/demenagement.cjs', 'utf8');
+  expect(expected.filter((name) => !scenario.includes(`const ${name} = `))).toEqual([]);
 });
