@@ -172,7 +172,8 @@ const SCENARIOS = {
   ],
   boutique: [
     'src/domain/progress/credits/**', 'src/domain/progress/wardrobe/**', 'src/ui/home/garage-wardrobe-*.ts', 'src/app/garage-dressing.ts',
-    'src/ui/progress/{closet-model,closet-screen,piece-art,piece-tile-art,progress-text,recap-progress}.ts', 'src/composition/{garage-kit,progress-kit}.ts',
+    'src/ui/progress/{closet-model,closet-screen,dialog-life,drops-balance,mirror-stage,wardrobe-screen,piece-art,piece-tile-art,progress-text,recap-progress}.ts',
+    'src/ui/progress/{drops-balance,wardrobe-screen}.css', 'src/composition/{garage-kit,progress-kit,wardrobe-screen-kit}.ts',
     'src/render/core/{assets,wheel-swap}.ts', 'src/assets/{bike-classic,wheels-deep}.glb', 'tools/assets/{bike-classic,wheels-deep,bike}.ts',
   ],
   balance: [

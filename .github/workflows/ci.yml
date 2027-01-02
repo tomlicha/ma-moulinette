@@ -1,5 +1,6 @@
 # Garde-fou de chaque poussée : lint, types (application et Worker), build de production, tests et couverture, poids du JS chargé au lancement, migrations D1 sur
 # une base locale vierge. Les migrations sont appliquées aux bases distantes par migrations.yml.
+# Trois jobs en parallèle (2 janvier 2027) : à la suite, ils dépassaient le temps limite dès que la machine était lente.
 name: CI
 
 on:
@@ -15,7 +16,8 @@ permissions:
   contents: read
 
 jobs:
-  build-test:
+  verifications:
+    name: lint, types, build, budget, migrations
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -30,9 +32,52 @@ jobs:
       # `build` ne vérifie que src/ : ceci vérifie aussi le Worker (tsconfig.worker.json).
       - run: npm run typecheck
       - run: npm run build
-      # Les tests de src/ et worker/ avec les planchers de couverture (vite.config.ts), puis tous les autres.
-      - run: npm run coverage
-      - run: npm run test:rest
       - run: npm run budget
       # Le SQL de worker/migrations/ s'applique en entier sur une base vierge (une erreur de syntaxe est vue avant main).
       - run: npx wrangler d1 migrations apply ma-moulinette-logs --local --persist-to "$RUNNER_TEMP/d1" -c wrangler.app.toml
+
+  coverage:
+    name: tests et couverture
+    runs-on: ubuntu-latest
+    # 3 min 30 sur une machine rapide, plus de 14 sur une lente.
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      # Le monde précalculé (src/assets/baked/), que `build` fabrique aussi.
+      - run: npm run bake
+      # Les tests de src/ et worker/ avec les planchers de couverture (vite.config.ts).
+      - run: npm run coverage
+
+  rest:
+    name: tests des outils
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run bake
+      # Tous les autres tests (hors src/ et worker/).
+      - run: npm run test:rest
+
+  # La vérification exigée pour fusionner dans main (règle « main : tests obligatoires » du dépôt) : elle attend les trois
+  # jobs et échoue si l'un d'eux a échoué ou a été annulé (`always()` : un job sauté compterait comme réussi).
+  build-test:
+    name: build-test
+    needs: [verifications, coverage, rest]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Les trois jobs ont réussi
+        run: |
+          echo "vérifications : ${{ needs.verifications.result }}, couverture : ${{ needs.coverage.result }}, outils : ${{ needs.rest.result }}"
+          [ "${{ needs.verifications.result }}" = success ] && [ "${{ needs.coverage.result }}" = success ] && [ "${{ needs.rest.result }}" = success ]
