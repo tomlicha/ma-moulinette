@@ -1,3 +1,4 @@
+import { tr } from '../../shared/i18n/tr';
 /**
  * Zones de fréquence cardiaque du sportif, telles que sa plateforme les donne. Elles diffèrent d'un sport à l'autre :
  * à effort égal, le cœur bat plus vite en courant qu'à vélo. Une échelle est la liste croissante des **plafonds** de
@@ -52,4 +53,4 @@ export function typedHrScale(raw: readonly string[]): HrScale | undefined | null
 }
 
 /** Ce qu'on dit d'une saisie refusée. */
-export const HR_SCALE_ERROR = 'Zones cardiaques : remplis chaque plafond, de plus en plus haut (30 à 250 bpm).';
+export const HR_SCALE_ERROR = tr('Zones cardiaques : remplis chaque plafond, de plus en plus haut (30 à 250 bpm).');

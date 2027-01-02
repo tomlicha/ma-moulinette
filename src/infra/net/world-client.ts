@@ -2,6 +2,7 @@
  * Connexion du joueur à la salle temps réel : envoie son état, reçoit celui des autres et les rend affichables
  * (piste reconstruite, course lissée). Sans DOM ni Three.js : la vue 3D et le HUD lisent `riders()`.
  */
+import { tr } from '../../shared/i18n/tr';
 import type { PackZone } from '../../domain/group/effort-zone';
 import type { RoadNetwork } from '../../domain/course/network';
 import { RemoteTrack } from '../../domain/course/remote-track';
@@ -420,7 +421,7 @@ export class WorldClient {
       if (!r) {
         r = {
           slot,
-          name: this.names.get(slot) ?? 'Coureur',
+          name: this.names.get(slot) ?? tr('Coureur|vélo'),
           track: new RemoteTrack(this.network),
           interp: new Interpolator(),
           powerW: 0,

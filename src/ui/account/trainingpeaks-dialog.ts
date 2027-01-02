@@ -1,9 +1,10 @@
+import { tr } from '../../shared/i18n/tr';
 import { connectTrainingPeaks, disconnectTrainingPeaks, trainingPeaksStatus } from '../../infra/net/trainingpeaks';
 import { announceConnection } from './integration-events';
 import type { ProviderSyncResult } from '../../app/provider-sync';
 
 function summary(result: ProviderSyncResult): string {
-  return `TrainingPeaks : ${result.created} créée(s), ${result.updated} mise(s) à jour, ${result.unchanged} inchangée(s), ${result.skipped} ignorée(s).`;
+  return tr('TrainingPeaks : {created} créée(s), {updated} mise(s) à jour, {unchanged} inchangée(s), {skipped} ignorée(s).', { created: result.created, updated: result.updated, unchanged: result.unchanged, skipped: result.skipped });
 }
 
 /** Même fenêtre que celle de Final Surge (final-surge-dialog.ts) : les styles `final-surge-card` et `fs-*` sont partagés. */
@@ -19,24 +20,24 @@ export function setupTrainingPeaksDialog(options: {
   dialog.setAttribute('aria-labelledby', 'trainingpeaks-title');
   dialog.innerHTML = `
     <form class="rider-card name-card final-surge-card trainingpeaks-card">
-      <div class="fs-dialog-brand"><span class="tp-logo tp-dialog-logo" aria-hidden="true"></span><span><span class="home-kicker">Synchronisation automatique</span><h2 id="trainingpeaks-title">TrainingPeaks</h2></span></div>
-      <p class="note">Après connexion, les séances vélo structurées des 14 prochains jours sont importées automatiquement. Elles sont resynchronisées à chaque réouverture de l’application, sans créer de doublons.</p>
+      <div class="fs-dialog-brand"><span class="tp-logo tp-dialog-logo" aria-hidden="true"></span><span><span class="home-kicker">${tr('Synchronisation automatique')}</span><h2 id="trainingpeaks-title">TrainingPeaks</h2></span></div>
+      <p class="note">${tr('Après connexion, les séances vélo structurées des 14 prochains jours sont importées automatiquement. Elles sont resynchronisées à chaque réouverture de l’application, sans créer de doublons.')}</p>
       <div class="fs-credentials">
-        <label class="name-field"><span>Nom d’utilisateur TrainingPeaks</span><input name="username" type="text" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" required maxlength="50"></label>
-        <label class="name-field"><span>Mot de passe TrainingPeaks</span><input name="password" type="password" autocomplete="current-password" required maxlength="1024"></label>
-        <button type="button" class="fs-connect-button" data-act="connect"><span class="tp-mark tp-button-mark" aria-hidden="true"></span><span>Connecter TrainingPeaks</span></button>
-        <p class="note">Connexion non officielle, en attendant l’accès partenaire de TrainingPeaks : les comptes ouverts avec Google ou Apple ne sont pas pris en charge.</p>
+        <label class="name-field"><span>${tr('Nom d’utilisateur TrainingPeaks')}</span><input name="username" type="text" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" required maxlength="50"></label>
+        <label class="name-field"><span>${tr('Mot de passe TrainingPeaks')}</span><input name="password" type="password" autocomplete="current-password" required maxlength="1024"></label>
+        <button type="button" class="fs-connect-button" data-act="connect"><span class="tp-mark tp-button-mark" aria-hidden="true"></span><span>${tr('Connecter TrainingPeaks')}</span></button>
+        <p class="note">${tr('Connexion non officielle, en attendant l’accès partenaire de TrainingPeaks : les comptes ouverts avec Google ou Apple ne sont pas pris en charge.')}</p>
       </div>
       <div class="fs-connected" hidden>
-        <p class="note">Compte TrainingPeaks connecté.</p>
-        <label class="name-field fs-erg-choice"><span><input type="checkbox" name="ergMode" checked> Mode ERG : utiliser le milieu de chaque plage de puissance</span></label>
-        <p class="note">Désactive cette option pour conserver les plages complètes (minimum–maximum) comme cibles.</p>
-        <button type="button" data-act="sync">Synchroniser maintenant</button>
-        <button type="button" class="secondary" data-act="disconnect">Déconnecter TrainingPeaks</button>
+        <p class="note">${tr('Compte TrainingPeaks connecté.')}</p>
+        <label class="name-field fs-erg-choice"><span><input type="checkbox" name="ergMode" checked> ${tr('Mode ERG : utiliser le milieu de chaque plage de puissance')}</span></label>
+        <p class="note">${tr('Désactive cette option pour conserver les plages complètes (minimum–maximum) comme cibles.')}</p>
+        <button type="button" data-act="sync">${tr('Synchroniser maintenant')}</button>
+        <button type="button" class="secondary" data-act="disconnect">${tr('Déconnecter TrainingPeaks')}</button>
       </div>
       <p class="note fs-status" role="status" aria-live="polite"></p>
       <ul class="fs-errors" hidden></ul>
-      <div class="row"><button type="button" class="secondary" data-act="close">Fermer</button></div>
+      <div class="row"><button type="button" class="secondary" data-act="close">${tr('Fermer')}</button></div>
     </form>`;
   document.body.append(dialog);
   const form = dialog.querySelector('form')!;
@@ -54,10 +55,10 @@ export function setupTrainingPeaksDialog(options: {
   const setConnected = (value: boolean) => { credentials.hidden = value; connected.hidden = !value; };
   async function refresh() {
     try { const state = await trainingPeaksStatus(); setConnected(state.connected); announceConnection('trainingpeaks', state.connected); }
-    catch { setConnected(false); showStatus('Service TrainingPeaks indisponible.'); }
+    catch { setConnected(false); showStatus(tr('Service TrainingPeaks indisponible.')); }
   }
   async function synchronize() {
-    showStatus('Synchronisation des séances TrainingPeaks…');
+    showStatus(tr('Synchronisation des séances TrainingPeaks…'));
     const result = await options.syncWorkouts();
     options.onImported();
     errors.replaceChildren(...result.errors.map((message) => {
@@ -88,13 +89,13 @@ export function setupTrainingPeaksDialog(options: {
       } else if (action === 'disconnect') {
         await disconnectTrainingPeaks();
         announceConnection('trainingpeaks', false);
-        showStatus('Compte TrainingPeaks déconnecté.');
+        showStatus(tr('Compte TrainingPeaks déconnecté.'));
         await refresh();
       } else if (action === 'sync') {
         await synchronize();
       }
     } catch (error) {
-      showStatus(error instanceof Error ? error.message : 'Opération TrainingPeaks impossible.');
+      showStatus(error instanceof Error ? error.message : tr('Opération TrainingPeaks impossible.'));
     } finally {
       button.disabled = false;
     }

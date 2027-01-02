@@ -145,7 +145,7 @@ export function composeWallForms(root: HTMLElement, host: WallFormsHost, on: Wal
       inviteBar.render(
         event && s.mode === 'ride'
           ? {
-              title: 'Inviter',
+              title: tr('Inviter'),
               sub: `${event.workout.name} · ${shortDay(event.startAt, now)} · ${timeText(event.startAt)}`,
               rows: friendRows(s.rows),
               note: inviteNote(s.status, s.rows.length, s.failure),

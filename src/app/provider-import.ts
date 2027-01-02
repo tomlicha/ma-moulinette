@@ -1,3 +1,4 @@
+import { tr } from '../shared/i18n/tr';
 import type { EditorBlock } from '../domain/workout/blocks';
 import type { WorkoutLibrary, WorkoutSource } from '../domain/workout/library';
 import type { Workout, WorkoutStep } from '../domain/workout/model';
@@ -87,15 +88,15 @@ export function importProviderWorkouts(options: {
     if (!mapped.steps.length || !source) { result.skipped++; continue; }
     const blocks = blocksFromWorkout(mapped, ftpW, options.ergMode ?? true);
     const warnings = [...mapped.warnings];
-    if (mapped.steps.some((step) => step.zoneIndex === 6)) warnings.push('Z6 est ouverte dans le profil : plafond conventionnel de 150 % FTP utilisé pour calculer la plage cible.');
+    if (mapped.steps.some((step) => step.zoneIndex === 6)) warnings.push(tr('Z6 est ouverte dans le profil : plafond conventionnel de 150 % FTP utilisé pour calculer la plage cible.'));
     if (mapped.steps.some((s) => s.kind === 'off' || s.kind === 'on' || s.kind === 'max')) {
-      warnings.push(`Certains types d’intensité ${profile.label} sont représentés comme paliers dans l’éditeur.`);
+      warnings.push(tr('Certains types d’intensité {label} sont représentés comme paliers dans l’éditeur.', { label: profile.label }));
     }
     const description = [
       mapped.description,
       ...warnings,
       mapped.steps.some((s) => s.zoneIndex !== undefined)
-        ? ((options.ergMode ?? true) ? `Zones ${profile.label} converties en consignes ERG fixes (milieu de plage).` : `Zones ${profile.label} conservées comme plages de puissance.`)
+        ? ((options.ergMode ?? true) ? tr('Zones {label} converties en consignes ERG fixes (milieu de plage).', { label: profile.label }) : tr('Zones {label} conservées comme plages de puissance.', { label: profile.label }))
         : undefined,
     ].filter(Boolean).join('\n\n');
 
