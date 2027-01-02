@@ -32,6 +32,7 @@ import { GarageJourneyView } from '../ui/home/garage-journey-view';
 import { GarageWardrobeView } from '../ui/home/garage-wardrobe-view';
 import { MENU_SPOTS } from '../ui/home/garage-menu-model';
 import { GarageMenuView } from '../ui/home/garage-menu-view';
+import { LanguageSelectView } from '../ui/home/language-select-view';
 import { GaragePanelsView } from '../ui/home/garage-panels';
 import { toNext } from '../ui/progress/progress-text';
 import { GarageSpotsView, type GarageSpot } from '../ui/home/garage-spots';
@@ -326,6 +327,7 @@ export function composeGarageKit(w: Wiring, style: HomeStyle): OpenSlot {
       else $(row === 'news' ? 'home-news-chip' : 'home-style-chip').click();
     },
   });
+  new LanguageSelectView($<HTMLSelectElement>('garage-language'), w.language.current, (lang) => w.language.choose(lang));
   /** Les signes du menu, et mon niveau en tête de ma fiche (il ouvre la progression). */
   function othersOnline(): number | undefined {
     return w.world.status === 'online' ? Math.max(0, w.world.population - 1) : undefined;
@@ -599,7 +601,7 @@ export function composeGarageKit(w: Wiring, style: HomeStyle): OpenSlot {
   const catcher = $('garage-dress-catcher');
   const wardrobeView = new GarageWardrobeView(
     $('garage-wardrobe-body'),
-    { kicker: $('garage-wardrobe-kicker'), title: $('garage-wardrobe-title') },
+    { kicker: $('garage-wardrobe-kicker'), title: $('garage-wardrobe-title'), balance: $('garage-wardrobe-drops') },
     {
       slot: (s) => dressing.slot(s),
       wear: (s, id) => dressing.wear(s, id),
@@ -679,7 +681,7 @@ export function composeGarageKit(w: Wiring, style: HomeStyle): OpenSlot {
       const pending: Promise<unknown>[] = [];
       const host = document.createElement('div'); // hors page : la Vue ne sert qu'à demander les photos de ses cases
       const signals = { slot: noop, wear: noop, page: noop, group: noop, choice: noop, tryOn: noop, shop: noop, buy: noop, take: noop, later: noop, figure: noop, sport: noop, close: noop };
-      const offscreen = new GarageWardrobeView(host, { kicker: document.createElement('div'), title: document.createElement('div') }, signals, (slot, paints, sport, figure) => {
+      const offscreen = new GarageWardrobeView(host, { kicker: document.createElement('div'), title: document.createElement('div'), balance: document.createElement('div') }, signals, (slot, paints, sport, figure) => {
         const shot = m.pieceShot(slot, paints, sport, figure);
         if (typeof shot !== 'string') pending.push(shot);
         return shot;

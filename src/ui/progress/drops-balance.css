@@ -1,0 +1,12 @@
+/* La pastille des gouttes à dépenser : un compteur de monnaie, qui ne ressemble ni à un onglet choisi ni à un bouton. */
+.drops-balance {
+  flex: none; display: inline-flex; align-items: center; gap: 8px; box-sizing: border-box; height: 44px; padding: 0 16px 0 10px;
+  border-radius: 999px; background: linear-gradient(180deg, #F0F8FF, #D6EBFF); box-shadow: inset 0 0 0 1.5px #8CC4F5, 0 3px 10px rgb(28 126 214 / .22);
+  color: #0B4F8A; font: 600 .85rem/1 Barlow, system-ui, sans-serif; white-space: nowrap;
+}
+.drops-balance[hidden] { display: none; }
+.drops-balance svg { flex: none; width: 24px; height: 24px; }
+.drops-balance .db-drop { fill: #1C86E8; }
+.drops-balance .db-glint { fill: none; stroke: #CFE9FF; stroke-width: 2; stroke-linecap: round; }
+.drops-balance > span { display: flex; align-items: baseline; gap: 4px; }
+.drops-balance b { color: #0A2540; font: 700 1.75rem/1 'Barlow Condensed', 'Arial Narrow', system-ui, sans-serif; font-variant-numeric: tabular-nums; letter-spacing: .01em; }

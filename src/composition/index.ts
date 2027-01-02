@@ -7,6 +7,7 @@ import { composeDevices } from './devices';
 import { composeGarage } from './garage';
 import { composeGroup } from './group';
 import { composeHud } from './hud';
+import { composeLanguage, type Language } from './language';
 import { composeLastRide } from './last-ride';
 import { composeLaunch } from './launch';
 import { composeOnline } from './online';
@@ -33,13 +34,18 @@ import type { Wiring } from './wiring';
  * fonction ou un écouteur). Le routeur (`screens`) vient presque en dernier : il applique l'écran courant dès sa création.
  */
 export function composeApp(): void {
+  // D'abord la langue : si la page part à l'adresse d'une autre, rien ne sert de démarrer.
+  const language = composeLanguage();
+  if (language.leaving) return;
+  const start = () => composeModules(language);
   // Safari sans Bluetooth : l'application n'y démarre pas, sauf si une extension l'apporte ensuite.
-  if (composeBrowserGate(composeModules)) return;
-  composeModules();
+  if (composeBrowserGate(start, language.offerOn)) return;
+  start();
 }
 
-function composeModules(): void {
+function composeModules(language: Language): void {
   const w = {} as Wiring;
+  w.language = language.choice;
   composePlatform(w); // stockage, journal, paramètres de la page, écran allumé
   composeRider(w); // les champs de FTP et de masse, la fiche du coureur
   composeTrainer(w); // capteurs, trainer et l'état qu'il répercute
@@ -66,4 +72,5 @@ function composeModules(): void {
   composeGarage(w); // le garage 3D de l'accueil : appareils, tableau, affiche, ordinateur (chargé à part)
   void composeSound(w); // le son de la sortie et ses réglages (chargé à part)
   composeLaunch(w); // la première connexion
+  language.offerOn(document.body); // « Use in English? », si l'appareil parle une autre langue
 }

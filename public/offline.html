@@ -23,6 +23,21 @@
     <button type="button" id="retry">Réessayer</button>
   </main>
   <script>
+    // La page est embarquée dans la coquille, sans le reste de l'application : ses textes des autres langues sont ici.
+    const words = {
+      en: ['Ma Moulinette, offline', 'No connection', 'Ma Moulinette needs the internet the first time you launch it. After that, it opens offline too.', 'Try again'],
+      de: ['Ma Moulinette, offline', 'Keine Verbindung', 'Ma Moulinette braucht für den ersten Start Internet. Danach öffnet sie sich auch offline.', 'Erneut versuchen'],
+      es: ['Ma Moulinette, sin conexión', 'Sin conexión', 'Ma Moulinette necesita internet la primera vez que se abre. Después, también funciona sin conexión.', 'Reintentar'],
+    };
+    const lang = navigator.languages.map((tag) => tag.slice(0, 2).toLowerCase()).find((tag) => tag === 'fr' || words[tag]);
+    if (words[lang]) {
+      const [title, heading, text, again] = words[lang];
+      document.documentElement.lang = lang;
+      document.title = title;
+      document.querySelector('h1').textContent = heading;
+      document.querySelector('p').textContent = text;
+      document.getElementById('retry').textContent = again;
+    }
     const url = document.querySelector('meta[name="app-url"]').content;
     const retry = () => (url ? location.replace(url) : location.reload());
     document.getElementById('retry').addEventListener('click', retry);

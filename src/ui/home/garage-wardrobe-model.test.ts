@@ -144,8 +144,8 @@ describe('wardrobePanel : la boutique', () => {
 
   it('les gouttes à côté du niveau, et le prix sur la case d’une pièce à vendre', () => {
     const p = shop(320);
-    expect([p.level, p.balance]).toEqual(['Niveau 4', '320 gouttes']);
-    expect(shop(1).balance).toBe('1 goutte');
+    expect([p.level, p.balance]).toEqual(['Niveau 4', 320]);
+    expect(shop(1).balance).toBe(1);
     expect(p.pieces.map((x) => [x.id, x.price])).toEqual([[undefined, undefined], ['velo-classique', '1\u202f500 gouttes']]);
     expect(p.count).toBe(1);
     expect(p.buy).toBeUndefined();

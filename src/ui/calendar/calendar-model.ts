@@ -176,7 +176,7 @@ export function panelScreen(at: { friends: boolean; listing: boolean; planning: 
   if (at.planning) return { screen: 'form', title: tr('Programmer une séance'), back: true };
   if (at.inviting !== undefined) return { screen: 'invite', title: tr('Inviter {inviting}', { inviting: at.inviting }), back: true };
   if (!at.friends) return { screen: 'list', title: tr('À venir'), back: false };
-  if (at.listing) return { screen: 'list', title: 'Rendez-vous', back: true };
+  if (at.listing) return { screen: 'list', title: tr('Rendez-vous'), back: true };
   return { screen: 'friends', title: tr('Avec les amis'), back: false };
 }
 

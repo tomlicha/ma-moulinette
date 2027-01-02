@@ -6,6 +6,12 @@
 const { openPage, Steps } = require('../lib.cjs');
 
 const PAGES = ['application-home-trainer-gratuite', 'home-trainer-ipad-iphone', 'home-trainers-compatibles', 'seances-zwo-erg-mrc'];
+// Les mêmes guides dans les autres langues (src/shared/i18n/pages.ts) : l'allemand est long, le bouton doit rester visible.
+const TRANSLATED = [
+  'en/free-indoor-trainer-app', 'en/indoor-trainer-ipad-iphone', 'en/compatible-indoor-trainers', 'en/zwo-erg-mrc-workouts',
+  'de/kostenlose-smarttrainer-app', 'de/smarttrainer-ipad-iphone', 'de/kompatible-smarttrainer', 'de/zwo-erg-mrc-workouts',
+  'es/aplicacion-rodillo-gratis', 'es/rodillo-ipad-iphone', 'es/rodillos-compatibles', 'es/entrenamientos-zwo-erg-mrc',
+];
 
 module.exports = async function pages({ browser, url }) {
   const { page, errors } = await openPage(browser, { viewport: { width: 1280, height: 800 } }, url);
@@ -48,7 +54,7 @@ module.exports = async function pages({ browser, url }) {
   if (hrefs !== PAGES.map((p) => `/${p}`).join(' ')) steps.fail(`liens des guides : ${hrefs}`);
   if (links.some((l) => l.height < 44)) steps.fail(`liens des guides trop petits pour le doigt : ${links.map((l) => Math.round(l.height)).join(', ')} px`);
 
-  for (const slug of PAGES) {
+  for (const slug of [...TRANSLATED, ...PAGES]) {
     await page.goto(new URL(`/${slug}.html`, url).href, { waitUntil: 'load' });
     const got = await page.evaluate(() => {
       const cta = document.querySelector('.cta');

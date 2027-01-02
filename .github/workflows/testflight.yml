@@ -9,6 +9,10 @@ name: TestFlight
 on:
   workflow_dispatch:
 
+# Le jeton GitHub ne sert qu'à lire le code.
+permissions:
+  contents: read
+
 concurrency:
   group: testflight
 

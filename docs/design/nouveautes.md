@@ -41,7 +41,7 @@ Un fichier par entrée dans `src/domain/whatsnew/catalog/`, pour que deux branch
 |---|---|
 | `id` | Commence par la date : `2026-11-18-route-arc-en-ciel`. **Ne change jamais** (corriger un texte ne ré-annonce rien). Se compare comme du texte. 64 caractères au plus, `[A-Za-z0-9_-]` : c'est la règle des identifiants de la synchronisation. |
 | `kind` | `new` (« Nouveau ») ou `improved` (« Amélioré »). |
-| `title`, `text` | Titre court ; une phrase pour N1, jusqu'à deux pour N3. |
+| `title`, `text` | Titre court ; une phrase pour N1, jusqu'à deux pour N3. Écrits avec `tr('…')`, comme le `label` de `target`, et traduits en anglais, allemand et espagnol (la CI le vérifie) ; `nouveautes.json` porte ces traductions pour la page d'avant la mise à jour. Les entrées d'avant les langues (`french-only.json`, liste close) ne s'affichent qu'en français. |
 | `featured` | Au plus une par lot de dates voisines. Elle devient le héros de N1 ; à défaut, l'entrée la plus récente. |
 | `target` | Facultatif : où mène « Essayer » (écran et libellé du bouton). |
 | `icon` | La petite icône de la ligne « Et aussi ». |
