@@ -1,7 +1,7 @@
-import type { Slot, WardrobeSport } from '../../domain/progress/wardrobe/pieces';
+import type { WardrobeSport } from '../../domain/progress/wardrobe/pieces';
 import type { Figure } from '../../shared/figure';
 import type { Kit } from '../core/region-material';
-import { framingOf, pieceKit, type Framing } from './piece-framing';
+import { framingOf, pieceKit, type Framing, type ShotSlot } from './piece-framing';
 import type { PieceStudio } from './piece-studio';
 
 /**
@@ -23,7 +23,7 @@ let generation = 0;
  * La photo de la pièce de l'emplacement `slot`, telle que la peint `kit` (la tenue du sport où se porte cet emplacement),
  * pour le personnage `figure` qui fait du `sport` : son adresse tout de suite si elle est déjà faite, sinon une promesse.
  */
-export function pieceShot(slot: Slot, kit: Kit, sport: WardrobeSport, figure: Figure): string | Promise<string> {
+export function pieceShot(slot: ShotSlot, kit: Kit, sport: WardrobeSport, figure: Figure): string | Promise<string> {
   const framing = framingOf(slot, sport, kit.helmetModel);
   const own = pieceKit(kit, framing);
   const key = `${framing.figure}|${figure}|${slot}|${JSON.stringify(own)}`;

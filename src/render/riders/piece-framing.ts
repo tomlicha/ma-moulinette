@@ -24,11 +24,6 @@ export interface Framing {
   under?: string;
   /** Seuls les sommets dans cette boîte, en mètres autour du personnage (le poste de pilotage du vélo). */
   within?: { min: readonly [number, number, number]; max: readonly [number, number, number] };
-  /**
-   * Une forme générique à la place du personnage, peinte de la couleur de `regions[0]` : la chaussette, que le modèle
-   * n'a pas sous la chaussure.
-   */
-  stand?: 'sock';
 }
 
 const GLASSES: readonly RegionName[] = ['lens', 'eyewear', 'lensHalf', 'eyewearHalf', 'lensRound', 'eyewearRound'];
@@ -41,9 +36,12 @@ const UPPER = [BONE.pelvis, BONE.spine, BONE.chest, BONE.neck, BONE.upperArmL, B
 /** Les zones du modèle de vélo entier : une roue ou un bidon les mêlent, le nœud du cadrage les isole. */
 const BIKE_REGIONS: readonly RegionName[] = ['rubber', 'gum', 'carbon', 'alloy', 'steel', 'chrome', 'decal', 'frame', 'frameAlt'];
 
-type Own = Pick<Framing, 'regions' | 'view' | 'bones' | 'under' | 'within' | 'stand'> & { figure: WardrobeSport | 'sport' };
+type Own = Pick<Framing, 'regions' | 'view' | 'bones' | 'under' | 'within'> & { figure: WardrobeSport | 'sport' };
 
-const OWN: Record<Slot, Own> = {
+/** Les emplacements qui ont une photo : la chaussette, que le modèle n'a pas sous la chaussure, garde son dessin. */
+export type ShotSlot = Exclude<Slot, 'sock'>;
+
+const OWN: Record<ShotSlot, Own> = {
   jersey: { regions: ['jersey', 'jerseyAlt', 'jerseyAccent'], figure: 'run', view: [0.35, 0.12, 1], bones: UPPER },
   shorts: { regions: ['shorts', 'shortsBand'], figure: 'run', view: [0.3, 0.1, 1] },
   helmet: { regions: HELMET, figure: 'sport', view: [0.7, 0.35, 1] },
@@ -53,7 +51,6 @@ const OWN: Record<Slot, Own> = {
   lens: { regions: GLASSES, figure: 'sport', view: [0.3, 0.05, 1] },
   // Toute la chaussure du pied droit : ses accents au maillot, son contrefort, ses câbles et molettes.
   shoe: { regions: ['shoe', 'sole', 'jersey', 'carbon', 'steel', 'alloy', 'runUpper', 'runFoam'], figure: 'sport', view: [-1, 0.35, 0.25], bones: [BONE.footR] },
-  sock: { regions: ['sock'], figure: 'run', view: [-1, 0.2, 0.28], stand: 'sock' },
   glove: { regions: ['glove'], figure: 'bike', view: [-0.6, 0.5, 1], bones: [BONE.handR] },
   // Le vélo entier : route ou triathlon.
   bike: { regions: [...BIKE_REGIONS, 'tape', 'saddle'], figure: 'bike', view: [-1, 0.12, 0.05] },
@@ -73,7 +70,7 @@ const OWN: Record<Slot, Own> = {
   rearbottle: { regions: BIKE_REGIONS, figure: 'bike', view: [-1, 0.3, -0.45], under: BIKE_NODE.rearBottle },
 };
 
-export function framingOf(slot: Slot, sport: WardrobeSport, helmetModel?: Kit['helmetModel']): Framing {
+export function framingOf(slot: ShotSlot, sport: WardrobeSport, helmetModel?: Kit['helmetModel']): Framing {
   const { figure, ...own } = OWN[slot];
   // La queue pointue du casque de 1989 ne se voit que de profil.
   const view = own.regions === HELMET && helmetModel === 'tt89' ? ([1, 0.3, 0.2] as const) : own.view;

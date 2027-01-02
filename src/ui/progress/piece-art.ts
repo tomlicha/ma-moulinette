@@ -1,8 +1,8 @@
 import type { Glasses } from '../../domain/progress/wardrobe/glasses';
 import type { Piece, Slot } from '../../domain/progress/wardrobe/pieces';
-import { sockColours } from '../../domain/progress/wardrobe/sock-colours';
 import { hex } from './climb-color';
 import { shoeShape } from './piece-art-shoe';
+import { sockArt, sockDesign } from './piece-art-sock';
 
 /** Le dessin d'une pièce du vestiaire, à sa couleur. Dessin issu de nos seules données. */
 
@@ -69,21 +69,6 @@ export function pursuitArt(colour: string, band: string): string {
 // La Classique : cadre à tube horizontal, roues fines et cintre recourbé.
 const CLASSIC_BIKE = '<path d="M10 33 m-9 0 a9 9 0 1 0 18 0 a9 9 0 1 0 -18 0 M38 33 m-9 0 a9 9 0 1 0 18 0 a9 9 0 1 0 -18 0 M10 33 L22 33 L18 17 L34 17 L22 33 M10 33 L18 17 M34 17 L38 33 M18 17 L17 13 M14 12.5 L21 12.5 M34 17 L33.5 13 L38 13 Q43 13.5 41.5 17.5 Q40.5 20.5 37.5 19" fill="none" stroke-width="2"/>';
 
-/** La chaussette de profil, aux mêmes proportions que sa photo (render/riders/generic-sock.ts). */
-const SOCK = 'M9 3.4 L24.4 4.8 Q22.5 13 21 17.4 Q20 21 20.8 23.8 Q23 28.5 28.7 33.7 Q34 38.4 39 40.7 Q43.5 42.4 42.9 43.6 Q41.5 45.2 36 45.3 Q27 45.4 24 44 Q19 41.5 14 38.3 Q9 35.7 6.6 35 Q4.6 33.6 5.2 31.5 Q7.5 27 8 23 Q9 17 8.8 11 Z';
-
-/** La chaussette : la maille `colour`, le liseré du bord, le talon et la pointe d'un ton qui tranche. */
-export function sockArt(colour: string): string {
-  const { accent, shade } = sockColours(parseInt(colour.slice(1), 16));
-  return [
-    `<path d="${SOCK}" fill="${colour}"/>`,
-    `<g fill="${hex(accent)}" stroke="none"><path d="M9 3.4 L24.4 4.8 L24 7.2 L9 5.9 Z"/>`,
-    '<path d="M5.6 29.6 Q12 30 14.6 34 Q15.5 36.5 13 37.8 Q9 35.7 6.6 35 Q4.6 33.6 5.2 31.5 Z M38 40.2 Q43.5 42.4 42.9 43.6 Q41.5 45.2 36.5 45.3 Q35.8 42.5 38 40.2 Z"/></g>',
-    `<g fill="none" stroke="${hex(shade)}" stroke-width="1"><path d="M9.2 8 L23.8 9.3 M13 8.5 L12.5 25 M17 9 L16.5 24 M8 28 Q15 27.5 21.5 25"/><path d="M22.5 41.5 Q26 38 29.5 34.8 M27 44 Q30 40.5 33.8 37.8"/></g>`,
-    `<path d="${SOCK}" fill="none"/>`,
-  ].join('');
-}
-
 const SHAPE: Record<Exclude<Slot, 'shoe' | 'glasses' | 'sock'>, string> = {
   jersey: '<path d="M14 8 L22 5 Q24 10 26 5 L34 8 L43 17 L37 24 L33 21 L33 43 L15 43 L15 21 L11 24 L5 17 Z"/>',
   shorts: '<path d="M13 8 L35 8 L40 40 L28 41 L24 22 L20 41 L8 40 Z"/>',
@@ -128,7 +113,7 @@ function shapeOf(piece: Piece, colour: string): string {
     const art = VISOR_ART[model];
     return `<path d="${art.shell}"/><path d="${art.visor}" fill="#14171a" fill-opacity=".55"/><path d="${art.cover}" fill="#14171a" stroke="none"/>`;
   }
-  if (piece.slot === 'sock') return sockArt(colour);
+  if (piece.slot === 'sock') return sockArt(colour, sockDesign(piece.id));
   if (piece.slot === 'leather') return leatherArt(colour);
   if (model === 'leather') return leatherArt(LEATHER_COLOUR);
   if (model === 'retro') return retroArt(colour);

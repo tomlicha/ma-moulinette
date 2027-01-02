@@ -528,9 +528,9 @@ module.exports = async function garage({ browser, url }) {
     await page.locator('#garage-wardrobe .gw-piece[data-piece="gants-gris"]').click();
     await sleep(300);
     await steps.mark('gants portés', { worn: /gants-gris/, wardrobeFits: true });
-    // Les chaussettes : la forme à part, que le modèle n'a pas sous la chaussure, a elle aussi sa photo.
+    // Les chaussettes : présentées par leur dessin, comme en boutique, sans photo du modèle.
     await page.locator('#garage-wardrobe .gw-slot[data-slot="sock"]').click();
-    await page.waitForFunction(() => [...document.querySelectorAll('#garage-wardrobe .gw-piece .gw-art')].every((a) => !a.classList.contains('gw-wait')), null, { timeout: 60_000 });
+    await page.waitForFunction(() => [...document.querySelectorAll('#garage-wardrobe .gw-piece .gw-art')].every((a) => a.querySelector(':scope > svg')), null, { timeout: 30_000 });
     await steps.mark('vestiaire : les chaussettes', { slotOn: 'sock', tiles: 'origine,chaussettes-vertes', tilesDone: true, wardrobeFits: true });
     await screenshot(page, path.join(ROOT, '.e2e', `garage-${activeProfile()?.name ?? 'desktop'}-chaussettes.png`));
     // Homme / Femme, puis Vélo / Course : l'interrupteur de l'accueil suit.

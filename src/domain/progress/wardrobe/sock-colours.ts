@@ -1,16 +1,14 @@
 /**
- * Les couleurs d'une chaussette, tirées de sa seule couleur, jamais de celle d'une autre pièce (le maillot porté n'y est
- * pour rien) : `accent` pour le liseré, le talon et la pointe, qui tranchent (la même teinte en profond sur une couleur
- * claire, blanc cassé sur une foncée) ; `shade` pour la gorge sous le revers et l'intérieur, un ton en retrait.
+ * Le ton qui tranche sur une chaussette (le talon, la pointe, le nom, le bandeau), tiré de sa seule couleur, jamais de
+ * celle d'une autre pièce : la même teinte en profond sur une couleur claire, blanc cassé sur une foncée.
  */
 const DARK = 0x000000;
 const LIGHT = 0xf4f4f0;
 /** Au-dessus de cette luminance, la couleur est claire. */
 const BRIGHT = 0.25;
 
-export function sockColours(colour: number): { accent: number; shade: number } {
-  const bright = luminance(colour) > BRIGHT;
-  return { accent: bright ? mix(colour, DARK, 0.65) : mix(colour, LIGHT, 0.86), shade: bright ? mix(colour, DARK, 0.26) : mix(colour, LIGHT, 0.14) };
+export function sockAccent(colour: number): number {
+  return luminance(colour) > BRIGHT ? mix(colour, DARK, 0.65) : mix(colour, LIGHT, 0.86);
 }
 
 const channels = (c: number) => [(c >> 16) & 255, (c >> 8) & 255, c & 255] as const;

@@ -1,7 +1,8 @@
 import type { Paint, PaintZone, Paints, Piece, Slot } from '../../domain/progress/wardrobe/pieces';
 import { hex, shade } from './climb-color';
-import { CLIMB_WINDOWS, GLASSES_ART, LEATHER_COLOUR, leatherArt, pursuitArt, retroArt, sockArt, VISOR_ART } from './piece-art';
+import { CLIMB_WINDOWS, GLASSES_ART, LEATHER_COLOUR, leatherArt, pursuitArt, retroArt, VISOR_ART } from './piece-art';
 import { shoeShape } from './piece-art-shoe';
+import { sockArt, sockDesign } from './piece-art-sock';
 
 /**
  * Le dessin d'une case du vestiaire (docs/superpowers/specs/2026-12-15-vestiaire-garage-design.md) : la pièce avec toutes
@@ -146,11 +147,9 @@ function draw(slot: Slot, zone: (z: PaintZone) => string, piece: Piece | undefin
       return `<path d="M4 18 L44 18 L42 29 Q35 36 27 28 L24 24 L21 28 Q13 36 6 29 Z" fill="${zone('lens')}" stroke="#111214" stroke-width="1.6"/>`;
     case 'shoe':
       return `<g stroke-width=".8">${shoeShape(zone('shoe'))}</g>`;
-    case 'sock': {
-      // Le métal garde son reflet sur la maille ; les deux tons viennent de la couleur de la pièce.
-      const colour = hex((piece?.paint.sock ?? ORIGIN.sock).color);
-      return sockArt(colour).replace(`fill="${colour}"`, `fill="${zone('sock')}"`);
-    }
+    case 'sock':
+      // Le métal garde son reflet sur la maille ; les tons qui tranchent viennent de la couleur de la pièce.
+      return sockArt(hex((piece?.paint.sock ?? ORIGIN.sock).color), sockDesign(piece?.id), zone('sock'));
     case 'glove':
       return `<path d="M14 44 L14 28 L7 21 Q8 16 13 18 L17 22 L17 8 Q20 4 23 8 L23 19 L24 6 Q27 3 30 6 L30 19 L31 9 Q34 6 37 9 L36 30 L33 44 Z" fill="${zone('glove')}"/>`;
     case 'frame': {

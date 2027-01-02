@@ -16,9 +16,9 @@ export class GarageWardrobeView {
     private readonly signals: WardrobeSignals,
     /**
      * La photo d'une pièce seule (render/riders/piece-shots.ts) : son adresse si elle est prête, sinon une promesse. Sans
-     * photo (pas de moteur de rendu, ou un échec), la case garde le dessin de la pièce.
+     * photo (pas de moteur de rendu, un échec, ou la chaussette), la case garde le dessin de la pièce.
      */
-    private readonly photo?: (slot: Slot, paints: Paints, sport: WardrobeSport, figure: Figure) => string | Promise<string>,
+    private readonly photo?: (slot: Exclude<Slot, 'sock'>, paints: Paints, sport: WardrobeSport, figure: Figure) => string | Promise<string>,
   ) {}
 
   render(s: DressState): void {
@@ -160,7 +160,8 @@ export class GarageWardrobeView {
     };
     let shot: string | Promise<string> | undefined;
     try {
-      shot = this.photo?.(slot, paints, s.content.sport, s.content.figure);
+      // La chaussette n'a pas de photo : son dessin est sa présentation en boutique (piece-art-sock.ts).
+      shot = slot === 'sock' ? undefined : this.photo?.(slot, paints, s.content.sport, s.content.figure);
     } catch {
       shot = undefined;
     }
