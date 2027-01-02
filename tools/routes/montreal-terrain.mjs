@@ -12,13 +12,14 @@
 //   l'horizon : mont Saint-Bruno, mont Saint-Hilaire).
 // Le modèle est celui du sol nu : ni les immeubles ni l'eau du fleuve n'y sont.
 //
-// Écrit src/domain/course/courses/montreal-terrain.ts, que seule la vue 3D importe (chargée à la demande).
+// Écrit src/assets/terrain/montreal.bin (format : src/domain/course/heightmap-file.ts), que seule la vue 3D télécharge.
 import { readFileSync, writeFileSync } from 'node:fs';
+import { packHeightmaps } from '../../src/domain/course/heightmap-file.ts';
 import { fileURLToPath } from 'node:url';
 import { MRDEM_30M, openDem } from './canada-dem.mjs';
 
 const DATA = fileURLToPath(new URL('../../src/domain/course/courses/montreal-data.ts', import.meta.url));
-const OUT = fileURLToPath(new URL('../../src/domain/course/courses/montreal-terrain.ts', import.meta.url));
+const OUT = fileURLToPath(new URL('../../src/assets/terrain/montreal.bin', import.meta.url));
 
 const src = readFileSync(DATA, 'utf8');
 const lat0 = Number(/lat: ([\d.-]+)/.exec(src)[1]);
@@ -71,22 +72,4 @@ const cz = (minZ + maxZ) / 2;
 // Le modèle à 120 m (troisième niveau de la COG) : une maille de 250 m n'en demande pas plus.
 const far = await grid('lointaine', await openDem(MRDEM_30M, 2), Math.round((cx - FAR_SIDE / 2) / FAR_CELL) * FAR_CELL, Math.round((cz - FAR_SIDE / 2) / FAR_CELL) * FAR_CELL, FAR_CELL, n, n);
 
-const body = (g) => {
-  const rows = [];
-  for (let r = 0; r < g.rows; r++) rows.push(g.alts.slice(r * g.cols, (r + 1) * g.cols).join(','));
-  return `{ x0: ${g.x0}, z0: ${g.z0}, cellM: ${g.cellM}, cols: ${g.cols}, rows: ${g.rows}, alts: [\n${rows.join(',\n')}\n] }`;
-};
-writeFileSync(
-  OUT,
-  `// Fichier produit par tools/routes/montreal-terrain.mjs : ne pas modifier à la main.
-// Altitudes MRDEM, Ressources naturelles Canada (Licence du gouvernement ouvert – Canada), en m, dans les coordonnées
-// locales du circuit de Montréal (origine à la ligne d’arrivée).
-import type { Heightmap } from '../heightmap';
-
-/** Relief autour des routes, du plus fin au plus grossier (voir \`layeredHeightAt\`). */
-export const MONTREAL_TERRAIN: Heightmap[] = [
-${body(near)},
-${body(far)},
-];
-`,
-);
+writeFileSync(OUT, packHeightmaps([near, far]));

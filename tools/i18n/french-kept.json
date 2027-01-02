@@ -155,6 +155,10 @@
   "117 Nord",
   "Lac"
  ],
+ "src/domain/course/heightmap-file.ts": [
+  "grille incomplète : {} altitudes pour {} × {}",
+  "altitude hors format : {}"
+ ],
  "src/domain/course/network-check.ts": [
   "{} : {} m, moins de {} m",
   "{} : pente maximale {} % (plafond {} %)",
@@ -367,6 +371,10 @@
  ],
  "src/render/world/places.ts": [
   "COL DES ÉRABLES"
+ ],
+ "src/render/world/real-terrain.ts": [
+  "relief introuvable ({}) : {}",
+  "Le relief de « {} » n'est pas chargé : appeler loadRealTerrain() avant de construire le monde."
  ],
  "src/render/world/richard.ts": [
   "sur une roue",

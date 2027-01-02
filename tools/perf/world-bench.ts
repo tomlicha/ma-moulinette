@@ -4,6 +4,7 @@
  *
  *   node --experimental-transform-types --no-warnings --import ./tools/ts-resolve.mjs tools/perf/world-bench.ts [passages]
  */
+import '../test-setup-terrain.ts'; // le relief des régions, lu sur disque
 import { COL_DES_ERABLES } from '../../src/domain/course/courses/col-des-erables.ts';
 import { christmasLayout } from '../../src/render/world/christmas-layout.ts';
 import { WorldLayout } from '../../src/render/world/world-layout.ts';

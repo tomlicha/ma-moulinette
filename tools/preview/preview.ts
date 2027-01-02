@@ -36,6 +36,7 @@ import { createRenderer } from '../../src/render/core/renderer';
 import { Rider } from '../../src/render/riders/rider';
 import { buildWorld, CAMERA_FAR_M, WORLD_HIGH, WORLD_LOW } from '../../src/render/world/world';
 import { fovFor, LOOK_AHEAD_M, lookHeight } from '../../src/render/core/ride-feel';
+import { loadRealTerrain } from '../../src/render/world/real-terrain';
 import { DEFAULT_RELIEF, forwardOf, sideOf, WorldLayout } from '../../src/render/world/world-layout';
 import { COL_DES_ERABLES } from '../../src/domain/course/courses/col-des-erables';
 import { WORLDS } from '../../src/domain/course/courses/worlds';
@@ -184,6 +185,7 @@ if (shot === 'head') {
 } else if (shot === 'marie' || shot === 'richard' || shot === 'marie-chase' || shot === 'ride' || shot === 'map') {
   // Le monde du parcours `course` (les Érables par défaut) : la vue n'en dessine qu'un, comme l'application.
   const net = WORLDS.worldOf(params.get('course') ?? undefined);
+  await loadRealTerrain();
   const layout = new WorldLayout(net, num('relief', DEFAULT_RELIEF));
   world = buildWorld(layout, scene, { ...(params.get('quality') === 'low' ? WORLD_LOW : WORLD_HIGH), christmas: params.get('noel') === '1', winter: params.get('hiver') === '1' }, assets);
   const marieSpot = COL_DES_ERABLES.landmarks.find((l) => l.kind === 'marie')!;

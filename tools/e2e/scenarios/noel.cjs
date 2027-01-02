@@ -10,6 +10,7 @@ module.exports = async function noel({ browser, url }) {
     const { COL_DES_ERABLES } = await import('/src/domain/course/courses/col-des-erables.ts');
     const { WorldLayout, ROAD_HALF } = await import('/src/render/world/world-layout.ts');
     const { christmasLayout } = await import('/src/render/world/christmas-layout.ts');
+    await (await import('/src/render/world/real-terrain.ts')).loadRealTerrain();
     const layout = new WorldLayout(COL_DES_ERABLES);
     const { trees, canes, snowmen, gifts, garlands } = christmasLayout(layout);
     const onRoad = (list) => list.filter((p) => layout.nearestRoad(p.x, p.z).dist < ROAD_HALF + 0.3).length;
