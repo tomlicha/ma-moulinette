@@ -44,7 +44,7 @@ Le détail, fonction par fonction, est dans le [catalogue des nouveautés](../sr
 - **Capteurs et zones** : capteur de cadence, cardio relayé par le trainer, équilibre gauche / droite, zones cardiaques et zones de course.
 - **Services reliés** : [TrainingPeaks](integrations/trainingpeaks.md) (non officiel), [Garmin Connect](integrations/garmin.md) (envoi des séances), [intervals.icu](integrations/intervals.md), [Nolio](integrations/nolio.md) (jamais essayé sur un vrai compte).
 - **Site** : [mamoulinette.com](deploiement-domaine.md), pages guides, en-têtes de sécurité, jetons Strava chiffrables en base ([integrations](integrations.md)).
-- **Langues** : anglais en cours, aucune autre langue publiée ([spécification](superpowers/specs/2026-12-31-langues-design.md)).
+- **Langues** : anglais, allemand et espagnol préparés, aucune langue publiée ([une fiche par langue](langues/README.md)).
 
 ## Performances de la vue 3D
 
@@ -92,7 +92,7 @@ Salle en Durable Object Cloudflare (et non Colyseus : décision du 16 novembre 2
 ### Étape 6. Produit
 
 - **Fait** : comptes (par Strava, pas OIDC) et stockage dans D1 (pas PostgreSQL), PWA installable, télémétrie (ENF-16), intégration continue avec budget de taille, politique de confidentialité et suppression du compte, course à pied, envoi des séances à Garmin et import TrainingPeaks (EF-07, en partie : Garmin n'accepte pas les sorties terminées).
-- **En cours** : anglais, puis allemand et espagnol.
+- **En cours** : sortie de l'anglais, puis de l'allemand et de l'espagnol ([langues](langues/README.md)).
 - **Reste** : hébergement avec région européenne, RGPD des données de santé à revoir dans son ensemble, téléphone compagnon (EF-10).
 
 ## Ce qui dépend de Tom
