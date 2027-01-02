@@ -8,9 +8,10 @@ import { CatmullRomCurve3, Vector3 } from 'three';
 import { BIKE_NODE, REGION } from '../../src/render/core/asset-contract.ts';
 import { BB, FRONT_AXLE, HEAD_TOP, REAR_AXLE, SADDLE_CLAMP, SEAT_DIR, STEER_FWD, STEER_UP, TIRE_R } from './bike-geometry.ts';
 import { BIKE_FIT, cassette, chain, crankset, freewheelX, hubShell, lerp, plate, rearDerailleur, round, saddle, tube, writeBike } from './bike.ts';
+import { bottleFrame, VINTAGE_RADIUS, vintageBidon, wireCage } from './bottle.ts';
 import { cockpit } from './classic-cockpit.ts';
 import { band, lug, LUG_T, pipe } from './classic-parts.ts';
-import { circle, curve, keys, MeshBuilder, oval, roundEnds, type SectionPoint } from './mesh.ts';
+import { circle, curve, MeshBuilder, oval, roundEnds, type SectionPoint } from './mesh.ts';
 
 const V = (x: number, y: number, z: number) => new Vector3(x, y, z);
 const X = V(1, 0, 0);
@@ -174,36 +175,20 @@ function shifters(b: MeshBuilder) {
   }
 }
 
-/** Bidon blanc dans un porte-bidon en fil. */
+/** Bidon blanc dans un porte-bidon en fil, serré sur le tube diagonal par deux colliers. */
 function bottle(b: MeshBuilder) {
   const dir = BB.clone().sub(DOWN_JOINT).normalize();
   const above = V(0, -dir.z, dir.y);
   if (above.y < 0) above.negate();
-  const top = DOWN_JOINT.clone().addScaledVector(dir, 0.215).addScaledVector(above, DOWN_R + 0.036);
-  const bottom = top.clone().addScaledVector(dir, 0.19);
-  tube(b, [top, bottom], {
-    front: above,
-    region: (t) => (t < 0.13 ? REGION.chrome : t > 0.42 && t < 0.62 ? REGION.frame : REGION.decal),
-    sCuts: [0.13, 0.42, 0.62],
-    section: (t, th) => {
-      const r = keys([[0, 0.012], [0.11, 0.016], [0.15, 0.033], [0.95, 0.033], [1, 0.029]])(t);
-      return oval(th, r, r, r, r);
-    },
-    ds: 0.018,
-    radial: 18,
-    caps: 'flat',
-  });
-  for (const t of [0.34, 0.86]) {
-    const centre = top.clone().lerp(bottom, t);
-    b.sweep({
-      path: circle(centre, dir, above, 0.0355),
-      ds: 0.018,
-      radial: 6,
-      front: dir,
-      section: (_s, th) => oval(th, 0.0026, 0.0026, 0.0026, 0.0026),
-      region: REGION.chrome,
-    });
-    pipe(b, [centre.clone().addScaledVector(above, -0.0355), centre.clone().addScaledVector(above, -0.038 - 0.001)], 0.004, 0.004, REGION.chrome, { radial: 6, front: X });
+  const base = DOWN_JOINT.clone().addScaledVector(dir, 0.41).addScaledVector(above, DOWN_R + VINTAGE_RADIUS + 0.0062);
+  const axis = dir.clone().negate();
+  vintageBidon(b, base, axis, above);
+  wireCage(b, base, axis, above);
+  const { point } = bottleFrame(base, axis, above);
+  for (const s of [0.035, 0.125]) {
+    const on = DOWN_JOINT.clone().addScaledVector(dir, 0.41 - s);
+    band(b, on, dir, DOWN_R + 0.0018, 0.008);
+    pipe(b, [on.clone().addScaledVector(above, DOWN_R), point(s, VINTAGE_RADIUS + 0.003, Math.PI)], 0.004, 0.004, REGION.chrome, { radial: 8, front: X });
   }
 }
 

@@ -52,6 +52,16 @@ describe('vélo de triathlon', () => {
     }
   });
 
+  it('le réservoir avant se loge entre les prolongateurs, au-dessus de la potence', () => {
+    const front = vertices(frontBottle());
+    // La coque seule (le ventre et le dessus) : les entretoises et leurs colliers, eux, enserrent les tubes.
+    const shell = front.filter((v) => Math.abs(v.x) < 0.045 && v.y > 0.876 && v.z < 0.675);
+    const extensionX = (z: number) => (z < 0.52 ? 0.094 - ((z - 0.365) / 0.155) * 0.006 : 0.088 - ((z - 0.52) / 0.125) * 0.036);
+    for (const v of shell) expect(Math.abs(v.x), `à z = ${v.z}`).toBeLessThan(extensionX(v.z) - 0.0112);
+    const stem = front.filter((v) => v.z < 0.51 && Math.abs(v.x) < 0.02);
+    expect(Math.min(...stem.map((v) => v.y))).toBeGreaterThan(0.874);
+  });
+
   it('les appuis du cycliste tombent sur le vélo : selle, cocottes, coussinets et poignées', () => {
     const all = vertices(built);
     const aero = TRI_FIT.aero!;

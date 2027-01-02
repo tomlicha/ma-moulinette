@@ -1,13 +1,15 @@
 /**
  * Vélo de triathlon, aux cotes d'un contre-la-montre : cadre profilé à tube horizontal plat, tube de selle
  * redressé qui épouse la roue, haubans abaissés, coffre dans le triangle et sacoche sur le tube horizontal, roues à rayons
- * (au choix : bâtons devant, pleine derrière), cintre de base plat et prolongateurs à coussinets, bidon entre les bras et un
- * autre derrière la selle, selle courte à bec fendu, mono-plateau. Mêmes axes, boîtier et pièces mobiles que le vélo de
+ * (au choix : bâtons devant, pleine derrière), cintre de base plat et prolongateurs à coussinets, réservoir aéro entre les
+ * bras et un bidon derrière la selle, selle courte à bec fendu, mono-plateau. Mêmes axes, boîtier et pièces mobiles que le vélo de
  * route (`bike.ts`) ; le cycliste, lui, roule couché sur les prolongateurs.
  */
 import { Vector3 } from 'three';
 import { BIKE_NODE, REGION } from '../../src/render/core/asset-contract.ts';
 import type { BikeFit } from '../../src/render/riders/rider-pose.ts';
+import { BIDON_RADIUS } from '../../src/render/core/bidon-profile.ts';
+import { aeroReservoir, bidon, bottleFrame, sportCage, straw } from './bottle.ts';
 import { airfoil, calipers, cassette, chain, CRANK, crankArms, hubShell, lerp, PEDAL_X, plate, rearDerailleur, roadRim, roadSpokes, rotor, round, toothed, tube, tyreRing, writeBike } from './bike.ts';
 import { BB, forwardPerp, FRONT_AXLE, REAR_AXLE, TIRE_HALF, TIRE_R } from './bike-geometry.ts';
 import { curve, keys, MeshBuilder, oval, polyline, roundEnds, smooth, type SectionPoint } from './mesh.ts';
@@ -40,6 +42,8 @@ const GRIP_BELOW = 0.058;
 const GRIP_ABOVE = 0.048;
 /** Bouts du cintre de base : les cocottes, pour démarrer et relancer en danseuse. */
 const HOOD_X = 0.205;
+/** La montée d'un prolongateur, côté gauche, de sous le coussinet jusqu'à la poignée. */
+const EXT = [V(0.094, 0.892, 0.365), V(0.088, 0.894, 0.52), V(0.052, 0.925, 0.645)] as const;
 
 export const TRI_FIT: BikeFit = {
   saddle: { x: 0, y: SADDLE_Y, z: SADDLE_Z },
@@ -237,7 +241,7 @@ async function monocoque(b: MeshBuilder) {
     frame = Math.min(frame, d[3]!, smin(d[4]!, d[5]!, 0.006));
     return smax(frame, 0.008 - Math.min(tyre(REAR_AXLE, x, y, z), tyre(FRONT_AXLE, x, y, z)), 0.003);
   });
-  await mould(b, body, V(-0.082, 0.208, -0.432), V(0.082, 0.846, 0.616), 7200);
+  await mould(b, body, V(-0.082, 0.208, -0.432), V(0.082, 0.846, 0.616), 6550);
 }
 
 /**
@@ -318,7 +322,7 @@ function extensions(b: MeshBuilder) {
     const middle = V(side * GRIP_X, GRIP.y, GRIP.z);
     const low = middle.clone().addScaledVector(GRIP_DIR, -GRIP_BELOW);
     const tip = middle.clone().addScaledVector(GRIP_DIR, GRIP_ABOVE);
-    const path = polyline([V(side * 0.094, 0.892, 0.365), V(side * 0.088, 0.894, 0.52), V(side * 0.052, 0.925, 0.645), low, tip], 0.04);
+    const path = polyline([...EXT.map((p) => V(side * p.x, p.y, p.z)), low, tip], 0.04);
     const grip = path.length - GRIP_BELOW - GRIP_ABOVE;
     b.sweep({
       path,
@@ -380,71 +384,61 @@ function pad(b: MeshBuilder, side: number) {
   shellOf(0.0035, 0.0055, 0.038, 0.022, REGION.tape);
 }
 
-/** Un bidon le long de `a` → `b` : goulot, corps au ton du cadre, bague claire. */
-function bottle(b: MeshBuilder, from: Vector3, to: Vector3, radius: number) {
-  const dir = to.clone().sub(from).normalize();
-  tube(b, [from, to], {
-    front: forwardPerp(dir),
-    region: (t) => (t > 0.84 ? REGION.carbon : t > 0.45 && t < 0.62 ? REGION.decal : REGION.frame),
-    sCuts: [0.45, 0.62, 0.84],
-    section: (t, th) => {
-      const r = keys([[0, radius * 0.94], [0.12, radius], [0.78, radius], [0.84, radius * 0.72], [0.9, radius * 0.45], [1, radius * 0.4]])(t);
-      return oval(th, r, r, r, r, 2).map((v) => v * roundEnds(t, 0, 1, 0.04, 0.02)) as SectionPoint;
-    },
-    ds: 0.016,
-    radial: 12,
-    caps: 'pole',
-  });
+/** Hauteur et écart d'un prolongateur à l'abscisse `z`, le long de sa montée (`extensions`). */
+function extensionAt(z: number): Vector3 {
+  const [a, b] = z < EXT[1]!.z ? [EXT[0]!, EXT[1]!] : [EXT[1]!, EXT[2]!];
+  return a.clone().lerp(b, (z - a.z) / (b.z - a.z));
 }
 
-/** Un bidon à sa vraie taille (750 ml) : 74 mm de diamètre, couché sur son porte-bidon. */
-const BOTTLE_RADIUS = 0.037;
-const BOTTLE_LENGTH = 0.238;
+/** Nez et queue du réservoir : le nez entre les poignets, la queue au-dessus de la potence. */
+const AERO_NOSE = V(0, 0.952, 0.674);
+const AERO_TAIL = V(0, 0.922, 0.404);
 
-/** Un cerclage qui retient un bidon, à la fraction `t` de sa longueur. */
-function strap(b: MeshBuilder, low: Vector3, high: Vector3, t: number, under: Vector3) {
-  const along = high.clone().sub(low).normalize();
-  const center = low.clone().lerp(high, t);
-  b.sweep({
-    path: curve((u) => center.clone().addScaledVector(X, Math.cos(u * TAU) * (BOTTLE_RADIUS + 0.002)).addScaledVector(under, Math.sin(u * TAU) * (BOTTLE_RADIUS + 0.002)), 40),
-    ds: 0.016,
-    radial: 5,
-    front: along,
-    section: (_s, th) => oval(th, 0.009, 0.009, 0.0028, 0.0028, 3),
-    region: REGION.carbon,
-  });
-}
-
-/** Vers le dessous d'un bidon couché de `low` à `high` : là passe son porte-bidon. */
-function underside(low: Vector3, high: Vector3): Vector3 {
-  const under = forwardPerp(high.clone().sub(low).normalize()).multiplyScalar(-1);
-  return under.y > 0 ? under.multiplyScalar(-1) : under;
-}
-
-/** Le bidon entre les prolongateurs (une option), sur sa patte, le goulot vers l'avant. */
+/**
+ * Le réservoir entre les prolongateurs (une option) : profilé, niché entre les deux tubes, porté par deux entretoises
+ * serrées sur eux, sa paille montant vers la bouche du cycliste.
+ */
 export function frontBottle(): MeshBuilder {
   const b = new MeshBuilder();
-  const low = V(0, 0.9, 0.42);
-  const high = low.clone().add(V(0, 0.064, 0.23).setLength(BOTTLE_LENGTH));
-  bottle(b, low, high, BOTTLE_RADIUS);
-  const under = underside(low, high);
-  tube(b, [V(0, 0.852, 0.476), low.clone().lerp(high, 0.36).addScaledVector(under, BOTTLE_RADIUS)], { front: Z, region: REGION.carbon, section: (_t, th) => oval(th, 0.012, 0.012, 0.016, 0.016, 3), ds: 0.02, radial: 10 });
-  for (const t of [0.18, 0.56]) strap(b, low, high, t, under);
+  aeroReservoir(b, AERO_NOSE, AERO_TAIL);
+  for (const [z, lift] of [[0.478, 0.014], [0.592, -0.004]] as const) {
+    const end = extensionAt(z);
+    const y = end.y + lift;
+    // L'entretoise passe sous le ventre ; à chaque bout, son collier autour du prolongateur.
+    tube(b, [V(end.x, end.y, z), V(0.03, y, z), V(-0.03, y, z), V(-end.x, end.y, z)], { front: Y, region: REGION.carbon, section: (_t, th) => oval(th, 0.0045, 0.0045, 0.013, 0.013, 3), ds: 0.02, radial: 6 });
+    for (const side of [1, -1]) {
+      const c = V(side * end.x, end.y, z);
+      tube(b, [c.clone().add(V(0, 0, -0.011)), c.clone().add(V(0, 0, 0.011))], { front: Y, region: REGION.carbon, section: (_t, th) => oval(th, 0.0145, 0.0145, 0.0145, 0.0145), ds: 0.022, radial: 10 });
+    }
+  }
+  // La paille sort du dessus, devant, et se recourbe vers la bouche.
+  const root = AERO_NOSE.clone().lerp(AERO_TAIL, 0.2);
+  straw(b, [root.clone().add(V(0, 0.028, 0)), V(0, 1.012, 0.628), V(0, 1.04, 0.61), V(0, 1.052, 0.58)]);
   return b;
 }
 
-/** Le bidon de selle (une option) : couché derrière la selle, son porte-bidon accroché aux rails. */
+/** Le fond du bidon de selle et son axe : couché à 50° derrière la selle, la tétine en haut. */
+const SADDLE_BOTTLE = { base: V(0, 0.878, -0.258), axis: V(0, Math.sin((50 * Math.PI) / 180), -Math.cos((50 * Math.PI) / 180)) };
+
+/**
+ * Le bidon de selle (une option) : derrière la selle, dans son porte-bidon. Deux bras partent des rails et passent sous
+ * le fond ; ils portent la platine qui remonte au dos du porte-bidon.
+ */
 export function saddleBottle(): MeshBuilder {
   const b = new MeshBuilder();
-  const low = V(0, 0.862, -0.27);
-  const high = low.clone().add(V(0, Math.sin((50 * Math.PI) / 180), -Math.cos((50 * Math.PI) / 180)).multiplyScalar(BOTTLE_LENGTH));
-  bottle(b, low, high, BOTTLE_RADIUS);
-  const under = underside(low, high);
-  const at = (t: number, off: number) => low.clone().lerp(high, t).addScaledVector(under, off);
-  // La patte sous les rails, puis le berceau qui remonte le long du bidon.
-  tube(b, [V(0, SADDLE_Y - 0.04, -0.21), at(0.3, BOTTLE_RADIUS + 0.012)], { front: X, region: REGION.carbon, section: (_t, th) => oval(th, 0.006, 0.006, 0.016, 0.016, 3), ds: 0.02, radial: 10 });
-  tube(b, [at(-0.04, -0.012), at(-0.02, BOTTLE_RADIUS + 0.004), at(0.3, BOTTLE_RADIUS + 0.008), at(0.68, BOTTLE_RADIUS + 0.004)], { front: X, region: REGION.carbon, section: (_t, th) => oval(th, 0.004, 0.004, 0.02, 0.02, 3), ds: 0.012, radial: 10 });
-  for (const t of [0.14, 0.6]) strap(b, low, high, t, under);
+  const { base, axis } = SADDLE_BOTTLE;
+  // Le support est derrière le bidon : sa face libre regarde la selle.
+  const away = V(0, Math.cos((50 * Math.PI) / 180), Math.sin((50 * Math.PI) / 180));
+  bidon(b, base, axis, away);
+  sportCage(b, base, axis, away);
+  const { point } = bottleFrame(base, axis, away);
+  const rail = CLAMP.y + 0.008;
+  const off = BIDON_RADIUS + 0.0075;
+  const foot = point(0.004, off, Math.PI);
+  for (const side of [1, -1]) {
+    tube(b, [V(side * 0.022, rail, -0.165), V(side * 0.022, rail - 0.014, -0.198), V(side * 0.016, foot.y + 0.004, foot.z + 0.022), V(side * 0.012, foot.y, foot.z)], { front: X, region: REGION.carbon, section: (_t, th) => oval(th, 0.0048, 0.0048, 0.004, 0.004, 3), ds: 0.04, radial: 6 });
+  }
+  tube(b, [point(-0.006, off, Math.PI), point(0.118, off, Math.PI)], { front: away, region: REGION.carbon, section: (t, th) => oval(th, 0.0035, 0.0035, 0.02, 0.02, 4).map((v) => v * roundEnds(t, 0, 1, 0.08)) as SectionPoint, ds: 0.05, radial: 8, caps: 'pole' });
   return b;
 }
 

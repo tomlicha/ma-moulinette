@@ -10,6 +10,7 @@ import type { BikeFit } from '../../src/render/riders/rider-pose.ts';
 import { bakeAo } from './ao.ts';
 import { BAR_CENTER, BB, forwardPerp, FRONT_AXLE, HEAD_BOTTOM, REAR_AXLE, SADDLE_CLAMP, SEAT_CLUSTER, SEAT_DIR, STEER_FWD, STEER_UP, TIRE_HALF, TIRE_R } from './bike-geometry.ts';
 import { cockpit, monocoque } from './bike-monocoque.ts';
+import { bidon, sportCage } from './bottle.ts';
 import { GlbWriter } from './gltf.ts';
 import { circle, curve, keys, loop, MeshBuilder, oval, polyline, roundEnds, smooth, type SectionPoint } from './mesh.ts';
 
@@ -97,20 +98,12 @@ export async function frame(): Promise<MeshBuilder> {
   const dtB = BB.clone().add(V(0, 0.012, 0.012));
   const dt = dtB.clone().sub(dtA).normalize();
   const dtUp = forwardPerp(dt).negate();
-  const bottleA = dtA.clone().lerp(dtB, 0.32).addScaledVector(dtUp, 0.071);
-  const bottleB = bottleA.clone().addScaledVector(dt, 0.2);
-  tube(b, [bottleA, bottleB], {
-    front: dtUp,
-    region: (t) => (t < 0.12 ? REGION.frame : t > 0.55 && t < 0.62 ? REGION.frameAlt : REGION.decal),
-    sCuts: [0.12, 0.55, 0.62],
-    section: (t, th) => {
-      const r = keys([[0, 0.012], [0.08, 0.016], [0.12, 0.033], [0.9, 0.034], [1, 0.031]])(t);
-      return oval(th, r, r, r, r, 2).map((v) => v * roundEnds(t, 0, 1, 0.0, 0.03)) as SectionPoint;
-    },
-    ds: 0.02,
-    radial: 18,
-    caps: 'pole',
-  });
+  // Posé à fleur : le dessus du tube, plus épais vers le boîtier, est à moins de 5 cm de son axe ; le porte-bidon tient entre les deux.
+  const along = dtA.clone().lerp(dtB, 0.32);
+  const bottleBase = along.clone().addScaledVector(dt, 0.215).addScaledVector(dtUp, 0.0937);
+  const bottleAxis = along.clone().addScaledVector(dt, -0.015).addScaledVector(dtUp, 0.0884).sub(bottleBase).normalize();
+  bidon(b, bottleBase, bottleAxis, dtUp);
+  sportCage(b, bottleBase, bottleAxis, dtUp);
 
   await cockpit(b);
   bar(b);
