@@ -11,11 +11,11 @@ Le casque unique faisait casque urbain : dôme lisse, trous en gélule, cheveux 
 | 1 | Aéro à arêtes (le casque actuel refait) | route | croquis validé, modélisé |
 | 2 | Grimpeur ajouré | route | modélisé : contours relevés sur les photos d'un casque de montagne (dessus et profil), à la place des triangles du croquis |
 | 3 | Aéro caréné bicolore | route | abandonné (la forme n'a pas plu) |
-| 4 | Chrono à grand écran | contre-la-montre | modélisé et au vestiaire (« Casque à écran ») |
+| 4 | Chrono à grand écran | contre-la-montre | modélisé et au vestiaire (« Chrono grand écran ») |
 | 5 | Chrono en goutte d'eau (ex « chrono large ») | contre-la-montre | modélisé et au vestiaire : silhouettes relevées sur les photos de deux casques de chrono du peloton |
 | 6 | Boudins en cuir | rétro | modélisé et au vestiaire (« Casque à boudins », cuir noir ou marron) |
 | 7 | Coque 80-90 | rétro | modélisé et au vestiaire (« Casque 80-90 ») |
-| 8 | Chrono 1989 | rétro | modélisé et au vestiaire (« Casque 1989 ») |
+| 8 | Chrono 1989 | rétro | modélisé et au vestiaire (« Chrono 1989 ») |
 
 ## Choix proposés pour l'ajout des modèles (à partir du casque 2)
 
@@ -27,6 +27,7 @@ Le casque unique faisait casque urbain : dôme lisse, trous en gélule, cheveux 
 - La coque 80-90 (7) suit le croquis : grosse coque ronde, trous ovales, aplats rose et jaune fluo. Sa coque prend la couleur de casque choisie ; les aplats gardent leurs couleurs. Le croquis ne montre que le profil : le dessus (trois trous au milieu) et la nuque (deux trous) sont un choix de modélisation.
 - Le chrono de 1989 (8) suit le croquis de profil : queue pointue, oreilles libres, sans visière, deux fentes sur le front, bande de la seconde couleur. Le dessus (une goutte) vient des photos d'un casque de l'époque.
 - Les casques de chrono (4, 5, 8) vont avec le vélo de triathlon, comme la roue pleine (`needs`).
+- Les trois casques de chrono se rangent dans une case « Casque chrono » ([conception](2027-01-01-casques-chrono-sous-groupe-design.md)).
 - Tous les modèles sont disponibles sans niveau à atteindre.
 - Seul le casque porté est chargé : les embarquer tous dans chaque coureur, comme les lunettes, coûterait environ 10 000 triangles par modèle.
 - Formes inspirées du peloton, sans marque ni logo.

@@ -496,6 +496,16 @@ module.exports = async function progress({ browser, url }) {
   await pickSport('bike');
   await openOutfit();
   await closet.mark('tenue du vélo retrouvée', { open: true, view: 'outfit', slots: 17, slotTitle: 'Maillot', worn: 'jersey-corail', runWorn: 'jersey-corail', outside: '' });
+  // Le modèle de casque : les chronos tiennent en une case, qui s'ouvre puis se referme.
+  await press('dialog.closet-screen [data-slot="helmet"]');
+  await press('dialog.closet-screen [data-part="helmetmodel"]');
+  await closet.mark('modèles de casque', { pieces: 5, outside: '' });
+  await press('dialog.closet-screen [data-piece="groupe-chrono"]');
+  await closet.mark('les casques de chrono', { pieces: 4, outside: '' });
+  await capture('casques-chrono');
+  await press('dialog.closet-screen [data-piece="groupe-retour"]');
+  await closet.mark('retour aux modèles', { pieces: 5, outside: '' });
+  await press('dialog.closet-screen [data-slot="jersey"]');
 
   // Le mur des défis : tous cachés, aucun défi réussi par ces sorties.
   await press('dialog.closet-screen [data-c="tabChallenges"]');
