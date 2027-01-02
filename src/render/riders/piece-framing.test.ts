@@ -6,6 +6,7 @@ import { framingOf, pieceKit, shotPose, sphereOf } from './piece-framing';
 describe('framingOf : la photo d’une pièce seule', () => {
   it('chaque emplacement montre des zones du modèle qui existent, vues d’une direction', () => {
     for (const slot of SLOTS) {
+      if (slot === 'sock') continue; // son dessin, pas de photo
       const f = framingOf(slot, 'bike');
       expect(f.regions.length).toBeGreaterThan(0);
       for (const r of f.regions) expect(REGION[r]).toBeTypeOf('number');
@@ -65,14 +66,6 @@ describe('pieceKit : ce qui change la photo d’une pièce', () => {
 
   it('la tige de la chaussure de running prend le maillot quand aucune chaussure n’est choisie', () => {
     expect(pieceKit({ jersey: { color: 7 } }, framingOf('shoe', 'run'))).toEqual({ jersey: { color: 7 } });
-  });
-});
-
-describe('la chaussette : une forme générique, sans chaussure', () => {
-  it('le modèle n’a pas de chaussette sous la chaussure : la photo est celle d’une chaussette générique, à sa couleur', () => {
-    const f = framingOf('sock', 'bike');
-    expect(f.stand).toBe('sock');
-    expect(pieceKit({ sock: { color: 9 }, shoe: { color: 3 }, jersey: { color: 7 } }, f)).toEqual({ sock: { color: 9 } });
   });
 });
 

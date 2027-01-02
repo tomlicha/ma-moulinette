@@ -35,7 +35,7 @@ Plus long que la cible de 1 h 30 : c'est la vraie montée, Tom en est averti.
 - `alpe-dhuez.mjs` → `src/domain/course/courses/alpe-dhuez-data.ts` : itinéraire OSRM (`routing.openstreetmap.de`, profil voiture) sur OpenStreetMap ; la ligne rééchantillonnée tous les 4 m puis simplifiée à 0,6 m près (les lacets gardent leurs points) ; altitudes **IGN RGE ALTI** tous les ~20 m. Copernicus (maille de 90 m) donnait des pentes fausses de 20 à 30 % dans les lacets.
 - Tracé et altitudes au demi-mètre, en écarts d'un point au suivant : ils sont chargés au lancement, dont le poids est compté (3,1 Kio compressés, trois fois moins qu'en clair).
 - Le profil est lissé dans `alpe-dhuez.ts` (moyenne glissante sur ±6 points, deux passes, fenêtre entière jusqu'aux bouts) : plus court, il garde des pics à 17-24 % dans les épingles, où le relief mesuré n'est pas celui de la chaussée ; rétrécie aux bouts, un faux 14 % juste avant l'arrivée.
-- `alpe-terrain.mjs` → `alpe-dhuez-terrain.ts` : le relief IGN autour de la route (tous les 50 m, la boîte de la route élargie de 1,8 km) et jusqu'à l'horizon (tous les 250 m, 32 km de côté). Seule la vue 3D l'importe (chargée à la demande) : le lancement de l'application ne le paie pas.
+- `alpe-terrain.mjs` → `src/assets/terrain/alpe-dhuez.bin` : le relief IGN autour de la route (tous les 50 m, la boîte de la route élargie de 1,8 km) et jusqu'à l'horizon (tous les 250 m, 32 km de côté). Fichier binaire (int16), téléchargé par la seule vue 3D : le lancement de l'application ne le paie pas.
 - **Points de passage** : sans eux, le routeur coupe par Huez et la D 211F, et les derniers virages ne sont plus les vrais (corrigé le 30 décembre 2026 ; un test compare les virages 5 à 1 à leur place relevée).
 
 **Crédits**, affichés avec le monde (accueil sur ordinateur, carte du monde partout) : « Tracé © les contributeurs d'OpenStreetMap (ODbL) · relief IGN (Licence Ouverte) ».
@@ -68,7 +68,7 @@ Ordre des routes et points de demi-tour : relevés sur les tracés publics de l'
 ### Données (`tools/routes/`)
 
 - `tremblant.mjs` → `tremblant-data.ts` : chaque route calculée par OSRM (profil voiture) entre ses carrefours, avec le cap de passage là où la montée Ryan est à chaussées séparées (`bearings`). **Aucun point de passage dans un rond-point** : le routeur en ferait le tour complet pour le toucher. Ligne rééchantillonnée tous les 4 m, simplifiée à 2 m (la 117 est faite de longues courbes) ; altitudes **HRDEM** (LiDAR de Ressources naturelles Canada, maille de 1 m, lue à 4 m) tous les 20 m. Sur les **ponts** d'OpenStreetMap (le modèle est le sol nu, la rivière dessous), l'altitude va en ligne droite d'une culée à l'autre. Profil lissé sur ±60 m (`tremblant.ts`).
-- `tremblant-terrain.mjs` → `tremblant-terrain.ts` : relief **MRDEM** (30 m) tous les 100 m sur la boîte des routes élargie de 1,5 km (les Laurentides sont des collines arrondies), et tous les 250 m sur 44 km de côté.
+- `tremblant-terrain.mjs` → `src/assets/terrain/tremblant.bin` : relief **MRDEM** (30 m) tous les 100 m sur la boîte des routes élargie de 1,5 km (les Laurentides sont des collines arrondies), et tous les 250 m sur 44 km de côté.
 - `canada-dem.mjs` : lecture des COG de RNCan par morceaux (paquet `geotiff`, à installer avec `npm i --no-save geotiff`), projection EPSG:3979 (conique conforme de Lambert).
 - Carrefours placés là où les routes se séparent vraiment : au chemin des Voyageurs, le croisement avec le chemin Duplessis (pas la fourche 45 m avant) ; à l'échangeur de la 117, 50 m au sud du départ de la bretelle, qui longe d'abord la montée Ryan presque parallèlement.
 
@@ -102,7 +102,7 @@ Ordre des rues : relevé sur le tracé public du circuit (cyclingstage.com, `gra
 
 - `montreal.mjs` → `montreal-data.ts` : le tour en trois tronçons OSRM, avec le cap de passage de chaque point (chaussées séparées de la voie Camillien-Houde et du chemin de la Côte-des-Neiges) : profil voiture, sauf de l'avenue Gatineau au boulevard Édouard-Montpetit (les avenues Maréchal et Decelles sont à sens unique pour les voitures) en profil vélo ; le profil vélo seul prend la piste du parc et le chemin de Ceinture de l'université. Carrefours aux rues où l'on entre (voie Camillien-Houde, chemin de la Côte-des-Neiges, boulevard Édouard-Montpetit). Ligne rééchantillonnée tous les 4 m, simplifiée à 1 m (virages de ville) ; altitudes **HRDEM** (lues à 2 m) tous les 20 m, profil lissé sur ±20 m (`montreal.ts`). Outils communs : `measured-roads.mjs`.
 - Raccord aux carrefours : le réseau pose chaque route à plat sur 20 m au nœud ; dans une rampe, l'écart entre le profil mesuré et le nœud se reprend sur 120 m (`JOIN_M`), sinon le pied de la côte Camillien-Houde ferait une marche à 35 %.
-- `montreal-terrain.mjs` → `montreal-terrain.ts` : relief **MRDEM** tous les 50 m sur la boîte des routes élargie de 1,5 km (le mont Royal est petit et raide), et tous les 250 m sur 30 km de côté (l'île, plate, sous l'altitude 0 du monde).
+- `montreal-terrain.mjs` → `src/assets/terrain/montreal.bin` : relief **MRDEM** tous les 50 m sur la boîte des routes élargie de 1,5 km (le mont Royal est petit et raide), et tous les 250 m sur 30 km de côté (l'île, plate, sous l'altitude 0 du monde).
 
 **Crédits** : « Tracé © les contributeurs d'OpenStreetMap (ODbL) · relief Ressources naturelles Canada (Licence du gouvernement ouvert – Canada) ».
 

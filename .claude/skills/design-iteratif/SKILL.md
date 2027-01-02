@@ -18,6 +18,8 @@ description: À utiliser pour tout travail d'apparence dans Ma moulinette (modè
 
 Pendant la boucle, un nouveau reproche de l'utilisateur s'ajoute à la liste des défauts.
 
+**Pendant qu'on itère après un refus, la CI ne tourne pas** (consigne de Tom) : annuler les runs en cours de la PR et finir chaque message de commit intermédiaire par `[skip ci]`. Le commit de la version retenue se pousse sans, pour que la CI rejoue.
+
 ## Chasse aux défauts : à regarder sur chaque image
 
 | Défaut | Exemple déjà rencontré ici |

@@ -27,6 +27,15 @@ describe('mapFinalSurgeWorkout', () => {
     expect(result.workout.steps[0]).toMatchObject({ kind: 'warmup', durationS: 900, target: { kind: 'ftp', from: 0.625, to: 0.625 } });
   });
 
+  it('reads power bounds written with their unit', () => {
+    const result = mapFinalSurgeWorkout({ Title: 'Units' }, { target_options: [{ sport: 'cycling', target: 'power', steps: [
+      { type: 'step', durationType: 'TIME', duration: '4:00', target: [{ targetType: 'power', targetOption: 'watts', targetLow: '180 watts', targetHigh: '220W' }] },
+      { type: 'step', durationType: 'TIME', duration: '4:00', target: [{ targetType: 'power', targetOption: 'percentFTP', targetLow: '80%', targetHigh: '90 %' }] },
+    ] }] });
+    expect(result.workout.steps[0]).toMatchObject({ target: { kind: 'watts', from: 180, to: 220 } });
+    expect(result.workout.steps[1]).toMatchObject({ target: { kind: 'ftp', from: 0.8, to: 0.9 } });
+  });
+
   it('uses midpoint of absolute watt ranges', () => {
     const result = mapFinalSurgeWorkout({ Title: 'Watts' }, { target_options: [{ sport: 'cycling', target: 'power', steps: [
       { type: 'step', durationType: 'TIME', duration: '4:00', target: [{ targetType: 'power', targetOption: 'watts', targetLow: 180, targetHigh: 220 }] },

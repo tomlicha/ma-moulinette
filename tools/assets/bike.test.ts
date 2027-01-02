@@ -2,7 +2,8 @@ import { Ray, Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
 import { REGION } from '../../src/render/core/asset-contract.ts';
 import { BIKE_FIT, bakeBikeAo, calipers, cassette, crankset, frame, pedal, rotor, wheel } from './bike.ts';
-import { sectionRadius } from './bike-monocoque.ts';
+import { BB, forwardPerp, HEAD_BOTTOM } from './bike-geometry.ts';
+import { monocoque, sectionRadius } from './bike-monocoque.ts';
 import { MeshBuilder } from './mesh.ts';
 
 const built = await frame();
@@ -157,6 +158,28 @@ describe('vélo : cotes d’un vrai vélo de route', () => {
       expect(near.some(({ v, region }) => region === REGION.chrome && v.x - rotorX > 0.012), 'vis sur la face visible').toBe(true);
     }
   });
+
+  it('le bidon repose sur le tube diagonal sans s’y enfoncer', async () => {
+    // Le cadre moulé seul : sans le bidon ni son porte-bidon.
+    const moulded = new MeshBuilder();
+    await monocoque(moulded);
+    const dtA = HEAD_BOTTOM.clone().add(new Vector3(0, 0.03, -0.016));
+    const dt = BB.clone().add(new Vector3(0, 0.012, 0.012)).sub(dtA);
+    const along = dt.clone().multiplyScalar(0.32).add(dtA);
+    const up = forwardPerp(dt.clone().normalize()).negate();
+    // De trois points de l'axe du bidon vers le tube : il faut son rayon et la patte du porte-bidon (41 mm).
+    for (const [s, off] of [[0.2, 0.0937], [0.1, 0.0912], [-0.01, 0.0886]] as const) {
+      const from = along.clone().addScaledVector(dt.clone().normalize(), s).addScaledVector(up, off);
+      const ray = new Ray(from, up.clone().negate());
+      let closest = Infinity;
+      for (let t = 0; t < moulded.indices.length; t += 3) {
+        const [a, b, c] = [0, 1, 2].map((k) => vertex(moulded, moulded.indices[t + k]!)) as [Vector3, Vector3, Vector3];
+        const hit = ray.intersectTriangle(a, b, c, false, new Vector3());
+        if (hit) closest = Math.min(closest, hit.distanceTo(from));
+      }
+      expect(closest).toBeGreaterThan(0.041);
+    }
+  }, 60_000);
 
   it('un étrier à chaque disque', () => {
     const all = vertices(built);

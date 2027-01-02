@@ -69,7 +69,7 @@ function parseDurationSeconds(value: unknown): number | undefined {
 function finiteNumber(value: unknown): number | undefined {
   if (typeof value === 'number') return Number.isFinite(value) ? value : undefined;
   if (typeof value !== 'string') return undefined;
-  const cleaned = value.trim().replace(/[, ]/g, '').replace(/%|watts?|w$/i, '');
+  const cleaned = value.trim().replace(/[, ]/g, '').replace(/(%|watts?|w)$/i, '');
   if (!cleaned) return undefined;
   const parsed = Number(cleaned);
   return Number.isFinite(parsed) ? parsed : undefined;

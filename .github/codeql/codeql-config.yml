@@ -1,0 +1,7 @@
+# Les tests et leurs faux serveurs ne sont ni livrés ni exposés : les analyser ne produit que de fausses alertes
+# (lecture des <script> de nos pages, serveur d'essai qui redirige exprès). Le reste de tools/ est analysé : son code
+# fabrique ce qui est livré (pages traduites, service worker).
+paths-ignore:
+  - '**/*.test.ts'
+  - '**/__tests__/**'
+  - tools/e2e/**

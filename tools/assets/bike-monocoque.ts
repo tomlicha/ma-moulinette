@@ -219,7 +219,7 @@ export async function monocoque(b: MeshBuilder): Promise<void> {
     // Le passage des roues : le tube de selle et le té de fourche sont creusés le long du pneu.
     return smax(smin(frame, forks, 0.022), TYRE_CLEARANCE - Math.min(tyre(REAR_AXLE, x, y, z), tyre(FRONT_AXLE, x, y, z)), 0.003);
   });
-  await mould(b, body, V(-0.085, 0.215, -0.43), V(0.085, 0.87, 0.625), 6600);
+  await mould(b, body, V(-0.085, 0.215, -0.43), V(0.085, 0.87, 0.625), 6000);
 }
 
 /** L'entretoise, la potence et le dessus du cintre, d'une pièce. */

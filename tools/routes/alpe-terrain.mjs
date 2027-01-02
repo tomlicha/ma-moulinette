@@ -7,12 +7,13 @@
 // - proche : la boîte de la route élargie de 1,8 km, tous les 50 m (le sol des versants qu'on longe) ;
 // - lointaine : 32 km de côté autour de la route, tous les 250 m (les Grandes Rousses, l'Oisans à l'horizon).
 //
-// Écrit src/domain/course/courses/alpe-dhuez-terrain.ts, que seule la vue 3D importe (chargée à la demande).
+// Écrit src/assets/terrain/alpe-dhuez.bin (format : src/domain/course/heightmap-file.ts), que seule la vue 3D télécharge.
 import { readFileSync, writeFileSync } from 'node:fs';
+import { packHeightmaps } from '../../src/domain/course/heightmap-file.ts';
 import { fileURLToPath } from 'node:url';
 
 const DATA = fileURLToPath(new URL('../../src/domain/course/courses/alpe-dhuez-data.ts', import.meta.url));
-const OUT = fileURLToPath(new URL('../../src/domain/course/courses/alpe-dhuez-terrain.ts', import.meta.url));
+const OUT = fileURLToPath(new URL('../../src/assets/terrain/alpe-dhuez.bin', import.meta.url));
 const UA = { 'User-Agent': 'route-data-builder/1.0' };
 const BATCH = 100;
 const wait = (ms) => new Promise((ok) => setTimeout(ok, ms));
@@ -84,21 +85,4 @@ const cx = (minX + maxX) / 2;
 const cz = (minZ + maxZ) / 2;
 const far = await grid('lointaine', Math.round((cx - FAR_SIDE / 2) / FAR_CELL) * FAR_CELL, Math.round((cz - FAR_SIDE / 2) / FAR_CELL) * FAR_CELL, FAR_CELL, n, n);
 
-const body = (g) => {
-  const rows = [];
-  for (let r = 0; r < g.rows; r++) rows.push(g.alts.slice(r * g.cols, (r + 1) * g.cols).join(','));
-  return `{ x0: ${g.x0}, z0: ${g.z0}, cellM: ${g.cellM}, cols: ${g.cols}, rows: ${g.rows}, alts: [\n${rows.join(',\n')}\n] }`;
-};
-writeFileSync(
-  OUT,
-  `// Fichier produit par tools/routes/alpe-terrain.mjs : ne pas modifier à la main.
-// Altitudes IGN RGE ALTI (Licence Ouverte 2.0), en m, dans les coordonnées du monde de l'Alpe d'Huez.
-import type { Heightmap } from '../heightmap';
-
-/** Relief autour de la route, du plus fin au plus grossier (voir \`layeredHeightAt\`). */
-export const ALPE_TERRAIN: Heightmap[] = [
-${body(near)},
-${body(far)},
-];
-`,
-);
+writeFileSync(OUT, packHeightmaps([near, far]));

@@ -2,14 +2,12 @@ import * as THREE from 'three/webgpu';
 import type { WardrobeSport } from '../../domain/progress/wardrobe/pieces';
 import { bikeBuildOf } from '../../domain/progress/wardrobe/bike-model';
 import type { Figure } from '../../shared/figure';
-import { REGION } from '../core/asset-contract';
-import { finishesOf, type Kit } from '../core/region-material';
+import type { Kit } from '../core/region-material';
 import { showBikeOptions } from '../core/bike-options';
 import { releasable } from '../core/release';
 import { createRenderer } from '../core/renderer';
 import { loadHelmet } from '../core/helmet-assets';
 import { preloadLogo } from './chest-logo';
-import { sockGeometry } from './generic-sock';
 import { shotPose, sphereOf, type Framing } from './piece-framing';
 import { loadPosedFigure, type PosedFigure } from './posed-figure';
 
@@ -27,7 +25,6 @@ export class PieceStudio {
   /** Un personnage par sport et par vélo, chargé à la première photo qui le demande. */
   private readonly posed = new Map<string, Promise<PosedFigure>>();
   private queue: Promise<unknown> = Promise.resolve();
-  private sock?: THREE.Mesh<THREE.BufferGeometry, THREE.MeshStandardMaterial>;
   /** Libéré : les photos encore en file échouent au lieu de rendre sur un moteur détruit. */
   private disposed = false;
 
@@ -89,7 +86,7 @@ export class PieceStudio {
 
   private async take(framing: Framing, kit: Kit): Promise<Blob> {
     this.alive();
-    const sphere = framing.stand ? this.standIn(framing, kit) : await this.onFigure(framing, kit);
+    const sphere = await this.onFigure(framing, kit);
     this.alive();
     const c = sphere.center;
     this.camera.position.fromArray(shotPose([c.x, c.y, c.z], sphere.radius, framing.view, FOV));
@@ -125,22 +122,6 @@ export class PieceStudio {
     this.solo(posed.group);
     // Les zones de la matière, pas celles de la tenue : la coque d'origine est cachée sous celle d'un autre modèle.
     return isolate(posed, posed.material.shown, framing);
-  }
-
-  /** La forme générique (la chaussette), à la finition de sa zone dans la tenue. */
-  private standIn(framing: Framing, kit: Kit): THREE.Sphere {
-    if (!this.sock) {
-      const geometry = sockGeometry();
-      geometry.computeBoundingSphere();
-      this.sock = new THREE.Mesh(geometry, new THREE.MeshStandardMaterial({ side: THREE.DoubleSide }));
-      this.scene.add(this.sock);
-    }
-    const finish = finishesOf(kit)[REGION[framing.regions[0]!]]!;
-    this.sock.material.color.set(finish.color);
-    this.sock.material.roughness = finish.roughness;
-    this.sock.material.metalness = finish.metalness;
-    this.solo(this.sock);
-    return this.sock.geometry.boundingSphere!.clone();
   }
 
   private alive(): void {

@@ -76,6 +76,13 @@ const closePage = (message: string, ok: boolean, status = 200) =>
     { status, headers: { 'content-type': 'text/html; charset=utf-8' } },
   );
 
+/** Ce qu'on dit au coureur d'une panne : nos propres messages Strava ; le détail d'une erreur interne reste dans le journal. */
+function reason(e: unknown): string {
+  if (e instanceof StravaError) return e.message;
+  console.error('strava', e);
+  return tr('Strava injoignable, réessaie dans un instant.');
+}
+
 const enc = new TextEncoder();
 const hex = (b: ArrayBuffer) => [...new Uint8Array(b)].map((x) => x.toString(16).padStart(2, '0')).join('');
 
@@ -156,7 +163,7 @@ export function createStravaRelay(opts: RelayOptions) {
       tokens = await freshTokens();
     } catch (e) {
       if (e instanceof StravaError && (e.status === 400 || e.status === 401)) return json({ error: 'not_connected' }, 401);
-      return json({ error: 'strava', message: e instanceof Error ? e.message : String(e) }, 502);
+      return json({ error: 'strava', message: reason(e) }, 502);
     }
     if (!tokens) return json({ error: 'not_connected' }, 401);
 
@@ -176,7 +183,7 @@ export function createStravaRelay(opts: RelayOptions) {
         await opts.store.save(undefined);
         return json({ error: 'not_connected' }, 401);
       }
-      return json({ error: 'strava', message: e instanceof Error ? e.message : String(e) }, 502);
+      return json({ error: 'strava', message: reason(e) }, 502);
     }
     return json({
       activityId: status.activityId,
@@ -197,7 +204,7 @@ export function createStravaRelay(opts: RelayOptions) {
       return json({ zones: mapStravaHrZones(await athleteZones(tokens.accessToken, f)) ?? {} });
     } catch (e) {
       if (e instanceof StravaError && (e.status === 400 || e.status === 401 || e.status === 403)) return json({ error: 'scope_missing' }, 403);
-      return json({ error: 'strava', message: e instanceof Error ? e.message : String(e) }, 502);
+      return json({ error: 'strava', message: reason(e) }, 502);
     }
   }
 
@@ -235,7 +242,7 @@ export function createStravaRelay(opts: RelayOptions) {
       try {
         await opts.store.save(await exchangeCode(cfg, code, f));
       } catch (e) {
-        return closePage(tr('Échange de jeton impossible : {e}', { e: String(e instanceof Error ? e.message : e) }), false, 502);
+        return closePage(tr('Échange de jeton impossible : {e}', { e: reason(e) }), false, 502);
       }
       return closePage(tr('Strava est connecté. Cette fenêtre va se fermer.'), true);
     }

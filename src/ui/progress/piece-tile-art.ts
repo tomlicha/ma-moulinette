@@ -2,6 +2,7 @@ import type { Paint, PaintZone, Paints, Piece, Slot } from '../../domain/progres
 import { hex, shade } from './climb-color';
 import { CLIMB_WINDOWS, GLASSES_ART, LEATHER_COLOUR, leatherArt, pursuitArt, retroArt, VISOR_ART } from './piece-art';
 import { shoeShape } from './piece-art-shoe';
+import { sockArt, sockDesign } from './piece-art-sock';
 
 /**
  * Le dessin d'une case du vestiaire (docs/superpowers/specs/2026-12-15-vestiaire-garage-design.md) : la pièce avec toutes
@@ -146,13 +147,9 @@ function draw(slot: Slot, zone: (z: PaintZone) => string, piece: Piece | undefin
       return `<path d="M4 18 L44 18 L42 29 Q35 36 27 28 L24 24 L21 28 Q13 36 6 29 Z" fill="${zone('lens')}" stroke="#111214" stroke-width="1.6"/>`;
     case 'shoe':
       return `<g stroke-width=".8">${shoeShape(zone('shoe'))}</g>`;
-    case 'sock': {
-      const s = zone('sock');
-      return [
-        `<path d="M18 5 L32 5 L31 27 L19 40 Q10 45 7 38 Q6 33 12 30 L19 24 Z" fill="${s}"/>`,
-        `<path d="M18.1 5 L31.9 5 L31.7 10 L18.3 10 Z" fill="${DARK}" fill-opacity=".3" stroke="none"/>`,
-      ].join('');
-    }
+    case 'sock':
+      // Le métal garde son reflet sur la maille ; les tons qui tranchent viennent de la couleur de la pièce.
+      return sockArt(hex((piece?.paint.sock ?? ORIGIN.sock).color), sockDesign(piece?.id), zone('sock'));
     case 'glove':
       return `<path d="M14 44 L14 28 L7 21 Q8 16 13 18 L17 22 L17 8 Q20 4 23 8 L23 19 L24 6 Q27 3 30 6 L30 19 L31 9 Q34 6 37 9 L36 30 L33 44 Z" fill="${zone('glove')}"/>`;
     case 'frame': {
@@ -227,15 +224,23 @@ function draw(slot: Slot, zone: (z: PaintZone) => string, piece: Piece | undefin
         hub,
       ].join('');
     }
-    case 'frontbottle':
-    case 'rearbottle': {
+    case 'frontbottle': {
+      // Le réservoir aéro, nez rond devant, queue fine, sa paille montant vers la bouche.
       const worn = piece !== undefined;
       const fill = worn ? zone('frame') : 'none';
       const dash = worn ? '' : ' stroke-dasharray="3 3"';
-      const body = 'M9 19 Q9 16 12 16 L30 16 L35 20 L39 20 L39 28 L35 28 L30 32 L12 32 Q9 32 9 29 Z';
-      // Devant, couché à plat ; derrière la selle, goulot en l'air.
-      const turn = slot === 'rearbottle' ? ' transform="rotate(-45 24 24)"' : '';
-      return `<g${turn}><path d="${body}" fill="${fill}"${dash}/>${worn ? `<path d="M17 16 L24 16 L24 32 L17 32 Z" fill="#f4f4f0" stroke="none"/><path d="M35 20 L39 20 L39 28 L35 28 Z" fill="${DARK}"/>` : ''}</g>`;
+      const body = 'M5 30 Q16 23 30 22 Q43 22 44 29 Q43 38 28 39 Q17 38 5 30 Z';
+      const belly = 'M5 30 Q24 30 43.5 31 Q41 38 28 39 Q17 38 5 30 Z';
+      return `<path d="${body}" fill="${fill}"${dash}/>${worn ? `<path d="${belly}" fill="${DARK}" stroke="none"/><path d="M35 23 Q37 10 27 9" fill="none" stroke="${DARK}" stroke-width="2.4"/>` : ''}`;
+    }
+    case 'rearbottle': {
+      // Le bidon, penché derrière la selle : corps clair, bande à la couleur du cadre, bouchon et tétine.
+      const worn = piece !== undefined;
+      const dash = worn ? '' : ' stroke-dasharray="3 3"';
+      const body = 'M17 44 Q16 44 16 41 L16 27 Q19 25 16 22 L16 18 Q16 14 20 14 L28 14 Q32 14 32 18 L32 22 Q29 25 32 27 L32 41 Q32 44 31 44 Z';
+      const band = `<path d="M16 30 L32 30 L32 39 L16 39 Z" fill="${zone('frame')}" stroke="none"/>`;
+      const cap = `<path d="M19 14 L19 9 L29 9 L29 14 Z M22 9 L22 4 L26 4 L26 9 Z" fill="${DARK}"/>`;
+      return `<g transform="rotate(-35 24 24)"><path d="${body}" fill="${worn ? '#f4f4f0' : 'none'}"${dash}/>${worn ? band + cap : ''}</g>`;
     }
     case 'tyre':
       return [
