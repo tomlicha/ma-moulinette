@@ -1,4 +1,5 @@
 import { BALADE_NAME } from '../domain/group/balade';
+import { groupTitle } from '../domain/group/group-title';
 import { IDLE_POWER_W } from '../domain/group/follow';
 import type { GroupRef } from '../domain/group/group-pace';
 import type { Workout } from '../domain/workout/model';
@@ -245,13 +246,13 @@ export class GroupSession extends TypedEmitter<{
   handle(msg: ServerGroupMessage): void {
     switch (msg.type) {
       case 'who':
-        this.directory = { riders: msg.riders, groups: msg.groups, total: msg.total };
+        this.directory = { riders: msg.riders, groups: msg.groups.map((g) => ({ ...g, name: groupTitle(g, g.freeRide === true) })), total: msg.total };
         this.emit('online', this.directory);
         return;
       case 'time':
         return this.onTime(msg.c, msg.s);
       case 'groupState':
-        return this.enter(msg.group);
+        return this.enter({ ...msg.group, name: groupTitle(msg.group, msg.group.workout.freeRide === true) });
       case 'groupMembers':
         if (this.current?.id !== msg.id) return;
         this.current = { ...this.current, members: msg.members, leader: msg.leader };
