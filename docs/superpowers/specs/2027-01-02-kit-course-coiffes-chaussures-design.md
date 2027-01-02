@@ -31,17 +31,28 @@ progression. Les formes ont été validées sur des prototypes 3D (`tools/previe
 
 ## Approches pour le poids
 
-Les prototypes sont trop lourds : le coureur entier fait 63 000 triangles, une chaussure d'essai 70 000 à 84 000.
+Demande : plus léger, sans rien perdre du détail.
 
-1. **Un seul modèle par pièce, allégé (retenue)** : environ 6 000 triangles par chaussure et par coiffe, 12 000 pour
-   les cheveux, le coureur sous 80 000. Le même modèle partout. Les lacets, les œillets et les coutures sont
-   simplifiés ou peints.
-2. Deux niveaux de détail : un modèle fin pour le vestiaire, un léger pour la sortie. Fidèle aux planches de près,
-   mais deux modèles à tenir par pièce et des fichiers plus lourds.
-3. Les prototypes tels quels : écartés, la vue 3D ne les tiendrait pas.
+1. **Détail entier, maillage allégé à la source (retenue)** : grilles et tubes juste assez fins pour les reliefs et les
+   motifs, faces jamais vues retirées. Comparaison faite image par image sur les prototypes.
+2. Un modèle simplifié pour le jeu (environ 6 000 triangles) : écarté, les lacets, œillets et coutures y passaient.
+3. Allègement automatique après coup (simplification du maillage) : essayé et écarté, il plissait la mousse et
+   trouait les motifs.
 
-Garde-fou de l'approche 1 : chaque modèle allégé est montré à côté de sa planche avant d'entrer dans le jeu. Si la
-perte se voit trop au vestiaire, on passe à l'approche 2 pour la pièce en cause.
+| Pièce | Prototype | Allégé |
+|---|---|---|
+| Casquette | 46 000 | 12 300 |
+| Visière | 30 000 | 7 400 |
+| Bob | 52 000 | 10 400 |
+| Fusée (une chaussure) | 84 000 | 41 300 |
+| Céleste (une chaussure) | 71 000 | 38 700 |
+| Cheveux (homme) | 22 000 | 16 000 |
+
+Une paire de compétition pèse donc environ 80 000 triangles, plus que le coureur actuel entier (63 000). Les coiffes
+et les chaussures nouvelles se chargent seulement quand on les porte ou les regarde, et les coureurs vus de loin en
+prennent la version légère. La cadence d'image est mesurée avant et après ; si elle baisse sensiblement, la décision
+revient à Tom. Dessiner la maille et les rainures par le matériau plutôt que par la géométrie diviserait le poids des
+chaussures ; ce n'est pas prévu ici.
 
 ## Décisions déjà prises dans ce document
 
@@ -51,6 +62,8 @@ perte se voit trop au vestiaire, on passe à l'approche 2 pour la pièce en caus
   ou du pied. La casquette, la chaussure d'origine et les cheveux restent dans les personnages.
 - Au passage de niveau, la fête annonce la pièce débloquée.
 - La queue de cheval (encore plate, bords sombres) et le reflet gris des cheveux sont corrigés avant d'entrer.
+- Le jeu ne dessine que l'avant des faces : mèches et rubans doivent regarder dehors, et les captures de contrôle se
+  font ainsi.
 
 ## Livraison
 
@@ -61,7 +74,7 @@ nouveauté :
 2. déblocage par niveau, Visière et Bob ;
 3. Fusée et Céleste.
 
-Les scripts d'essai sont retirés avec la première.
+Les scripts d'essai sont retirés avec la première ; les suivantes reprennent leur code depuis l'historique.
 
 ## Hors sujet
 
